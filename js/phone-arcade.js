@@ -5,6 +5,7 @@ import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
 import { createKartPad } from './phone-kart.js';
+import { createPartyPad } from './phone-party.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
@@ -14,7 +15,8 @@ const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
 
 const AIM_MS = 50;
 // Shots that wait for the player; everything else is over by the time a repeat would arrive.
-const PATIENT = ['bowl', 'throw', 'dart', 'bow'];
+const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast'];
+const PARTY = { cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
 const PUNCHES = { jab: 'Jab!', hook: 'Hook!', upper: 'Uppercut!' };
 // The big button: before, while it is held, and after a hold that was not a shot.
 const HOLDING = {
@@ -210,6 +212,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
     if (event) swung(event);
     if (detector?.kind === 'steer') pad.moved(detector, performance.now());
+    if (detector?.point && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); const p = detector.point, key = p.x.toFixed(3) + p.y.toFixed(3); if (key !== pointed || aimAt - pointedAt > 500) { pointed = key; pointedAt = aimAt; send({ t: 'aim', on: true, x: round(p.x), y: round(p.y) }); } }
+    if (detector?.kind === 'rod') reeling(detector.reel);
     if (detector?.kind === 'box') guard(detector.guard);
     if (detector?.kind === 'sword') blade(detector.blade);
     if (holding !== null && detector?.aim && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); aiming(detector.aim); }
@@ -221,6 +225,12 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     if (!aim && !aimed) return;
     aimed = Boolean(aim);
     send({ t: 'aim', on: aimed, ...(aim && { x: round(aim.x), y: round(aim.y), draw: round(aim.draw), steady: round(aim.steady) }) });
+  }
+  let pointed = '', pointedAt = 0, reeled = 0, reelAt = 0;
+  function reeling(v) { // how fast the hand goes round, when it changes and now and then anyway
+    const now = performance.now(); v = Math.round(v * 20) / 20;
+    if (now - reelAt < (v === 0 && reeled ? 0 : AIM_MS) || (v === reeled && now - reelAt < 500)) return;
+    reeled = v; reelAt = now; send({ t: 'reel', v });
   }
   function guard(on) {
     if (on === guarded) return;
@@ -250,7 +260,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     send(msg);
     if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;
-    say(event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : event.t === 'sword' ? 'Slash!' : `${Math.round(power * 100)}% power`);
+    say(PARTY[event.t] ?? (event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : event.t === 'sword' ? 'Slash!' : `${Math.round(power * 100)}% power`));
     sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, power));
     clearInterval(resendTimer);
     // A late stroke or bat swing is a miss, so only shots that wait for the player are repeated.
@@ -274,6 +284,11 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   const driving = () => Boolean(sport && !sport.over && play?.detect === 'steer' && play.yourTurn && open());
   $('acButtons').after(make('<button type="button" id="acDrive" class="big" hidden>Back to the wheel</button>'));
   $('acDrive').onclick = () => { pad.back(); paint(); };
+
+  // ---------- one big picture for the party games ----------
+  const party = createPartyPad({ make, sound, fire: () => { const d = ready(); if (d?.shoot) swung(d.shoot()); }, leave: () => paint() });
+  $('acButtons').after(make('<button type="button" id="acParty" class="big" hidden>Back to the game</button>'));
+  $('acParty').onclick = () => { party.back(); paint(); };
 
   // ---------- hold to bowl, or to aim ----------
   function paintHold(words, more) {
@@ -344,6 +359,9 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
     $('acDrive').hidden = !driving() || pad.open;
+    const partying = Boolean(sport && !sport.over && play?.pad && open());
+    party.paint(partying ? play.pad : null, Boolean(sport && !sport.over));
+    $('acParty').hidden = !partying || party.open;
     panel.hidden = !sport;
     $('play').toggleAttribute('data-sport', Boolean(sport));
     $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
@@ -428,7 +446,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     sample, paint,
     /** Should this touch on the play screen be ignored? */
     blocks(e) {
-      if (play?.detect === 'steer') return false; // steering is not swinging
+      if (play?.detect === 'steer' || play?.pad) return false; // steering is not swinging
       if ($('acHold').contains(e.target)) return false; // its press and release are the shot
       return holding !== null || performance.now() < busyUntil;
     },

@@ -157,3 +157,16 @@
 #endConfirm #endNo { color:var(--ink); background:var(--paper); box-shadow:inset 0 0 0 3px var(--ink); }
 #endConfirm[data-side=left] > div { width:100dvh; max-height:100vw; transform:rotate(90deg); }
 #endConfirm[data-side=right] > div { width:100dvh; max-height:100vw; transform:rotate(-90deg); }
+
+/* ---------- phone: party games, one picture and one big word ---------- */
+#partyPad { position:fixed; inset:0; z-index:3; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(8px,2.4svh,22px); text-align:center; padding:max(14px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom)); color:var(--on); background:radial-gradient(circle at 50% 40%,#ffffff30,#0000 62%),var(--c); transition:background-color .15s; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+#partyPad[hidden] { display:none; } #partyPad[data-down=true] { filter:brightness(1.35); }
+#ppRing { flex:none; width:min(52vw,31svh); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; background:#0000001f; } #ppRing[data-on=true] { background:conic-gradient(var(--on) var(--f),#00000033 0); }
+#ppRing i { width:86%; height:86%; border-radius:50%; display:grid; place-items:center; background:var(--c); } #ppRing svg { width:66%; height:66%; display:block; }
+#ppRing [data-move=spin] svg { animation:pp-spin .8s linear infinite; } #ppRing [data-move=jump] svg { animation:pp-jump .36s ease-in-out infinite alternate; }
+@keyframes pp-spin { to { transform:rotate(360deg); } } @keyframes pp-jump { from { transform:translateY(10%); } to { transform:translateY(-14%); } }
+#ppBig { font-size:clamp(46px,min(17vw,11svh),84px); line-height:1; overflow-wrap:anywhere; } #ppBig[data-long=true] { font-size:clamp(34px,min(12vw,8svh),58px); }
+#ppSmall { margin:0; font-size:clamp(20px,min(6.2vw,4svh),28px); line-height:1.2; min-height:2.4em; }
+#ppTap { font-size:21px; padding:10px 24px; border-radius:99px; color:var(--c); background:var(--on); } #ppTap:empty { display:none; }
+#ppLeave { position:absolute; right:14px; top:max(14px,env(safe-area-inset-top)); min-height:44px; padding:4px 18px; font-size:16px; color:inherit; background:#00000026; box-shadow:none; }
+@media (orientation:landscape) and (max-height:480px) { #partyPad { display:grid; grid-template-columns:auto 1fr; column-gap:24px; align-content:center; } #ppRing { grid-row:1/span 3; width:58svh; } }
