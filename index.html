@@ -31,7 +31,7 @@
     <div id="wind"><i id="windArrow" aria-hidden="true">↑</i><span id="windSpeed"></span></div></div>
   <ol id="scores"></ol>
   <div id="turn"><b id="turnName"></b><span id="turnInfo"></span><div id="power" aria-hidden="true"><i></i></div></div>
-  <div id="corner"><button id="roomTag" title="Copy invite link"></button><button id="end">End game</button></div>
+  <div id="corner"><button class="sound-button"></button><button id="roomTag" title="Copy invite link"></button><button id="end">End game</button></div>
 </section>
 <div id="version"></div>
 <div id="nameTag" hidden></div>
@@ -40,34 +40,49 @@
 <div id="chatFeed" aria-live="polite"></div>
 <div id="floaters" aria-hidden="true"></div>
 
+<div id="tags" aria-hidden="true"></div>
+
 <section id="lobby">
-  <div class="intro">
+  <header class="brand">
     <h1><img src="logo.svg" alt="" width="96" height="96">Pocket Sports</h1>
-    <p>Your phone is the club, the racket, the bat and the ball. Scan the code, make your character and pick a sport.</p>
-    <div id="sportTiles" role="group" aria-label="Sport"></div>
-    <div id="sportPicked"><span id="sportBlurb"></span><div id="sportModes" role="group" aria-label="Mode"></div></div>
     <ul id="players" aria-label="Players"></ul>
-    <div class="buttons">
-      <button id="start" disabled>Start game</button>
+    <div id="how">
+      <p id="help"><b>How to play:</b> scan the code with your phone, make your character and walk around. The leader walks to a sport to pick it, or taps it below.</p>
+      <p id="sportHold"></p>
+      <p class="small">Up to 4 players. Hold tight, use a case or strap, and check your space.</p>
     </div>
-    <p id="help" class="small"><b>Warm up first:</b> turn on Practice on your phone and swing. Your ball shows up here.</p>
-    <p id="sportHold" class="small" hidden></p>
-    <p class="small">Up to 4 players. Hold tight, use a case or strap, and check your space.</p>
-  </div>
-  <div class="ticket">
+  </header>
+  <aside class="ticket">
     <div id="qr"><span>Opening a room…</span></div>
-    <p>Room code</p>
-    <strong id="code">······</strong>
-    <a id="joinLink" target="_blank" rel="noopener"></a>
-    <button id="copyWatch" class="quiet">Copy invite link</button>
-    <form id="joinRoom"><input id="roomInput" aria-label="Friend's room code" placeholder="Friend's code" maxlength="12" autocomplete="off" spellcheck="false"><button class="quiet">Open</button></form>
+    <div>
+      <p>Room code</p>
+      <strong id="code">······</strong>
+      <a id="joinLink" target="_blank" rel="noopener"></a>
+      <button id="copyWatch" class="quiet">Copy invite link</button>
+      <form id="joinRoom"><input id="roomInput" aria-label="Friend's room code" placeholder="Friend's code" maxlength="12" autocomplete="off" spellcheck="false"><button class="quiet">Open</button></form>
+    </div>
+  </aside>
+  <div class="dock">
+    <div id="tourPanel" hidden></div>
+    <div id="sportTiles" role="group" aria-label="Sport"></div>
+    <div class="row">
+      <div id="sportPicked"><span id="sportBlurb"></span><div id="sportModes" role="group" aria-label="Mode"></div></div>
+      <p id="tourHint" hidden></p>
+      <div class="buttons">
+        <button class="sound-button"></button>
+        <button id="stopTour" class="side" hidden></button>
+        <button id="surprise" class="side" hidden>Surprise me</button>
+        <button id="planTour" class="side">Tournament</button>
+        <button id="start" disabled>Play</button>
+      </div>
+    </div>
   </div>
 </section>
 
 <section id="card" hidden>
   <h2 id="cardTitle"></h2>
   <table id="cardTable"></table>
-  <button id="next">Next hole</button>
+  <div class="ac-buttons"><button id="next">Next hole</button><button id="park" class="quiet" hidden>Back to the park</button></div>
 </section>
 
 <script src="vendor/peerjs.min.js?v=2.0"></script>

@@ -1,5 +1,6 @@
 // Tournament night: three to five sports, points for every finish, a podium at the end. Pure: no DOM.
 // A tour is plain JSON, so it survives a refresh of the big screen and can be sent to watching ones.
+import { cleanAvatar } from './avatar.js';
 import { sportById } from './catalog.js';
 
 export const MIN_SPORTS = 3;
@@ -108,4 +109,47 @@ export function keepBest(bests, sport, name, text, lowWins = false) {
   const isNew = Number.isFinite(value) && (!old || (lowWins ? value < old.value : value > old.value));
   if (isNew) bests[sport] = { value, text, name };
   return { text, best: bests[sport] ?? null, isNew };
+}
+
+// ---------- what every screen and phone may know about it ----------
+const nameOf = (id) => sportById(id)?.name.toLowerCase() ?? '';
+
+/** aliasOf turns a real id into a public one. draft: the leader is still choosing. */
+export function tourView(tour, draft, aliasOf) {
+  if (draft) return { stage: 'plan', sports: draft, index: 0, solo: false, list: [], lines: [] };
+  if (!tour) return null;
+  const done = tour.stage === 'play' ? tour.index : tour.index + 1;
+  return {
+    stage: tour.stage, sports: tour.sports, index: tour.index, solo: tour.solo,
+    list: standings(tour).map((p, i) => ({ id: aliasOf(p.id) ?? `t${i}`, name: p.name, color: p.color, avatar: p.avatar, total: p.points, place: p.place, points: tour.players.find((q) => q.id === p.id).points.slice(0, done) })),
+    lines: tour.lines.slice(0, done),
+  };
+}
+
+/** The same, received from another computer. */
+export function cleanView(raw) {
+  if (!raw || typeof raw !== 'object' || !['plan', 'play', 'standings', 'trophy'].includes(raw.stage)) return null;
+  const whole = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
+  const words = (v) => (typeof v === 'string' ? v.slice(0, 60) : '');
+  const color = (v) => (/^#[0-9a-f]{3,8}$/i.test(v) ? v : '#1f7a3b');
+  const list = (v, most) => (Array.isArray(v) ? v.slice(0, most) : []);
+  return {
+    stage: raw.stage, sports: cleanTour(raw.sports) ?? [], index: whole(raw.index, MAX_SPORTS - 1), solo: raw.solo === true,
+    list: list(raw.list, 8).filter((p) => p && typeof p === 'object').map((p) => ({
+      id: /^[pt]\d$/.test(p.id) ? p.id : 'gone', name: words(p.name), color: color(p.color), avatar: cleanAvatar(p.avatar),
+      total: whole(p.total, 15), place: whole(p.place, 8), points: list(p.points, MAX_SPORTS).map((v) => whole(v, 3)),
+    })),
+    lines: list(raw.lines, MAX_SPORTS).map((l) => (l && typeof l === 'object' ? { text: words(l.text), isNew: l.isNew === true, best: l.best && typeof l.best === 'object' ? { text: words(l.best.text) } : null } : null)),
+  };
+}
+
+/** The one big button of the lobby, the same on the big screen and on the leader's phone. */
+export function actionFor(view, sportId) {
+  if (!view) return { label: `Play ${nameOf(sportId)}`, ready: true };
+  switch (view.stage) {
+    case 'plan': return { label: isReady(view.sports) ? 'Start the tournament' : `Pick ${MIN_SPORTS - view.sports.length} more`, ready: isReady(view.sports) };
+    case 'play': return { label: `Play ${nameOf(view.sports[view.index])}`, ready: true };
+    case 'standings': return { label: `Next: ${nameOf(view.sports[view.index + 1])}`, ready: true };
+    default: return { label: 'Back to the park', ready: true };
+  }
 }

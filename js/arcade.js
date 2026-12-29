@@ -2,15 +2,11 @@
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
 import { CATALOG, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
+import { placesFrom } from './tournament.js';
 
 const MAX_LAG = 0.25;        // seconds
 const ECHOES = 7;            // round trips remembered per phone
 const RESULT_WAIT = 2.6;     // seconds of celebration before the results cover it
-const LOAD = {
-  rally: () => import('./sports/rally.js'),
-  baseball: () => import('./sports/baseball.js'),
-  bowling: () => import('./sports/bowling.js'),
-};
 
 // ---------- pure helpers (tested in test/arcade.test.js) ----------
 const between = (v, low, high, otherwise = 0) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : otherwise);
@@ -68,9 +64,10 @@ function el(tag, className, text) {
 
 /**
  * phones: Map of real id -> {link}. players(): everyone in the room. changed(): tell phones, watchers and panels.
- * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(): back in the lobby.
+ * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(winners): back in the lobby.
+ * party: the tournament (party.js). onResult(result, seats, humanWon): a match has just been decided, on every screen.
  */
-export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd }) {
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party }) {
   const $ = (id) => document.getElementById(id);
   let menu = { sport: 'golf', mode: null };
   const lastMode = {};    // sport -> mode chosen last
@@ -86,12 +83,12 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   ui.id = 'arcadeHud';
   ui.hidden = true;
   const title = el('b'), info = el('span'), scores = el('ol', 'ac-scores'), prompt = el('div', 'ac-prompt');
-  const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), endButton = el('button', '', 'End game');
-  const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), again = el('button', '', 'Play again'), leave = el('button', 'quiet', 'Choose a sport');
+  const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), soundButton = el('button', 'sound-button'), endButton = el('button', '', 'End game');
+  const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), leave = el('button', '', 'Back to the park'), again = el('button', 'quiet', 'Play again');
   const cardButtons = el('div', 'ac-buttons'), veil = el('div', 'ac-loading', 'Getting ready…');
   titleCard.append(title, info);
-  corner.append(roomTag, endButton);
-  cardButtons.append(again, leave);
+  corner.append(roomTag, soundButton, endButton);
+  cardButtons.append(leave, again);
   card.append(cardTitle, table, cardButtons);
   ui.append(veil, titleCard, scores, prompt, corner, card);
   $('hud').before(ui);
@@ -100,8 +97,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   endButton.onclick = () => { // two clicks, as in golf
     const sure = endButton.textContent !== 'End game';
     clearTimeout(endTimer);
-    endButton.textContent = sure ? 'End game' : 'Click again to end';
-    if (sure) end('Game ended');
+    endButton.textContent = sure ? 'End game' : party().running ? 'Click again to end the tournament' : 'Click again to end';
+    if (sure) end(match?.over ? '' : 'Game ended');
     else endTimer = setTimeout(() => { endButton.textContent = 'End game'; }, 3500);
     endButton.blur();
   };
@@ -116,14 +113,18 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     b.innerHTML = iconOf(sport); // our own drawing
     b.append(el('span', '', sport.name));
     b.disabled = watching;
-    b.onclick = () => { b.blur(); pick(sport.id); };
+    b.onclick = () => { b.blur(); if (party().planning) party().toggle(sport.id); else pick(sport.id); };
     tiles.set(sport.id, b);
     $('sportTiles').append(b);
   }
 
   function paintMenu() {
     const sport = sportById(menu.sport);
-    for (const [id, b] of tiles) b.setAttribute('aria-pressed', String(id === menu.sport));
+    const plan = party().planning ? party().view().sports : null;
+    for (const [id, b] of tiles) {
+      b.setAttribute('aria-pressed', String(plan ? plan.includes(id) : id === menu.sport));
+      b.dataset.order = plan?.includes(id) ? plan.indexOf(id) + 1 : '';
+    }
     $('sportBlurb').textContent = sport.blurb;
     const box = $('sportModes'), key = `${sport.id}/${menu.mode}`;
     if (box.dataset.key !== key) {
@@ -137,11 +138,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
         return b;
       }));
     }
-    $('start').textContent = `Start ${sport.name.toLowerCase()}`;
-    const golf = sport.id === 'golf';
-    if (!watching) $('help').hidden = !golf;
-    $('sportHold').hidden = golf;
-    $('sportHold').textContent = golf ? '' : holdFor(sport);
+    const action = party().action(menu.sport);
+    $('start').textContent = action.label;
+    $('start').disabled = !players().length || !action.ready;
+    $('sportHold').textContent = `${sport.name}: ${holdFor(sport)}`;
   }
 
   let shownHud = '';
@@ -170,6 +170,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     card.hidden = !result;
     if (!result) return;
     cardTitle.textContent = result.title;
+    again.hidden = party().running;
+    leave.textContent = party().running ? 'Standings' : 'Back to the park';
     table.replaceChildren(...result.rows.map((r) => {
       const row = el('tr', r.winner ? 'win' : '');
       row.append(el('td', '', r.name), el('td', '', r.text));
@@ -206,7 +208,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   /** Loads the sport and puts it on a new canvas. `mine.info` holds public ids only. */
   async function open(mine) {
     try {
-      const module = await LOAD[mine.def.file]();
+      const module = await import(`./sports/${mine.def.file}.js`);
       if (match !== mine) return;
       // Behind every panel, in the place of the golf course.
       mine.canvas = el('canvas', 'ac-view');
@@ -229,6 +231,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
   function failed() {
     if (watching) return close(); // the next snapshot tries again
+    if (party().running && !match.over) party().score([]); // nobody gets points; the evening goes on
+    match.over = true;
     end('Sorry, that game stopped working');
   }
 
@@ -242,6 +246,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     old.canvas?.remove();
     clearTimeout(endTimer);
     endButton.textContent = 'End game';
+  }
+
+  /** Tells the page once that somebody has won. */
+  function decided() {
+    match.over = true;
+    const result = match.sport.result(), names = match.seats.map((s) => s.info.name), top = result.rows.filter((r) => r.winner);
+    onResult(result, match.seats, !top.length || top.some((r) => names.some((n) => String(r.name).includes(n))), match.def.id);
   }
 
   function begin() {
@@ -258,9 +269,12 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   function end(words) {
     if (!match) return;
+    const winners = match.over && match.sport ? placesFrom(match.sport.result(), match.seats.map((s) => ({ id: s.id, name: s.info.name })))[0] ?? [] : [];
+    const decidedAlready = match.over;
     close();
     if (words) toast(words, 1600);
-    onEnd();
+    if (!decidedAlready) party().stop();
+    onEnd(winners);
     changed();
   }
 
@@ -302,7 +316,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!match && menu.sport !== 'golf' && canPick() && ['practice', 'range'].includes(msg.t)) return true;
     if (!match) return false;
     if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
-    if (msg.t === 'next') { if (leading && match.over) begin(); return true; }
+    if (msg.t === 'next') { if (leading && match.over && !party().running) begin(); else if (leading && match.over) end(); return true; }
     if (!Number.isFinite(msg.seq)) return true; // golf's own messages
     phones.get(id)?.link.send({ t: 'swingAck', seq: msg.seq }); // also for a repeat: the first answer may be lost
     const seat = match.seats.find((s) => s.id === id);
@@ -332,7 +346,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
             phones.get(s.id).link.send({ t: 'sport', play });
           }
         }
-        if (!mine.over && mine.sport.result() && (mine.wait -= dt) <= 0) { mine.over = true; changed(); }
+        if (!mine.over && mine.sport.result() && (mine.wait -= dt) <= 0) { decided(); changed(); }
       }
       paintHud();
     } catch (err) {
@@ -371,7 +385,6 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
         match = { n: s.n, def, mode: s.mode, seats, sport: null, canvas: null, over: false };
         open(match);
       }
-      match.over = Boolean(s.over);
       if (match.sport && s.snap) {
         try {
           match.sport.applySnapshot(s.snap);
@@ -379,6 +392,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
             const seat = match.seats[i];
             if (seat && p.handed !== seat.info.handed) { seat.info = p; match.sport.setHanded?.(p.id, p.handed); }
           });
+          if (s.over && !match.over && match.sport.result()) decided();
         } catch (err) { console.error(err); close(); }
       }
     }
@@ -392,6 +406,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     get menu() { return menu; },
     restore(raw) { menu = cleanChoice(raw?.sport, raw?.mode) ?? menu; lastMode[menu.sport] = menu.mode; },
     /** False when golf is chosen: main.js starts that itself. */
+    /** Starts one particular sport, for a tournament. */
+    play(id, mode) { const next = cleanChoice(id, mode); if (!next || match) return false; menu = next; return begin(); },
+    pick,
     start() { if (menu.sport === 'golf') return false; if (!match) begin(); return true; },
     end: () => end(match?.over ? '' : 'Game ended'),
     input, sync, frame, paint, stateFor, snapshot, applySnapshot,
