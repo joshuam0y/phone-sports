@@ -137,7 +137,7 @@ export function createBasketballScene(canvas, { players, mode }) {
       // The ring closes on the white circle; flick when they meet.
       const on = active && state !== 0; u.g.visible = on;
       if (on) {
-        u.g.position.set(x, 2.42, z).addScaledVector(v.set(-x, 0, -z).normalize(), 0.4); u.g.quaternion.copy(st.camera.quaternion);
+        u.g.position.set(x, 2.42 + (players.length > 6 && i % 2 ? 0.55 : 0), z).addScaledVector(v.set(-x, 0, -z).normalize(), 0.4); u.g.quaternion.copy(st.camera.quaternion);
         const far = clamp(beat / BEAT, 0, 1), hot = state === 2 && Math.abs(beat) < 0.14;
         u.close.visible = state === 2 && beat < BEAT; u.close.scale.setScalar(lerp(0.2, 0.75, far)); u.close.material.opacity = lerp(1, 0.25, far);
         u.dot.material.opacity = hot ? 0.75 : 0; u.aim.scale.setScalar(hot ? 1.12 : 1);

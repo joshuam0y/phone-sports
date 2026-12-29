@@ -185,14 +185,14 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!hud) return;
     const paused = !watching && !match.seats.some((s) => here(s));
     const words = paused ? 'Waiting for the players’ phones' : match.over ? '' : hud.prompt;
-    const key = JSON.stringify([hud, words]);
+    const key = JSON.stringify([hud, words, match.over]);
     if (key === shownHud) return;
     shownHud = key;
     title.textContent = hud.title;
     info.textContent = hud.info;
     prompt.textContent = words;
     prompt.hidden = !words;
-    const next = upNext(hud.scores);
+    const next = match.over ? -1 : upNext(hud.scores);
     scores.toggleAttribute('data-many', hud.scores.length > 4);
     scores.replaceChildren(...hud.scores.map((s, i) => {
       const li = el('li', `${s.active ? 'now' : ''} ${s.off ? 'off' : ''} ${i === next ? 'next' : ''}`);

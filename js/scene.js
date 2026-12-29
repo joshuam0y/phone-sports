@@ -307,9 +307,11 @@ export function createScene(canvas, { adaptive = true } = {}) {
       act = null; aimLine.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
       for (const s of spare) s.visible = s.userData.disc.visible = false;
       focus = lobbyView();
-      const t = world.hole.tee, gap = everyone.length > 4 ? 0.72 : 0.9;
+      const t = world.hole.tee, row = everyone.length > 4 ? Math.ceil(everyone.length / 2) : everyone.length; // more than four stand in two rows, winners in front
+      // and on the right, clear of the score card
+      if (winners) everyone.sort((a, b) => winners.includes(b.id) - winners.includes(a.id));
       everyone.forEach((p, i) => {
-        const c = person(p), x = t.x + (winners ? 2.1 : 1.1) + (i - (everyone.length - 1) / 2) * gap, z = t.z - 2.6;
+        const c = person(p), x = t.x + (winners ? 2.1 : 1.1) + (winners ? (row - 1) / 2 - i % row : i % row - (row - 1) / 2) * 0.9 + (i >= row ? 0.45 : 0), z = t.z - (i >= row ? 3.9 : 2.6);
         if (c.greet === undefined) c.greet = 1.8;
         c.group.visible = true; c.group.position.set(x, world.ground(x, z), z); c.faceTo(camera.position.x, camera.position.z);
         c.greet -= dt; c.animate(winners?.includes(p.id) ? 'dance' : c.greet > 0 ? 'wave' : 'idle', time, dt);
