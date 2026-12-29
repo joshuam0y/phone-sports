@@ -2,18 +2,28 @@
 import { createKarts, ITEMS, MODES, nth, TIMES, garageButtons } from './kart-core.js';
 import { createKartScene } from './kart-scene.js';
 import { createShell } from './shell.js';
+import { musicMood } from '../kart-music.js';
 
 export const SPORTS = [{ id: 'karts', name: 'Karts', controller: 'steer', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
   const g = createKarts({ mode, players, random }), { racers, track } = g, solo = g.players.length === 1;
   const view = createKartScene(canvas, { players: g.players, mode: g.mode, racers });
+  const tune = { over: 0 };
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), row = (n) => (n ? Math.floor(n) : 0);
   const person = (who) => row(who) < g.players.length && who !== null; // only what happens to people is heard, or it is one long din
-  return createShell({
+  const shell = createShell({
     id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k'], lists: ['things'], rows: { k: 17, things: 6 },
     // 'good:Boost!' is a flash with words of its own
     send: (id, msg) => { const [kind, say] = msg.t === 'feel' ? String(msg.kind).split(':') : []; send(id, kind ? { ...msg, kind, ...(say && { say }) } : msg); },
+    tick(f, dt) {
+      if (!sound?.kartMusic) return;
+      const on = f.ph !== 'over' || tune.over < 6;
+      if (f.ph === 'over') tune.over += dt; else tune.over = 0;
+      sound.kartMusic(on ? g.mode : null);
+      const mood = musicMood(f, track.laps, tune);
+      sound.kartMood?.(on ? mood.level : 0, mood.heat);
+    },
     react(kind, text, who) {
       if (kind === 'count') tone(440, 0.22, { type: 'triangle', gain: 0.3 });
       if (kind === 'go') { tone(880, 0.6, { type: 'triangle', gain: 0.34 }); noise(0.7, 500, 0.3); }
@@ -56,4 +66,6 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: ready ? 'Now steer straight!' : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };
     },
   });
+  const dispose = shell.dispose;
+  return { ...shell, dispose: () => { sound?.kartMusic?.(null); dispose(); } };
 }

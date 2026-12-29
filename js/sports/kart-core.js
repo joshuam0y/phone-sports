@@ -340,6 +340,7 @@ export function createKarts({ mode, players, random = Math.random }) {
   g.update = (dt) => { dt = clamp(Number(dt) || 0, 0, 0.1); const n = Math.ceil(dt / (1 / 60) - 0.01); for (let i = 0; i < n; i++) step(dt / n); };
 
   g.frame = () => ({
+    run: (() => { const by = [...g.karts].sort((a, b) => a.place - b.place), top = by[0], second = by[1]; return [r2(((top.prog % L) + L) % L / L), second ? r2(Math.max(0, top.prog - second.prog) / Math.max(8, top.v)) : 9, track.laps]; })(),
     looks: g.karts.map((k) => { const l = k.who >= 0 ? g.players[k.who].look : BOT_LOOKS[k.i]; return [l.body < 0 ? k.i % 4 : l.body, l.colour, l.wheels, l.extra, k.who >= 0 && g.players[k.who].ready ? 1 : 0]; }),
     ph: g.phase, t: r2(g.phase === 'race' ? g.clock : g.time), left25: g.phase === 'garage' ? Math.max(0, Math.ceil(GARAGE - g.time)) : 0, count: g.phase === 'grid' ? clamp(Math.ceil(TIMES.INTRO + TIMES.COUNT - g.time), 1, 3) : 0, left: g.phase === 'race' && g.left >= 0 ? r2(g.left) : -1,
     view: g.phase === 'garage' ? [0] : g.players.map((_, i) => i), on: g.players.map((p) => (p.connected ? 1 : 0)),

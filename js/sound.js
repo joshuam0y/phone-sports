@@ -269,3 +269,33 @@ function playAmbience() {
     for (let i = 0; i < n; i++) tone(f * (1 + (i % 2) * 0.12), 0.07, { to: f * 1.25, gain: 0.018, delay: i * 0.11 });
   }, 1700);
 }
+
+// ---------- kart race music: loud, and louder and busier when it gets exciting ----------
+let kartBus = null, kart = null, kartWant = null, kartLoading = null;
+const kartSongs = new Map();
+/** Play the race music for a track ('park', 'city', 'volcano', 'candy'), or stop it with null. */
+export function kartMusic(mode) {
+  kartWant = mode;
+  if (!ready()) return;
+  if (!kartBus) { kartBus = ctx.createGain(); kartBus.gain.value = 0; kartBus.connect(master); }
+  if (!mode) { if (kart) { const old = kart; kart = null; kartBus.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { try { old.a.stop(); old.b.stop(); } catch { /* already stopped */ } }, 1500); } return; }
+  if (kart?.mode === mode) return;
+  if (kart) { const old = kart; kart = null; try { old.a.stop(); old.b.stop(); } catch { /* already stopped */ } }
+  if (!kartSongs.has(mode)) {
+    if (kartLoading === mode) return;
+    kartLoading = mode;
+    import('./kart-music.js').then((m) => m.renderKartSong(mode)).then((layers) => { kartSongs.set(mode, layers); kartLoading = null; if (kartWant === mode) kartMusic(mode); }).catch(() => { kartLoading = null; });
+    return;
+  }
+  const [base, extra] = kartSongs.get(mode), t = ctx.currentTime;
+  const a = ctx.createBufferSource(), b = ctx.createBufferSource(), ga = ctx.createGain(), gb = ctx.createGain();
+  a.buffer = base; b.buffer = extra; a.loop = b.loop = true; ga.gain.value = 1; gb.gain.value = 0;
+  a.connect(ga).connect(kartBus); b.connect(gb).connect(kartBus); a.start(t); b.start(t);
+  kart = { mode, a, b, gb };
+}
+/** level 0..1 loudness, heat 0..1 how much of the exciting layer is heard. */
+export function kartMood(level, heat) {
+  if (!ready() || !kartBus) return;
+  kartBus.gain.setTargetAtTime(level * 1.0, ctx.currentTime, 0.4);
+  kart?.gb.gain.setTargetAtTime(heat, ctx.currentTime, 0.6);
+}
