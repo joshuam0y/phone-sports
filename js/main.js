@@ -559,6 +559,7 @@ function paint() {
 
 function paintCard() {
   const final = game.phase === 'gameOver';
+  $('card').toggleAttribute('data-final', final);
   $('cardTitle').textContent = game.message || (final ? 'Final scores' : 'Hole complete');
   const head = el('tr', '');
   head.append(el('th', 'Player'), ...rules.courseOf(game).map((h, i) => el('th', `${i + 1} (${h.par})`)), el('th', 'Total'));

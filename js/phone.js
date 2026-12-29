@@ -499,7 +499,7 @@ function grip() {
     return ['idle', 'Hold still', tip || `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
   }
   if (!state) return ['idle', 'Connecting', 'You can practice while you wait.'];
-  if (state.phase === 'lobby') return ['idle', 'You’re in', arcade.hint() ?? 'Turn on Practice to hit a ball before the game starts.'];
+  if (state.phase === 'lobby') return ['idle', 'You’re in', state.tour ? 'Walk around until the next sport starts.' : arcade.hint() ?? 'Turn on Practice to hit a ball before the game starts.'];
   if (state.phase === 'flight') return ['idle', 'Watch it fly', 'Look at the big screen.'];
   if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging. Walk around while you wait!`];
   return ['idle', 'Nice golf', 'Look at the big screen.'];

@@ -71,7 +71,8 @@ export function createLobby({ view, watching, players, bumped, jumped }) {
       // Somebody who has already left still gets their place on the podium.
       for (const c of ceremony ?? []) if (!list.some((p) => p.id === c.id)) list.push({ ...c, x: 0, z: 5, h: 0, face: null, speed: 0, emote: null });
       if (burst) { scene.burst(1); burst = 0; }
-      scene.update({ people: list, selected, insets, ceremony, dt, relaxed });
+      const roomForNames = ceremony ? { ...insets, top: Math.max(insets.top, Math.min(110, innerHeight * 0.15)) } : insets;
+      scene.update({ people: list, selected, insets: roomForNames, ceremony, dt, relaxed });
       paintTags(list);
     },
     hideTags,

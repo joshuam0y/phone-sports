@@ -77,6 +77,7 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #tourPanel th, #tourPanel td { padding:4px clamp(8px,1.2vw,20px); } #tourPanel .icon svg { display:block; width:1.7em; margin:auto; padding:3px; border-radius:8px; background:var(--ink); }
 #tourPanel .name { text-align:left; } #tourPanel tr[style] .name::before { content:""; display:inline-block; width:.8em; height:.8em; margin-right:.5em; border-radius:4px; background:var(--c); } #tourPanel .total { font-size:1.2em; } #tourPanel .later { opacity:.5; } #tourPanel .new { color:#c23a1b; }
 .dock:has(#tourPanel:not([hidden])) .row { justify-content:center; }
+@media (min-aspect-ratio:11/10) { .dock:has(#tourPanel:not([hidden])) { grid-template-columns:1fr auto; align-items:center; padding-right:26px; } .dock:has(#tourPanel:not([hidden])) .buttons { flex-direction:column-reverse; align-items:stretch; } #tourPanel h2 { font-size:clamp(20px,2vw,36px); } }
 @media (max-aspect-ratio:11/10) {
   .brand { max-width:none; right:calc(min(46vw,360px) + 32px); } .brand h1 { font-size:clamp(28px,5vw,52px); } #how { font-size:clamp(13px,1.75vw,17px); }
   .ticket { width:min(46vw,360px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:center; } .ticket strong { font-size:clamp(20px,3.6vw,32px); letter-spacing:.04em; }
@@ -87,3 +88,4 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
   .brand { left:10px; top:8px; } #lobby #how .small, .ticket a, #joinRoom { display:none; } #sportPicked { flex:1; } #sportPicked #sportModes { gap:3px; } #how { font-size:11.5px; } #sportBlurb { display:none; } #players { margin:5px 0; } .ticket { right:10px; top:8px; width:min(150px,24vw); padding:8px; } .ticket strong { font-size:22px; } .ticket button { padding:4px 8px; font-size:12px; }
   .dock { left:10px; right:10px; bottom:22px; gap:6px; padding:8px 10px; } .sport-tile { min-height:52px; font-size:11px; } .sport-tile svg { width:26px; } .buttons #start { padding:7px 16px; font-size:16px; } .buttons .side, .buttons .sound-button { padding:6px 10px; font-size:13px; } #sportPicked { font-size:12px; } #sportModes button { font-size:10px; padding:3px 6px; } #tourPanel table { font-size:13px; } #tourPanel h2 { font-size:18px; }
 }
+#card[data-final] { left:29%; } @media (max-aspect-ratio:11/10) { #card[data-final] { left:50%; top:74%; } }
