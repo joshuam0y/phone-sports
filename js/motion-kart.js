@@ -35,6 +35,8 @@ export class SteerDetector {
   get lean() { return this.sideways ? this.tilt.lean : 0; }
   /** True once after a quick pull up. */
   pulled() { const p = this.tilt.pull(); return p && this.sideways; }
+  /** True once after a fast flick of the top toward you: a flip. */
+  flicked() { const f = this.tilt.flick(); return f && this.sideways; }
   get steer() {
     const { full, dead } = this.limits, a = this.angle ?? 0, u = clamp((Math.abs(a) - dead) / (full - dead), 0, 1);
     return this.sideways ? Math.sign(a) * u ** 1.2 || 0 : 0;
@@ -48,9 +50,12 @@ export class SteerDetector {
  *   lean: -1 (leaning back) .. 1 (leaning forward), 0 inside a wide dead zone.
  *   pull(): true once after a quick pull up (the top pulled toward you), which means hop or trick.
  */
+/** Flick toward you: deg/s of pitch toward you, degrees it must travel, seconds before it can happen again. */
+export const FLICK = { rate: 110, rise: 9, cool: 0.9 };
+
 export class TiltDetector {
   constructor({ dead = 12, full = 30, pull = 16, window = 0.26 } = {}) { this.limits = { dead, full, pull, window }; this.reset(); }
-  reset() { this.neutral = null; this.pitch = 0; this.calm = 0; this.hist = []; this.pulled = false; this.cool = 0; this.last = null; }
+  reset() { this.neutral = null; this.pitch = 0; this.calm = 0; this.hist = []; this.pulled = false; this.cool = 0; this.last = null; this.flicked = false; this.flickCool = 0; this.prevBack = null; this.rate = 0; this.flickFrom = null; }
   push({ t, gx, gy, gz } = {}) {
     if (![t, gx, gy, gz].every(num)) return;
     const n = Math.hypot(gx, gy, gz); if (n < 2) return;
@@ -68,6 +73,12 @@ export class TiltDetector {
     // A quick pull up: the back angle jumps within a short window.
     const now = t / 1000; this.hist.push([now, back]); while (this.hist.length && now - this.hist[0][0] > this.limits.window) this.hist.shift();
     this.cool = Math.max(0, this.cool - dt);
+    // A fast flick toward you: the pitch turns toward you faster than FLICK.rate for a moment. Steering turns the phone the other way, so it never does this.
+    const rate = this.prevBack === null || dt <= 0 ? 0 : (back - this.prevBack) / dt; this.prevBack = back;
+    this.rate += (rate - this.rate) * (1 - Math.exp(-dt / 0.03));
+    this.flickCool = Math.max(0, this.flickCool - dt);
+    if (this.rate < FLICK.rate * 0.4) this.flickFrom = null; else if (this.flickFrom === null) this.flickFrom = back;
+    if (this.flickCool <= 0 && this.since > 0.6 && this.rate >= FLICK.rate && back - this.flickFrom >= FLICK.rise) { this.flicked = true; this.flickCool = FLICK.cool; this.flickFrom = null; }
     const low = Math.min(...this.hist.map((h) => h[1]));
     if (this.cool <= 0 && this.since > 0.6 && back - low >= this.limits.pull && back - this.neutral > this.limits.dead * 0.5) { this.pulled = true; this.cool = 0.7; this.hist = [[now, back]]; }
   }
@@ -76,4 +87,6 @@ export class TiltDetector {
     return a > 0 ? -u : u; // forward positive
   }
   pull() { const p = this.pulled; this.pulled = false; return p; }
+  /** True once after a fast flick toward you. */
+  flick() { const f = this.flicked; this.flicked = false; return f; }
 }

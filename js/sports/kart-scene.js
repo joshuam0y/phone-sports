@@ -210,7 +210,8 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     c.pitch = lerp(c.pitch, air ? clamp(c.vy * 0.035, -0.4, 0.45) : up, jumped ? 1 : damp(air ? 5 : 14, dt)); c.steer = lerp(c.steer, k[K.steer], damp(14, dt)); c.slide = lerp(c.slide, k[K.drift] ? k[K.drift] * 0.42 : c.steer * 0.1 * Math.min(1, sp), damp(8, dt)); c.roll = lerp(c.roll, (air ? 0 : tilt) - (k[K.lean] || 0) * 0.16 - k[K.drift] * 0.05, damp(9, dt));
     c.squash = Math.max(0, c.squash - dt * 3.4); c.hurt = Math.max(0, c.hurt - dt * 4); c.yaw = dir + c.slide + (k[K.spin] || 0) + (f.ph === 'garage' ? st.time * 0.8 : 0); c.cheer = lerp(c.cheer, f.ph === 'over' || k[K.done] ? 1 : 0, damp(6, dt));
     const bump = Math.sin(st.time * 38 + c.i) * 0.008 * Math.min(1, sp) * (air ? 0 : 1), b = Math.sin(c.squash * Math.PI * 1.5) * c.squash * 0.24, s = SIZE * size;
-    c.g.position.set(x, k[K.y] + bump, z); c.g.rotation.set(-c.pitch, Math.PI - c.yaw, c.roll, 'YXZ'); c.g.scale.set(s * (1 + b * 0.6), s * (1 - b), s * (1 + b * 0.4)); c.g.updateMatrixWorld(true);
+    c.g.position.set(x, k[K.y] + bump, z); if (c.flip > 0) { c.flip = Math.max(0, c.flip - dt / 0.62); } const spinFlip = c.flip > 0 ? (1 - c.flip) * Math.PI * 2 : 0;
+    c.g.rotation.set(-c.pitch + spinFlip, Math.PI - c.yaw, c.roll, 'YXZ'); c.g.scale.set(s * (1 + b * 0.6), s * (1 - b), s * (1 + b * 0.4)); c.g.updateMatrixWorld(true);
     c.u.steer.value = clamp(c.steer + k[K.drift] * 0.25, -1.2, 1.2); c.u.cheer.value = c.cheer * (0.84 + Math.sin(st.time * 9 + c.i) * 0.16); c.u.hurt.value = c.hurt * 0.7;
     // wheels turn and steer
     c.wheel += sp * 26 * dt / 0.38 * 0.8; const wh = WHEELS[c.kind];
@@ -318,6 +319,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     if (kind === 'use') dots.burst(10, { ...p, y: p.y + 0.6 }, { colors: ['#ffffff', '#fff06a'], look: 1, speed: 3, rise: 3, size: 0.6, life: 0.4, alpha: 1, ...wind });
     if (kind === 'hit') { c.hurt = 1; dots.burst(26, p, { colors: ['#ffe14d', '#ffffff', '#ff7a3c'], look: 1, speed: 6, rise: 5, g: 8, size: 0.7, life: 0.6, alpha: 1 }); shake(slot, 1.1); }
     if (kind === 'bump') { dots.burst(8, p, { colors: ['#fff6c8', '#ffffff'], look: 1, speed: 4, rise: 2.4, g: 8, size: 0.45, life: 0.35, alpha: 1, ...wind }); shake(slot, 0.55); }
+    if (kind === 'flip') { c.flip = 1; dots.burst(14, p, { colors: ['#fff06a', '#ffffff', '#ff8ad8', '#5fe3ff'], look: 1, speed: 4, rise: 3, size: 0.45, life: 0.5, alpha: 1, ...wind }); }
     if (kind === 'land') { c.squash = 1; dust(c, 12, 3); shake(slot, 0.5); }
     if (kind === 'shield') dots.burst(16, p, { colors: ['#bfe9ff', '#ffffff', '#ffc4f6'], look: 1, speed: 4, rise: 3, size: 0.5, life: 0.5, alpha: 1, ...wind });
     if (kind === 'last lap') say(slot, 'Last lap!'); if (kind === 'lap' && !/last/i.test(text || '')) world.cheer.value = Math.max(world.cheer.value, 0.6);

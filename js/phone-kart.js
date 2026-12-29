@@ -13,7 +13,7 @@ const SEND_MS = 45, STILL_MS = 400; // steering is told when it changes, and now
 export function createKartPad({ make, button, steer, sound, leave }) {
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
     <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a bend</small></span></button>
-    <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
+    <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><small id="kartFlipHint">Flick phone toward you to flip!</small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
     <button type="button" data-id="item"><span><b>Item</b><small></small></span></button></section>`);
   document.body.append(pad);
   const [drift, , item] = pad.children, mid = pad.children[1], wheel = pad.querySelector('#kartWheel'), place = pad.querySelector('#kartPlace'), tip = pad.querySelector('#kartTip');
@@ -101,6 +101,7 @@ export function createKartPad({ make, button, steer, sound, leave }) {
       const x = Math.round(wheelNow.steer * 100) / 100, lean = Math.round((wheelNow.lean ?? 0) * 100) / 100;
       if ((now - sentAt >= SEND_MS && (Math.abs(x - sent) >= 0.02 || Math.abs(lean - sentLean) >= 0.03)) || now - sentAt >= STILL_MS) { sentAt = now; sent = x; sentLean = lean; steer(x, lean); }
       if (wheelNow.pulled?.() && !inGarage) button('drift');
+      if (wheelNow.flicked?.() && !inGarage) button('flip');
       if (pad.hidden || now - shown < 33) return;
       shown = now;
       // Does the page lie the same way as the phone? If it stands upright, turn what is on it.

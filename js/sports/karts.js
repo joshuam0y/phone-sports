@@ -28,6 +28,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (kind === 'scrape') { noise(0.3, 3200, 0.22); tone(180, 0.2, { type: 'sawtooth', to: 140, gain: 0.05 }); }
       if (kind === 'hit') { tone(620, 0.5, { type: 'triangle', to: 130, gain: 0.3 }); noise(0.18, 700, 0.6); }
       if (kind === 'bump') { tone(120, 0.1, { type: 'triangle', to: 60, gain: 0.35 }); noise(0.05, 600, 0.4); }
+      if (kind === 'flip') { tone(420, 0.22, { type: 'triangle', to: 900, gain: 0.16 }); }
       if (kind === 'hop' || kind === 'trick') tone(330, 0.12, { type: 'triangle', to: 560, gain: 0.14 });
       if (kind === 'land') { tone(100, 0.12, { type: 'triangle', to: 50, gain: 0.3 }); noise(0.07, 400, 0.4); }
       if (kind === 'shield') tone(700, 0.18, { to: 1400, gain: 0.14 });
@@ -51,8 +52,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
         const p = g.players[g.slotOf(p0.id)], left = Math.max(0, Math.ceil(25 - g.time)), waiting = g.players.filter((q) => !q.ready && q.connected !== false).length;
         return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, auto: p.auto, driftAuto: p.driftAuto, ready: p.ready, left }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
       }
-      if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', prompt: 'Tilt to steer. Ready…', status: `${track.laps} laps`, buttons: [drift] };
-      return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: ready ? 'Now steer straight!' : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };
+      if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', prompt: 'Tilt to steer. Ready…', status: `${track.laps} laps`, buttons: [drift, { id: 'flip' }] };
+      return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: ready ? 'Now steer straight!' : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };
     },
   });
 }

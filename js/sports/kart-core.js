@@ -71,7 +71,7 @@ export function createKarts({ mode, players, random = Math.random }) {
   const mine = spots.slice(first, first + g.players.length).map((n) => [random(), n]).sort((a, b) => a[0] - b[0]).map((n) => n[1]), rest = spots.filter((n) => !mine.includes(n));
   g.karts = g.racers.map((r, i) => {
     const at = track.grid[r.who >= 0 ? mine[i] : rest[i - g.players.length]], p = track.spot(at.s, at.off), bot = i - g.players.length;
-    return { i, who: r.who, x: p.x, y: p.y, z: p.z, dir: p.dir, s: at.s, off: at.off, prog: at.s - L, v: 0, vy: 0, air: false, steer: 0, lean: 0, drift: 0, charge: 0, hop: false, trick: false, boost: 0, spin: 0, safe: 0,
+    return { i, who: r.who, x: p.x, y: p.y, z: p.z, dir: p.dir, s: at.s, off: at.off, prog: at.s - L, v: 0, vy: 0, air: false, steer: 0, lean: 0, drift: 0, charge: 0, hop: false, trick: false, flip: false, flipIn: 4 + Math.random() * 6, boost: 0, spin: 0, safe: 0,
       big: 0, shield: 0, storm: 0, item: 0, lap: 1, place: 1, done: 0, bumped: 0, scrape: 0, quiet: 0, early: 0,
       // computers: skill is a share of full speed, lane is where they like to drive, wait is until they use what they hold
       skill: r.who >= 0 ? 0.95 : 0.88 + 0.075 * ((RACERS - g.players.length - bot) / Math.max(1, RACERS - g.players.length)) + random() * 0.012, lane: 0, laneFor: 0, wait: 2, pal: r.who < 0 && i >= RACERS - 3, slid: false, idle: 0 };
@@ -103,8 +103,15 @@ export function createKarts({ mode, players, random = Math.random }) {
     }
     if (k.done) return;
     if (msg.id === 'drift') hop(k);
+    if (msg.id === 'flip') flip(k);
     if (msg.id === 'item' && g.phase === 'race') use(k);
   };
+  /** A fast flick of the phone toward you: a flip in the air, or a hop that flips on the ground. Landing gives a boost. */
+  function flip(k) {
+    if (g.phase !== 'race' || k.done || k.spin > 0 || k.flip) return;
+    if (!k.air) { k.vy = 5.2; k.y += 0.05; k.air = true; k.drift = 0; k.charge = 0; }
+    k.flip = k.trick = true; k.hop = false; g.event('flip', '', k.i);
+  }
   function hop(k) {
     if (g.phase === 'grid') { k.early = g.time; return; }
     if (g.phase !== 'race' || k.spin > 0) return;
@@ -185,6 +192,8 @@ export function createKarts({ mode, players, random = Math.random }) {
       const near = g.karts.some((q) => q !== k && sideTo(k.s, q.s) > 3 && sideTo(k.s, q.s) < 30), chased = g.karts.some((q) => q !== k && sideTo(q.s, k.s) > 3 && sideTo(q.s, k.s) < 20), calm = Math.abs(track.at(k.s + 15).bend) < 0.02;
       if (k.item === BALL ? near : k.item === JELLY ? chased : k.item === SODA ? calm : true) use(k); else k.wait = 0.4;
     }
+    k.flipIn -= dt;
+    if (k.flipIn <= 0) { k.flipIn = 7 + random() * 8; if (g.phase === 'race' && !k.done && !k.air && k.v > 14 && Math.abs(track.at(k.s + 12).bend) < 0.01) flip(k); }
     return clamp(err * 2.3, -1, 1);
   }
 
@@ -265,7 +274,7 @@ export function createKarts({ mode, players, random = Math.random }) {
         if (!k.hop) g.event('land', '', k.i);
         if (k.trick) speedUp(k, 0.9);
       }
-      k.air = k.hop = k.trick = false; k.y = floor; k.vy = clamp((floor - was) / dt, -6, 9);
+      k.air = k.hop = k.trick = k.flip = false; k.y = floor; k.vy = clamp((floor - was) / dt, -6, 9);
     } else if (!k.air) { k.air = true; k.drift = k.charge = 0; }
 
     for (const p of track.pads) { const u = sideTo(p.s, k.s); if (!k.air && u > 0 && u < p.len && Math.abs(k.off - p.off) < p.w + 0.6) { if (k.boost < 0.5) g.event('boost', '', k.i); k.boost = Math.max(k.boost, 0.85); } }
