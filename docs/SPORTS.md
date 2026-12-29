@@ -23,7 +23,7 @@ export function createSport({ sportId, mode, canvas, players, send, toast, sound
 ```
 Keep rules and physics in a separate pure file (`js/sports/<name>-core.js`), tested with node --test, with a bot that plays full matches.
 Rendering uses `vendor/three.module.js` and `createCharacter` from `js/scene-character.js` (see DESIGN.md). Each sport owns its renderer and is given a fresh canvas.
-Keyboard fallback: the shell turns Space into a normal swing message, so every sport must be playable from messages alone.
+No keyboard play: iPhones are the only controllers.
 
 ## Phone motion messages (`js/motion.js`)
 `detect` tells the phone which detector to run: `null | 'golf' | 'racket' | 'bat' | 'bowl' | 'throw'`.

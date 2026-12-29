@@ -7,7 +7,7 @@ import { joinAsPhone, cleanCode } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const AIM_STEP = 0.012;      // radians per tick while an aim button is held
-const POSE_MS = 50;
+const POSE_MS = 33;
 const RESEND_MS = 700;
 const RESEND_TRIES = 6;
 const SENSOR_WAIT_MS = 2000;
@@ -323,8 +323,14 @@ function onMessage(msg) {
     case 'impact':
       if (outcome) { outcome.quality = text(msg.quality); paintGrip(); }
       break;
+    case 'bump': tone(240, 120, 0.12, 0.2); break;
     case 'chat':
     case 'react': hear(msg); break;
+    case 'kicked':
+      hangUp();
+      show('home');
+      $('homeError').textContent = 'The group leader removed you from this game.';
+      break;
     case 'full':
       hangUp();
       show('home');
@@ -336,6 +342,7 @@ function onMessage(msg) {
 function onState(msg) {
   const before = state;
   state = msg;
+  if (!synced && practice) send({ t: 'range', on: true }); // back after a dropped connection
   synced = true;
   if (waiting && !(myTurn() && msg.strokes === waiting.strokes)) { // the shot has been taken
     waiting = null;
@@ -353,6 +360,7 @@ function onState(msg) {
   refresh();
 }
 
+const canAim = () => myTurn() || (practice && state?.phase === 'lobby');
 const myTurn = () => state?.phase === 'ready' && state.yourTurn === true;
 
 // ---------- swinging ----------
@@ -409,7 +417,7 @@ function onSwing({ power, rate, faceDeg }) {
 
 function sendPose() {
   const now = performance.now();
-  if (practice || !myTurn() || waiting || now - poseAt < POSE_MS) return;
+  if (!(myTurn() || (practice && state?.phase === 'lobby')) || waiting || now - poseAt < POSE_MS) return;
   poseAt = now;
   send({ t: 'pose', angle: Math.round(detector.angle * 10) / 10, state: detector.state });
 }
@@ -444,7 +452,7 @@ function grip() {
   if (!state) return ['idle', 'Connecting', 'You can practice while you wait.'];
   if (state.phase === 'lobby') return ['idle', 'You’re in', 'Turn on Practice to hit a ball before the game starts.'];
   if (state.phase === 'flight') return ['idle', 'Watch it fly', 'Look at the big screen.'];
-  if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging.`];
+  if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging. Walk around while you wait!`];
   return ['idle', 'Nice golf', 'Look at the big screen.'];
 }
 function paintGrip() {
@@ -452,6 +460,34 @@ function paintGrip() {
   $('grip').dataset.look = look;
   setText($('status'), status);
   setText($('hint'), hint);
+}
+
+let confirming = null;
+function paintSeats() {
+  const others = state?.leading && Array.isArray(state.seats) ? state.seats.filter((s) => s && !s.me).slice(0, 4) : [];
+  $('group').hidden = !others.length;
+  const key = JSON.stringify([others, confirming]);
+  if ($('seats').dataset.key === key) return;
+  $('seats').dataset.key = key;
+  $('seats').replaceChildren(...others.map((s) => {
+    const li = document.createElement('li');
+    const id = `${s.seat}/${s.name}`;
+    li.append(Object.assign(document.createElement('span'), { textContent: `${text(s.name)}${s.here ? '' : ' (away)'}` }));
+    for (const [action, label] of [['promote', 'Make leader'], ['kick', 'Remove']]) {
+      if (action === 'promote' && !s.here) continue;
+      const which = `${action}/${id}`;
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: confirming === which ? 'Tap to confirm' : label });
+      b.onclick = () => {
+        if (confirming === which) { send({ t: action, seat: s.seat, name: s.name }); confirming = null; } else {
+          confirming = which;
+          setTimeout(() => { if (confirming === which) { confirming = null; paintSeats(); } }, 3500);
+        }
+        paintSeats();
+      };
+      li.append(b);
+    }
+    return li;
+  }));
 }
 
 function paintClubs() {
@@ -463,6 +499,7 @@ function paintClubs() {
     box.replaceChildren(...clubs.map((club) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text(club?.name) });
       b.dataset.club = text(club?.id);
+      if (Number.isFinite(club?.carry)) b.append(Object.assign(document.createElement('small'), { textContent: `${club.carry} m` }));
       return b;
     }));
   }
@@ -484,15 +521,20 @@ function refresh() {
   $('distance').hidden = !(phase === 'ready' && Number.isFinite(distance));
   if (Number.isFinite(distance)) $('distance').firstElementChild.textContent = distance < 10 ? distance.toFixed(1) : String(Math.round(distance));
   $('message').textContent = over ? text(state.message) : '';
-  $('clubs').hidden = $('aim').hidden = !mine;
-  if (mine) paintClubs();
+  const clubsOn = mine || (practice && lobby);
+  $('clubs').hidden = $('aim').hidden = !clubsOn;
+  if (clubsOn) paintClubs();
   else stopAim();
-  $('start').hidden = !lobby;
-  $('endGame').hidden = !state || lobby;
-  $('next').hidden = !over;
+  $('start').hidden = !lobby || !state?.leading;
+  $('endGame').hidden = !state?.leading || lobby;
+  $('ledBy').textContent = state && !state.leading && (lobby || over) && state.leader ? `${text(state.leader)} leads the group and ${lobby ? 'starts the game' : 'moves on'}.` : '';
+  paintSeats();
+  $('next').hidden = !over || !(state?.leading || phase === 'result');
   $('next').textContent = phase === 'gameOver' ? 'Play again' : phase === 'holeOver' ? 'Next hole' : 'Next';
   $('editCharacter').hidden = mine || !state || phase === 'flight';
   $('social').hidden = !state || (mine && !practice); // keep the shot screen simple
+  $('walk').hidden = !canWalk();
+  if ($('walk').hidden) dropStick();
   $('practice').setAttribute('aria-pressed', String(practice));
   $('makerDone').textContent = mine ? 'Done, it’s my shot' : 'Done';
   for (const b of $('strength').children) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === detector.fullRate));
@@ -753,7 +795,7 @@ document.addEventListener('pointerdown', () => { if (audio) unlockAudio(); }); /
 
 $('clubs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (!b || !myTurn()) return;
+  if (!b || !canAim()) return;
   localClub = b.dataset.club;
   clubSentAt = performance.now();
   detector.setClub(localClub);
@@ -766,7 +808,7 @@ let aimTimer;
 function stopAim() { clearInterval(aimTimer); }
 for (const b of $('aim').querySelectorAll('button')) {
   const direction = Number(b.dataset.aim);
-  const nudge = (size = 1) => { if (myTurn()) send({ t: 'aim', delta: direction * AIM_STEP * size }); };
+  const nudge = (size = 1) => { if (canAim()) send({ t: 'aim', delta: direction * AIM_STEP * size }); };
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     try { b.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
@@ -785,10 +827,44 @@ addEventListener('blur', stopAim);
 
 $('practice').onclick = () => {
   practice = !practice;
+  send({ t: 'range', on: practice });
   outcome = null;
   detector.reset();
   refresh();
 };
+// ---------- walking around between turns ----------
+const canWalk = () => !practice && ((state?.phase === 'ready' && !state.yourTurn) || state?.phase === 'flight' || state?.phase === 'result') && state.players > 1;
+let stick = null; // {id, x, y}
+let stickTimer;
+function moveStick(e) {
+  const box = $('stick').getBoundingClientRect(), reach = box.width / 2 - 24;
+  let x = (e.clientX - box.left - box.width / 2) / reach, y = (e.clientY - box.top - box.height / 2) / reach;
+  const k = 1 / Math.max(1, Math.hypot(x, y));
+  x *= k; y *= k;
+  stick = { id: e.pointerId, x, y: -y };
+  $('stick').firstElementChild.style.transform = `translate(${x * reach}px, ${y * reach}px)`;
+}
+const sendStick = () => send({ t: 'move', x: Math.round((stick?.x ?? 0) * 100) / 100, y: Math.round((stick?.y ?? 0) * 100) / 100 });
+function dropStick() {
+  if (!stick) return;
+  stick = null;
+  clearInterval(stickTimer);
+  $('stick').firstElementChild.style.transform = '';
+  sendStick();
+}
+$('stick').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (stick) return;
+  $('stick').setPointerCapture(e.pointerId);
+  moveStick(e);
+  sendStick();
+  stickTimer = setInterval(sendStick, 80);
+});
+$('stick').addEventListener('pointermove', (e) => { if (stick?.id === e.pointerId) moveStick(e); });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('stick').addEventListener(type, (e) => { if (stick?.id === e.pointerId) dropStick(); });
+addEventListener('blur', dropStick);
+$('jump').addEventListener('pointerdown', () => send({ t: 'jump' }));
+
 // ---------- chat ----------
 function hear({ t, name, color, text: raw }) {
   const body = cleanText(raw);

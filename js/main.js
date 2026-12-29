@@ -1,9 +1,10 @@
-import { HOLES } from './course.js';
+import { HOLES, surfaceAt } from './course.js';
+import { createCrowd } from './crowd.js';
 import { CLUBS, launch, stepBall } from './physics.js';
 import * as rules from './rules.js';
 import { createScene } from './scene.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
-import { cleanAvatar, randomAvatar } from './avatar.js';
+import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
@@ -16,7 +17,6 @@ const FLIGHT_SPEED = 1.25; // slightly faster than life keeps turns moving
 const RESULT_SECONDS = 3.2;
 const PRACTICE_SECONDS = 2.4; // how long a practice ball stays on camera after it stops
 const SAVE_KEY = 'phone-golf-session';
-const KEYBOARD = 'keyboard';
 
 const watchCode = cleanCode(new URLSearchParams(location.search).get('watch'));
 const watching = Boolean(watchCode);
@@ -24,6 +24,13 @@ const watching = Boolean(watchCode);
 const view = createScene($('view'));
 const phones = new Map(); // player id -> {link, lastSeq}
 const watchers = new Set();
+const LEADER_WAIT = 30000; // how long a leader who drops out keeps the role
+const kicked = new Set();
+let leader = null; // player id: starts, moves on and ends the game, and can remove people
+let leaderGoneAt = 0;
+const crowd = createCrowd(); // players waiting for their turn
+let spots = {}; // player id -> where they stand; watching screens receive it
+let pen = null;
 
 let game = rules.createGame([]);
 let code = '';
@@ -33,17 +40,17 @@ let followThrough = 0;
 let shownHole = -1;
 let accumulator = 0;
 let resultTimer = 0;
-let charge = null;
 let pendingEvents = [];
 let sendTimer = 0;
 let toastTimer;
+let range = null; // before the game: id of the player at the driving range (Practice is on)
 let practice = null; // a practice shot on screen: {from, left}; never touches the score
 let shooter = null; // stays on camera until their result has been shown
 
 // ---------- saving, so a refresh of the big screen does not end the round ----------
 function save() {
   if (watching || game.phase === 'flight') return;
-  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game }));
+  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked] }));
 }
 function restore() {
   try {
@@ -51,7 +58,9 @@ function restore() {
     if (!saved?.code || !Array.isArray(saved.game?.players)) return;
     code = saved.code;
     game = saved.game;
-    for (const p of game.players) p.connected = p.id === KEYBOARD;
+    leader = typeof saved.leader === 'string' ? saved.leader : null;
+    for (const id of saved.kicked ?? []) kicked.add(id);
+    for (const p of game.players) p.connected = false;
     if (game.phase === 'lobby') game.players = game.players.filter((p) => p.connected);
   } catch { /* nothing usable saved */ }
 }
@@ -79,7 +88,8 @@ function onPhone(link) {
   link.on((msg) => {
     if (msg.t === 'hello') {
       id = link.id;
-      const player = id === KEYBOARD ? null : seat(id, msg.name, msg.avatar);
+      if (kicked.has(id)) { link.send({ t: 'kicked' }); return; }
+      const player = seat(id, msg.name, msg.avatar);
       if (!player) {
         link.send({ t: 'full' });
         return;
@@ -97,11 +107,14 @@ function onPhone(link) {
   link.onClose(() => {
     if (!id || phones.get(id)?.link !== link) return;
     phones.delete(id);
+    if (range === id) { range = null; endPractice(); }
     if (game.phase === 'lobby') game.players = game.players.filter((p) => p.id !== id);
     else rules.setConnected(game, id, false);
     changed();
   });
 }
+
+const onRange = (id) => (game.phase === 'lobby' && id && range === id ? game.players.find((p) => p.id === id) : undefined);
 
 function handleInput(id, msg, link) {
   const mine = rules.currentPlayer(game)?.id === id;
@@ -114,17 +127,32 @@ function handleInput(id, msg, link) {
       swing(id, msg.power, msg.faceDeg);
       break;
     }
+    case 'range':
+      if (msg.on === true) range = id;
+      else if (range === id) { range = null; endPractice(); }
+      swingAngle = 0;
+      changed();
+      break;
     case 'practice':
       practiceSwing(id, msg.power, msg.faceDeg);
       break;
     case 'pose':
-      if (mine && game.phase === 'ready' && Number.isFinite(msg.angle)) swingAngle = Math.max(-270, Math.min(270, msg.angle));
+      if (!practice && ((mine && game.phase === 'ready') || onRange(id)) && Number.isFinite(msg.angle)) swingAngle = Math.max(-270, Math.min(270, msg.angle));
       break;
     case 'club':
-      if (typeof msg.club === 'string' && Object.hasOwn(CLUBS, msg.club)) { rules.setClub(game, id, msg.club); changed(); }
+      if (typeof msg.club === 'string' && Object.hasOwn(CLUBS, msg.club)) {
+        if (onRange(id)) onRange(id).club = msg.club;
+        else rules.setClub(game, id, msg.club);
+        changed();
+      }
       break;
     case 'aim':
-      if (Number.isFinite(msg.delta)) { rules.nudgeAim(game, id, Math.max(-0.2, Math.min(0.2, msg.delta))); changed(); }
+      if (Number.isFinite(msg.delta)) {
+        const delta = Math.max(-0.2, Math.min(0.2, msg.delta));
+        if (onRange(id)) onRange(id).aim += delta;
+        else rules.nudgeAim(game, id, delta);
+        changed();
+      }
       break;
     case 'avatar': {
       const player = game.players.find((p) => p.id === id);
@@ -143,9 +171,13 @@ function handleInput(id, msg, link) {
       for (const w of watchers) w.send(line);
       break;
     }
-    case 'start': start(); break;
-    case 'end': end(); break;
-    case 'next': next(); break;
+    case 'start': if (id === leader) start(); break;
+    case 'end': if (id === leader) end(); break;
+    case 'kick': if (id === leader && msg.name === game.players[msg.seat]?.name) kick(msg.seat); break;
+    case 'move': crowd.move(id, msg.x, msg.y, performance.now()); break;
+    case 'jump': crowd.jump(id); break;
+    case 'promote': if (id === leader && msg.name === game.players[msg.seat]?.name) promote(msg.seat); break;
+    case 'next': if (id === leader || game.phase === 'result') next(); break;
   }
 }
 
@@ -160,6 +192,7 @@ function practiceSwing(id, power, faceDeg) {
   const pos = { ...player.pos };
   ball = launch({ hole: HOLES[game.holeIndex], pos, club, power, faceDeg, aim, wind: game.wind });
   shooter = { ...player, pos };
+  if (game.phase === 'lobby') range = id;
   practice = { from: pos, left: PRACTICE_SECONDS };
   accumulator = 0;
   followThrough = 0.9;
@@ -180,9 +213,51 @@ function endPractice() {
   showPower(0);
 }
 
+// The first to join leads. A leader who loses connection has a while to come back.
+function checkLeader() {
+  const here = (id) => phones.has(id) && game.players.some((p) => p.id === id);
+  if (leader && here(leader)) { leaderGoneAt = 0; return false; }
+  if (leader && !leaderGoneAt) leaderGoneAt = Date.now();
+  if (leader && Date.now() - leaderGoneAt < LEADER_WAIT) return false;
+  const next = game.players.find((p) => here(p.id));
+  if (!next) return false;
+  const handedOver = Boolean(leader);
+  leader = next.id;
+  leaderGoneAt = 0;
+  if (handedOver) toast(`${next.name} is the new leader`, 2200);
+  return true;
+}
+setInterval(() => { if (!watching && checkLeader()) changed(); }, 1000);
+
+// Phones name each other by seat number, because real ids would let one take another's place.
+function kick(seatNumber) {
+  const player = Number.isInteger(seatNumber) ? game.players[seatNumber] : null;
+  if (!player || player.id === leader) return;
+  kicked.add(player.id);
+  const phone = phones.get(player.id);
+  phone?.link.send({ t: 'kicked' });
+  setTimeout(() => phone?.link.close(), 300);
+  phones.delete(player.id);
+  if (range === player.id) { range = null; endPractice(); }
+  if (game.phase === 'lobby') game.players = game.players.filter((p) => p !== player);
+  else rules.setConnected(game, player.id, false);
+  toast(`${player.name} was removed`, 1800);
+  changed();
+}
+
+function promote(seatNumber) {
+  const player = Number.isInteger(seatNumber) ? game.players[seatNumber] : null;
+  if (!player || !phones.has(player.id)) return;
+  leader = player.id;
+  leaderGoneAt = 0;
+  toast(`${player.name} is the new leader`, 2200);
+  changed();
+}
+
 function start() {
   if (game.phase !== 'lobby' || !game.players.length) return;
   endPractice();
+  range = null;
   rules.startGame(game);
   changed();
 }
@@ -194,7 +269,6 @@ function end() {
   shooter = null;
   followThrough = 0;
   swingAngle = 0;
-  charge = null;
   rules.endGame(game);
   toast('Game ended', 1500);
   changed();
@@ -245,6 +319,7 @@ function distanceFor(player) {
 }
 
 function changed() {
+  if (!watching) checkLeader();
   save();
   paint();
   if (watching) return;
@@ -258,11 +333,15 @@ function changed() {
       yourTurn: active?.id === id,
       turnName: active?.name ?? '',
       club: me.club,
-      clubs: Object.values(CLUBS).map(({ id: clubId, name }) => ({ id: clubId, name })),
+      clubs: Object.values(CLUBS).map(({ id: clubId, name, carry }) => ({ id: clubId, name, carry })),
       distance: me.pos ? distanceFor(me) : null,
       par: HOLES[game.holeIndex].par,
       hole: game.holeIndex + 1,
       strokes: me.strokes,
+      players: game.players.filter((p) => p.connected).length,
+      leading: id === leader,
+      leader: game.players.find((p) => p.id === leader)?.name ?? '',
+      seats: id === leader ? game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected })) : null,
       message: game.message ?? '',
     });
   }
@@ -271,9 +350,10 @@ function changed() {
 
 // A player's id lets their phone take its seat back, so watching screens never see the real ones.
 function withoutIds() {
-  const alias = new Map(game.players.map((p, i) => [p.id, p.id === KEYBOARD ? KEYBOARD : `p${i}`]));
+  const alias = new Map(game.players.map((p, i) => [p.id, `p${i}`]));
   const hide = (p) => p && { ...p, id: alias.get(p.id) ?? 'gone' };
-  return { game: { ...game, players: game.players.map(hide) }, shooter: hide(shooter) };
+  const places = Object.fromEntries(Object.entries(spots).map(([id, spot]) => [alias.get(id) ?? 'gone', spot]));
+  return { game: { ...game, players: game.players.map(hide) }, shooter: hide(shooter), range: alias.get(range) ?? null, leader: alias.get(leader) ?? null, spots: places, pen };
 }
 
 function sendSnapshot() {
@@ -337,16 +417,17 @@ function paint() {
     view.setHole(hole);
   }
 
-  $('lobby').hidden = !inLobby || Boolean(practice);
+  $('lobby').hidden = !inLobby || Boolean(practice || onRange(range));
+  $('rangeNote').hidden = !inLobby || !$('lobby').hidden;
+  $('rangeNote').textContent = `Driving range · Room ${code || watchCode} · turn Practice off to go back`;
   $('hud').hidden = inLobby;
   $('end').hidden = watching;
   $('players').replaceChildren(...game.players.map((p) => {
-    const li = el('li', p.name, { className: p.connected ? '' : 'off' });
+    const li = el('li', p.id === leader ? `${p.name} (leader)` : p.name, { className: p.connected ? '' : 'off' });
     li.style.setProperty('--c', p.color);
     return li;
   }));
   $('start').disabled = !game.players.length;
-  $('keyboard').hidden = game.players.some((p) => p.id === KEYBOARD);
 
   $('holeName').textContent = hole.name;
   $('holeInfo').textContent = `Hole ${game.holeIndex + 1} of ${HOLES.length} · Par ${hole.par}`;
@@ -362,8 +443,7 @@ function paint() {
   $('turn').hidden = !active;
   if (active) {
     $('turnName').textContent = active.connected ? active.name : `Waiting for ${active.name}'s phone`;
-    const how = active.id === KEYBOARD ? ' · hold Space to swing, arrows aim, 1–4 club' : '';
-    $('turnInfo').textContent = `${CLUBS[active.club]?.name ?? ''} · ${metres(distanceFor(active))} to the pin${how}`;
+    $('turnInfo').textContent = `${CLUBS[active.club]?.name ?? ''} (up to ${CLUBS[active.club]?.carry ?? 0} m) · ${metres(distanceFor(active))} to the pin`;
   }
 
   const over = game.phase === 'holeOver' || game.phase === 'gameOver';
@@ -412,16 +492,19 @@ function frame(now) {
   else if (ball) glide(dt);
 
   const onCamera = (practice || ['flight', 'result', 'holeOver'].includes(game.phase)) && shooter;
-  const active = onCamera || (rules.currentPlayer(game) ?? game.players[0]);
+  const active = onCamera || (onRange(range) ?? rules.currentPlayer(game) ?? game.players[0]);
+  if (!watching) moveCrowd(active, dt);
   const events = ball?.events ?? [];
   for (const e of events) sound.event(typeof e === 'string' ? e : e.type);
   view.update({
     ball,
     player: active?.pos ? { id: active.id, avatar: active.avatar, pos: active.pos, color: active.color, club: active.club, aim: active.aim } : null,
-    others: game.players.filter((p) => p.id !== active?.id && !p.done && p.pos).map(({ id, avatar, pos, color }) => ({ id, avatar, pos, color })),
-    phase: practice ? (rolling(ball) ? 'flight' : 'result') : game.phase,
+    others: game.players.filter((p) => p.id !== active?.id && (spots[p.id] || (!p.done && p.pos)))
+      .map(({ id, avatar, pos, color, done }) => ({ id, avatar, color, pos: done ? null : pos, spot: spots[id] })),
+    phase: practice ? (rolling(ball) ? 'flight' : 'result') : onRange(range) ? 'ready' : game.phase,
     wind: game.wind,
     swingAngle,
+    pen,
     dt,
   });
   if (events.length) {
@@ -449,12 +532,27 @@ function practiceResult() {
   return `Practice: ${metres(Math.hypot(ball.x - practice.from.x, ball.z - practice.from.z))}`;
 }
 
-function advanceSimulation(dt) {
-  if (charge) {
-    charge.value = Math.min(1.1, charge.value + dt / 1.3);
-    showPower(charge.value);
-    swingAngle = charge.value * 150;
+function moveCrowd(active, dt) {
+  spots = {};
+  pen = null;
+  if (game.phase === 'lobby' || !active?.pos) return;
+  const hole = HOLES[game.holeIndex];
+  crowd.setShot(active.id, active.pos, active.aim, active.club, (x, z) =>
+    ['water', 'bunker', 'out'].includes(surfaceAt(hole, x, z)) || hole.trees.some((t) => Math.hypot(t.x - x, t.z - z) < 1.6));
+  crowd.setMembers(game.players.filter((p) => p.connected && p.id !== active.id).map((p) => p.id));
+  const now = performance.now();
+  for (const pair of crowd.update(dt, now)) {
+    sound.event('bump');
+    for (const id of pair) phones.get(id)?.link.send({ t: 'bump' });
   }
+  for (const p of game.players) {
+    const spot = crowd.spot(p.id);
+    if (spot) spots[p.id] = spot;
+  }
+  pen = crowd.pen();
+}
+
+function advanceSimulation(dt) {
   if (followThrough > 0) {
     followThrough -= dt;
     swingAngle = -150 * Math.min(1, (0.9 - followThrough) / 0.25);
@@ -487,26 +585,7 @@ function glide(dt) {
   for (const axis of ['x', 'y', 'z']) ball[axis] += (target[axis] - ball[axis]) * k;
 }
 
-// ---------- keyboard play ----------
-const keyboardTurn = () => game.phase === 'ready' && rules.currentPlayer(game)?.id === KEYBOARD;
-addEventListener('keydown', (e) => {
-  sound.unlock();
-  if (watching || e.target.closest?.('button,a')) return;
-  if (e.code === 'Space') e.preventDefault();
-  if (!keyboardTurn()) return;
-  if (e.code === 'Space' && !e.repeat) charge = { value: 0 };
-  if (e.code === 'ArrowLeft') handleInput(KEYBOARD, { t: 'aim', delta: -0.015 });
-  if (e.code === 'ArrowRight') handleInput(KEYBOARD, { t: 'aim', delta: 0.015 });
-  const club = Object.keys(CLUBS)[Number(e.key) - 1];
-  if (club) handleInput(KEYBOARD, { t: 'club', club });
-});
-addEventListener('keyup', (e) => {
-  if (e.code !== 'Space' || !charge) return;
-  const power = charge.value;
-  charge = null;
-  if (keyboardTurn()) swing(KEYBOARD, power, (Math.random() - 0.5) * 14);
-});
-addEventListener('blur', () => { if (charge) { charge = null; swingAngle = 0; showPower(0); } });
+addEventListener('keydown', () => sound.unlock());
 addEventListener('pointerdown', () => sound.unlock());
 addEventListener('resize', () => view.resize());
 
@@ -522,7 +601,6 @@ $('end').onclick = () => {
   $('end').blur();
 };
 $('next').onclick = () => { next(); $('next').blur(); };
-$('keyboard').onclick = () => { seat(KEYBOARD, 'Keyboard', randomAvatar()); changed(); $('keyboard').blur(); };
 $('copyWatch').onclick = async () => {
   const url = new URL(`index.html?watch=${code}`, location.href).href;
   try {
@@ -533,7 +611,7 @@ $('copyWatch').onclick = async () => {
 
 $('version').textContent = `Version ${VERSION}`;
 // Only between games; players' phones reconnect to the same room by themselves.
-watchForUpdates(() => game.phase === 'lobby' && !practice);
+watchForUpdates(() => game.phase === 'lobby' && !practice && !range);
 
 // ---------- connect ----------
 async function showRoom(roomCode) {
@@ -549,8 +627,6 @@ async function showRoom(roomCode) {
 
 function watch() {
   $('start').hidden = true;
-  $('keyboard').hidden = true;
-  $('keyboard').style.display = 'none';
   $('copyWatch').hidden = true;
   $('help').textContent = 'Connecting to your friend’s game…';
   showRoom(watchCode);
@@ -563,8 +639,12 @@ function watch() {
       game = msg.game;
       swingAngle = msg.swingAngle;
       shooter = msg.shooter;
-      const practiceChanged = Boolean(practice) !== Boolean(msg.practice);
+      const practiceChanged = Boolean(practice) !== Boolean(msg.practice) || range !== msg.range;
+      range = msg.range;
+      leader = msg.leader;
       practice = msg.practice;
+      spots = msg.spots ?? {};
+      pen = msg.pen ?? null;
       target = msg.ball;
       if (!msg.ball) ball = null;
       else if (!ball) ball = { ...msg.ball };

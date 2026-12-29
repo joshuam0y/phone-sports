@@ -53,6 +53,29 @@ export function createScene(canvas, { adaptive = true } = {}) {
     m.userData.disc = flatDisc(0xffffff, 0.35); scene.add(m); return m;
   });
 
+  // The rope around the area where waiting players walk.
+  const rope = { posts: [], lines: [], key: '' };
+  {
+    const post = new THREE.CylinderGeometry(0.045, 0.06, 1, 8).translate(0, 0.5, 0), line = new THREE.BoxGeometry(0.035, 0.035, 1);
+    const white = new THREE.MeshLambertMaterial({ color: 0xffffff }), red = new THREE.MeshLambertMaterial({ color: 0xff5a36 });
+    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(post, white), l = new THREE.Mesh(line, red); m.castShadow = true; m.visible = l.visible = false; rope.posts.push(m); rope.lines.push(l); scene.add(m, l); }
+  }
+  function drawPen(corners) {
+    const on = Array.isArray(corners) && corners.length === 4 && corners.every((c) => Number.isFinite(c?.[0]) && Number.isFinite(c?.[1]));
+    const key = on ? corners.join() : '';
+    if (key === rope.key) return;
+    rope.key = key;
+    const at = (i) => { // three posts per side
+      const side = Math.floor(i / 3) % 4, k = i % 3 / 3, [ax, az] = corners[side], [bx, bz] = corners[(side + 1) % 4];
+      const x = lerp(ax, bx, k), z = lerp(az, bz, k); return V(x, world.ground(x, z), z);
+    };
+    for (let i = 0; i < 12; i++) {
+      const m = rope.posts[i], l = rope.lines[i]; m.visible = l.visible = on; if (!on) continue;
+      const a = at(i), b = at(i + 1); m.position.copy(a); m.scale.y = 0.62;
+      a.y += 0.55; b.y += 0.55; l.position.lerpVectors(a, b, 0.5); l.lookAt(b); l.scale.z = a.distanceTo(b);
+    }
+  }
+
   let world = null;
   const people = new Map(); // id -> Character
   let act = null;           // the shot being played: who, from where, with what
@@ -199,6 +222,16 @@ export function createScene(canvas, { adaptive = true } = {}) {
     return best;
   }
 
+  // `spot` comes from js/crowd.js: people walk about by themselves.
+  function placeWalker(p, dt) {
+    const c = person(p), { x, z, h, face } = p.spot, g = c.group;
+    const jumped = Math.hypot(g.position.x - x, g.position.z - z) > 2.5;
+    g.visible = true;
+    g.position.set(x, world.ground(x, z) + (h || 0), z);
+    const to = Number.isFinite(face) ? Math.PI - face : Math.atan2(pos.x - x, pos.z - z);
+    g.rotation.y += wrapAngle(to - g.rotation.y) * (jumped ? 1 : damp(12, dt));
+  }
+
   function placeOthers(list) {
     const taken = [], slots = act.club === 'putter' ? PUTT_SPOTS : SPOTS;
     list.forEach((p, i) => {
@@ -249,9 +282,10 @@ export function createScene(canvas, { adaptive = true } = {}) {
     world = buildHole(scene, hole, env);
     particles.clear(); trail.clear(); watcher.reset();
     act = null; hadBall = false; celebrate = 0; lastPhase = null; cam.snap = true;
+    drawPen(null);
   }
 
-  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, dt = 1 / 60 }) {
+  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, dt = 1 / 60 }) {
     dt = clamp(dt || 0, 0, 0.1); time += dt; env.time.value = time;
     if (!world) return;
     const w = env.wind.value, k = damp(1.5, dt);
@@ -261,6 +295,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
 
     let focus = null, shade = 26;
     if (phase === 'lobby') {
+      drawPen(null);
       act = null; aimLine.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
       for (const s of spare) s.visible = s.userData.disc.visible = false;
       focus = lobbyView();
@@ -326,11 +361,16 @@ export function createScene(canvas, { adaptive = true } = {}) {
 
       // everybody else
       const rest = everyone.filter((p) => (p.id ?? p.color) !== act.id).sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)).slice(0, 4);
-      if (!act.flying) placeOthers(rest); else rest.forEach((p) => person(p));
+      const still = rest.filter((p) => !p.spot);
+      if (!act.flying) placeOthers(still); else still.forEach((p) => person(p));
+      for (const p of rest) if (p.spot) placeWalker(p, dt);
+      drawPen(pen);
       rest.forEach((p) => {
         const c = people.get(p.id ?? p.color);
-        if (act.flying && flightTime > 0.3) lookAfterBall(c, dt);
-        c.animate(party ? 'cheer' : 'idle', time, dt);
+        if (!p.spot && act.flying && flightTime > 0.3) lookAfterBall(c, dt);
+        const walking = p.spot?.speed > 0.05;
+        c.animate(party && !walking ? 'cheer' : 'idle', time, dt);
+        if (walking) c.stride(time, p.spot.speed);
       });
       spare.forEach((m, i) => {
         const p = rest[i];

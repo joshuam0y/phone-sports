@@ -11,7 +11,7 @@ Hold tight, use a case or strap, and check the space around you.
 
 - **Party:** up to 4 players, one iPhone each, on one screen.
 - **Online:** press **Copy link for a friend's screen**. Friends see the same game on their own screen and can join with their own phones.
-- **No iPhone:** choose **Play with keyboard**. Hold Space to swing, use the arrow keys to aim and 1-4 to pick a club.
+- **Waiting for your turn?** Walk your character around the roped-off area, jump and bump into friends.
 
 ## How it works
 

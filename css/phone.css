@@ -102,3 +102,12 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 .version { margin:0; font-size:13px; opacity:.75; }
 #mismatch { background:var(--paper); border-radius:14px; padding:10px 14px; margin:0; font-size:17px; }
 #exits { display:grid; grid-template-columns:1fr 1fr; gap:8px; } #exits button { background:#e9e4cb; color:var(--ink); min-height:60px; font-size:16px; padding:6px 10px; } #exits button:only-child, #endGame[hidden] + #leave { grid-column:1/-1; }
+
+/* Walking around while someone else plays */
+#walk { display:flex; align-items:center; justify-content:center; gap:28px; margin:6px 0; }
+#stick { width:164px; height:164px; border-radius:50%; background:#ffffff1f; box-shadow:inset 0 0 0 4px #ffffff66; display:grid; place-items:center; touch-action:none; }
+#stick i { width:72px; height:72px; border-radius:50%; background:var(--paper); box-shadow:0 5px 0 #0004; pointer-events:none; }
+#jump { width:104px; height:104px; border-radius:50%; padding:0; touch-action:manipulation; }
+#clubs small { display:block; font-size:13px; opacity:.8; }
+#ledBy { margin:0; font-size:17px; } #ledBy:empty { display:none; }
+#seats { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:8px; } #seats li { display:flex; gap:8px; align-items:center; } #seats span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } #seats button { min-height:56px; padding:6px 12px; font-size:15px; }

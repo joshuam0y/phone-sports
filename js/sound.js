@@ -46,6 +46,7 @@ export function hit(club, power) {
 
 export function event(name) {
   if (name === 'bounce') tone(170, 0.09, { to: 80, gain: 0.25 });
+  if (name === 'bump') tone(240, 0.14, { type: 'square', to: 120, gain: 0.08 });
   if (name === 'tree') noise(0.3, 1800, 0.6);
   if (name === 'splash') noise(0.8, 700, 1);
   if (name === 'holed') {

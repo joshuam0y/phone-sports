@@ -345,6 +345,15 @@ export class Character {
     }
   }
 
+  /** On top of animate('idle'): walking, at 0..1 of full speed. */
+  stride(time, speed) {
+    const swing = Math.sin(time * 11 + this.phase) * 0.75 * speed;
+    this.m.legs[0].rotation.x = swing; this.m.legs[1].rotation.x = -swing;
+    this.body.position.y += Math.abs(Math.cos(time * 11 + this.phase)) * 0.05 * speed;
+    this.upper.rotation.x += 0.1 * speed;
+    for (const a of this.arms) { a.pos.z += -a.s * swing * 0.45; this.limb(a, a.s, 0, -0.4); }
+  }
+
   dispose() {
     this.group.traverse((o) => o.geometry?.dispose());
     this.ring.material.dispose(); this.group.removeFromParent();
