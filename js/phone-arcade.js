@@ -300,7 +300,12 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   });
 
   // ---------- one big picture for the party games ----------
-  const party = createPartyPad({ make, sound, leave: () => paint() });
+  const party = createPartyPad({ make, sound, leave: () => paint(), menu: () => {
+    const end = $('endGame');
+    if (!state?.leading || !end || end.hidden) return false;
+    end.click();
+    return true;
+  } });
   $('acButtons').after(make('<button type="button" id="acParty" class="big" hidden>Back to the game</button>'));
   $('acParty').onclick = () => { party.back(); paint(); };
 

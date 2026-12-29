@@ -17,7 +17,7 @@ const ICONS = {
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhones have none */ } };
 const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 150; };
 
-export function createPartyPad({ make, sound, leave }) {
+export function createPartyPad({ make, sound, leave, menu }) {
   const pad = make(`<section id="partyPad" hidden aria-label="Game controls"><button type="button" id="ppLeave">Menu</button>
     <div id="ppRing"><i aria-hidden="true"></i></div><b id="ppBig" role="status"></b><p id="ppSmall"></p><div id="ppTap"></div></section>`);
   document.body.append(pad);
@@ -31,7 +31,11 @@ export function createPartyPad({ make, sound, leave }) {
   };
   pad.addEventListener('touchstart', (e) => { if (!e.target.closest('#ppLeave')) e.preventDefault(); }, { passive: false });
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
-  q('#ppLeave').onclick = () => { away = true; pad.hidden = true; leave(); };
+  q('#ppLeave').onclick = () => {
+    // The leader goes straight to End game. Closing that brings the party controls back.
+    if (menu?.()) return;
+    away = true; pad.hidden = true; leave();
+  };
   return {
     get open() { return !pad.hidden; },
     /** p: {icon, big, small, color, fill 0..1, hint, spin, beat: [n, tune]} from the big screen, or null. playing: the match still runs. */
