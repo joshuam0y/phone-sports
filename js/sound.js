@@ -125,6 +125,14 @@ export function event(name) {
     case 'tree': for (let i = 0; i < 5; i++) puff(0.09, 1500 + Math.random() * 1800, 0.4, { delay: i * 0.05 }); tone(240, 0.08, { type: 'triangle', to: 150, gain: 0.2 }); break;
     case 'splash': puff(0.16, 1400, 0.9, { q: 0.6 }); puff(0.8, 800, 0.6, { attack: 0.05, to: 260, delay: 0.05 }); for (let i = 0; i < 5; i++) tone(500 + Math.random() * 700, 0.07, { to: 1300, gain: 0.07, delay: 0.25 + Math.random() * 0.5 }); break;
     case 'holed': for (let i = 0; i < 4; i++) tone(420 - i * 40, 0.05, { type: 'triangle', to: 260, gain: 0.3, delay: i * 0.07 }); setTimeout(() => cheer(0.8), 250); fanfare([523, 659, 784, 1047], 0.12); break;
+    case 'goal': fanfare([523, 659, 784], 0.1, 0.22); cheer(0.9, 1.8); break;
+    case 'coin': tone(988, 0.07, { type: 'square', gain: 0.06 }); tone(1319, 0.2, { type: 'square', gain: 0.06, delay: 0.07 }); break;
+    case 'bell': for (let i = 0; i < 3; i++) { tone(1180, 0.6, { type: 'triangle', gain: 0.22, delay: i * 0.22 }); tone(2360, 0.3, { gain: 0.08, delay: i * 0.22 }); } cheer(0.6, 1.4); break;
+    case 'boing': tone(180, 0.28, { to: 560, gain: 0.2 }); break;
+    case 'kick': tone(170, 0.1, { to: 70, gain: 0.3 }); puff(0.04, 1100, 0.2); break;
+    case 'step': tone(660, 0.09, { type: 'triangle', to: 780, gain: 0.16 }); break;
+    case 'tagged': tone(700, 0.12, { type: 'triangle', to: 300, gain: 0.25 }); puff(0.06, 900, 0.25); break;
+    case 'whistle': tone(2300, 0.16, { type: 'triangle', gain: 0.12 }); tone(2300, 0.42, { type: 'triangle', to: 2150, gain: 0.12, delay: 0.22 }); break;
     case 'jump': tone(300, 0.14, { to: 620, gain: 0.1 }); break;
     case 'pick': fanfare([659, 880], 0.07, 0.12); break;
     case 'replay': puff(0.45, 300, 0.4, { attack: 0.2, to: 2400 }); break;

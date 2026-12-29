@@ -10,19 +10,22 @@ const AREAS = { shot: { near: 3.1, far: 8.2, front: 0.4, back: 6.2 }, putt: { ne
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
-/** Moves people by their sticks, with jumps and bouncy bumps. `list` holds [id, person]; returns the pairs that just bumped. */
-export function stepPeople(list, dt, now, speed) {
+/** Moves people by their sticks, with jumps and bouncy bumps. `list` holds [id, person]; returns the pairs that just bumped.
+ * groundOf(p): how high the ground under somebody is; speedOf(id): how much faster they run. */
+export function stepPeople(list, dt, now, speed, groundOf = () => 0, speedOf = () => 1) {
   const bumps = [];
-  for (const [, p] of list) {
+  for (const [id, p] of list) {
     const [sx, sy] = now - p.stickAt < INPUT_MS ? p.stick : [0, 0];
-    const k = 1 - Math.exp(-dt * (p.h > 0 ? 3 : 9));
-    p.vr += (sx * speed - p.vr) * k;
-    p.vf += (sy * speed - p.vf) * k;
+    const ground0 = groundOf(p), air = p.h > ground0 + 1e-6, run = speed * speedOf(id), k = 1 - Math.exp(-dt * (air ? 3 : 9));
+    p.vr += (sx * run - p.vr) * k;
+    p.vf += (sy * run - p.vf) * k;
     p.r += p.vr * dt;
     p.f += p.vf * dt;
     p.vh -= GRAVITY * dt;
-    p.h = Math.max(0, p.h + p.vh * dt);
-    if (p.h === 0) p.vh = 0;
+    const ground = groundOf(p), down = !air && p.vh <= 0 && p.h - ground < 0.4; // walking down a slope keeps the feet on it
+    p.h = down ? ground : Math.max(ground, p.h + p.vh * dt);
+    p.on = p.h === ground;
+    if (p.on) { if (p.vh < -1) p.fell = -p.vh; p.vh = 0; }
     if (Math.hypot(sx, sy) > 0.15) { p.face = Math.atan2(sx, sy); p.still = 0; } else p.still += dt;
   }
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {

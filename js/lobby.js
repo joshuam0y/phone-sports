@@ -4,14 +4,15 @@ import { CATALOG } from './catalog.js';
 import { createLimiter } from './chat.js';
 import { createPlaza, cleanPeople } from './plaza.js';
 import { createPlazaScene } from './plaza-scene.js';
+import { cleanLook } from './playground.js';
 
-/** players(): everyone in the room, with public or real ids. bumped(pair), jumped(): for sounds. */
-export function createLobby({ view, watching, players, bumped, jumped }) {
+/** players(): everyone in the room, with public or real ids. bumped(pair), jumped(), happened(event): for sounds. */
+export function createLobby({ view, watching, players, bumped, jumped, happened = () => {} }) {
   const $ = (id) => document.getElementById(id);
   const plaza = createPlaza(CATALOG.map((s) => s.id));
   const limits = new Map();  // id -> limiter for emotes
   const tags = new Map();    // id -> element
-  let scene = null, told = {}, eased = {}, insets = null, insetsFor = 0, burst = 0;
+  let look = null, scene = null, told = {}, eased = {}, insets = null, insetsFor = 0, burst = 0;
 
   function measure() {
     const W = innerWidth, H = innerHeight, box = (q) => document.querySelector(q)?.getBoundingClientRect() ?? { left: W, top: H, bottom: 0 };
@@ -43,14 +44,26 @@ export function createLobby({ view, watching, players, bumped, jumped }) {
     }
     for (const [id, tag] of tags) if (!seen.has(id)) { tag.remove(); tags.delete(id); }
   }
-  const hideTags = () => { for (const tag of tags.values()) tag.remove(); tags.clear(); };
+  /** What goes on in the playground, in words at the top of the picture. */
+  function paintNote(list) {
+    const box = $('parkNote'), name = (id) => list.find((p) => p.id === id)?.name ?? '', g = look?.round, r = look?.result, run = look?.runs?.[0];
+    let head = '', words = '';
+    if (g?.kind === 'coins') { head = `Coin hunt · ${g.left}`; words = [...g.score].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => `${name(id)} ${n}`).join('   '); }
+    else if (g) { head = `Tag · ${g.left}`; words = `${name(g.it)} is it. Run!`; }
+    else if (r) { words = r.by ? (r.words === 'GOAL!' ? `GOAL! ${name(r.by)} scores` : `${name(r.by)} ${r.words}`) : r.words; if (r.words === 'GOAL!') head = `${look.score[1]} : ${look.score[0]}`; }
+    else if (run) { head = `${run[1].toFixed(1)} s`; words = `${name(run[0])} climbs to the bell${look.best ? ` · best ${look.best.t.toFixed(1)} s` : ''}`; }
+    box.hidden = !words;
+    if (box.firstElementChild.textContent !== head) box.firstElementChild.textContent = head;
+    if (box.lastElementChild.textContent !== words) box.lastElementChild.textContent = words;
+  }
+  const hideTags = () => { for (const tag of tags.values()) tag.remove(); tags.clear(); $('parkNote').hidden = true; };
 
   return {
     plaza,
     /** True when the message was about walking around. */
     input(id, msg, now) {
       if (msg.t === 'move') plaza.move(id, msg.x, msg.y, now);
-      else if (msg.t === 'jump') { if (plaza.person(id)?.h === 0) jumped(); plaza.jump(id); } else if (msg.t === 'emote') {
+      else if (msg.t === 'jump') { if (plaza.person(id)?.air === false) jumped(); plaza.jump(id); } else if (msg.t === 'emote') {
         if (!limits.has(id)) limits.set(id, createLimiter({ burst: 6, every: 500 }));
         if (limits.get(id)(now)) plaza.emote(id, msg.name, now);
       } else return false;
@@ -60,26 +73,32 @@ export function createLobby({ view, watching, players, bumped, jumped }) {
     sync() { if (!watching) plaza.setMembers(players().map((p) => p.id)); },
     /** Winners dance when they are back. */
     celebrate(ids) { const now = performance.now(); for (const id of ids) plaza.emote(id, 'dance', now); burst = 1; },
-    get calm() { return !burst && (watching ? !Object.values(told).some((p) => p.emote || p.speed > 0.05 || p.h > 0) : plaza.calm); },
+    get calm() { return !burst && (watching ? !Object.values(told).some((p) => p.emote || p.speed > 0.05 || p.air) && !look?.round && !look?.result : plaza.calm); },
     /** ceremony: null or [{id, name, color, avatar, place}] from first to last. */
     frame(dt, { selected, ceremony = null, relaxed }) {
       if (!scene) { scene = createPlazaScene(view, plaza.spots); insets = null; }
       if (!insets || (insetsFor -= dt) <= 0) { measure(); insetsFor = 0.3; }
       if (watching) ease(dt);
-      else for (const pair of plaza.update(dt, performance.now())) bumped(pair);
+      else {
+        const events = [];
+        for (const pair of plaza.update(dt, performance.now(), events)) bumped(pair);
+        look = plaza.yard.look();
+        for (const e of events) { happened(e); scene.event(e); }
+      }
       const list = players().map((p) => ({ ...(watching ? eased[p.id] : plaza.person(p.id)), id: p.id, name: p.name, color: p.color, avatar: p.avatar })).filter((p) => Number.isFinite(p.x));
       // Somebody who has already left still gets their place on the podium.
       for (const c of ceremony ?? []) if (!list.some((p) => p.id === c.id)) list.push({ ...c, x: 0, z: 5, h: 0, face: null, speed: 0, emote: null });
       if (burst) { scene.burst(1); burst = 0; }
       const roomForNames = ceremony ? { ...insets, top: Math.max(insets.top, Math.min(110, innerHeight * 0.15)) } : insets;
-      scene.update({ people: list, selected, insets: roomForNames, ceremony, dt, relaxed });
+      scene.update({ people: list, selected, insets: roomForNames, ceremony, dt, relaxed, look });
       paintTags(list);
+      if (ceremony) $('parkNote').hidden = true; else paintNote(list);
     },
     hideTags,
     close() { hideTags(); scene?.dispose(); scene = null; },
     get open() { return Boolean(scene); },
-    snapshot: (aliasOf) => plaza.snapshot(aliasOf),
-    apply(raw) { told = cleanPeople(raw); },
+    snapshot: (aliasOf) => ({ people: plaza.snapshot(aliasOf), look: plaza.yard.look(aliasOf) }),
+    apply(raw) { told = cleanPeople(raw?.people); look = cleanLook(raw?.look); },
     debug: () => ({ scene, plaza, eased }),
   };
 }

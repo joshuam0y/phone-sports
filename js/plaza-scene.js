@@ -2,7 +2,9 @@
 // so the page never needs a second WebGL context for it. Nearly everything that stands still is one merged mesh.
 import * as THREE from '../vendor/three.module.js';
 import { CATALOG } from './catalog.js';
-import { FOUNTAIN, PARK } from './plaza.js';
+import { PARK } from './plaza-size.js';
+import { groundAt } from './playground.js';
+import { buildYard, paintYard } from './playground-scene.js';
 import { pieceFor } from './plaza-pieces.js';
 import { Character } from './scene-character.js';
 import { buildSky, HORIZON, pineGeometry, roundGeometry } from './scene-world.js';
@@ -11,7 +13,7 @@ import { clamp, damp, disposeTree, mergeColored, rng, roundedBox, wrapAngle } fr
 
 const FOV = 38;
 const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
-const MAP = { w: 56, d: 40, x: -28, z: -21, px: 36 }; // the painted part of the ground
+const MAP = { w: 56, d: 54, x: -28, z: -21, px: 34 }; // the painted part of the ground
 export const CONFETTI = ['#ff4b3e', '#ffd23c', '#3ea8ff', '#52d869', '#ff7ad1', '#ffffff'];
 // Podium places: [x, height, z]. Fourth place claps from the side.
 const PODIUM = [[0, 1.25, 4.6], [-1.75, 0.85, 4.75], [1.75, 0.5, 4.75], [3.9, 0, 5.4]];
@@ -41,6 +43,7 @@ function paintGround(spots) {
   for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; c.beginPath(); c.moveTo(Math.cos(a) * 2.4, Math.sin(a) * 2.4); c.lineTo(Math.cos(a) * 4.3, Math.sin(a) * 4.3); c.stroke(); }
   c.restore();
   for (const s of spots) { c.save(); c.translate(s.x, s.z); c.rotate(-s.turn); pieceFor(s.id).paint(c, s.color); c.restore(); }
+  paintYard(c);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
   texture.onUpdate = () => { canvas.width = canvas.height = 1; texture.onUpdate = null; }; // the graphics card has it now
@@ -86,8 +89,8 @@ export function createPlazaScene(view, plazaSpots) {
   scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9dbd7c, 1.6));
   const sun = new THREE.DirectionalLight(0xfff1d2, 2.3);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.5;
-  Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 5, far: 110 });
-  sun.position.copy(SUN).multiplyScalar(60);
+  Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 5, far: 120 });
+  sun.target.position.set(0, 0, 8); sun.position.copy(SUN).multiplyScalar(60).add(sun.target.position);
   scene.add(sun, sun.target);
   const sky = buildSky(SUN); scene.add(sky);
   const fx = new Particles(scene);
@@ -138,6 +141,7 @@ export function createPlazaScene(view, plazaSpots) {
   add(lathe([[0.001, 0.1], [0.42, 0.1], [0.26, 0.5], [0.24, 1.15], [1.1, 1.5], [1.18, 1.62], [1.02, 1.6], [0.001, 1.4]], 30), stone);
   add(lathe([[0.18, 1.4], [0.12, 1.95], [0.52, 2.2], [0.56, 2.28], [0.46, 2.27], [0.001, 2.15]], 24), shade);
   solid(parts);
+  const yard = buildYard(scene, solid);
   const water = new THREE.MeshPhongMaterial({ color: '#59c3ee', specular: 0xffffff, shininess: 80, emissive: 0x0c4a66 });
   const pools = [[2.07, 0.47], [1.05, 1.56], [0.48, 2.25]].map(([q, y]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 36).rotateX(-Math.PI / 2).translate(0, y, 0), water); scene.add(m); return m; });
   const DROPS = 96, drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#e4f8ff' }), DROPS);
@@ -191,7 +195,7 @@ export function createPlazaScene(view, plazaSpots) {
   }
   function walk(p, dt) {
     const c = person(p), g = c.group, jumped = Math.hypot(g.position.x - p.x, g.position.z - p.z) > 3;
-    g.position.set(p.x, p.h, p.z); c.ring.position.y = 0.05 - p.h;
+    g.position.set(p.x, p.h, p.z); c.ring.position.y = 0.05 + groundAt(p.x, p.z, p.h) - p.h;
     // Heading 0 is away from the camera; nobody to look at means looking at the camera.
     const to = p.emote ? 0 : Number.isFinite(p.face) ? Math.PI - p.face : Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
     if (p.emote === 'dance') c.spin += dt; else c.spin = 0;
@@ -200,7 +204,7 @@ export function createPlazaScene(view, plazaSpots) {
     g.rotation.y = c.heading + turn;
     c.animate(p.emote ?? 'idle', time, dt);
     if (p.speed > 0.05 && !p.emote) c.stride(time * 1.15, p.speed);
-    if (p.h > 0.05) for (const [i, l] of c.m.legs.entries()) l.rotation.x = i ? 0.5 : -0.5;
+    if (p.air) for (const [i, l] of c.m.legs.entries()) l.rotation.x = i ? 0.5 : -0.5;
   }
   function onPodium(p, place, rank, dt) {
     const c = person(p), [x, h, z] = PODIUM[Math.min(rank, 3)], hop = place === 1 ? Math.abs(Math.sin(time * 3.7)) * 0.06 : 0;
@@ -213,12 +217,13 @@ export function createPlazaScene(view, plazaSpots) {
   function frameView(list, insets, ceremony, dt) {
     const el = view.canvas, W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight;
     const free = { w: Math.max(200, W - insets.left - insets.right), h: Math.max(160, H - insets.top - insets.bottom) };
-    let x0, x1, z0, z1, pitch;
+    let x0, x1, z0, z1, pitch, head = 2.6;
     if (ceremony) [x0, x1, z0, z1, pitch] = [-4.6, 4.9, 3.4, 5.6, 0.2];
-    else if (!list.length) { const a = Math.sin(time * 0.12) * 2; [x0, x1, z0, z1, pitch] = [-13 + a, 13 + a, -8, 7, 0.52]; } else {
+    else if (!list.length) { const a = Math.sin(time * 0.12) * 2; [x0, x1, z0, z1, pitch] = [-13 + a, 13 + a, -8, 15, 0.56]; } else {
       const xs = list.map((p) => p.x), zs = list.map((p) => p.z), wide = free.w / free.h > 1.1 ? 9.5 : 7;
       x0 = Math.min(...xs) - 4; x1 = Math.max(...xs) + 4; z0 = Math.min(...zs) - 4; z1 = Math.max(...zs) + 1.6;
-      const mx = clamp((x0 + x1) / 2, -9, 9), mz = clamp((z0 + z1) / 2, -4, 3.5);
+      const mx = clamp((x0 + x1) / 2, -9, 9), mz = clamp((z0 + z1) / 2, -4, 21), tall = Math.max(0, ...list.map((p) => p.h));
+      head = Math.max(2.6, tall + 2.2);
       x0 = Math.min(x0, mx - wide); x1 = Math.max(x1, mx + wide); z0 = Math.min(z0, mz - 4); z1 = Math.max(z1, mz + 3);
       pitch = 0.44;
     }
@@ -229,7 +234,7 @@ export function createPlazaScene(view, plazaSpots) {
     for (let i = 0; i < 26; i++) {
       low = left = Infinity; high = right = -Infinity;
       const s = Math.sin(pitch), c = Math.cos(pitch);
-      for (const [x, z, y] of [[x0, z0, ceremony ? 3.6 : 2.6], [x1, z0, ceremony ? 3.6 : 2.6], [x0, z1, 0], [x1, z1, 0]]) {
+      for (const [x, z, y] of [[x0, z0, ceremony ? 3.6 : head], [x1, z0, ceremony ? 3.6 : head], [x0, z1, 0], [x1, z1, 0]]) {
         const dx = x - cx, dy = y - 1, dz = z - cz, depth = dist - (dy * s + dz * c), vy = (dy * c - dz * s) / depth / t, vx = dx / depth / t / aspect;
         low = Math.min(low, vy); high = Math.max(high, vy); left = Math.min(left, vx); right = Math.max(right, vx);
       }
@@ -253,7 +258,7 @@ export function createPlazaScene(view, plazaSpots) {
 
   const wind = { x: 0.7, y: 0.2 };
   /** people: [{id, name, color, avatar, x, z, h, face, speed, emote}]; ceremony: null or [{id, place}] from first to last. */
-  function update({ people: list, selected, insets = { left: 0, right: 0, top: 0, bottom: 0 }, ceremony = null, dt, relaxed = false }) {
+  function update({ people: list, selected, insets = { left: 0, right: 0, top: 0, bottom: 0 }, ceremony = null, dt, relaxed = false, look = null }) {
     if (dead) return;
     dt = clamp(dt || 0, 0, 0.1); time += dt;
     for (const c of people.values()) c.used = false;
@@ -276,6 +281,7 @@ export function createPlazaScene(view, plazaSpots) {
       o.position.set(Math.cos(j.a) * x, y, Math.sin(j.a) * x); o.rotation.set(0, 0, 0); o.scale.setScalar(1.1 - u * 0.3); o.updateMatrix(); drops.setMatrixAt(i, o.matrix);
     }
     drops.instanceMatrix.needsUpdate = true;
+    yard.update(look, list, time, dt);
     for (const b of balloons) b.position.y = b.userData.y + Math.sin(time * 0.35 + b.position.x) * 1.2;
     sky.userData.update(dt, wind); fx.update(dt, wind);
 
@@ -299,5 +305,14 @@ export function createPlazaScene(view, plazaSpots) {
     sun.shadow.map?.dispose(); sun.dispose();
     disposeTree(scene);
   }
-  return { update, above, burst, dispose, debug: { scene, camera, people } };
+  /** Something happened in the playground: show it. */
+  function event(e) {
+    const c = people.get(e.by), p = c?.group.position;
+    if (e.t === 'goal') for (const z of [16.8, 21]) fx.emit(45, { x: e.side ? -4.4 : -17.6, y: 0.4, z }, { colors: CONFETTI, speed: 3, up: 9, size: 0.14, life: 2.4, gravity: 5, drag: 1.1, flat: 0.25 });
+    else if (e.t === 'coin' && p) fx.emit(9, { x: p.x, y: p.y + 0.9, z: p.z }, { colors: ['#ffd23f', '#fff2a8'], speed: 1.6, up: 3, size: 0.09, life: 0.6 });
+    else if (e.t === 'bell') { yard.ring(); fx.emit(70, { x: 9.3, y: 5, z: 16.4 }, { colors: CONFETTI, speed: 3, up: 7, size: 0.13, life: 2.6, gravity: 5, drag: 1.1, flat: 0.25 }); } else if (e.t === 'bounce' && p) yard.dip(p.x, p.z);
+    else if (e.t === 'tagged' && people.get(e.who)) fx.ring(people.get(e.who).group.position, 2, '#ff2d1a', 0.6);
+    else if (e.t === 'over') burst(0.8);
+  }
+  return { update, above, burst, event, dispose, debug: { scene, camera, people } };
 }

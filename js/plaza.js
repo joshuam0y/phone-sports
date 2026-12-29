@@ -1,13 +1,16 @@
 // The sports park where everybody waits between games: where things stand and how people walk about.
 // Pure: no DOM, no Three.js. Metres; x = right, z = toward the camera, the fountain is at 0,0.
 import { stepPeople } from './crowd.js';
+import { createPlayground, groundAt, keepInside, YARD } from './playground.js';
+import { PARK } from './plaza-size.js';
+
+export { PARK };
 
 export const EMOTES = [
   { id: 'wave', name: 'Wave', icon: '👋', seconds: 2.6 }, { id: 'dance', name: 'Dance', icon: '🕺', seconds: 6 },
   { id: 'cheer', name: 'Cheer', icon: '🙌', seconds: 2.4 }, { id: 'laugh', name: 'Laugh', icon: '😂', seconds: 2.8 },
   { id: 'flex', name: 'Flex', icon: '💪', seconds: 3.2 }, { id: 'sit', name: 'Sit', icon: '🧘', seconds: Infinity },
 ];
-export const PARK = { rx: 16.5, rz: 9.6 };  // everybody stays inside this oval
 export const FOUNTAIN = 2.5;                 // radius nobody can enter
 const RADIUS = 0.42;
 const SPEED = 4.6;
@@ -36,7 +39,8 @@ export function layout(count) {
   });
 }
 
-export function createPlaza(sportIds) {
+export function createPlaza(sportIds, options) {
+  const yard = createPlayground(options);
   const spots = layout(sportIds.length).map((s, i) => {
     const d = Math.hypot(s.x, s.z) || 1;
     return { ...s, id: sportIds[i], prop: { x: s.x + s.x / d * 1.9, z: s.z + s.z / d * 1.9 } };
@@ -49,7 +53,7 @@ export function createPlaza(sportIds) {
     for (const id of ids) {
       if (people.has(id)) continue;
       const place = [-1.5, 1.5, -4.2, 4.2][joined++ % 4]; // in front of the fountain, dropping in
-      people.set(id, { r: place, f: -5, vr: 0, vf: 0, h: 2.2, vh: 0, face: Math.PI, still: 0, stick: [0, 0], stickAt: -Infinity, emote: null, emoteEnd: 0, near: null, nearFor: 0 });
+      people.set(id, { r: place, f: -5, vr: 0, vf: 0, h: 2.2, vh: 0, on: false, face: Math.PI, still: 0, stick: [0, 0], stickAt: -Infinity, emote: null, emoteEnd: 0, near: null, nearFor: 0 });
     }
   }
 
@@ -62,7 +66,7 @@ export function createPlaza(sportIds) {
   }
   function jump(id) {
     const p = people.get(id);
-    if (p && p.h === 0) { p.vh = 5.4; p.emote = null; }
+    if (p?.on) { p.vh = 5.4; p.emote = null; }
   }
   /** False when there is no such emote or person. */
   function emote(id, name, now) {
@@ -81,15 +85,15 @@ export function createPlaza(sportIds) {
     p.f = -(z + dz / d * radius);
   }
 
-  /** Returns the pairs that just bumped into each other. */
-  function update(dt, now) {
+  /** Returns the pairs that just bumped into each other. What happens in the playground is added to `events`. */
+  function update(dt, now, events = []) {
     dt = Math.max(0, Math.min(0.05, dt));
-    const bumps = stepPeople([...people], dt, now, SPEED);
+    const bumps = stepPeople([...people], dt, now, SPEED, (p) => groundAt(p.r, -p.f, p.h), yard.speedOf);
+    yard.update(people, dt, events);
     for (const p of people.values()) {
       push(p, 0, 0, FOUNTAIN + RADIUS);
       for (const s of spots) push(p, s.prop.x, s.prop.z, PROP + RADIUS);
-      const out = Math.hypot(p.r / (PARK.rx - RADIUS), p.f / (PARK.rz - RADIUS));
-      if (out > 1) { p.r /= out; p.f /= out; p.vr *= 0.7; p.vf *= 0.7; }
+      keepInside(p);
       if (p.emote && (now >= p.emoteEnd || Math.hypot(...p.stick) > STICK && now - p.stickAt < 600)) p.emote = null;
       const spot = spots.find((s) => Math.hypot(s.x - p.r, s.z + p.f) < REACH)?.id ?? null;
       p.nearFor = spot === p.near ? p.nearFor + dt : 0;
@@ -102,24 +106,24 @@ export function createPlaza(sportIds) {
   /** What a screen needs to draw a person: face is their heading, 0 = away from the camera, or null to look at the camera. */
   function person(id) {
     const p = people.get(id);
-    return p ? { x: round(p.r), z: round(-p.f), h: round(p.h), face: p.face === null || p.still > 6 ? null : round(p.face), speed: round(Math.min(1, Math.hypot(p.vr, p.vf) / SPEED)), emote: p.emote } : null;
+    return p ? { x: round(p.r), z: round(-p.f), h: round(p.h), air: !p.on, face: p.face === null || p.still > 6 ? null : round(p.face), speed: round(Math.min(1, Math.hypot(p.vr, p.vf) / SPEED)), emote: p.emote } : null;
   }
   return {
-    spots, setMembers, move, jump, emote, update, person,
+    spots, yard, setMembers, move, jump, emote, update, person,
     /** The sport somebody has walked up to, or null. */
     near(id) { const p = people.get(id); return p?.near && p.nearFor >= SETTLE ? p.near : null; },
     /** Everyone at once, for watching screens. */
     snapshot(aliasOf) { return Object.fromEntries([...people.keys()].map((id) => [aliasOf(id), person(id)])); },
-    get calm() { return ![...people.values()].some((p) => p.still < 4 || p.emote || p.h > 0); },
+    get calm() { return yard.calm && ![...people.values()].some((p) => p.still < 4 || p.emote || !p.on); },
   };
 }
 
 /** People from another computer: only finite numbers inside the park and known emotes get through. */
 export function cleanPeople(raw) {
   const out = {}, num = (v, low, high) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : 0);
-  for (const [id, p] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(0, 4)) {
-    if (!/^p[0-3]$/.test(id) || !p || typeof p !== 'object') continue;
-    out[id] = { x: num(p.x, -PARK.rx, PARK.rx), z: num(p.z, -PARK.rz, PARK.rz), h: num(p.h, 0, 4), face: Number.isFinite(p.face) ? num(p.face, -10, 10) : null, speed: num(p.speed, 0, 1), emote: EMOTES.some((e) => e.id === p.emote) ? p.emote : null };
+  for (const [id, p] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(0, 8)) {
+    if (!/^p[0-7]$/.test(id) || !p || typeof p !== 'object') continue;
+    out[id] = { x: num(p.x, YARD.x0, YARD.x1), z: num(p.z, -PARK.rz, YARD.z1), h: num(p.h, 0, 12), air: Boolean(p.air), face: Number.isFinite(p.face) ? num(p.face, -10, 10) : null, speed: num(p.speed, 0, 1), emote: EMOTES.some((e) => e.id === p.emote) ? p.emote : null };
   }
   return out;
 }
