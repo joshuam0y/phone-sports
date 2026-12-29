@@ -209,7 +209,8 @@ const BOT_SIGMA = 0.078;
 
 export const TIMES = { intro: 0.9, windup: 0.85, result: 1.7, change: 2.6, clock: 25, grace: 2.5 };
 const LAST_INNING = 5, MERCY = 7;
-export const PITCHES_EACH = 10;
+/** [pitches for everybody in the derby, how many before the next one is up]: fewer when many wait. */
+export const pitchesFor = (n) => (n > 6 ? [4, 1] : n > 5 ? [5, 1] : n > 2 ? [6, 2] : [10, 5]);
 
 export function createBaseball({ mode = 'derby', players, random = Math.random }) {
   const derby = mode !== 'game';
@@ -219,11 +220,12 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     turn: 0, inning: 1, half: 0, outs: 0, balls: 0, strikes: 0, bases: [null, null, null], teams: [], lineup: [0, 0], order: [0, 0],
     pitch: null, swing: null, play: null, note: null, bot: null,
   };
+  [g.each, g.row] = pitchesFor(g.players.length);
   const half = Math.ceil(g.players.length / 2);
   g.teams = (derby ? [] : [g.players.slice(0, half), g.players.slice(half)]).map((list, i) => {
     const members = list.map((p) => g.players.indexOf(p));
     const used = g.players.map((p) => p.color);
-    return { members, runs: 0, hits: 0, name: list.map((p) => p.name).join(' & ') || 'Computer', color: list[0]?.color || ['#19a5a0', '#2878e0', '#f27ab0'].find((c) => !used.includes(c)), side: i };
+    return { members, runs: 0, hits: 0, name: list.map((p) => p.name).join(' & ') || 'Computer', short: list.length > 2 ? `${list[0].name}’s team` : list.map((p) => p.name).join(' & ') || 'Computer', color: list[0]?.color || ['#19a5a0', '#2878e0', '#f27ab0'].find((c) => !used.includes(c)), side: i };
   });
   const here = (p) => p && (p.connected || p.away < TIMES.grace);
   const event = (k, text = '') => { g.events.push([++g.eventId, k, text]); if (g.events.length > 6) g.events.shift(); };
@@ -333,13 +335,13 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
   function nextPitch() {
     g.pitch = g.swing = g.play = null;
     if (derby) {
-      const p = g.players[g.turn], all = g.players, open = (q) => q.pitches < PITCHES_EACH;
-      // Five pitches each, twice round, so nobody waits long. People who left are skipped.
-      const switchNow = p.pitches % 5 === 0 || !here(p);
+      const p = g.players[g.turn], all = g.players, open = (q) => q.pitches < g.each;
+      // A few pitches each, then the next one, so nobody waits long. People who left are skipped.
+      const switchNow = p.pitches % g.row === 0 || !here(p);
       if (switchNow) {
         const any = all.some(here), able = all.map((q, i) => i).filter((i) => open(all[i]) && (!any || here(all[i])));
         if (!able.length) { event('over'); return go('over'); }
-        const least = Math.min(...able.map((i) => Math.floor(all[i].pitches / 5))), next = able.filter((i) => Math.floor(all[i].pitches / 5) === least);
+        const least = Math.min(...able.map((i) => Math.floor(all[i].pitches / g.row))), next = able.filter((i) => Math.floor(all[i].pitches / g.row) === least);
         const n = next.find((i) => i > g.turn) ?? next[0];
         if (n !== g.turn) { g.turn = n; g.note = { text: `${all[n].name} is up`, kind: 'change' }; event('change', g.note.text); seats(); return go('change'); }
       }
@@ -352,7 +354,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
       g.half = 1 - g.half; g.outs = g.balls = g.strikes = g.halfRuns = 0; g.bases = [null, null, null];
       if (g.inning > 3) g.bases[1] = g.order[g.half] + 8; // extra innings start with a runner on second
       seats(); newLook();
-      g.note = { text: `${g.half ? 'Bottom' : 'Top'} of inning ${g.inning}: ${g.teams[g.half].name} bat`, kind: 'change' };
+      g.note = { text: `${g.half ? 'Bottom' : 'Top'} of inning ${g.inning}: ${g.teams[g.half].short} bat${g.teams[g.half].members.length > 2 ? 's' : ''}`, kind: 'change' };
       event('change', g.note.text); return go('change');
     }
     seats(); newLook(); go('ready');
@@ -380,7 +382,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     dt = clamp(num(dt, 0), 0, 0.1);
     g.time += dt;
     for (const p of g.players) p.away = p.connected ? 0 : p.away + dt;
-    if (g.phase === 'intro' || g.phase === 'change') { if (g.time >= (g.phase === 'intro' ? 1.6 : TIMES.change)) { seats(); go('ready'); } }
+    if (g.phase === 'intro' || g.phase === 'change') { if (g.time >= (g.phase === 'intro' ? 1.6 : derby && g.players.length > 4 ? 1.5 : TIMES.change)) { seats(); go('ready'); } }
     else if (g.phase === 'ready') {
       if (derby && !here(g.players[g.turn]) && g.players.some(here)) return nextPitch();
       if (!g.pitcher) { if (g.time >= TIMES.intro) throwPitch(null); }
@@ -474,7 +476,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
       };
     }
     const [a, b] = g.teams, best = Math.max(a.runs, b.runs);
-    return { title: a.runs === b.runs ? 'A tie!' : `${(a.runs > b.runs ? a : b).name} win${(a.runs > b.runs ? a : b).members.length > 1 ? '' : 's'}!`,
+    return { title: a.runs === b.runs ? 'A tie!' : `${(a.runs > b.runs ? a : b).short} win${(a.runs > b.runs ? a : b).members.length === 2 ? '' : 's'}!`,
       rows: g.teams.map((t) => ({ name: t.name, text: `${t.runs} run${t.runs === 1 ? '' : 's'}, ${t.hits} hit${t.hits === 1 ? '' : 's'}`, winner: t.runs === best })) };
   };
   return g;

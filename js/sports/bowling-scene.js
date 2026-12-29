@@ -15,7 +15,7 @@ function pinGeometry() {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
 }
 
-export function createBowlingScene(canvas, { players, frames }) {
+export function createBowlingScene(canvas, { players, frames, card: cardOf = scoreCard, short = false }) {
   const st = new Stage(canvas, { fov: 36, far: 120, sky: NIGHT }), { scene } = st;
   st.light({ sky: 0xd9ccff, ground: 0x6a4f8a, ambient: 1.9, sun: 0xffe6c2, power: 1.7, from: [-3, 9, 6], area: 5, map: 2048 });
   for (const [x, z, c, p] of [[0, -18, 0xfff0d8, 16], [-3.5, -10, 0x5fe3c0, 14], [3.5, -10, 0xff6fae, 14], [0, 3.5, 0xffc48a, 10]]) { const l = new THREE.PointLight(c, p, 12, 1.6); l.position.set(x, z < -15 ? 1.7 : 2.6, z + (z < -15 ? 1.6 : 0)); scene.add(l); }
@@ -101,16 +101,16 @@ export function createBowlingScene(canvas, { players, frames }) {
   const card = sign(st, 4.5, 0.95, 1600, () => {}); card.position.set(0, 3.12, -7);
   st.solid([[at(roundedBox(4.7, 1.13, 0.12, 0.05, 2), 0, 0, -0.08), TANGERINE], [box(0.05, 3, 0.05, -1.8, 2, -0.08), '#6a5ab0'], [box(0.05, 3, 0.05, 1.8, 2, -0.08), '#6a5ab0']], { cast: false, parent: card, material: glow });
   function drawCard(f) {
-    const p = players[f.turn], c = scoreCard(f.rolls[f.turn], frames), key = f.turn + ':' + f.rolls[f.turn].join() + f.ph.slice(0, 2);
+    const p = players[f.turn], c = cardOf(f.rolls[f.turn], frames), key = f.turn + ':' + f.rolls[f.turn].join() + f.ph.slice(0, 2);
     if (card.userData.k === key) return; card.userData.k = key;
-    const tex = card.material.map, g = tex.image.getContext('2d'), W = tex.image.width, H = tex.image.height, n = frames, left = 250, last = n - 1, w = (W - left - 14) / (n + 0.5);
+    const tex = card.material.map, g = tex.image.getContext('2d'), W = tex.image.width, H = tex.image.height, n = frames, left = 250, last = n - 1, w = (W - left - 14) / (short ? n : n + 0.5);
     g.fillStyle = '#1b1340'; g.fillRect(0, 0, W, H); g.fillStyle = p.color; g.fillRect(0, 0, 18, H);
     text(g, p.name, 36, H * 0.34, 54, CREAM, 'left', left - 50); text(g, String(c.total), 36, H * 0.72, 84, '#ffd23f', 'left', left - 50);
     for (let i = 0; i < n; i++) {
-      const x = left + i * w, q = i === last ? w * 1.5 : w, now = i === c.index && !c.done, fr = c.frames[i];
+      const x = left + i * w, q = i === last && !short ? w * 1.5 : w, now = i === c.index && !c.done, fr = c.frames[i];
       g.fillStyle = now ? '#5a43ab' : '#2f2268'; g.fillRect(x + 3, 14, q - 6, H - 28);
       text(g, String(i + 1), x + q / 2, 44, 32, now ? '#ffffff' : '#b3a4ea');
-      const cells = i === last ? 3 : 2; for (let k = 0; k < cells; k++) { const m = fr.marks[k], only = m === 'X' && i !== last; if (m) text(g, m, x + (only ? q * 0.5 : q * (k + 0.5) / cells), 128, n > 5 ? 58 : 76, m === 'X' ? MINT : m === '/' ? TANGERINE : CREAM); }
+      const cells = short ? 1 : i === last ? 3 : 2; for (let k = 0; k < cells; k++) { const m = fr.marks[k], only = short || m === 'X' && i !== last; if (m) text(g, m, x + (only ? q * 0.5 : q * (k + 0.5) / cells), 128, n > 5 ? 58 : 76, m === 'X' ? MINT : m === '/' ? TANGERINE : CREAM); }
       if (fr.total !== null) text(g, String(fr.total), x + q / 2, H - 78, n > 5 ? 62 : 84, '#ffd23f');
     }
     tex.needsUpdate = true;
@@ -153,7 +153,7 @@ export function createBowlingScene(canvas, { players, frames }) {
     cast.forEach((c, i) => {
       const look = JSON.stringify(players[i].avatar); if (c.look !== look) { c.look = look; c.setAvatar(players[i].avatar); }
       c.group.visible = true;
-      if (i !== f.turn) { c.group.position.set(-2.55 + slot * 0.1, 0, 0.6 + slot * 1.05); c.group.rotation.y = 2.3; slot++; c.animate(party || f.ph === 'over' ? 'cheer' : 'idle', t, dt); return; }
+      if (i !== f.turn) { c.group.position.set(-2.55 + (slot % 4) * 0.1 - (slot >> 2) * 0.85, 0, 0.6 + (slot % 4) * 1.05 + (slot >> 2) * 0.5); c.group.rotation.y = 2.3; slot++; c.animate(party || f.ph === 'over' ? 'cheer' : 'idle', t, dt); return; }
       // The bowling hand lets go above the start point: the body stands beside it.
       const lefty = players[i].left, m = lefty ? -1 : 1, set = (p) => pose(c, lefty ? flip(p) : p);
       const far = lerp(1.75, 0.62, smooth(0, 0.85, f.ph === 'throw' ? u : f.ph === 'intro' || f.ph === 'ready' ? 0 : 1)), gone = f.ph === 'roll' || f.ph === 'result';

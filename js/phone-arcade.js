@@ -90,7 +90,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   // ---------- choosing ----------
   function choose(id, mode) {
     menu = cleanChoice(id, mode) ?? menu; // shown at once; the big screen confirms
-    send({ t: 'pick', sport: menu.sport, mode: menu.mode });
+    send({ t: 'pick', sport: menu.sport, ...(mode && { mode: menu.mode }) }); // no mode: the big screen knows the usual one
     paintMenu();
   }
   $('pickTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.sport); });
@@ -111,7 +111,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     $('tourButton').hidden = !lobby || !state.leading || Boolean(tour);
     tourBox.hidden = !lobby || !tour || planning;
     if (planning) {
-      setText($('tourWords'), 'Pick 3 to 5 sports. Points for every finish: 3, 2, 1. On your own it is a tour of best scores.');
+      setText($('tourWords'), 'Pick 3 to 5 sports. The better you finish, the more points. On your own it is a tour of best scores.');
       for (const b of $('tourTiles').children) {
         b.setAttribute('aria-pressed', String(tour.sports.includes(b.dataset.sport)));
         b.dataset.order = tour.sports.includes(b.dataset.sport) ? tour.sports.indexOf(b.dataset.sport) + 1 : '';
@@ -121,7 +121,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     }
     if (!tourBox.hidden) {
       setText(tourBox.firstElementChild, tour.stage === 'trophy' ? (tour.solo ? 'Tour complete!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.sports.length} done`);
-      tourBox.lastElementChild.replaceChildren(...(tour.solo ? [] : tour.list.slice(0, 5)).map((p) => {
+      tourBox.lastElementChild.replaceChildren(...(tour.solo ? [] : tour.list.slice(0, 8)).map((p) => {
         const li = document.createElement('li');
         li.style.setProperty('--c', p.color);
         li.append(Object.assign(document.createElement('span'), { textContent: `${p.place}. ${p.name}` }), Object.assign(document.createElement('b'), { textContent: String(p.total) }));

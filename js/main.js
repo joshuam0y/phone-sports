@@ -22,10 +22,9 @@ import * as sound from './sound.js';
 import QR from '../vendor/qrcode.js';
 
 const $ = (id) => document.getElementById(id);
-const COLORS = ['#e8432e', '#2878e0', '#e39a00', '#8a44cf'];
 const STEP = 1 / 120;
 const FLIGHT_SPEED = 1.25; // slightly faster than life keeps turns moving
-const RESULT_SECONDS = 3.2;
+const RESULT_SECONDS = 3.2, QUICK_RESULT = 2.2; // quicker when many wait for their turn
 const PRACTICE_SECONDS = 2.4; // how long a practice ball stays on camera after it stops
 const SAVE_KEY = 'phone-golf-session';
 
@@ -156,8 +155,8 @@ function seat(id, name, rawAvatar) {
     rules.setConnected(game, id, true);
     return existing;
   }
-  if (game.players.length >= 4) return null;
-  const color = COLORS.find((c) => !game.players.some((p) => p.color === c));
+  if (game.players.length >= rules.MAX_PLAYERS && !rules.freeSeat(game)) return null;
+  const color = rules.COLORS.find((c) => !game.players.some((p) => p.color === c));
   rules.addPlayer(game, { id, name: freeName(name, id), color, avatar });
   return game.players.find((p) => p.id === id);
 }
@@ -641,8 +640,10 @@ function paint() {
 
   $('holeName').textContent = hole.name;
   $('holeInfo').textContent = `Hole ${game.holeIndex + 1} of ${rules.courseOf(game).length} · Par ${hole.par}`;
+  const following = game.players.length > 2 ? rules.teesNext(game) : null;
+  $('scores').toggleAttribute('data-many', game.players.length > 4);
   $('scores').replaceChildren(...game.players.map((p) => {
-    const li = el('li', p.name, { className: `${p.connected ? '' : 'off'} ${active?.id === p.id ? 'now' : ''}` });
+    const li = el('li', p.name, { className: `${p.connected ? '' : 'off'} ${active?.id === p.id ? 'now' : p === following ? 'next' : ''}` });
     li.style.setProperty('--c', p.color);
     li.append(el('span', p.done ? `${p.strokes} ✓` : String(p.strokes)));
     return li;
@@ -890,7 +891,7 @@ function advanceSimulation(dt) {
     moveBall(dt);
     if (!rolling(ball)) {
       rules.finishShot(game, ball);
-      resultTimer = RESULT_SECONDS;
+      resultTimer = game.players.length > 4 ? QUICK_RESULT : RESULT_SECONDS;
       changed();
     }
   } else if (game.phase === 'result' && (resultTimer -= dt) <= 0) {

@@ -2,14 +2,25 @@
 import { COURSES, heightAt, surfaceAt } from './course.js';
 import { CLUBS, launch, suggestAim, suggestClub } from './physics.js';
 
-const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
+/** One for everybody, in the order people join. Picked to stay apart for colour-blind eyes too; white text reads on all. */
+export const COLORS = ['#e8432e', '#2878e0', '#e39a00', '#780078', '#28a078', '#6b3f1d', '#28a0c8', '#5000c8'];
 const MAX_WIND = 7;
-const OVER_PAR_LIMIT = 5;
+const OVER_PAR_LIMIT = 5, SHORT_LIMIT = 3; // the short game picks up sooner
 // Kept outside the game so it stays plain JSON; a restored game falls back to Math.random.
 const randoms = new WeakMap();
 
-/** The three holes of this round. */
-export const courseOf = (game) => (Object.hasOwn(COURSES, game.course ?? '') ? COURSES[game.course] : COURSES.lake);
+/** The short game ('one'): a single par 3 from any course, another one every time. */
+const SHORT = Object.entries(COURSES).flatMap(([course, holes]) => holes.flatMap((h, hole) => (h.par === 3 && !h.mini ? [{ course, hole }] : [])));
+const randomOf = (game) => randoms.get(game) ?? Math.random;
+function pickShort(game) {
+  const list = SHORT.filter((s) => s.course !== game.short?.course);
+  game.short = list[Math.floor(randomOf(game)() * list.length)] ?? SHORT[0];
+}
+const shortHole = (game) => COURSES[game.short?.course]?.[game.short.hole] ?? COURSES.lake[0];
+
+/** The holes of this round. */
+export const courseOf = (game) => (game.course === 'one' ? [shortHole(game)] : Object.hasOwn(COURSES, game.course ?? '') ? COURSES[game.course] : COURSES.lake);
 export const holeOf = (game) => courseOf(game)[game.holeIndex];
 const byId = (game, id) => game.players.find((p) => p.id === id);
 const playable = (p) => Boolean(p && p.connected && !p.done);
@@ -67,6 +78,12 @@ function nextTurn(game) {
   return best;
 }
 
+/** Who certainly plays next while the ball of somebody else is on its way: the next one to tee off, or null. */
+export function teesNext(game) {
+  const now = currentPlayer(game);
+  return now && game.phase !== 'result' ? game.players.find((p) => p !== now && playable(p) && p.strokes === 0) ?? null : null;
+}
+
 /** Give the turn to the right player, or end the hole. With nobody connected, just wait. */
 function pickTurn(game) {
   const i = nextTurn(game);
@@ -88,7 +105,7 @@ function startHole(game, index) {
   game.holeIndex = index;
   const hole = holeOf(game);
   for (const p of game.players) toTee(hole, p);
-  const random = randoms.get(game) ?? Math.random;
+  const random = randomOf(game);
   const [calm, strong] = hole.wind ?? [0, MAX_WIND];
   const speed = calm + random() * (strong - calm), angle = random() * Math.PI * 2;
   game.wind = { x: Math.sin(angle) * speed, z: -Math.cos(angle) * speed };
@@ -109,6 +126,7 @@ function endHole(game) {
 
 function newGame(game) {
   for (const p of game.players) p.scores = [];
+  if (game.course === 'one') pickShort(game);
   startHole(game, 0);
 }
 
@@ -134,6 +152,16 @@ export function endGame(game) {
 
 // ---------- people coming and going ----------
 
+/** Full house: somebody who has left makes room for a friend at the door. False when everybody is here. */
+export function freeSeat(game) {
+  const active = currentPlayer(game), i = game.players.findIndex((p) => !p.connected && !(p === active && game.phase !== 'ready'));
+  if (i < 0) return false;
+  game.players.splice(i, 1);
+  if (i === game.turn && active) pickTurn(game);
+  else { if (i < game.turn) game.turn--; settle(game); }
+  return true;
+}
+
 /** Adds a player, or reconnects one with the same id. Returns the player, or null when full. */
 export function addPlayer(game, raw) {
   const existing = byId(game, raw.id);
@@ -143,7 +171,7 @@ export function addPlayer(game, raw) {
     setConnected(game, raw.id, true);
     return existing;
   }
-  if (game.players.length >= MAX_PLAYERS) return null;
+  if (game.players.length >= MAX_PLAYERS && !freeSeat(game)) return null;
   const p = newPlayer(raw, holeOf(game));
   const inPlay = ['ready', 'flight', 'result'].includes(game.phase);
   const missed = game.phase === 'lobby' ? 0 : game.holeIndex + (inPlay ? 0 : 1);
@@ -200,7 +228,7 @@ function restMessage(hole, p) {
 
 export function finishShot(game, ball) {
   if (game.phase !== 'flight') return;
-  const hole = holeOf(game), p = game.players[game.turn], limit = hole.par + OVER_PAR_LIMIT;
+  const hole = holeOf(game), p = game.players[game.turn], limit = hole.par + (game.course === 'one' ? SHORT_LIMIT : OVER_PAR_LIMIT);
   if (ball.mode === 'holed') {
     p.done = true;
     p.pos = { x: hole.cup.x, y: heightAt(hole, hole.cup.x, hole.cup.z), z: hole.cup.z };

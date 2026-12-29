@@ -1,4 +1,4 @@
-// Darts: 301 and high score (pure, no DOM). The board's scoring edge is at radius 1, y up.
+// Darts: 301 (101 for a crowd) and high score (pure, no DOM). The board's scoring edge is at radius 1, y up.
 import { clamp, createMatch, gauss, num, round } from './match.js';
 
 export const MODES = [{ id: 'high', name: 'High score' }, { id: '301', name: '301' }];
@@ -7,7 +7,7 @@ export const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 1
 export const RING = { bull: 0.06, outer: 0.135, treble: [0.545, 0.645], double: [0.905, 1] };
 export const LOOK = 1.2;                                 // how far the edge of the phone's aim reaches
 export const POWER = { best: 0.62, slack: 0.3 };
-const ROUNDS = { 301: [12, 9, 7, 5], high: [5, 5, 4, 3] }; // most rounds, by number of players
+const ROUNDS = { 301: [12, 9, 7, 5, 5, 5, 4, 4], high: [5, 5, 4, 3, 3, 3, 3, 3] }; // most rounds, by number of players
 const IDLE = 30, SLEEPY = 7, FLY = 0.32, STICK = 1.05, COLLECT = 1.7;
 export const TIMES = { FLY, STICK, COLLECT };
 
@@ -29,8 +29,9 @@ export function sway(t, held) {
 
 export function createDarts(options) {
   const g = createMatch({ ...options, mode: options.mode === 'high' ? 'high' : '301' }, () => ({ score: 0, thrown: 0, best: 0, idle: false, turns: 0 }));
-  const down = g.mode === '301', { players, random } = g;
-  for (const p of players) p.score = down ? 301 : 0;
+  const down = g.mode === '301', { players, random } = g, hurry = players.length > 4 ? 0.7 : 1; // shorter pauses when many wait
+  g.from = !down ? 0 : players.length > 4 ? 101 : 301; g.each = players.length > 5 ? 2 : 3; // a crowd starts lower, so somebody can finish, and throws fewer darts a turn
+  for (const p of players) p.score = g.from;
   g.rounds = ROUNDS[g.mode][players.length - 1]; g.round = 1; g.lowIsBest = down;
   g.stuck = []; g.dart = null; g.aim = null; g.start = players[0].score; g.taken = 0; g.note = '';
   const intro = () => { g.stuck = []; g.taken = 0; g.start = g.current.score; g.aim = null; g.note = ''; g.event('turn', players.length > 1 || g.round === 1 ? `${g.current.name} to throw` : ''); g.go('intro'); };
@@ -55,7 +56,7 @@ export function createDarts(options) {
       if (rest < 0) { p.score = g.start; g.taken = 0; g.done = true; kind = 'bust'; text = 'Bust! Too many'; }
       else { p.score = rest; g.taken += s.points; if (rest === 0) { g.won = true; g.done = true; kind = 'out'; text = `${p.name} is out!`; } }
     } else { p.score += s.points; g.taken += s.points; }
-    if (g.stuck.length >= 3) g.done = true;
+    if (g.stuck.length >= g.each) g.done = true;
     g.note = text;
     g.event(kind, text, p.id); g.event('feel', kind === 'big' || kind === 'out' ? 'good' : s.points && kind !== 'bust' ? 'hit' : 'bad', p.id);
     g.go('stick');
@@ -93,13 +94,13 @@ export function createDarts(options) {
   };
   g.update = (dt) => {
     g.tick(dt);
-    if (g.phase === 'intro') { if (g.time > 1.5) g.go('ready'); }
+    if (g.phase === 'intro') { if (g.time > 1.5 * hurry) g.go('ready'); }
     else if (g.phase === 'ready') {
       if (!g.here(g.current) && players.some(g.here)) { g.done = false; g.go('collect'); }
       else if (g.time > (g.current.idle ? SLEEPY : IDLE)) { g.current.idle = true; fly(gauss(random) * 0.45, gauss(random) * 0.45); }
     } else if (g.phase === 'fly') { if (g.time >= FLY) land(); }
-    else if (g.phase === 'stick') { if (g.time >= STICK) after(); }
-    else if (g.phase === 'collect') { if (g.time >= COLLECT) next(); }
+    else if (g.phase === 'stick') { if (g.time >= STICK * hurry) after(); }
+    else if (g.phase === 'collect') { if (g.time >= COLLECT * hurry) next(); }
   };
   // 301 alone: fewest darts, and what is left counts heavily for somebody who did not finish.
   g.soloScore = () => (down ? players[0].thrown + players[0].score * 1000 : players[0].score);

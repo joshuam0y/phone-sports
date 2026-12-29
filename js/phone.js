@@ -404,7 +404,7 @@ function onMessage(msg) {
     case 'full':
       hangUp();
       show('home');
-      $('homeError').textContent = 'Four players are already in this game. You can join when someone leaves.';
+      $('homeError').textContent = 'Eight players are already in this game. You can join when someone leaves.';
       break;
   }
 }
@@ -547,7 +547,7 @@ function paintGrip() {
 
 let confirming = null;
 function paintSeats() {
-  const others = state?.leading && Array.isArray(state.seats) ? state.seats.filter((s) => s && !s.me).slice(0, 4) : [];
+  const others = state?.leading && Array.isArray(state.seats) ? state.seats.filter((s) => s && !s.me).slice(0, 7) : [];
   $('group').hidden = !others.length;
   const key = JSON.stringify([others, confirming]);
   if ($('seats').dataset.key === key) return;

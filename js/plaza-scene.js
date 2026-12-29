@@ -16,7 +16,7 @@ const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
 const MAP = { w: 56, d: 54, x: -28, z: -21, px: 34 }; // the painted part of the ground
 export const CONFETTI = ['#ff4b3e', '#ffd23c', '#3ea8ff', '#52d869', '#ff7ad1', '#ffffff'];
 // Podium places: [x, height, z]. Fourth place claps from the side.
-const PODIUM = [[0, 1.25, 4.6], [-1.75, 0.85, 4.75], [1.75, 0.5, 4.75], [3.9, 0, 5.4]];
+const PODIUM = [[0, 1.25, 4.6], [-1.75, 0.85, 4.75], [1.75, 0.5, 4.75], [3.9, 0, 5.4], [-3.9, 0, 5.4], [5.1, 0, 5], [-5.1, 0, 5], [6.3, 0, 4.6]];
 const FONT = '"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -207,7 +207,7 @@ export function createPlazaScene(view, plazaSpots) {
     if (p.air) for (const [i, l] of c.m.legs.entries()) l.rotation.x = i ? 0.5 : -0.5;
   }
   function onPodium(p, place, rank, dt) {
-    const c = person(p), [x, h, z] = PODIUM[Math.min(rank, 3)], hop = place === 1 ? Math.abs(Math.sin(time * 3.7)) * 0.06 : 0;
+    const c = person(p), [x, h, z] = PODIUM[Math.min(rank, 7)], hop = place === 1 ? Math.abs(Math.sin(time * 3.7)) * 0.06 : 0;
     c.group.position.set(x, h + hop, z); c.ring.position.y = 0.05; c.group.rotation.y = c.heading = 0;
     c.animate(place === 1 ? 'dance' : place === 2 ? 'cheer' : 'wave', time, place === 2 ? Math.min(dt, c.cheerFor > 2.3 ? 0 : dt) : dt);
   }
@@ -218,7 +218,7 @@ export function createPlazaScene(view, plazaSpots) {
     const el = view.canvas, W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight;
     const free = { w: Math.max(200, W - insets.left - insets.right), h: Math.max(160, H - insets.top - insets.bottom) };
     let x0, x1, z0, z1, pitch, head = 2.6;
-    if (ceremony) [x0, x1, z0, z1, pitch] = [-4.6, 4.9, 3.4, 5.6, 0.2];
+    if (ceremony) { const wide = Math.max(0, ceremony.length - 4) * 0.6; [x0, x1, z0, z1, pitch] = [-4.6 - wide, 4.9 + wide, 3.4, 5.6, 0.2]; }
     else if (!list.length) { const a = Math.sin(time * 0.12) * 2; [x0, x1, z0, z1, pitch] = [-13 + a, 13 + a, -8, 15, 0.56]; } else {
       const xs = list.map((p) => p.x), zs = list.map((p) => p.z), wide = free.w / free.h > 1.1 ? 9.5 : 7;
       x0 = Math.min(...xs) - 4; x1 = Math.max(...xs) + 4; z0 = Math.min(...zs) - 4; z1 = Math.max(...zs) + 1.6;

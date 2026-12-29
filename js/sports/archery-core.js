@@ -1,11 +1,11 @@
-// Archery: six arrows, or three targets (pure, no DOM). Metres; the target's middle is 0, 0 on its face, y up.
+// Archery: one target, or three (pure, no DOM). Metres; the target's middle is 0, 0 on its face, y up.
 import { clamp, createMatch, gauss, num, round } from './match.js';
 
-export const MODES = [{ id: 'six', name: '6 arrows' }, { id: 'three', name: 'Three targets' }];
+export const MODES = [{ id: 'six', name: 'One target' }, { id: 'three', name: 'Three targets' }];
 export const FACE = 0.8;                                  // radius of the scoring face
 export const LOOK = 1.25;                                 // edge of the phone's aim, in metres on the target
 export const FAR = [20, 32, 46];
-const EACH = { six: [6, 6, 6, 6], three: [6, 4, 3, 3] };  // arrows for everybody at each distance
+const EACH = { six: [6, 6, 6, 6, 5, 5, 4, 4], three: [6, 4, 3, 3, 2, 2, 1, 1] };  // arrows for everybody at each distance, by number of players
 const IDLE = 32, SLEEPY = 7, LAND = 2.1, INTRO = 1.6;
 export const TIMES = { INTRO, LAND };
 export const flyTime = (d) => 0.35 + d / 60;
@@ -25,7 +25,7 @@ export function wander(t, steady, held) {
 
 export function createArchery(options) {
   const g = createMatch({ ...options, mode: options.mode === 'three' ? 'three' : 'six' }, () => ({ score: 0, shot: 0, tens: 0, best: 0, idle: false }));
-  const { players, random } = g, n = players.length, each = EACH[g.mode][n - 1], stages = g.mode === 'three' ? 3 : 1;
+  const { players, random } = g, n = players.length, each = EACH[g.mode][n - 1], stages = g.mode === 'three' ? 3 : 1, hurry = n > 4 ? 0.7 : 1; // shorter pauses when many wait
   g.total = each * stages; g.stage = 0; g.stuck = []; g.arrow = null; g.aim = null; g.wind = 0; g.last = null; g.note = '';
   g.far = () => (g.mode === 'three' ? FAR[g.stage] : 28);
   const breeze = () => { const most = 2 + 1.6 * g.stage + (g.mode === 'six' ? g.current.shot * 0.35 : 0); g.wind = Math.round((random() * 2 - 1) * most * 10) / 10; };
@@ -45,7 +45,7 @@ export function createArchery(options) {
     const { x, y } = g.arrow, points = ringAt(x, y), p = g.current;
     g.last = [round(x), round(y), points];
     if (points) g.stuck.push([g.eventId, round(x), round(y), g.turn]);
-    if (g.stuck.length > 12) g.stuck.shift();
+    if (g.stuck.length > 16) g.stuck.shift();
     p.score += points; if (points === 10) p.tens++;
     g.note = points === 10 ? 'Bullseye! 10' : points ? `${points} points` : 'Missed the target';
     g.event(points >= 9 ? 'big' : points ? 'stick' : 'miss', g.note, p.id); g.event('feel', points >= 9 ? 'good' : points ? 'hit' : 'bad', p.id);
@@ -81,12 +81,12 @@ export function createArchery(options) {
   };
   g.update = (dt) => {
     g.tick(dt);
-    if (g.phase === 'intro') { if (g.time >= INTRO) g.go('ready'); }
+    if (g.phase === 'intro') { if (g.time >= INTRO * hurry) g.go('ready'); }
     else if (g.phase === 'ready') {
       if (!g.here(g.current) && players.some(g.here)) next();
       else if (g.time > (g.current.idle ? SLEEPY : IDLE)) { g.current.idle = true; loose(gauss(random) * 0.5, gauss(random) * 0.5); }
     } else if (g.phase === 'fly') { if (g.time >= g.arrow.T) land(); }
-    else if (g.phase === 'land') { if (g.time >= LAND) next(); }
+    else if (g.phase === 'land') { if (g.time >= LAND * hurry) next(); }
   };
   g.soloScore = () => players[0].score;
   g.show = (s) => `${s}`;

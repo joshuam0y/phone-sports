@@ -2,7 +2,7 @@
 import { createLane, throwBall, stepLane, standing, keepPins, rackPins, PIN_SPOTS, LANE, LANE_STEP, rng } from './bowling-physics.js';
 export { rng };
 
-export const MODES = [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }];
+export const MODES = [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }, { id: 'short', name: 'Short game' }];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -32,6 +32,20 @@ export function scoreCard(rolls, count = 10) {
   }
   return { frames, total, done, index, fresh };
 }
+
+export const BONUS = 5; // the short game: extra for a strike
+/** The short game: one ball a turn at ten new pins, every pin a point. The same shape as scoreCard. */
+export function shortCard(rolls, count) {
+  let total = 0;
+  const frames = Array.from({ length: count }, (_, f) => {
+    const p = rolls[f];
+    if (p === undefined) return { rolls: [], marks: [], total: null };
+    total += p + (p === 10 ? BONUS : 0);
+    return { rolls: [p], marks: [p === 10 ? 'X' : p ? String(p) : '-'], total };
+  });
+  return { frames, total, done: rolls.length >= count, index: Math.min(rolls.length, count - 1), fresh: true };
+}
+export const cardFor = (mode) => (mode === 'short' ? shortCard : scoreCard);
 
 // Which pins stand next to each other.
 const NEAR = { 1: [2, 3], 2: [1, 3, 4, 5], 3: [1, 2, 5, 6], 4: [2, 5, 7, 8], 5: [2, 3, 4, 6, 8, 9], 6: [3, 5, 9, 10], 7: [4, 8], 8: [4, 5, 7, 9], 9: [5, 6, 8, 10], 10: [6, 9] };
@@ -67,13 +81,14 @@ export const TIMES = { INTRO, THROW, RESULT };
 
 export function createBowling({ mode = 'full', players, random = Math.random, pinfall = null }) {
   const g = {
-    frames: mode === 'quick' ? 5 : 10, mode, phase: 'intro', time: 0, turn: 0, events: [], eventId: 0,
+    frames: mode === 'short' ? (players.length > 6 ? 3 : 4) : mode === 'quick' ? 5 : 10, mode, phase: 'intro', time: 0, turn: 0, events: [], eventId: 0,
     players: players.map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', rolls: [], away: 9 })),
     pins: rackPins(), aim: suggestAim(rackPins()), lane: null, shot: null, last: null, fresh: true, rest: 0,
   };
+  const hurry = players.length > 4 ? 0.7 : 1; // shorter pauses when many wait
   const event = (k, text) => { g.events.push({ id: ++g.eventId, k, text }); if (g.events.length > 6) g.events.shift(); };
   const go = (phase) => { g.phase = phase; g.time = 0; };
-  const card = (p) => scoreCard(p.rolls, g.frames);
+  const card = (p) => cardFor(mode)(p.rolls, g.frames);
   Object.defineProperty(g.aim, 'angle', { get: () => Math.atan2(g.aim.target - g.aim.x, LANE.length), enumerable: false, configurable: true });
   const setAim = (a) => { g.aim.x = a.x; g.aim.target = a.target; };
   Object.defineProperty(g, 'current', { get: () => g.players[g.turn] });
@@ -96,9 +111,9 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     let row = 0; while (marks[marks.length - 1 - row] === 'X') row++;
     const strike = down === 10 && before.fresh, spare = !strike && !left.length;
     let kind = down ? 'pins' : 'gutter', text = down ? `${down} pin${down > 1 ? 's' : ''}` : g.lane?.gutter ? 'Gutter ball' : 'Missed';
-    if (strike) { kind = 'strike'; text = row === 2 ? 'Double!' : row === 3 ? 'Turkey!' : row > 3 ? `${row} in a row!` : 'STRIKE!'; }
+    if (strike) { kind = 'strike'; text = row === 2 ? 'Double!' : row === 3 ? 'Turkey!' : row > 3 ? `${row} in a row!` : 'STRIKE!'; if (mode === 'short') text += ` +${BONUS}`; }
     else if (spare) { kind = 'spare'; text = 'SPARE!'; }
-    else if (before.fresh && isSplit(left.map((q) => q.n))) { kind = 'split'; text = `Split! ${left.map((q) => q.n).join(' - ')}`; }
+    else if (mode !== 'short' && before.fresh && isSplit(left.map((q) => q.n))) { kind = 'split'; text = `Split! ${left.map((q) => q.n).join(' - ')}`; }
     g.last = { kind, text, down, up: left.map((q) => q.n) };
     event(kind, text);
     // A new rack after a strike or spare and for the next player, otherwise the same pins again.
@@ -138,7 +153,7 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     g.time += dt;
     for (const p of g.players) p.away = p.connected ? 0 : p.away + dt;
     const p = g.current;
-    if (g.phase === 'intro') { if (g.time >= INTRO) go('ready'); }
+    if (g.phase === 'intro') { if (g.time >= INTRO * hurry) go('ready'); }
     else if (g.phase === 'ready') {
       if (p.away > GRACE && g.time > 0.8 || g.time > IDLE) roll(botShot(g, random));
     } else if (g.phase === 'throw') {
@@ -152,7 +167,7 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
       while (g.rest >= LANE_STEP && !g.lane.done) { stepLane(g.lane); g.rest -= LANE_STEP; }
       for (const e of g.lane.events.splice(0, 40).filter((e, i, a) => a.indexOf(e) === i)) event(e);
       if (g.lane.done) score();
-    } else if (g.phase === 'result') { if (g.time >= RESULT) advance(); }
+    } else if (g.phase === 'result') { if (g.time >= RESULT * hurry) advance(); }
   };
 
   g.setHanded = (id, handed) => { const p = g.players.find((q) => q.id === id); if (p) p.left = handed === 'left'; };

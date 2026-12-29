@@ -2,7 +2,7 @@
 // Metres. The middle of the rim is above x = 0, z = 0; players stand on the +z side, the backboard is on the -z side.
 import { clamp, createMatch, gauss, lerp, num, round } from './match.js';
 
-export const MODES = [{ id: 'timed', name: 'Quick shootout' }, { id: 'racks', name: 'Five racks' }];
+export const MODES = [{ id: 'timed', name: 'Quick shootout' }, { id: 'racks', name: 'Racks' }];
 export const RIM = { y: 3.05, r: 0.27 }, BALL = 0.12, BOARD = { z: -0.45, w: 0.92, low: 2.88, high: 3.98 };
 export const ARC = 6.75;
 // beat, first: how often the ring closes, and how soon after the catch. Every round is quicker than the one before.
@@ -58,7 +58,7 @@ export function createBasketball(options) {
   }));
   const { random, players } = g, n = players.length, timed = g.mode === 'timed';
   g.round = 0; g.balls = []; g.ballId = 0; g.left = ROUND_TIME;
-  const laps = 1;
+  g.racks = n > 6 ? 3 : n > 4 ? 4 : 5; // for everybody
   const rule = () => ROUNDS[g.round] ?? ROUNDS[0];
   const slide = (t) => (timed && rule().slide ? Math.sin(t * 0.9) * rule().slide * clamp(g.phase === 'play' ? g.time / 3 : 1, 0, 1) : 0);
   g.active = (i) => g.phase === 'play' && (timed || i === g.turn);
@@ -67,12 +67,13 @@ export function createBasketball(options) {
   const money = (p) => (p.ball % RACK) === RACK - 1;
 
   function place(p, i) { // where a player should stand now
+    if (timed && n > 4) { const a = lerp(-62, 62, ((i + g.moves) % n) / (n - 1)) * RAD, r = rule().r; return [Math.sin(a) * r, Math.cos(a) * r]; } // a place for everybody, side by side
     if (timed) return spotAt((i * (n > 2 ? 1 : 2) + g.moves + (n === 1 ? 2 : n === 4 ? 0 : 1)) % 5, rule().r);
     if (i === g.turn && g.phase !== 'over') return spotAt(p.racks % 5, ARC);
     return g.phase === 'over' ? [(i - (n - 1) / 2) * 1.2, 6] : [-5.6 + i * 0.9, 8.6];
   }
   g.moves = 0;
-  const intro = () => { g.event('round', timed ? `Round ${g.round + 1}: ${rule().name}` : `${g.current.name}: rack ${g.current.racks + 1} of ${5 * laps}`); g.go('intro'); };
+  const intro = () => { g.event('round', timed ? `Round ${g.round + 1}: ${rule().name}` : `${g.current.name}: rack ${g.current.racks + 1} of ${g.racks}`); g.go('intro'); };
 
   function shoot(p, i, power, when) {
     const d = Math.hypot(p.x, p.z), need = needFor(d);
@@ -104,7 +105,7 @@ export function createBasketball(options) {
   }
 
   function next() { // racks: somebody else, or the end
-    const open = (p) => p.racks < 5 * laps && (g.here(p) || !players.some(g.here));
+    const open = (p) => p.racks < g.racks && (g.here(p) || !players.some(g.here));
     let k = g.turn;
     for (let i = 0; i < n; i++) { k = (k + 1) % n; if (open(players[k])) break; }
     const least = Math.min(...players.filter(open).map((p) => p.racks));
@@ -170,7 +171,7 @@ export function createBasketball(options) {
     score: players.map((p) => p.score), ball: players.map((p) => p.ball), rack: players.map((p) => p.racks), aim: players.map((p) => p.last ?? [-1, 0, 0]),
     balls: g.balls.map((b) => { const k = clamp((g.clock - b.at) * 60, 0, b.f.path.length - 1), a = b.f.path[Math.floor(k)], c = b.f.path[Math.min(b.f.path.length - 1, Math.floor(k) + 1)]; return [b.id, ...a.map((v, i) => round(lerp(v, c[i], k % 1))), b.gold ? 1 : 0]; }),
   });
-  g.rule = rule; g.laps = laps;
+  g.rule = rule;
   intro();
   return g;
 }

@@ -8,7 +8,7 @@ host is authoritative, watchers mirror). Original names and art only: nothing fr
 ```js
 export const SPORTS = [{ id, name, blurb, controller, minPlayers: 1, maxPlayers, modes: [{id, name}] }] // rally.js exports four, others one
 export function createSport({ sportId, mode, canvas, players, send, toast, sound, random = Math.random, watching = false })
-// players: [{id, name, color, avatar, connected}] (max 4); send(playerId, msg) -> that phone; toast(text, ms)
+// players: [{id, name, color, avatar, connected}] (max 8); send(playerId, msg) -> that phone; toast(text, ms)
 // sound = the js/sound.js module: sound.tone(...), sound.noise(...), sound.event(name)
 -> {
   update(dt),                    // simulate (when not watching) and render one frame; clamp large dt
@@ -51,7 +51,7 @@ Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and 
 ## How a sport is run
 - `js/catalog.js`: the menu (names, icons, modes, how to hold the phone). Pure data shared by both pages; a test keeps it equal to the modules.
 - `js/arcade.js` (big screen): menu, lazy import, a new canvas per match, HUD, results, input checks, lag, watchers. `main.js` keeps the room,
-  seats and leader, and golf stays in its `lobby` phase meanwhile. Sport modules only ever get public ids (`p0`..`p3`), never a player's real id.
+  seats and leader, and golf stays in its `lobby` phase meanwhile. Sport modules only ever get public ids (`p0`..`p7`), never a player's real id.
 - `js/phone-arcade.js` (phone): choosing a sport, the play screen, the detectors, the hold button. `phone.js` keeps the connection and golf.
 - Optional in a sport module: `setHanded(playerId, 'left'|'right')`. Players also carry `handed`.
 
@@ -65,7 +65,7 @@ Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
   the page. It draws with golf's renderer (`view.draw`), so there is no second WebGL context; it is built when the lobby opens and disposed when a game starts. The golf
   course is built when golf first shows. A new catalog entry gets a spot, a sign and a tile by itself; without an entry in `PIECES` its piece is a trophy.
 - **Tournament**: `js/tournament.js` rules (pure), `js/party.js` flow and panel. A sport can help with, all optional:
-  catalog `tour: 'modeId'` or `{2: 'modeId', 3: ...}` (the mode for that many players); `result().places` = `[[ids of the winners], [second], ...]` (real ids, so not for a module, which only knows `p0`..), otherwise the rows are read
+  catalog `crowd: 'modeId'` or `{3: 'modeId', 5: ...}` (the usual mode from that many people on; plain text = from five), `tour: 'modeId'` or `{2: 'modeId', 3: ...}` (the mode for that many players); `result().places` = `[[ids of the winners], [second], ...]` (real ids, so not for a module, which only knows `p0`..), otherwise the rows are read
   by name (`A & B` is a team); `result().lowWins: true` when a lower number is better (needed for the solo tour; with a winner row it is noticed).
 - **Replays** (`js/replay.js`): needs `view: {render(frame, dt), event(kind, ...), stage?}` on the sport object. Plans for bowling, baseball and the racket sports are in `PLANS`; a new sport
   exports `replay = {on(...event), from(...event), lead, tail, speed(s), camera?(frame, s)}` next to `createSport`. The match is not updated while a replay is on, so nothing can get out of step.

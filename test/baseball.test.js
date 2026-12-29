@@ -81,11 +81,11 @@ test('flight: a big well-lifted hit clears the fence, a soft one does not', () =
 });
 
 // ---- derby -------------------------------------------------------------
-test('derby: everyone gets exactly ten pitches, in turn', () => {
+test('derby: everyone gets the same number of pitches, in turn', () => {
   for (let n = 1; n <= 4; n++) {
     const g = createBaseball({ mode: 'derby', players: seated(n), random: rng(n) });
     until(g, (x) => x.phase === 'over', human(rng(n + 50)));
-    for (const p of g.players) assert.equal(p.pitches, 10);
+    for (const p of g.players) assert.equal(p.pitches, n > 2 ? 6 : 10);
     assert.equal(g.result().rows.length, n);
     assert.ok(g.result().rows.some((r) => r.winner));
   }

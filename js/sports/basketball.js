@@ -1,9 +1,9 @@
-// Basketball shootout: three quick rounds, or five racks. See docs/SPORTS.md.
+// Basketball shootout: three quick rounds, or racks one by one. See docs/SPORTS.md.
 import { createBasketball, FEEL, MODES } from './basketball-core.js';
 import { createBasketballScene } from './basketball-scene.js';
 import { createShell } from './shell.js';
 
-export const SPORTS = [{ id: 'basketball', name: 'Basketball', controller: 'shoot', minPlayers: 1, maxPlayers: 4, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'basketball', name: 'Basketball', controller: 'shoot', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 /** One word of coaching about the last shot, or ''. aim: [flick, wanted, early -1 or late 1] */
 const coach = ([power, need, early]) => (power < 0 ? '' : power - need < -FEEL.slack ? 'Flick harder' : power - need > FEEL.slack ? 'A softer flick' : early < 0 ? 'A bit early' : early > 0 ? 'A bit late' : 'Lovely shot');
@@ -31,7 +31,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (kind === 'over') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.2, delay: i * 0.1 }));
     },
     hud: (f) => ({
-      title: timed ? `Round ${Math.min(3, f.round + 1)} of 3` : `Rack ${Math.min(5 * g.laps, (f.rack[f.turn] ?? 0) + 1)} of ${5 * g.laps}`,
+      title: timed ? `Round ${Math.min(3, f.round + 1)} of 3` : `Rack ${Math.min(g.racks, (f.rack[f.turn] ?? 0) + 1)} of ${g.racks}`,
       info: f.ph === 'play' ? `${Math.ceil(f.left)} s` : '',
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: timed ? f.ph === 'play' : i === f.turn, off: !f.on[i] })),
       prompt: f.ph === 'intro' ? 'Flick up when the ring meets the circle' : f.ph === 'play' && solo && f.aim[0] ? coach(f.aim[0]) : '',

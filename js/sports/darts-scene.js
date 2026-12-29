@@ -6,7 +6,7 @@ import { createCast, fromBody, painted, paintSky, withMap } from './scenery.js';
 const R = 0.62, MID = [0, 1.95], CREAM = '#fff3da', RED = '#e0452f', GREEN = '#2f9358', INK = '#2b2233', GOLD = '#ffd23f';
 const STAND = 2.75;
 
-export function createDartsScene(canvas, { players, mode }) {
+export function createDartsScene(canvas, { players, mode, from = 301 }) {
   const st = new Stage(canvas, { fov: 40, far: 80 }), { scene } = st;
   const sky = paintSky(st, [[0, '#8fd8e8'], [0.6, '#d9f3c4'], [1, '#fff0c0']]);
   st.light({ sky: 0xfff0d8, ground: 0x9a7a58, ambient: 2.5, sun: 0xffe2b0, power: 2.3, from: [-3.4, 6.5, 6], area: 5, map: 2048 });
@@ -66,8 +66,8 @@ export function createDartsScene(canvas, { players, mode }) {
   function chalk(f) {
     const key = JSON.stringify([f.score, f.turn, f.taken, f.round, f.ph === 'intro']); if (slate.userData.k === key) return; slate.userData.k = key;
     const tex = slate.material.map, g = tex.image.getContext('2d'), W = tex.image.width, H = tex.image.height; g.fillStyle = '#2d4a44'; g.fillRect(0, 0, W, H);
-    text(g, mode === '301' ? '301' : 'High score', W / 2, 62, 66, GOLD); g.fillStyle = '#ffffff40'; g.fillRect(40, 108, W - 80, 5);
-    const row = Math.min(128, (H - 215) / players.length); players.forEach((p, i) => { const y = 170 + i * row; if (i === f.turn) { g.fillStyle = '#ffffff1c'; g.fillRect(24, y - row / 2 + 4, W - 48, row - 8); } g.fillStyle = p.color; g.beginPath(); g.arc(62, y, 17, 0, 7); g.fill(); text(g, p.name, 98, y, 48, CREAM, 'left', W * 0.45); text(g, String(f.score[i]), W - 46, y, 74, '#ffffff', 'right'); });
+    text(g, mode === '301' ? String(from) : 'High score', W / 2, 62, 66, GOLD); g.fillStyle = '#ffffff40'; g.fillRect(40, 108, W - 80, 5);
+    const row = Math.min(128, (H - 215) / players.length); players.forEach((p, i) => { const y = 170 + i * row; if (i === f.turn) { g.fillStyle = '#ffffff1c'; g.fillRect(24, y - row / 2 + 4, W - 48, row - 8); } g.fillStyle = p.color; g.beginPath(); g.arc(62, y, Math.min(17, row * 0.3), 0, 7); g.fill(); text(g, p.name, 98, y, Math.min(48, row * 0.75), CREAM, 'left', W * 0.45); text(g, String(f.score[i]), W - 46, y, Math.min(74, row), '#ffffff', 'right'); });
     text(g, f.taken ? `This turn ${f.taken}` : `Round ${f.round}`, W / 2, H - 52, 46, '#bfe3d2'); tex.needsUpdate = true;
   }
 
@@ -86,7 +86,7 @@ export function createDartsScene(canvas, { players, mode }) {
     cast.list.forEach((c, i) => {
       cast.keep(i);
       if (i !== f.turn || f.ph === 'over') {
-        const x = f.ph === 'over' ? (i - (players.length - 1) / 2) * 0.95 : -2.15 - slot * 0.12, z = f.ph === 'over' ? 1.5 : 1.35 + slot * 0.95; slot++;
+        const x = f.ph === 'over' ? (i - (players.length - 1) / 2) * 0.95 : -2.15 - (slot % 4) * 0.12 - (slot >> 2) * 0.9, z = f.ph === 'over' ? 1.5 : 1.35 + (slot % 4) * 0.95 + (slot >> 2) * 0.4; slot++;
         c.group.position.set(x, 0, z); c.group.rotation.y = f.ph === 'over' ? 0 : 1.9;
         const win = mode === '301' ? Math.min(...f.score) : Math.max(...f.score); c.animate(f.ph === 'over' ? (f.score[i] === win ? 'cheer' : 'idle') : f.note && f.taken >= 60 ? 'cheer' : 'idle', t, dt); return;
       }

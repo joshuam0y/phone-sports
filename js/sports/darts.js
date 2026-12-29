@@ -3,10 +3,10 @@ import { createDarts, MODES } from './darts-core.js';
 import { createDartsScene } from './darts-scene.js';
 import { createShell } from './shell.js';
 
-export const SPORTS = [{ id: 'darts', name: 'Darts', controller: 'dart', minPlayers: 1, maxPlayers: 4, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'darts', name: 'Darts', controller: 'dart', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createDarts({ mode, players, random }), view = createDartsScene(canvas, { players: g.players, mode: g.mode });
+  const g = createDarts({ mode, players, random }), view = createDartsScene(canvas, { players: g.players, mode: g.mode, from: g.from });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), down = g.mode === '301';
   return createShell({
     id: 'darts', g, view, watching, send, toast, sound, plain: ['t', 'aim'], rows: { stuck: 3 }, loose: { aim: 2, dart: 2 },
@@ -19,7 +19,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (['big', 'out', 'ton', 'over'].includes(kind)) [659, 784, 988, 1319].slice(0, kind === 'big' ? 3 : 4).forEach((f, i) => tone(f, 0.26, { type: 'triangle', gain: 0.18, delay: 0.08 + i * 0.09 }));
     },
     hud: (f) => ({
-      title: `Round ${f.round} of ${g.rounds}`, info: f.stuck.length ? `This turn ${f.taken}` : '',
+      title: `${down ? `${g.from} · ` : ''}Round ${f.round} of ${g.rounds}`, info: f.stuck.length ? `This turn ${f.taken}` : '',
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i] })),
       prompt: f.ph === 'ready' ? (f.aim ? 'Flick forward and let go' : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
     }),
@@ -27,7 +27,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const mine = p === g.current, status = down ? `${p.score} left` : `${p.score} points`;
       if (!mine) return { prompt: `${g.current.name} is throwing`, status };
       const ready = g.phase === 'ready';
-      return { yourTurn: ready, detect: 'dart', status, prompt: ready ? `Dart ${Math.min(3, g.stuck.length + 1)} of 3: hold, aim, flick` : g.phase === 'intro' ? 'You are up' : g.phase === 'collect' ? `This turn ${g.taken}` : g.note || 'Flying' };
+      return { yourTurn: ready, detect: 'dart', status, prompt: ready ? `Dart ${Math.min(g.each, g.stuck.length + 1)} of ${g.each}: hold, aim, flick` : g.phase === 'intro' ? 'You are up' : g.phase === 'collect' ? `This turn ${g.taken}` : g.note || 'Flying' };
     },
   });
 }

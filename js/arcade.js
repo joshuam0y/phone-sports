@@ -1,9 +1,10 @@
 // Runs every sport except golf on the big screen: the menu, the match, its panels and its messages.
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
-import { CATALOG, cleanChoice, iconOf, sportById } from './catalog.js';
+import { CATALOG, cleanChoice, iconOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
+import { MAX_PLAYERS } from './rules.js';
 
 const MAX_LAG = 0.25;        // seconds
 const ECHOES = 7;            // round trips remembered per phone
@@ -35,6 +36,14 @@ export function cleanInput(msg, inputs, buttons = []) {
   }
 }
 const pointing = (m) => ({ x: between(m.x, -1, 1), y: between(m.y, -1, 1), draw: between(m.draw, 0, 1), steady: between(m.steady, 0, 1) });
+
+/** Who comes after the one whose turn it is: a row number, or -1 when there are no turns to wait for. */
+export function upNext(rows) {
+  const now = rows.findIndex((r) => r.active), n = rows.length;
+  if (n < 3 || now < 0 || rows.filter((r) => r.active).length > 1) return -1;
+  for (let k = 1; k < n; k++) if (!rows[(now + k) % n].off) return (now + k) % n;
+  return -1;
+}
 
 /** Remembers the last few sequence numbers of one phone; true the first time a number is seen. */
 export function createSeen(size = 16) {
@@ -180,10 +189,12 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     info.textContent = hud.info;
     prompt.textContent = words;
     prompt.hidden = !words;
-    scores.replaceChildren(...hud.scores.map((s) => {
-      const li = el('li', `${s.active ? 'now' : ''} ${s.off ? 'off' : ''}`, s.name);
+    const next = upNext(hud.scores);
+    scores.toggleAttribute('data-many', hud.scores.length > 4);
+    scores.replaceChildren(...hud.scores.map((s, i) => {
+      const li = el('li', `${s.active ? 'now' : ''} ${s.off ? 'off' : ''} ${i === next ? 'next' : ''}`);
       li.style.setProperty('--c', s.color);
-      li.append(el('span', '', s.text));
+      li.append(el('b', '', s.name), el('span', '', s.text));
       return li;
     }));
   }
@@ -217,10 +228,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   // ---------- the menu ----------
   function pick(sportId, mode) {
     if (watching || match || !canPick()) return;
-    const next = cleanChoice(sportId, mode ?? lastMode[sportId]);
+    const next = cleanChoice(sportId, mode ?? lastMode[sportId] ?? usualMode(sportId, players().length));
+    if (next && mode) lastMode[next.sport] = next.mode; // a choice of their own stays
     if (!next || (next.sport === menu.sport && next.mode === menu.mode)) return;
     menu = next;
-    lastMode[menu.sport] = menu.mode;
     if (menu.sport !== 'golf') onLeaveGolf();
     changed();
   }
@@ -287,7 +298,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   function begin() {
-    const roster = players().filter((p) => phones.has(p.id)).slice(0, 4);
+    const roster = players().filter((p) => phones.has(p.id)).slice(0, MAX_PLAYERS);
     const def = sportById(menu.sport);
     if (watching || !def.file || !roster.length) return false;
     close();
@@ -312,7 +323,11 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   /** After anybody came or went. */
   function sync() {
-    if (watching || !match) return;
+    if (watching) return;
+    if (!match) { // many people: the short version, until somebody picks another
+      if (canPick() && !lastMode[menu.sport]) menu = { sport: menu.sport, mode: usualMode(menu.sport, players().length) };
+      return;
+    }
     for (const seat of match.seats) {
       const on = here(seat);
       if (on !== seat.on) {
@@ -422,7 +437,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     else {
       if (match?.n !== s.n) {
         close();
-        const seats = s.players.slice(0, 4).map((info) => ({ pid: info.id, id: null, info }));
+        const seats = s.players.slice(0, MAX_PLAYERS).map((info) => ({ pid: info.id, id: null, info }));
         match = { n: s.n, def, mode: s.mode, seats, sport: null, canvas: null, over: false };
         open(match);
       }
@@ -446,7 +461,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   return {
     get active() { return Boolean(match); },
     get menu() { return menu; },
-    restore(raw) { menu = cleanChoice(raw?.sport, raw?.mode) ?? menu; lastMode[menu.sport] = menu.mode; },
+    restore(raw) { menu = cleanChoice(raw?.sport, raw?.mode) ?? menu; if (![1, 4, MAX_PLAYERS].some((n) => usualMode(menu.sport, n) === menu.mode)) lastMode[menu.sport] = menu.mode; },
     /** False when golf is chosen: main.js starts that itself. */
     /** Starts one particular sport, for a tournament. */
     play(id, mode) { const next = cleanChoice(id, mode); if (!next || match) return false; menu = next; return sportById(id).file ? begin() : true; },

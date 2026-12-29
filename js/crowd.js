@@ -95,7 +95,7 @@ export function createCrowd() {
     for (const id of ids) {
       if (people.has(id)) continue;
       const n = people.size;
-      people.set(id, { r: b.r0 + (b.r1 - b.r0) * [0.3, 0.7, 0.5][n % 3], f: b.f0 + (b.f1 - b.f0) * [0.7, 0.55, 0.3][n % 3], vr: 0, vf: 0, h: 0, vh: 0, face: null, still: 9, stick: [0, 0], stickAt: -Infinity });
+      people.set(id, { r: b.r0 + (b.r1 - b.r0) * [0.3, 0.7, 0.5, 0.12, 0.88, 0.12, 0.88][n % 7], f: b.f0 + (b.f1 - b.f0) * [0.7, 0.55, 0.3, 0.5, 0.85, 0.9, 0.2][n % 7], vr: 0, vf: 0, h: 0, vh: 0, face: null, still: 9, stick: [0, 0], stickAt: -Infinity });
     }
   }
 

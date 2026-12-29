@@ -1,11 +1,12 @@
 // Tournament night: three to five sports, points for every finish, a podium at the end. Pure: no DOM.
 // A tour is plain JSON, so it survives a refresh of the big screen and can be sent to watching ones.
 import { cleanAvatar } from './avatar.js';
-import { sportById } from './catalog.js';
+import { crowdMode, sportById } from './catalog.js';
 
 export const MIN_SPORTS = 3;
 export const MAX_SPORTS = 5;
-const POINTS = [3, 2, 1];
+/** Points for first, second...: 3, 2, 1, or with five and more something for everybody. Fixed when a tour starts. */
+export const prizesFor = (n) => (n > 4 ? Array.from({ length: Math.min(n, 8) }, (_, i) => Math.min(n, 8) - i) : [3, 2, 1]);
 
 /** The leader's list of sports: known ones, once each, five at most. */
 export function cleanTour(raw) {
@@ -17,9 +18,9 @@ export const isReady = (list) => Array.isArray(list) && list.length >= MIN_SPORT
 /** The mode that lets everybody compete. A sport may say so itself with `tour` in the catalog: an id, or {players: id}.
  * liked: what the leader chose last, for sports where every mode is open to all (the golf courses). */
 export function tourMode(sport, players, liked = null) {
-  const has = (id) => sport.modes.some((m) => m.id === id), wish = typeof sport.tour === 'object' ? sport.tour?.[players] : sport.tour;
+  const has = (id) => sport.modes.some((m) => m.id === id), wish = typeof sport.tour === 'object' ? sport.tour?.[Math.min(players, 4)] : sport.tour;
   const order = players > 2 ? ['doubles', 'derby', 'quick', 'versus'] : players === 2 ? ['versus', 'derby', 'quick'] : ['normal', 'derby', 'quick'];
-  return [wish, ...order, liked].find((id) => typeof id === 'string' && has(id)) ?? sport.modes[0]?.id ?? null;
+  return [wish, crowdMode(sport, players), ...order, liked].find((id) => typeof id === 'string' && has(id)) ?? sport.modes[0]?.id ?? null;
 }
 
 const number = (text) => { const n = parseFloat(String(text).replace(/^[^\d-]*/, '')); return Number.isFinite(n) ? n : -Infinity; };
@@ -62,7 +63,7 @@ export function golfPlaces(players, holes) {
 
 export function createTour({ sports, players, n = 1 }) {
   return {
-    n, sports: cleanTour(sports), index: 0, stage: 'play', solo: players.length === 1,
+    n, sports: cleanTour(sports), index: 0, stage: 'play', solo: players.length === 1, prizes: prizesFor(players.length),
     players: players.map((p) => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar, points: [] })),
     lines: [], // solo: what was scored in each sport, and the session's best
   };
@@ -83,8 +84,9 @@ export function scoreTour(tour, groups, line = null) {
   if (tour.stage !== 'play') return;
   const earned = new Map();
   let place = 0;
+  const prizes = tour.prizes ?? prizesFor(0);
   for (const group of groups) {
-    for (const id of group) if (!earned.has(id)) earned.set(id, POINTS[place] ?? 0);
+    for (const id of group) if (!earned.has(id)) earned.set(id, prizes[place] ?? 0);
     place += group.length;
   }
   for (const p of tour.players) p.points[tour.index] = earned.get(p.id) ?? 0;
@@ -140,7 +142,7 @@ export function cleanView(raw) {
     stage: raw.stage, sports: cleanTour(raw.sports) ?? [], index: whole(raw.index, MAX_SPORTS - 1), solo: raw.solo === true,
     list: list(raw.list, 8).filter((p) => p && typeof p === 'object').map((p) => ({
       id: /^[pt]\d$/.test(p.id) ? p.id : 'gone', name: words(p.name), color: color(p.color), avatar: cleanAvatar(p.avatar),
-      total: whole(p.total, 15), place: whole(p.place, 8), points: list(p.points, MAX_SPORTS).map((v) => whole(v, 3)),
+      total: whole(p.total, 8 * MAX_SPORTS), place: whole(p.place, 8), points: list(p.points, MAX_SPORTS).map((v) => whole(v, 8)),
     })),
     lines: list(raw.lines, MAX_SPORTS).map((l) => (l && typeof l === 'object' ? { text: words(l.text), isNew: l.isNew === true, best: l.best && typeof l.best === 'object' ? { text: words(l.best.text) } : null } : null)),
   };

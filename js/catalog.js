@@ -5,10 +5,11 @@ const RALLY = [
   { id: 'versus', name: '1 against 1' }, { id: 'doubles', name: 'Doubles' },
 ];
 
+// crowd: the mode a sport starts with when more than four play, so that nobody waits for ages; or {from this many: mode}.
 // inputs: the motion messages a sport accepts. file: loaded when a match starts; golf is built into the page.
 export const CATALOG = [
-  { id: 'golf', name: 'Golf', blurb: 'Five courses: lake, adventure, desert canyon, snowy peaks and neon night.', color: '#1f7a3b', file: null, inputs: [],
-    modes: [{ id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }],
+  { id: 'golf', name: 'Golf', blurb: 'Five courses: lake, adventure, desert canyon, snowy peaks and neon night.', color: '#1f7a3b', file: null, inputs: [], crowd: 'one',
+    modes: [{ id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'one', name: 'One hole' }],
     icon: '<path d="M4 54q28-20 56 0v10H4z" fill="#8be06a"/><path d="M34 50V8l20 9-20 9" fill="#ff5a36" stroke="#fffdf3" stroke-width="4" stroke-linejoin="round"/><circle cx="19" cy="48" r="5" fill="#fffdf3"/>' },
   { id: 'tennis', name: 'Tennis', blurb: 'Big swings by the sea. First to 2 games.', color: '#c4501f', file: 'rally', inputs: ['racket'], modes: RALLY,
     icon: '<circle cx="32" cy="32" r="25" fill="#dff53a"/><path d="M13 16q15 16 0 32M51 16q-15 16 0 32" fill="none" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/>' },
@@ -21,11 +22,11 @@ export const CATALOG = [
   { id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', color: '#17496f', file: 'baseball', inputs: ['bat', 'throw'],
     modes: [{ id: 'derby', name: 'Home Run Derby' }, { id: 'game', name: 'Quick Game' }],
     icon: '<path d="M9 55L38 26" stroke="#f2c886" stroke-width="7" stroke-linecap="round"/><path d="M30 34L51 13" stroke="#f2c886" stroke-width="14" stroke-linecap="round"/><circle cx="20" cy="19" r="14" fill="#fffdf3"/><path d="M12 10q7 9 0 18M28 10q-7 9 0 18" fill="none" stroke="#e8432e" stroke-width="3"/>' },
-  { id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', color: '#3a2f7d', file: 'bowling', inputs: ['bowl'],
-    modes: [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }],
+  { id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', color: '#3a2f7d', file: 'bowling', inputs: ['bowl'], crowd: { 3: 'quick', 4: 'quick', 5: 'short' },
+    modes: [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }, { id: 'short', name: 'Short game' }],
     icon: '<path d="M34 60q-7-14 1-27 4-6 1-13a9 9 0 1 1 16 0q-3 7 1 13 8 13 1 27z" fill="#fffdf3"/><path d="M36 25h16" stroke="#e8432e" stroke-width="5"/><circle cx="21" cy="44" r="17" fill="#ff5a36"/><path d="M16 37h.1M24 35h.1M21 43h.1" stroke="#3a2f7d" stroke-width="5" stroke-linecap="round"/>' },
   { id: 'basketball', name: 'Basketball', blurb: 'A quick shootout at sunset. Three in a row and you are on fire.', color: '#b8431f', file: 'basketball', inputs: ['shoot'],
-    modes: [{ id: 'timed', name: 'Quick shootout' }, { id: 'racks', name: 'Five racks' }],
+    modes: [{ id: 'timed', name: 'Quick shootout' }, { id: 'racks', name: 'Racks' }],
     icon: '<circle cx="32" cy="32" r="26" fill="#ff9a3d"/><path d="M6 32h52M32 6v52M13 14q15 18 0 36M51 14q-15 18 0 36" fill="none" stroke="#5c2412" stroke-width="4"/>' },
   { id: 'darts', name: 'Darts', blurb: 'Steady hands in the treehouse. 301 or high score.', color: '#226b4a', file: 'darts', inputs: ['dart'], tour: 'high',
     modes: [{ id: 'high', name: 'High score' }, { id: '301', name: '301' }],
@@ -34,13 +35,22 @@ export const CATALOG = [
     modes: [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }],
     icon: '<path d="M14 40V22Q14 6 32 6h6q17 0 17 18 0 10-9 16z" fill="#ff5a36"/><path d="M14 20q-9 0-9 9 0 10 13 10l12-6" fill="#ff7d5c" stroke="#8c1f1f" stroke-width="3"/><rect x="14" y="42" width="31" height="16" rx="5" fill="#fffdf3"/><path d="M22 50h15" stroke="#a3263f" stroke-width="4" stroke-linecap="round"/>' },
   { id: 'archery', name: 'Archery', blurb: 'Hold, aim, let go. Mind the wind.', color: '#4b7a1e', file: 'archery', inputs: ['bow'],
-    modes: [{ id: 'six', name: '6 arrows' }, { id: 'three', name: 'Three targets' }],
+    modes: [{ id: 'six', name: 'One target' }, { id: 'three', name: 'Three targets' }],
     icon: '<path d="M18 5q34 8 34 27T18 59" fill="none" stroke="#c97a3a" stroke-width="7" stroke-linecap="round"/><path d="M18 5L10 32l8 27" fill="none" stroke="#fffdf3" stroke-width="3"/><path d="M8 32h46" stroke="#fffdf3" stroke-width="4"/><path d="M50 24l12 8-12 8z" fill="#ffd23f"/><path d="M4 26l10 6-10 6z" fill="#ff5a36"/>' },
 ];
 
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
 export const modeOf = (sport, mode) => (sport.modes.find((m) => m.id === mode) ?? sport.modes[0]).name;
 export const iconOf = (sport) => `<svg viewBox="0 0 64 64" aria-hidden="true">${sport.icon}</svg>`;
+
+/** The short mode for this many people, or null when the sport needs none. */
+export function crowdMode(sport, players) {
+  if (typeof sport.crowd === 'string') return players > 4 ? sport.crowd : null;
+  const from = Object.keys(sport.crowd ?? {}).map(Number).filter((n) => n <= players);
+  return from.length ? sport.crowd[Math.max(...from)] : null;
+}
+/** The mode nobody had to choose: the first one, or a shorter one for a crowd. */
+export const usualMode = (sportId, players) => { const s = sportById(sportId); return crowdMode(s, players) ?? s.modes[0]?.id ?? null; };
 
 /** A menu choice that is certain to exist, or null for an unknown sport. */
 export function cleanChoice(sportId, mode) {

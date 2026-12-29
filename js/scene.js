@@ -13,8 +13,8 @@ const SUN = V(-0.5, 0.78, 0.42).normalize();
 const MOVING = { fly: true, roll: true };
 
 // Where waiting players stand: [right, forward] of the ball, in metres.
-const SPOTS = [[-4.2, 1.6], [4.5, 2.6], [-5.3, 4], [5.6, 4.4], [-7, 2.8], [7.4, 3.4]];
-const PUTT_SPOTS = [[-3, 1.9], [3.2, 2.5], [-3.7, 3.6], [4, 3.8], [-5, 2.6], [5.2, 3]];
+const SPOTS = [[-4.2, 1.6], [4.5, 2.6], [-5.3, 4], [5.6, 4.4], [-7, 2.8], [7.4, 3.4], [-6.6, 5.4], [6.9, 5.8]];
+const PUTT_SPOTS = [[-3, 1.9], [3.2, 2.5], [-3.7, 3.6], [4, 3.8], [-5, 2.6], [5.2, 3], [-5.2, 4.4], [5.4, 4.8]];
 
 export function createScene(canvas, { adaptive = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -49,7 +49,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
   const ballShade = flatDisc(0x0d2a12, 0.42);
   scene.add(ballMesh);
   // Other players' balls lying on the course.
-  const spare = Array.from({ length: 4 }, () => {
+  const spare = Array.from({ length: 7 }, () => {
     const m = new THREE.Mesh(ballMesh.geometry, new THREE.MeshLambertMaterial({ emissive: 0x222222 })); m.visible = false; m.castShadow = true;
     m.userData.disc = flatDisc(0xffffff, 0.35); scene.add(m); return m;
   });
@@ -307,9 +307,9 @@ export function createScene(canvas, { adaptive = true } = {}) {
       act = null; aimLine.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
       for (const s of spare) s.visible = s.userData.disc.visible = false;
       focus = lobbyView();
-      const t = world.hole.tee;
+      const t = world.hole.tee, gap = everyone.length > 4 ? 0.72 : 0.9;
       everyone.forEach((p, i) => {
-        const c = person(p), x = t.x + (winners ? 2.1 : 1.1) + (i - (everyone.length - 1) / 2) * 0.9, z = t.z - 2.6;
+        const c = person(p), x = t.x + (winners ? 2.1 : 1.1) + (i - (everyone.length - 1) / 2) * gap, z = t.z - 2.6;
         if (c.greet === undefined) c.greet = 1.8;
         c.group.visible = true; c.group.position.set(x, world.ground(x, z), z); c.faceTo(camera.position.x, camera.position.z);
         c.greet -= dt; c.animate(winners?.includes(p.id) ? 'dance' : c.greet > 0 ? 'wave' : 'idle', time, dt);
@@ -368,7 +368,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
       golfer.animate(party ? 'cheer' : 'golf', time, dt);
 
       // everybody else
-      const rest = everyone.filter((p) => (p.id ?? p.color) !== act.id).sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)).slice(0, 4);
+      const rest = everyone.filter((p) => (p.id ?? p.color) !== act.id).sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)).slice(0, 7);
       const still = rest.filter((p) => !p.spot);
       if (!act.flying) placeOthers(still); else still.forEach((p) => person(p));
       for (const p of rest) if (p.spot) placeWalker(p, dt);

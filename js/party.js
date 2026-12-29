@@ -1,7 +1,7 @@
 // Tournament night on the big screen: choosing the sports, the panel with the standings, what comes next.
 // The rules and points are in tournament.js; main.js starts the sports and says how they ended.
 import { iconOf, sportById, CATALOG } from './catalog.js';
-import { MAX_SPORTS, MIN_SPORTS, actionFor, cleanTour, cleanView, createTour, isReady, joinTour, keepBest, nextSport, scoreTour, tourMode, tourView } from './tournament.js';
+import { MAX_SPORTS, MIN_SPORTS, actionFor, cleanTour, cleanView, createTour, isReady, joinTour, keepBest, nextSport, prizesFor, scoreTour, tourMode, tourView } from './tournament.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -125,7 +125,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
     $('stopTour').hidden = watching || !v || v.stage === 'trophy';
     $('stopTour').textContent = planning ? 'Cancel' : 'End tournament';
     $('tourHint').hidden = !planning;
-    $('tourHint').textContent = `Tournament: pick ${MIN_SPORTS} to ${MAX_SPORTS} sports${leaderName ? ` (${leaderName} can do it on the phone)` : ''}. Points for every finish: 3, 2, 1.`;
+    $('tourHint').textContent = `Tournament: pick ${MIN_SPORTS} to ${MAX_SPORTS} sports${leaderName ? ` (${leaderName} can do it on the phone)` : ''}. Points for every finish: ${prizesFor(players().length).join(', ')}.`;
   }
 
   return {

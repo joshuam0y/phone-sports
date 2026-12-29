@@ -1,9 +1,9 @@
-// Archery: six arrows, or three targets further and further away. See docs/SPORTS.md.
+// Archery: one target, or three further and further away. See docs/SPORTS.md.
 import { createArchery, MODES } from './archery-core.js';
 import { createArcheryScene } from './archery-scene.js';
 import { createShell } from './shell.js';
 
-export const SPORTS = [{ id: 'archery', name: 'Archery', controller: 'bow', minPlayers: 1, maxPlayers: 4, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'archery', name: 'Archery', controller: 'bow', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const windy = (v) => (Math.abs(v) < 0.3 ? 'No wind' : `Wind ${v < 0 ? '←' : '→'} ${Math.abs(v).toFixed(1)}`);
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {

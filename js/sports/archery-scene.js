@@ -65,7 +65,7 @@ export function createArcheryScene(canvas, { players }) {
     cast.list.forEach((c, i) => {
       cast.keep(i); c.group.rotation.set(0, 0, 0);
       if (f.ph === 'over') { c.group.position.set((i - (players.length - 1) / 2) * 1, 0, 0.4); c.animate(f.score[i] === Math.max(...f.score) ? 'cheer' : 'idle', t, dt); return; }
-      if (i !== f.turn) { c.group.position.set((-2.1 - slot * 0.75) * m, 0, 0.5 + slot * 0.35); c.group.rotation.y = 2.5 * m; slot++; c.animate('idle', t, dt); return; }
+      if (i !== f.turn) { c.group.position.set((-2.1 - (slot % 4) * 0.75 - (slot >> 2) * 0.35) * m, 0, 0.5 + (slot % 4) * 0.35 - (slot >> 2) * 1.1); c.group.rotation.y = 2.5 * m; slot++; c.animate('idle', t, dt); return; }
       // Sideways on: the bow arm is straight, the phone hand pulls to the chin.
       const walk = f.ph === 'intro' ? 1 - smooth(0, 0.8, f.t) : 0, away = f.ph === 'fly' || f.ph === 'land' ? smooth(0, 0.12, f.ph === 'land' ? 1 : f.t) : 0, k = away ? 0 : draw;
       c.group.position.set(-0.1 * m - walk * 1.3, 0, walk * 0.4); c.group.rotation.y = Math.PI - 0.75 * m;

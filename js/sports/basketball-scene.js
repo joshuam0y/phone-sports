@@ -73,7 +73,7 @@ export function createBasketballScene(canvas, { players, mode }) {
   // ---- balls
   const skin = (a, b, seam) => painted(256, 128, (g) => { g.fillStyle = a; g.fillRect(0, 0, 256, 128); if (b) { g.fillStyle = b; for (let i = 0; i < 4; i += 2) g.fillRect(i * 64, 0, 64, 128); } g.strokeStyle = seam; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 64); g.lineTo(256, 64); for (const x of [0, 64, 128, 192, 256]) { g.moveTo(x, 0); g.lineTo(x, 128); } g.stroke(); });
   const sphere = new THREE.SphereGeometry(BALL, 22, 16), looks = [withMap(new THREE.MeshLambertMaterial(), skin('#ee7a2e', null, '#4a2010')), withMap(new THREE.MeshLambertMaterial({ emissive: '#4a3000' }), skin(GOLD, '#4b62d8', '#fffdf3'))];
-  const balls = Array.from({ length: 20 }, () => { const m = new THREE.Mesh(sphere, looks[0]); m.castShadow = true; m.visible = false; scene.add(m); return m; });
+  const balls = Array.from({ length: 36 }, () => { const m = new THREE.Mesh(sphere, looks[0]); m.castShadow = true; m.visible = false; scene.add(m); return m; });
   const trails = players.map((p) => new Trail(st, p.color, 18)), flying = new Map();
   // The rack beside the shooter.
   const rack = new THREE.Group(); scene.add(rack);

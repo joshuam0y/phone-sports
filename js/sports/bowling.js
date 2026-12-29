@@ -1,14 +1,14 @@
-// Bowling: ten frames or a quick five. See docs/SPORTS.md.
-import { createBowling, scoreCard, MODES } from './bowling-core.js';
+// Bowling: ten frames, a quick five, or one ball a turn for many people. See docs/SPORTS.md.
+import { cardFor, createBowling, MODES } from './bowling-core.js';
 import { createBowlingScene } from './bowling-scene.js';
 import { Mirror } from './baseball-kit.js';
 
-export const SPORTS = [{ id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', controller: 'bowl', minPlayers: 1, maxPlayers: 4, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', controller: 'bowl', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const BUTTONS = [{ id: 'left', label: 'Step left' }, { id: 'right', label: 'Step right' }, { id: 'aimLeft', label: 'Aim left' }, { id: 'aimRight', label: 'Aim right' }];
 
 export function createSport({ mode = 'full', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createBowling({ mode, players, random });
-  const view = createBowlingScene(canvas, { players: g.players, frames: g.frames });
+  const g = createBowling({ mode, players, random }), card = cardFor(mode), short = mode === 'short';
+  const view = createBowlingScene(canvas, { players: g.players, frames: g.frames, card, short });
   const mirror = watching ? new Mirror(['ball', 't', 'aim'], ['pins']) : null;
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   let frame = g.frame(), seen = 0, final = null, started = false, rumble = 0;
@@ -39,10 +39,10 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
     setConnected(id, on) { g.setConnected(id, on); },
     setHanded(id, handed) { g.setHanded(id, handed); },
     hud() {
-      const f = frame, p = g.players[f.turn], c = scoreCard(f.rolls[f.turn], g.frames), wait = Math.ceil(75 - f.t);
+      const f = frame, p = g.players[f.turn], c = card(f.rolls[f.turn], g.frames), wait = Math.ceil(75 - f.t);
       return {
-        title: `Frame ${(f.ph === 'result' ? scoreCard(f.rolls[f.turn].slice(0, -1), g.frames) : c).index + 1} of ${g.frames}`, info: f.ph === 'result' && f.last ? f.last[1] : c.fresh ? 'All ten pins' : `${f.pins.length} pin${f.pins.length === 1 ? '' : 's'} left`,
-        scores: g.players.map((q, i) => ({ name: q.name, color: q.color, text: String(scoreCard(f.rolls[i], g.frames).total), active: i === f.turn, off: !f.on[i] })),
+        title: `${short ? 'Ball' : 'Frame'} ${(f.ph === 'result' ? card(f.rolls[f.turn].slice(0, -1), g.frames) : c).index + 1} of ${g.frames}`, info: f.ph === 'result' && f.last ? f.last[1] : c.fresh ? 'All ten pins' : `${f.pins.length} pin${f.pins.length === 1 ? '' : 's'} left`,
+        scores: g.players.map((q, i) => ({ name: q.name, color: q.color, text: String(card(f.rolls[i], g.frames).total), active: i === f.turn, off: !f.on[i] })),
         prompt: f.ph === 'ready' ? (wait <= 15 ? `${p.name}, bowl within ${wait} seconds` : `${p.name}, aim and swing`) : f.ph === 'intro' ? `${p.name} is up` : '',
       };
     },

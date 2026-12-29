@@ -1,15 +1,15 @@
 // Baseball: Home Run Derby and a three-inning Quick Game. See docs/SPORTS.md.
-import { createBaseball, MODES, PITCHES, PITCHES_EACH } from './baseball-core.js';
+import { createBaseball, MODES, PITCHES } from './baseball-core.js';
 import { createBaseballScene } from './baseball-scene.js';
 import { Mirror } from './baseball-kit.js';
 
-export const SPORTS = [{ id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', controller: 'bat', minPlayers: 1, maxPlayers: 4, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', controller: 'bat', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 const PLACE_X = ['far left', 'left', 'middle', 'right', 'far right'], PLACE_Y = ['very low', 'low', 'middle', 'high', 'very high'];
 
 export function createSport({ mode = 'derby', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
   const g = createBaseball({ mode, players, random }), derby = g.derby;
-  const view = createBaseballScene(canvas, { derby, players: g.players, teams: g.teams });
+  const view = createBaseballScene(canvas, { derby, each: g.each, players: g.players, teams: g.teams });
   const mirror = watching ? new Mirror(['ball', 'clock', 't', 'swing'], ['field', 'run']) : null;
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   let frame = g.frame(), seen = 0, final = null, started = false;
@@ -46,20 +46,20 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
     hud() {
       const f = frame, prompt = f.ph === 'ready' || f.ph === 'windup' ? (g.seat.pitch >= 0 && !watching && f.ph === 'ready' ? `${g.players[g.seat.pitch].name} pitches to ${batName(f)}` : `${batName(f)}, watch the ring`) : f.ph === 'pitch' ? 'Swing when the ring closes!' : !watching && f.bat >= 0 && (f.ph === 'play' || f.ph === 'result') ? g.tip ?? '' : '';
       if (derby) return {
-        title: 'Home Run Derby', info: f.bat >= 0 && f.derby ? `Pitch ${Math.min(PITCHES_EACH, f.derby[f.bat][0] + (f.ph === 'result' ? 0 : 1))} of ${PITCHES_EACH}` : '',
+        title: 'Home Run Derby', info: f.bat >= 0 && f.derby ? `Pitch ${Math.min(g.each, f.derby[f.bat][0] + (f.ph === 'result' ? 0 : 1))} of ${g.each}` : '',
         scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: `${f.derby[i][1]} HR`, active: i === f.bat, off: !f.on[i] })), prompt,
       };
       const on = f.bases.map((b, i) => (b ? ['1st', '2nd', '3rd'][i] : '')).filter(Boolean).join(' and ');
       return {
         title: `${f.half ? 'Bottom' : 'Top'} of inning ${f.inn}`, info: `${f.b} balls, ${f.s} strikes, ${f.outs} out${on ? ` · runner${on.includes('and') ? 's' : ''} on ${on}` : ''}`,
-        scores: g.teams.map((t, i) => ({ name: t.name, color: t.color, text: String(f.runs[i]), active: i === f.half, off: t.members.length > 0 && t.members.every((k) => !f.on[k]) })), prompt,
+        scores: g.teams.map((t, i) => ({ name: t.short, color: t.color, text: String(f.runs[i]), active: i === f.half, off: t.members.length > 0 && t.members.every((k) => !f.on[k]) })), prompt,
       };
     },
     phoneState(id) {
       const p = g.players.find((q) => q.id === id), out = { yourTurn: false, detect: null, prompt: 'Watch the big screen', status: '', buttons: [] };
       if (!p) return out;
       const i = g.players.indexOf(p); out.handed = p.side > 0 ? 'right' : 'left';
-      out.status = derby ? `${p.homers} home run${p.homers === 1 ? '' : 's'}, ${PITCHES_EACH - p.pitches} pitches left` : g.teams.map((t) => `${t.name} ${t.runs}`).join(' : ');
+      out.status = derby ? `${p.homers} home run${p.homers === 1 ? '' : 's'}, ${g.each - p.pitches} pitches left` : g.teams.map((t) => `${t.short} ${t.runs}`).join(' : ');
       if (g.phase === 'over') { out.prompt = 'Game over'; return out; }
       if (g.seat.bat === i) {
         Object.assign(out, { yourTurn: true, detect: 'bat', prompt: g.phase === 'change' || g.phase === 'intro' ? 'You are up! Hold the phone like a bat' : 'Swing when the ring closes' });

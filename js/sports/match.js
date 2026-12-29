@@ -10,7 +10,7 @@ export const GRACE = 3; // seconds a lost phone is waited for
 export function createMatch({ mode, players, random = Math.random }, extra) {
   const g = {
     mode, random, phase: 'intro', time: 0, clock: 0, turn: 0, events: [], eventId: 0, lowIsBest: false,
-    players: players.slice(0, 4).map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', away: 0, ...extra() })),
+    players: players.slice(0, 8).map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', away: 0, ...extra() })),
   };
   g.event = (kind, text = '', who = null) => { g.events.push([++g.eventId, kind, text, who]); if (g.events.length > 12) g.events.shift(); };
   g.go = (phase) => { g.phase = phase; g.time = 0; };

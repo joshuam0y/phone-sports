@@ -108,7 +108,7 @@ function buildPark(st) {
   return { crowd, clouds };
 }
 
-export function createBaseballScene(canvas, { derby, players, teams }) {
+export function createBaseballScene(canvas, { derby, each = 10, players, teams }) {
   const st = new Stage(canvas, { fov: 44, far: 900 });
   st.light({ ambient: 1.75, ground: 0xb9c79a, sun: 0xffe9c4, power: 2.3, from: [-26, 44, 26], area: 30 });
   const { crowd, clouds } = buildPark(st);
@@ -127,17 +127,17 @@ export function createBaseballScene(canvas, { derby, players, teams }) {
     if (derby) {
       text(c, 'HOME RUN DERBY', w / 2, 46, 50, '#ffd23f');
       players.forEach((p, i) => {
-        const y = 118 + i * 72, d = f.derby[i]; c.fillStyle = i === f.bat ? '#1c6563' : '#114a49'; c.fillRect(24, y - 31, w - 48, 62); c.fillStyle = p.color; c.fillRect(24, y - 31, 14, 62);
-        text(c, p.name, 58, y + 2, 40, '#fffdf3', 'left', 330); text(c, String(d[1]), 470, y + 2, 52, '#ffd23f');
-        for (let k = 0; k < 10; k++) { c.beginPath(); c.arc(548 + k * 34, y, 11, 0, 7); c.fillStyle = k < d[0] ? '#2a7f7a' : '#fffdf3'; c.fill(); }
-        text(c, d[2] ? `${d[2]}` : '', w - 48, y + 2, 32, '#9fe0d4', 'right');
+        const step = Math.min(72, (h - 86) / players.length), k1 = step / 72, y = 86 + step * (i + 0.45), d = f.derby[i]; c.fillStyle = i === f.bat ? '#1c6563' : '#114a49'; c.fillRect(24, y - 31 * k1, w - 48, 62 * k1); c.fillStyle = p.color; c.fillRect(24, y - 31 * k1, 14, 62 * k1);
+        text(c, p.name, 58, y + 2, 40 * Math.sqrt(k1), '#fffdf3', 'left', 330); text(c, String(d[1]), 470, y + 2, 52 * k1, '#ffd23f');
+        for (let k = 0; k < each; k++) { c.beginPath(); c.arc(548 + k * 34, y, 11, 0, 7); c.fillStyle = k < d[0] ? '#2a7f7a' : '#fffdf3'; c.fill(); }
+        text(c, d[2] ? `${d[2]}` : '', w - 48, y + 2, 32 * Math.sqrt(k1), '#9fe0d4', 'right');
       });
     } else {
       ['R', 'H'].forEach((t, i) => text(c, t, w - 230 + i * 130, 40, 40, '#9fe0d4'));
       text(c, `INNING ${f.inn}`, 40, 42, 40, '#ffd23f', 'left');
       teams.forEach((t, i) => {
         const y = 120 + i * 92; c.fillStyle = i === f.half ? '#1c6563' : '#114a49'; c.fillRect(24, y - 40, w - 48, 80); c.fillStyle = t.color; c.fillRect(24, y - 40, 18, 80);
-        text(c, t.name, 64, y + 3, 48, '#fffdf3', 'left', w - 390); text(c, String(f.runs[i]), w - 230, y + 3, 64, '#ffd23f'); text(c, String(f.hits[i]), w - 100, y + 3, 54, '#fffdf3');
+        text(c, t.short, 64, y + 3, 48, '#fffdf3', 'left', w - 390); text(c, String(f.runs[i]), w - 230, y + 3, 64, '#ffd23f'); text(c, String(f.hits[i]), w - 100, y + 3, 54, '#fffdf3');
       });
       [['BALL', f.b, 3, '#7ce0a0'], ['STRIKE', f.s, 2, '#ffd23f'], ['OUT', f.outs, 2, '#ff7a59']].forEach(([n, v, max, col], i) => {
         const x = [50, 370, 740][i]; text(c, n, x, 344, 40, '#fffdf3', 'left'); const o = x + [112, 160, 96][i];

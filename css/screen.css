@@ -90,6 +90,7 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #tourPanel { max-height:42vh; overflow:auto; text-align:center; } #tourPanel h2 { margin:0 0 6px; font-size:clamp(22px,2.4vw,40px); line-height:1.1; } #tourPanel table { margin:0 auto; font-size:clamp(15px,1.4vw,23px); }
 #tourPanel th, #tourPanel td { padding:4px clamp(8px,1.2vw,20px); } #tourPanel .icon svg { display:block; width:1.7em; margin:auto; padding:3px; border-radius:8px; background:var(--ink); }
 #tourPanel .name { text-align:left; } #tourPanel tr[style] .name::before { content:""; display:inline-block; width:.8em; height:.8em; margin-right:.5em; border-radius:4px; background:var(--c); } #tourPanel .total { font-size:1.2em; } #tourPanel .later { opacity:.5; } #tourPanel .new { color:#c23a1b; }
+#tourPanel:has(tr:nth-child(7)) { max-height:52vh; } #tourPanel:has(tr:nth-child(7)) table { font-size:clamp(13px,1.15vw,19px); line-height:1.25; } #tourPanel:has(tr:nth-child(7)) :is(th,td) { padding-top:2px; padding-bottom:2px; }
 .dock:has(#tourPanel:not([hidden])) .row { justify-content:center; }
 @media (min-aspect-ratio:11/10) { .dock:has(#tourPanel:not([hidden])) { grid-template-columns:1fr auto; align-items:center; padding-right:26px; } .dock:has(#tourPanel:not([hidden])) .buttons { flex-direction:column-reverse; align-items:stretch; } #tourPanel h2 { font-size:clamp(20px,2vw,36px); } }
 @media (max-aspect-ratio:11/10) {

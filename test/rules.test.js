@@ -40,10 +40,10 @@ test('lobby to first tee', () => {
   assert.deepEqual([p.pos.x, p.pos.z, p.strokes, p.done], [0, 0, 0, false]);
 });
 
-test('one to four players', () => {
-  const g = createGame(['a', 'b', 'c', 'd'].map((x) => P(x)));
-  assert.equal(addPlayer(g, P('e')), null);
-  assert.equal(g.players.length, 4);
+test('one to eight players', () => {
+  const g = createGame([...'abcdefgh'].map((x) => P(x)));
+  assert.equal(addPlayer(g, P('i')), null);
+  assert.equal(g.players.length, 8);
 });
 
 test('everybody tees off, then farthest from the cup plays', () => {

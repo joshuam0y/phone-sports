@@ -52,7 +52,7 @@ export function createPlaza(sportIds, options) {
     for (const id of people.keys()) if (!ids.includes(id)) people.delete(id);
     for (const id of ids) {
       if (people.has(id)) continue;
-      const place = [-1.5, 1.5, -4.2, 4.2][joined++ % 4]; // in front of the fountain, dropping in
+      const place = [-1.5, 1.5, -4.2, 4.2, -2.9, 2.9, -5.6, 5.6][joined++ % 8]; // in front of the fountain, dropping in
       people.set(id, { r: place, f: -5, vr: 0, vf: 0, h: 2.2, vh: 0, on: false, face: Math.PI, still: 0, stick: [0, 0], stickAt: -Infinity, emote: null, emoteEnd: 0, near: null, nearFor: 0 });
     }
   }

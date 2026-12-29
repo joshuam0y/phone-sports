@@ -9,7 +9,7 @@ Golf, tennis, pickleball, badminton, table tennis, baseball, bowling, basketball
 
 Hold tight, use a case or strap, and check the space around you.
 
-- **Party:** up to 4 players, one phone each, on one screen.
+- **Party:** up to 8 players, one phone each, on one screen.
 - **Online:** share the invite link or room code from either screen. It opens the controller on a phone and the game on a computer, tablet or TV browser.
 - **Waiting for your turn?** Walk your character around the roped-off area, jump and bump into friends.
 
