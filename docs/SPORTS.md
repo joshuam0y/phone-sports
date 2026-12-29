@@ -42,7 +42,7 @@ guard:  {t:'guard', on}                              boxing, when it changes. ai
 button: {t:'button', id}                             one of phoneState.buttons
 ```
 `phoneState` may add `stroke: 'over' | 'under'` when a racket game expects a serve or a high ball. docs/MOTION.md compares every motion with the real one.
-Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and a screen flash.
+Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and a screen flash. With `say` it also shows those words; a core that uses `shell.js` writes `g.event('feel', 'miss|A bit softer', id)`.
 
 ## Basketball, darts, boxing, archery
 `js/sports/match.js` (pure: players, phases, events, result rows) and `js/sports/shell.js` (update, input, watchers, cleaning of snapshots, best solo score of the session,

@@ -88,8 +88,8 @@ export function createDartsScene(canvas, { players, mode, from = 301 }) {
   }
 
   // ---- blackboard
-  const slate = sign(st, 1.55, 1.75, 640, () => {}, { emissive: false }); slate.scale.setScalar(0.82); slate.position.set(1.84, 2.2, 0.06);
-  st.solid([[at(roundedBox(1.42, 1.58, 0.08, 0.04), 1.84, 2.2, -0.01), '#8a5230']]);
+  const slate = sign(st, 1.55, 1.75, 640, () => {}, { emissive: false }); slate.scale.setScalar(0.82); slate.position.set(1.84, 1.98, 0.06);
+  st.solid([[at(roundedBox(1.42, 1.58, 0.08, 0.04), 1.84, 1.98, -0.01), '#8a5230']]);
   function chalk(f) {
     const key = JSON.stringify([f.score, f.turn, f.taken, f.round, f.ph === 'intro']); if (slate.userData.k === key) return; slate.userData.k = key;
     const tex = slate.material.map, g = tex.image.getContext('2d'), W = tex.image.width, H = tex.image.height; g.fillStyle = '#2d4a44'; g.fillRect(0, 0, W, H);
