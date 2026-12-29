@@ -83,6 +83,10 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 
 .sheet { position:fixed; inset:0; z-index:5; display:flex; align-items:flex-end; background:#12321fb3; }
 .sheet > div { width:100%; max-height:100%; overflow-y:auto; display:grid; gap:16px; background:var(--paper); border-radius:28px 28px 0 0; padding:26px 20px max(22px,env(safe-area-inset-bottom)); }
+#setTabs { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; } #setTabs button { min-height:48px; padding:4px; font-size:17px; color:var(--ink); background:#e9e4cb; box-shadow:none; } #setTabs [aria-selected=true] { color:#fff; background:var(--ink); }
+.set { display:grid; gap:12px; align-content:start; min-height:min(330px,46svh); } .set.off { display:none; } .set h2, .set p { margin:0; } .set summary { padding:8px 0; } .set details p { margin:0 0 8px; }
+#tryBar { height:22px; border-radius:99px; overflow:hidden; background:#12321f2e; } #tryBar i { display:block; height:100%; transform-origin:left; transform:scaleX(0); background:linear-gradient(90deg,#4ac45f,var(--sun) 65%,var(--flag,#ff5a36)); transition:transform .12s; } #tryWords { margin-top:8px !important; font-size:16px; min-height:2.5em; }
+#setModes { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; } #setModes button { min-height:54px; padding:4px 8px; font-size:16px; color:var(--ink); background:#e9e4cb; } #setModes [aria-pressed=true] { color:#fff; background:var(--green); }
 #strength { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } #strength button { background:#e9e4cb; min-height:64px; } #strength [aria-pressed=true] { background:var(--green); color:#fff; }
 #problemSteps { padding-left:1.4em; display:grid; gap:8px; }
 
@@ -133,6 +137,7 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 #lessonStage { flex:1 1 0; min-height:90px; margin:0 -18px; overflow:hidden; background:color-mix(in srgb,var(--c) 14%,var(--paper)); } #lessonStage canvas { display:block; width:100%; height:100%; } #lessonStage > svg { display:block; height:100%; margin:auto; }
 #lessonSteps { flex:none; list-style:none; counter-reset:n; margin:0; padding:0; display:grid; gap:4px; } #lessonSteps li { counter-increment:n; display:flex; gap:10px; align-items:center; padding:6px 10px; border-radius:12px; font-size:clamp(14px,4.1vw,17px); line-height:1.2; }
 #lessonSteps li::before { content:counter(n); flex:none; width:1.7em; line-height:1.7em; text-align:center; border-radius:50%; color:#fff; background:var(--ink); } #lessonSteps li.on { color:#fff; background:var(--c); } #lessonSteps li.on::before { color:var(--ink); background:var(--paper); }
+#lessonPress { flex:none; align-self:center; margin-top:-34px !important; padding:3px 16px; border-radius:99px; color:var(--paper); background:var(--ink); font-size:16px; z-index:1; } #lessonTip { flex:none; padding:12px 14px; border-radius:14px; font-size:19px; line-height:1.25; background:#fff; } #lessonSteps[hidden] { display:none; }
 #lessonWait { flex:none; text-align:center; font-size:16px; } #lesson button { flex:none; min-height:58px; } #lesson .big { font-size:23px; } #lesson .quiet { min-height:46px; font-size:17px; }
 @media (orientation:landscape) and (max-height:520px) { #lesson { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr auto auto auto; gap:6px 16px; } #lessonStage { grid-column:1; grid-row:1 / -1; margin:0; border-radius:18px; } #lesson > :not(#lessonStage) { grid-column:2; } #lessonSteps li { font-size:14px; padding:3px 8px; } #lesson button { min-height:46px; } }
 #lesson header > div { flex:1; min-width:0; } #lesson #lessonHand { min-height:44px; padding:4px 14px; font-size:16px; } #lessonHand::after { content:" ⇄"; }

@@ -74,7 +74,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   card.before(tourBox);
   const hands = make(`<div id="hands"><h2 id="handsTitle">Swinging hand</h2><div role="group" aria-labelledby="handsTitle">
     <button type="button" data-hand="left">Left</button><button type="button" data-hand="right">Right</button></div></div>`);
-  $('strength').after(hands);
+  document.querySelector('.set[data-tab=you]').append(hands);
   const flash = make('<div id="acFlash" aria-hidden="true"></div>');
   document.body.append(flash);
 
@@ -94,6 +94,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     paintMenu();
   }
   $('pickTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.sport); });
+  $('setModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
+  $('setSport').onclick = () => { $('settings').hidden = true; $('sportCard').click(); };
   $('pickModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
   card.onclick = () => { if (state?.leading) { sheet.hidden = false; refresh(); } };
   const plan = (act, sport) => send({ t: 'tour', act, sport });
@@ -155,6 +157,13 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       }));
     }
     for (const b of $('pickModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
+    // The same choice in the settings, so that changing the level never needs the sport list.
+    const free = Boolean(state?.leading) && state.phase === 'lobby' && !state.tour;
+    setText($('setGame'), `${s.name}: ${mode?.name ?? ''}`);
+    if ($('setModes').dataset.sport !== s.id) { $('setModes').dataset.sport = s.id; $('setModes').replaceChildren(...[...$('pickModes').children].map((b) => b.cloneNode(true))); }
+    for (const b of $('setModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
+    $('setModes').hidden = $('setSport').hidden = !free;
+    setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the sports.' : `${text(state?.leader) || 'The leader'} picks the sport.`);
     $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
     $('practice').hidden = lobby && (s.id !== 'golf' || Boolean(tour)); // the driving range is golf's
   }
@@ -337,7 +346,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     if (hold && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
     $('acHold').hidden = !hold;
     if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
-    setText($('acHow'), sport.over ? 'The results are on the big screen.' : HOLD[play?.detect] ?? holdFor(def));
+    setText($('acHow'), sport.over ? 'The results are on the big screen.' : `${HOLD[play?.detect] ?? holdFor(def)}${play?.detect && !hold ? ' No need to press.' : ''}`);
     ready();
   }
 

@@ -39,6 +39,7 @@ export const CATALOG = [
 ];
 
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
+export const modeOf = (sport, mode) => (sport.modes.find((m) => m.id === mode) ?? sport.modes[0]).name;
 export const iconOf = (sport) => `<svg viewBox="0 0 64 64" aria-hidden="true">${sport.icon}</svg>`;
 
 /** A menu choice that is certain to exist, or null for an unknown sport. */

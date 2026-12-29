@@ -1,0 +1,27 @@
+// What the "get ready" screen says besides how to hold the phone. Pure data. test/tips.test.js checks it.
+import { lessonsFor } from './lessons.js';
+
+// One rule for the whole game: only press when you hold something that you let go of.
+const PRESS = {
+  bowl: 'Press and hold, then let go', dart: 'Press and hold, then let go', bow: 'Press and hold, then let go',
+  shoot: 'No pressing. Just flick', throw: 'No pressing. Just throw', box: 'No pressing. Just punch',
+};
+/** Does this motion need a thumb on the screen? In words, for one lesson. */
+export const pressWords = (kind) => PRESS[kind] ?? 'No pressing. Just swing';
+export const pressFor = (sport, mode) => pressWords(lessonsFor(sport, mode)[0]);
+
+export const TIPS = {
+  golf: ['The mark on the power bar shows how hard to swing.', 'Pick a shorter club instead of swinging softly.', 'Check the wind arrow, then aim a little into it.', 'Putting? Think of a gentle clock pendulum.'],
+  tennis: ['Swing as the ring closes, not before.', 'Ball on your other side? A backhand is stronger there.', 'On your serve, swing at the top of the toss.', 'A calm swing on time beats a hard one that is late.'],
+  pickleball: ['Serve from below, like tossing a ball underhand.', 'Soft shots near the net are hard to attack.', 'Backhands are quick here. Keep your wrist relaxed.'],
+  badminton: ['Reach up and smash when the shuttle floats high.', 'It slows down a lot in the air, so wait for it.', 'A light flick is enough near the net.'],
+  tabletennis: ['Small swings. This is all in the wrist.', 'Get back to ready right after every hit.', 'Swing across the ball from the side it comes to.'],
+  baseball: ['Swing when the ring closes on the ball.', 'Swing a little upward for a home run.', 'Not every pitch is worth a swing.'],
+  bowling: ['Let go at the bottom of your swing.', 'Turn your wrist as you let go to curve the ball.', 'Smooth beats hard. Watch where the first ball goes.'],
+  basketball: ['Three in a row sets you on fire: double points.', 'Your spot changes, so change your flick too.', 'The moving hoop at the end is worth the most.'],
+  darts: ['Hold, tilt to aim, then flick and let go.', 'The small ring of triples beats the bullseye.', 'Breathe out before you throw. Really.'],
+  boxing: ['Hold the phone up by your chin to block.', 'Wait for the wind-up, block it, then hit back.', 'Mix straight punches, hooks and uppercuts.'],
+  archery: ['Hold until the bow is fully drawn.', 'Aim a little against the wind.', 'Let go gently. A jerk moves the arrow.'],
+};
+/** A different tip every time: n is any number that goes up. */
+export const tipOf = (sport, n) => { const list = TIPS[sport] ?? ['Give yourself space, and hold on tight.']; return list[Math.abs(Math.floor(n)) % list.length]; };

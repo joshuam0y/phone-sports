@@ -2,6 +2,7 @@
 // The words come from lessons.js and the moving player from coach.js, which is loaded when it is first needed.
 import { iconOf, sportById } from './catalog.js';
 import { LESSONS, lessonsFor } from './lessons.js';
+import { pressWords } from './tips.js';
 
 /** look(): this player's {avatar, color}. onReady(n): they have seen it. onStart(), onBack(): the leader's buttons. */
 export function createLessonSheet({ make, setText, look, refresh, onReady, onStart, onBack, onHand }) {
@@ -9,7 +10,9 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
   const box = make(`<section id="lesson" role="dialog" aria-modal="true" aria-labelledby="lessonTitle" hidden>
     <header><i id="lessonIcon" aria-hidden="true"></i><div><h2 id="lessonTitle"></h2><p id="lessonPart"></p></div><button type="button" id="lessonHand" class="quiet"></button></header>
     <div id="lessonStage" aria-hidden="true"></div>
+    <p id="lessonPress"></p>
     <ol id="lessonSteps"></ol>
+    <p id="lessonTip" hidden></p>
     <p id="lessonWait" role="status" hidden></p>
     <button type="button" id="lessonDone" class="big"></button>
     <button type="button" id="lessonBack" class="quiet" hidden>Back</button></section>`);
@@ -62,7 +65,12 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
   }
   function fill() {
     const lesson = LESSONS[what.kinds[part]];
-    setText($('lessonTitle'), `How to hold it: ${sportById(what.sport).name}`);
+    const short = Boolean(brief?.short); // seen before: only a look, a tip and the button
+    setText($('lessonTitle'), `${short ? 'Get ready' : 'How to hold it'}: ${sportById(what.sport).name}`);
+    setText($('lessonPress'), pressWords(what.kinds[part]));
+    setText($('lessonTip'), brief?.tip ? `Tip: ${String(brief.tip).slice(0, 90)}` : '');
+    $('lessonTip').hidden = !short;
+    $('lessonSteps').hidden = short;
     setText($('lessonPart'), what.kinds.length > 1 ? `${lesson.title} · ${part + 1} of ${what.kinds.length}` : lesson.title);
     setText($('lessonHand'), hand === 'left' ? 'Lefty' : 'Righty');
     $('lessonHand').setAttribute('aria-label', `${hand === 'left' ? 'Left' : 'Right'}-handed. Tap to change`);
@@ -73,12 +81,12 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
   }
 
   function paint() {
-    const more = part < what.kinds.length - 1, waiting = Boolean(brief?.done);
+    const more = part < what.kinds.length - 1 && !brief?.short, waiting = Boolean(brief?.done);
     const names = waiting && Array.isArray(brief.list) ? brief.list.filter((p) => !p.done).map((p) => String(p.name).slice(0, 14)) : [];
     $('lessonWait').hidden = !names.length;
-    setText($('lessonWait'), names.length ? `Waiting for ${names.join(' and ')}` : '');
+    setText($('lessonWait'), names.length ? `Waiting for ${names.join(' and ')}${Number.isFinite(brief.left) ? ` · ${brief.left} s` : ''}` : '');
     $('lessonDone').disabled = waiting && !leading;
-    setText($('lessonDone'), more && !waiting ? 'Next' : !brief ? 'Done' : !waiting ? 'Got it' : leading ? 'Start now' : 'Ready!');
+    setText($('lessonDone'), more && !waiting ? 'Next' : !brief ? 'Done' : !waiting ? (brief.short ? 'I’m ready' : 'Got it') : leading ? 'Start now' : 'Ready!');
     $('lessonBack').hidden = !brief || !leading;
   }
 
@@ -92,7 +100,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
 
   $('lessonDone').onclick = () => {
     if (brief?.done) { if (leading) onStart(); return; }
-    if (part < what.kinds.length - 1) { part++; fill(); return; }
+    if (part < what.kinds.length - 1 && !brief?.short) { part++; fill(); return; }
     if (brief) { onReady(brief.n); return; } // the big screen answers with a new state
     close();
     refresh();

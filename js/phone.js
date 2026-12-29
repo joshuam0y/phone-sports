@@ -174,6 +174,7 @@ function handleSample(sample) {
     if (gy > 0.45 * Math.hypot(gx, gy, gz)) busyUntil = Math.max(busyUntil, sensorAt + 350);
     if (problemKind === 'silent' || problemKind === 'nogyro') clearProblem();
   }
+  if (!$('settings').hidden) { if (Number.isFinite(sample?.rx) && Number.isFinite(sample.rz)) tryOut(sample); }
   if (arcade.on) { arcade.sample(sample); return; }
   const on = detecting();
   if (on !== wasDetecting) {
@@ -615,6 +616,7 @@ function refresh() {
   $('start').disabled = state?.action?.ready === false;
   $('endGame').hidden = !state?.leading || lobby;
   $('newCode').hidden = !state?.leading || !lobby;
+  setText($('roomNote'), state && !state.leading ? `${text(state.leader) || 'The leader'} leads this room.` : '');
   $('settingsInvite').textContent = `Invite friends · Room ${room}`;
   $('phoneSound').textContent = `This phone: sound ${quiet ? 'off' : 'on'}`;
   $('screenSound').hidden = !state?.leading;
@@ -1093,6 +1095,31 @@ for (const [id, label, act] of [
     refresh();
   };
 }
+const TAB_KEY = 'settingsTab';
+function showTab(name) {
+  const tabs = [...$('setTabs').children], known = tabs.some((b) => b.dataset.tab === name) ? name : 'swing';
+  for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.tab === known));
+  for (const box of document.querySelectorAll('.set')) box.classList.toggle('off', box.dataset.tab !== known);
+  store.set(TAB_KEY, known);
+}
+$('setTabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
+showTab(store.get(TAB_KEY));
+
+// A swing while the settings are open is only measured, to find the right strength.
+let tryPeak = 0, tryDone = false; // done: measured, and still slowing down
+function tryOut(sample) {
+  const rate = Math.hypot(sample.rx, sample.rz);
+  if (tryDone) { if (rate < 100) tryDone = false; return; }
+  if (rate > 150 && rate > tryPeak) tryPeak = rate;
+  if (!tryPeak || rate > tryPeak * 0.6) return;
+  const power = tryPeak / detector.fullRate, fit = tryPeak < 700 ? 600 : tryPeak < 1000 ? 800 : 1100, names = { 600: 'Easy', 800: 'Normal', 1100: 'Strong' };
+  tryPeak = 0;
+  tryDone = true;
+  if (power < 0.25) return;
+  $('tryBar').firstElementChild.style.transform = `scaleX(${Math.min(1, power)})`;
+  setText($('tryWords'), `${Math.round(Math.min(1.1, power) * 100)}% power. ${fit === detector.fullRate ? 'This setting fits that swing.' : `If that was a full swing, ${names[fit]} fits you better.`}`);
+}
+
 $('closeSettings').onclick = () => { $('settings').hidden = true; refresh(); };
 $('strength').addEventListener('click', (e) => {
   const b = e.target.closest('button');

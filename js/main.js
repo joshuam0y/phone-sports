@@ -1,6 +1,8 @@
 import { surfaceAt } from './course.js';
 import { createCrowd } from './crowd.js';
 import { CLUBS, launch, stepBall } from './physics.js';
+import { tipOf } from './tips.js';
+import { createReadyCard } from './ready-card.js';
 import { powerNeeded, shapeOf, tipFor } from './advice.js';
 import * as rules from './rules.js';
 import { createScene } from './scene.js';
@@ -96,7 +98,7 @@ const party = createParty({
   },
   onTrophy() { sound.event('trophy'); throwConfetti($('tags'), 120); },
 });
-let brief = null;     // the lesson everybody is looking at: {n, sport, mode, keys}
+let brief = null;     // the get-ready screen: {n, sport, mode, keys, tip, until, ready: Set of ids, known: ids that had the lesson before}
 let briefSeen = null; // on a watching screen: what the host said about it
 const taught = new Map(); // player id -> Set of lessons seen in this room
 let nearSport = null; // the sport the leader stands on
@@ -190,7 +192,7 @@ function onPhone(link) {
 const onRange = (id) => (game.phase === 'lobby' && id && range === id ? game.players.find((p) => p.id === id) : undefined);
 
 function handleInput(id, msg, link) {
-  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); changed(); } return; }
+  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); brief.ready.add(id); changed(); } return; }
   if (msg.t === 'notYet') { if (id === leader && brief) { brief = null; changed(); } return; }
   if (brief && ['practice', 'range'].includes(msg.t)) return;
   if (party.input(msg, id === leader)) return;
@@ -348,6 +350,8 @@ function comingUp() {
 }
 const keysFor = (next) => (next ? lessonKeys(next.sport, next.mode) : []);
 const knows = (id) => brief.keys.every((k) => taught.get(id)?.has(k));
+const BRIEF_WAIT = globalThis.__briefWait ?? 30000; // then it starts without the ones who are not ready
+let briefs = 0, briefTimer;
 function learned(id) {
   if (!taught.has(id)) taught.set(id, new Set());
   for (const k of brief.keys) taught.get(id).add(k);
@@ -359,19 +363,30 @@ function settleBrief() {
   if (!brief) return;
   const next = comingUp();
   if (game.phase !== 'lobby' || arcade.active || !students().length || next?.sport !== brief.sport || keysFor(next).join() !== brief.keys.join()) brief = null;
-  else if (students().every((p) => knows(p.id))) { brief = null; play(); }
+  else if (students().every((p) => brief.ready.has(p.id))) { brief = null; play(); }
 }
-const briefView = () => brief && { n: brief.n, sport: brief.sport, mode: brief.mode, list: students().map((p) => ({ name: p.name, color: p.color, done: knows(p.id) })) };
+const briefView = () => brief && { n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)),
+  list: students().map((p) => ({ name: p.name, color: p.color, done: brief.ready.has(p.id) })) };
+function countBrief() {
+  clearInterval(briefTimer);
+  briefTimer = setInterval(() => {
+    if (!brief) clearInterval(briefTimer);
+    else if (Date.now() >= brief.until) start();
+    else changed();
+  }, 1000);
+}
 
-/** The first press shows everybody the lesson; a second one does not wait for the rest. */
+/** The first press brings up the get-ready screen; a second one does not wait for the rest. */
 function start() {
   if (game.phase !== 'lobby' || !game.players.length || arcade.active) return;
   if (!brief) {
     const next = comingUp(), keys = keysFor(next);
-    if (keys.length && students().some((p) => !keys.every((k) => taught.get(p.id)?.has(k)))) {
+    if (keys.length && students().length) {
       endPractice();
       range = null;
-      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys };
+      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys, tip: tipOf(next.sport, briefs++), until: Date.now() + BRIEF_WAIT, ready: new Set() };
+      brief.known = new Set(students().filter((p) => knows(p.id)).map((p) => p.id));
+      countBrief();
       changed();
       return;
     }
@@ -507,7 +522,7 @@ function changed() {
       message: game.message ?? '',
       tour: tourForPhones,
       action: brief ? { label: 'Start now', ready: true } : action,
-      brief: lesson && { ...lesson, done: knows(id) },
+      brief: lesson && { ...lesson, done: brief.ready.has(id), short: brief.known.has(id) },
       sound: sound.state(),
       replay: Boolean(golfReplay?.on),
       ...arcade.stateFor(id),
@@ -573,17 +588,14 @@ function showPower(value) { $('power').firstElementChild.style.transform = `scal
 const metres = (m) => (m < 10 ? `${m.toFixed(1)} m` : `${Math.round(m)} m`);
 const total = (p) => p.scores.reduce((sum, s) => sum + (s ?? 0), 0);
 
-/** Who is still looking at the lesson on their phone. */
+/** The get-ready screen: what is next, how it is played and who is still looking at their phone. */
+const readyCard = createReadyCard($('briefing'), { player: () => game.players.find((p) => p.id === leader) ?? game.players[0] });
 function paintBrief(b) {
   const sport = b && sportById(b.sport);
   $('lobby').toggleAttribute('data-brief', Boolean(sport));
   $('briefing').hidden = !sport;
-  if (!sport) return;
-  $('briefing').replaceChildren(el('b', `${sport.name}: look at your phone to see how to hold it`), ...(Array.isArray(b.list) ? b.list.slice(0, 8) : []).map((p) => {
-    const chip = el('span', `${p.done ? '✓ ' : ''}${p.name}`, { className: p.done ? 'done' : '' });
-    chip.style.setProperty('--c', p.color);
-    return chip;
-  }));
+  if (!sport) { readyCard.hide(); return; }
+  readyCard.show(sport, b);
   $('start').textContent = 'Start now';
   $('start').disabled = false;
 }
