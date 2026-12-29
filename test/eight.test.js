@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../js/rules.js';
-import { createPlaza, cleanPeople } from '../js/plaza.js';
+import { createPlaza, cleanPeople, liftTags } from '../js/plaza.js';
 import { createCrowd } from '../js/crowd.js';
 import { CATALOG, usualMode } from '../js/catalog.js';
 import { upNext } from '../js/arcade.js';
@@ -165,6 +165,15 @@ test('eight people in the park start apart from each other and from the fountain
   for (let t = 0; t < 2; t += 0.05) plaza.update(0.05, t * 1000);
   assert.ok(ids.every((id) => plaza.person(id).h === 0));
   assert.equal(Object.keys(cleanPeople(plaza.snapshot((id) => id))).length, 8);
+});
+
+test('names over heads do not cover each other', () => {
+  const tag = (x, y, up = 0) => ({ x, y, w: 120, h: 24, up }), row = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => tag(100 + i * 60, 300 + (i % 2) * 5));
+  const up = liftTags(row), at = row.map((t, i) => ({ ...t, y: t.y - up[i] }));
+  at.forEach((a, i) => at.slice(i + 1).forEach((b) => assert.ok(Math.abs(a.x - b.x) >= 120 || Math.abs(a.y - b.y) >= 24, JSON.stringify([a, b]))));
+  assert.deepEqual(liftTags([tag(0, 100), tag(300, 100)]), [0, 0]);
+  assert.deepEqual(liftTags([tag(0, 100), tag(10, 110)]), [15, 0], 'the nearer one stays');
+  assert.deepEqual(liftTags([tag(0, 103, 1), tag(10, 100)]), [28, 0], 'and they do not swap for a few pixels');
 });
 
 test('seven people wait beside the shot without standing in each other', () => {

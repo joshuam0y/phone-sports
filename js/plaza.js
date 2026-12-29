@@ -118,6 +118,23 @@ export function createPlaza(sportIds, options) {
   };
 }
 
+/** Names over heads: how many pixels each one goes up so that none covers another. tags: [{x, y, w, h, up}] in pixels,
+ * x the middle and y the bottom; up: where it was before, so that two people side by side do not swap all the time.
+ * The one lowest in the picture is nearest and stays. */
+export function liftTags(tags, most = 3) {
+  const order = tags.map((t, i) => [t.y - (t.up ? 8 : 0), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]), done = [], out = Array(tags.length).fill(0);
+  for (const [, i] of order) {
+    const t = tags[i], near = done.filter((q) => Math.abs(q.x - t.x) < (q.w + t.w) / 2 + 3);
+    const hits = (up) => near.filter((q) => Math.abs(q.y - (t.y - up)) < (q.h + t.h) / 2).length;
+    // Stay, or go just above one of the others; the lowest free place wins.
+    const ups = [0, ...near.map((q) => t.y - q.y + (q.h + t.h) / 2 + 1)].filter((up) => up >= 0 && up <= most * t.h + 9).sort((p, q) => p - q);
+    const best = ups.find((up) => !hits(up)) ?? ups.reduce((p, q) => (hits(q) < hits(p) ? q : p));
+    out[i] = best;
+    done.push({ ...t, y: t.y - best });
+  }
+  return out;
+}
+
 /** People from another computer: only finite numbers inside the park and known emotes get through. */
 export function cleanPeople(raw) {
   const out = {}, num = (v, low, high) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : 0);

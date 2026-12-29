@@ -2,7 +2,7 @@
 // moves the people and keeps their names above their heads. plaza.js has the walking, plaza-scene.js the drawing.
 import { CATALOG } from './catalog.js';
 import { createLimiter } from './chat.js';
-import { createPlaza, cleanPeople } from './plaza.js';
+import { createPlaza, cleanPeople, liftTags } from './plaza.js';
 import { createPlazaScene } from './plaza-scene.js';
 import { cleanLook } from './playground.js';
 
@@ -30,18 +30,26 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
     eased = next;
   }
 
-  function paintTags(list) {
-    const seen = new Set();
+  function paintTags(list, dt) {
+    const seen = new Set(), shown = [];
     for (const p of list) {
       const spot = scene.above(p.id);
       if (!spot) continue;
       seen.add(p.id);
       let tag = tags.get(p.id);
       if (!tag) { tag = document.createElement('div'); tag.className = 'name-tag'; $('tags').append(tag); tags.set(p.id, tag); }
-      if (tag.textContent !== p.name) tag.textContent = p.name;
+      if (tag.textContent !== p.name || tag.wide !== innerWidth) { tag.textContent = p.name; tag.wide = innerWidth; tag.size = null; }
       tag.style.background = p.color;
-      tag.style.transform = `translate(${(spot.x * innerWidth).toFixed(1)}px, ${(spot.y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+      tag.size ??= [tag.offsetWidth, tag.offsetHeight]; // measured once: asking every frame is slow
+      const [w, h] = tag.size;
+      shown.push({ tag, w, h, up: tag.up ?? 0, x: Math.max(w / 2 + 2, Math.min(innerWidth - w / 2 - 2, spot.x * innerWidth)), y: spot.y * innerHeight });
     }
+    liftTags(shown).forEach((up, i) => {
+      const { tag, x, y } = shown[i];
+      tag.up = up;
+      tag.lift = tag.lift === undefined ? up : tag.lift + (up - tag.lift) * (1 - Math.exp(-dt * 10));
+      tag.style.transform = `translate(${x.toFixed(1)}px, ${(y - tag.lift).toFixed(1)}px) translate(-50%, -100%)`;
+    });
     for (const [id, tag] of tags) if (!seen.has(id)) { tag.remove(); tags.delete(id); }
   }
   /** What goes on in the playground, in words at the top of the picture. */
@@ -91,7 +99,7 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
       if (burst) { scene.burst(1); burst = 0; }
       const roomForNames = ceremony ? { ...insets, top: Math.max(insets.top, Math.min(110, innerHeight * 0.15)) } : insets;
       scene.update({ people: list, selected, insets: roomForNames, ceremony, dt, relaxed, look });
-      paintTags(list);
+      paintTags(list, dt);
       if (ceremony) $('parkNote').hidden = true; else paintNote(list);
     },
     hideTags,
