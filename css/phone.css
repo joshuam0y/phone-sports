@@ -99,3 +99,5 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 #chatLog { list-style:none; margin:0; padding:0; height:22vh; overflow-y:auto; display:grid; gap:6px; align-content:start; font-size:18px; } #chatLog li { overflow-wrap:anywhere; } #chatLog b { color:var(--c); margin-right:8px; } #chatLog:empty::before { content:"No messages yet"; opacity:.7; }
 #quick { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } #quick button { min-height:56px; padding:4px 6px; font-size:15px; background:#e9e4cb; color:var(--ink); box-shadow:none; }
 #chatForm { display:flex; gap:8px; } #chatForm input { flex:1; min-width:0; margin:0; font-size:19px; height:58px; } #chatForm button { min-height:58px; padding:0 20px; }
+.version { margin:0; font-size:13px; opacity:.75; }
+#mismatch { background:var(--paper); border-radius:14px; padding:10px 14px; margin:0; font-size:17px; }

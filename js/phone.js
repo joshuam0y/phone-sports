@@ -1,4 +1,5 @@
 // iPhone controller. phone.html loads this only on an iPhone.
+import { VERSION, watchForUpdates } from './update.js';
 import { QUICK, REACTIONS, cleanText } from './chat.js';
 import { SwingDetector } from './swing.js';
 import { AVATAR_OPTIONS, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
@@ -284,11 +285,26 @@ let clubSentAt = -Infinity;
 
 const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 120) : '');
 
+let screenVersion = '';
+function paintVersion() {
+  const mismatch = screenVersion && screenVersion !== VERSION;
+  for (const node of document.querySelectorAll('.version')) node.textContent = `Version ${VERSION}`;
+  $('mismatch').hidden = !mismatch;
+  const [mine, theirs] = [VERSION, screenVersion].map((v) => v.split('.').map(Number));
+  const older = mismatch && (theirs[0] - mine[0] || theirs[1] - mine[1] || (theirs[2] ?? 0) - (mine[2] ?? 0)) > 0;
+  $('mismatch').textContent = !mismatch ? '' : older ? 'There is a new version. Tap here to update.' : 'The big screen is out of date. Refresh the page on the computer.';
+  $('mismatch').onclick = older ? async () => {
+    try { await fetch(location.href, { cache: 'reload' }); } finally { location.reload(); }
+  } : null;
+}
+
 function onMessage(msg) {
   switch (msg.t) {
     case 'you':
       if (/^#[0-9a-f]{3,8}$/i.test(msg.color)) document.documentElement.style.setProperty('--me', msg.color);
       $('myName').textContent = text(msg.name) || myName;
+      screenVersion = text(msg.version) || 'old';
+      paintVersion();
       break;
     case 'state': onState(msg); break;
     case 'swingAck':
@@ -754,6 +770,9 @@ $('chatForm').onsubmit = (e) => {
   if (body) send({ t: 'chat', text: body });
   $('chatInput').value = '';
 };
+
+paintVersion();
+watchForUpdates(() => screen === 'home' && !document.activeElement?.matches('input'));
 
 $('start').onclick = () => send({ t: 'start' });
 $('next').onclick = () => send({ t: 'next' });

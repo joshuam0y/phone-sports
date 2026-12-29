@@ -27,5 +27,7 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the module layout.
     npm test
     npm start      # http://localhost:8080
 
+Before publishing, stamp a new version: `node tools/release.mjs 1.5`. Open pages then update themselves.
+
 Phones only allow motion access over HTTPS, so test real swings on the published site.
 `vendor/` holds copies of three.js, PeerJS and qrcode (all MIT licensed).

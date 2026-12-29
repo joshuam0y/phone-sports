@@ -3,10 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- release -->
+<meta name="version" content="1.4">
+<script type="importmap">{"imports":{"./js/avatar.js":"./js/avatar.js?v=1.4","./js/chat.js":"./js/chat.js?v=1.4","./js/course.js":"./js/course.js?v=1.4","./js/main.js":"./js/main.js?v=1.4","./js/motion.js":"./js/motion.js?v=1.4","./js/net.js":"./js/net.js?v=1.4","./js/phone.js":"./js/phone.js?v=1.4","./js/physics.js":"./js/physics.js?v=1.4","./js/rules.js":"./js/rules.js?v=1.4","./js/scene-character.js":"./js/scene-character.js?v=1.4","./js/scene-fx.js":"./js/scene-fx.js?v=1.4","./js/scene-util.js":"./js/scene-util.js?v=1.4","./js/scene-world.js":"./js/scene-world.js?v=1.4","./js/scene.js":"./js/scene.js?v=1.4","./js/sound.js":"./js/sound.js?v=1.4","./js/swing.js":"./js/swing.js?v=1.4","./js/update.js":"./js/update.js?v=1.4","./js/sports/baseball-core.js":"./js/sports/baseball-core.js?v=1.4","./js/sports/baseball-kit.js":"./js/sports/baseball-kit.js?v=1.4","./js/sports/baseball-scene.js":"./js/sports/baseball-scene.js?v=1.4","./js/sports/baseball.js":"./js/sports/baseball.js?v=1.4","./js/sports/bowling-core.js":"./js/sports/bowling-core.js?v=1.4","./js/sports/bowling-physics.js":"./js/sports/bowling-physics.js?v=1.4","./js/sports/bowling-scene.js":"./js/sports/bowling-scene.js?v=1.4","./js/sports/bowling.js":"./js/sports/bowling.js?v=1.4","./js/sports/rally-core.js":"./js/sports/rally-core.js?v=1.4","./js/sports/rally-players.js":"./js/sports/rally-players.js?v=1.4","./js/sports/rally-scene.js":"./js/sports/rally-scene.js?v=1.4","./js/sports/rally-venues.js":"./js/sports/rally-venues.js?v=1.4","./js/sports/rally.js":"./js/sports/rally.js?v=1.4","./vendor/peerjs.min.js":"./vendor/peerjs.min.js?v=1.4","./vendor/qrcode.js":"./vendor/qrcode.js?v=1.4","./vendor/three.core.js":"./vendor/three.core.js?v=1.4","./vendor/three.module.js":"./vendor/three.module.js?v=1.4"}}</script>
+<!-- /release -->
 <meta name="description" content="Golf on your big screen. Your iPhone is the club.">
 <title>Phone Golf</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2323833f'/><path d='M12 26V5l13 6-13 6' fill='%23ff5a36' stroke='white' stroke-width='2'/></svg>">
-<link rel="stylesheet" href="css/screen.css">
+<link rel="stylesheet" href="css/screen.css?v=1.4">
 </head>
 <body>
 <canvas id="view" aria-label="Golf course"></canvas>
@@ -19,6 +23,7 @@
   <div id="power" aria-hidden="true"><i></i></div>
   <div id="roomTag"></div>
 </section>
+<div id="version"></div>
 <div id="toast" role="status"></div>
 <div id="chatFeed" aria-live="polite"></div>
 <div id="floaters" aria-hidden="true"></div>
@@ -32,7 +37,8 @@
       <button id="start" disabled>Start game</button>
       <button id="keyboard" class="quiet">Play with keyboard</button>
     </div>
-    <p id="help" class="small">Up to 4 players. Hold tight, use a case or strap, and check your space.</p>
+    <p id="help" class="small"><b>Warm up first:</b> turn on Practice on your phone and swing. Your ball shows up here.</p>
+    <p class="small">Up to 4 players. Hold tight, use a case or strap, and check your space.</p>
   </div>
   <div class="ticket">
     <div id="qr"><span>Opening a room…</span></div>
@@ -49,7 +55,7 @@
   <button id="next">Next hole</button>
 </section>
 
-<script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js"></script>
+<script src="vendor/peerjs.min.js?v=1.4"></script>
+<script type="module" src="js/main.js?v=1.4"></script>
 </body>
 </html>

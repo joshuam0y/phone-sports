@@ -5,6 +5,7 @@ import { createScene } from './scene.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
 import { cleanAvatar, randomAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
+import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
 import QR from '../vendor/qrcode.js';
 
@@ -86,7 +87,7 @@ function onPhone(link) {
       const previous = phones.get(id);
       phones.set(id, { link, lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayDress: previous?.mayDress ?? createLimiter() });
       if (previous && previous.link !== link) previous.link.close();
-      link.send({ t: 'you', color: player.color, name: player.name });
+      link.send({ t: 'you', color: player.color, name: player.name, version: VERSION });
       changed();
       return;
     }
@@ -503,6 +504,10 @@ $('copyWatch').onclick = async () => {
     toast('Link copied', 1400);
   } catch { prompt('Send this link to your friend:', url); }
 };
+
+$('version').textContent = `Version ${VERSION}`;
+// Only between games; players' phones reconnect to the same room by themselves.
+watchForUpdates(() => game.phase === 'lobby' && !practice);
 
 // ---------- connect ----------
 async function showRoom(roomCode) {

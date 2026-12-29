@@ -57,3 +57,4 @@ th,td { padding:9px 16px; text-align:center; } th:first-child,td:first-child { t
 @keyframes pop { from { transform:translateY(10px); opacity:0; } }
 @media (prefers-reduced-motion:reduce) { #chatFeed p { animation:none; } @keyframes float { 0%,80% { opacity:1; } 100% { opacity:0; } } }
 body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:7vw; bottom:16px; justify-items:start; }
+#version { position:fixed; left:50%; bottom:6px; transform:translateX(-50%); font-size:14px; color:#fff; text-shadow:0 1px 3px #000a; z-index:2; }
