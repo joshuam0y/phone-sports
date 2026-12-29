@@ -20,8 +20,11 @@ button:focus-visible, a:focus-visible { outline:4px solid var(--sun); outline-of
 #turn { bottom:26px; left:22px; } #turn b { display:block; font-size:30px; line-height:1.1; }
 #corner { bottom:26px; right:22px; font-size:15px; display:flex; gap:14px; align-items:center; }
 #end { font-size:15px; padding:8px 14px; border-radius:10px; background:#e9e4cb; color:var(--ink); box-shadow:none; }
-#power { height:20px; margin-top:8px; border-radius:99px; background:#12321f40; overflow:hidden; }
+#power { position:relative; height:20px; margin-top:8px; border-radius:99px; background:#12321f40; overflow:hidden; }
 #power i { display:block; height:100%; width:100%; transform-origin:left; transform:scaleX(0); background:linear-gradient(90deg,#4ac45f,var(--sun) 65%,var(--flag)); }
+/* How hard to swing: a mark on the bar, before and after the shot. */
+#power b, #meter b { position:absolute; top:0; bottom:0; width:6px; margin-left:-3px; border-radius:3px; background:var(--ink); box-shadow:0 0 0 2px var(--paper); }
+#swingNote { margin:8px 0 0; max-width:360px; font-size:18px; line-height:1.25; }
 #toast { position:fixed; left:50%; top:19%; transform:translate(-50%,-12px) scale(.9); opacity:0; transition:.25s; pointer-events:none; text-align:center;
   font-size:clamp(28px,4.6vw,72px); line-height:1.05; color:var(--paper); -webkit-text-stroke:.16em var(--ink); paint-order:stroke fill; max-width:86vw; }
 #toast.on { opacity:1; transform:translate(-50%,0); }

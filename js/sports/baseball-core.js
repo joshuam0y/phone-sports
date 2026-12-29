@@ -241,6 +241,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
   Object.defineProperty(g, 'pitcher', { get: () => { const p = g.players[g.seat.pitch]; return here(p) ? p : null; } });
 
   function throwPitch(msg) { // msg = null: the computer pitches
+    g.tip = '';
     let type, x, y;
     if (derby) { type = random() < 0.75 ? 'fast' : 'slow'; x = (random() - 0.5) * 0.36; y = 0.75 + random() * 0.25; }
     else if (msg) {
@@ -274,6 +275,8 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     const hit = contact({ err, power: num(msg.power, 0.6), lift: clamp(num(msg.lift, 0), -1, 1), pitch: g.pitch, side, random, boost: derby ? 8 : 0, window: derby ? WINDOW : 0.15 });
     // The bat needs a moment to reach the ball; an early swing meets it in front of the plate.
     g.swing = { at: g.clock, meet: Math.max(g.clock + 0.07, g.pitch.at - 0.05), err: Math.round(err * 1000) / 1000, hit, power: num(msg.power, 0.6) };
+    const ms = Math.round(Math.abs(err) * 1000), timing = ms < 35 ? 'Perfect timing' : err < 0 ? `Early by ${ms / 1000 < 0.1 ? 'a touch' : 'a lot'}` : `Late by ${ms / 1000 < 0.1 ? 'a touch' : 'a lot'}`;
+    g.tip = !p ? '' : `${Math.round(clamp(num(msg.power, 0.6), 0, 1.1) * 100)}% power. ${timing}${!hit ? (ms < 35 ? ', but that pitch was too far away' : err < 0 ? ': wait for the ring to close' : ': start your swing sooner') : ''}`;
     if (p) event(hit ? 'feel-hit' : 'feel-miss', p.id);
     if (!hit) event('whoosh');
     return true;

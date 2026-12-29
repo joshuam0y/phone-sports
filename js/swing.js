@@ -7,20 +7,24 @@
 const DEG = Math.PI / 180;
 
 export const TUNING = {
-  stillMs: 350,        // hold this long to arm
-  stillRate: 60,       // deg/s; hands tremble
-  stillDrift: 7,       // deg of net movement allowed while "still"
+  stillMs: 200,        // hold this long to arm
+  stillRate: 90,       // deg/s; hands tremble
+  stillDrift: 9,       // deg of net movement allowed while "still"
   stillBump: 4.5,       // m/s^2 of acceleration change allowed; footsteps exceed it
-  downFraction: 0.42,  // share of gravity along the long axis: about 25 deg below level
+  downFraction: 0.12,  // share of gravity along the long axis: about 7 deg below level: people hold it far from straight down
   gapMs: 220,          // longer without gyro data and the orientation cannot be trusted
   planeDeg: 80,        // backswing plane is refined up to here, then fixed
   crossRatio: 0.4,     // impact speed / peak speed; lowering a phone slows down before address
   maxOffPlane: 0.85,   // sine of the sideways miss at impact
-  parkedMs: 700,       // still for this long on top of stillMs, away from address: re-address
+  parkedMs: 850,       // still for this long on top of stillMs, away from address: re-address
+  throughMs: 110,      // a swing still speeding up at the ball is measured until its peak, this long at most
+  calmMs: 350,         // a pause at the ball at least this long gives a face angle to trust fully
+  hurriedFace: 0.4,    // share of the face angle that counts after a hurried start
   swingMs: 5000,       // address to impact
   // start: leaves address; back: smallest backswing; rate: slowest downswing; drop: past the top
-  full: { start: 15, back: 30, rate: 190, drop: 3, sure: 340 },
-  wedge: { start: 12, back: 24, rate: 150, drop: 3, sure: 280 },
+  // hurried: the same as back without a proper pause first, when a waggle may still be going on
+  full: { start: 15, back: 30, hurried: 55, rate: 190, drop: 3, sure: 340 },
+  wedge: { start: 12, back: 24, hurried: 42, rate: 150, drop: 3, sure: 280 },
   putter: { start: 4, back: 7, rate: 33, drop: 1.2, sure: Infinity,
     stillMs: 500, stillRate: 40, stillDrift: 4 },
   // Real swings rarely come back exactly through address. One at least `sure` fast that flows straight
@@ -103,6 +107,8 @@ export class SwingDetector {
     this.window = [];
     this.travel = [0, 0, 0];
     this.gravity = null;
+    this.calm = false;
+    this.armedAt = 0;
     this.#address(0);
   }
 
@@ -120,6 +126,7 @@ export class SwingDetector {
     this.parkedAt = null;
     this.quiet = 0; // ms spent nearly motionless since leaving address
     this.atPeak = null;
+    this.through = null; // the ball has been met, but the swing is still speeding up
   }
 
   // Address is the pose early in the still window, not the latest one:
@@ -162,6 +169,8 @@ export class SwingDetector {
     if (this.state === 'waiting') {
       if (!down) return null;
       this.state = 'armed';
+      this.armedAt = s.t;
+      this.calm = false;
       this.#settle(s.t);
       return { type: 'armed' };
     }
@@ -200,6 +209,7 @@ export class SwingDetector {
     if (still) {
       if (!down) return this.#cancel('raised');
       this.#settle(t); // keep the reference fresh, so drift never builds up
+      this.calm = t - this.armedAt + TUNING.stillMs >= TUNING.calmMs;
       return null;
     }
     const [x, y, z] = apply(this.q, 0, 1, 0);
@@ -237,6 +247,11 @@ export class SwingDetector {
 
   #swinging(t, dt, before, still, down) {
     const { limits } = this;
+    if (this.through) {
+      this.recent.push({ t, v: this.rate });
+      if (this.recent.length > 3) this.recent.shift();
+      return this.#onward(t);
+    }
     if (this.rate < TUNING.quietRate) this.quiet += dt;
     const [x, y, z] = apply(this.q, 0, 1, 0);
     const away = Math.atan2(Math.hypot(x, z), y) / DEG;
@@ -245,6 +260,8 @@ export class SwingDetector {
       this.parkedAt ??= t;
       if (down && away < limits.start) { // a waggle that settled back at the ball
         this.state = 'armed';
+        this.armedAt = t;
+        this.calm = false;
         this.#settle(t);
         return null;
       }
@@ -280,7 +297,7 @@ export class SwingDetector {
     }
 
     if (this.angle <= 0) {
-      if (this.max < limits.back) { // only a waggle; the address still stands
+      if (this.max < (this.calm ? limits.back : limits.hurried ?? limits.back)) { // only a waggle; the address still stands
         this.state = 'armed';
         this.max = 0;
         this.angle = away;
@@ -314,11 +331,20 @@ export class SwingDetector {
     // The ball is met between two samples: turn part of the way from one to the other.
     const same = before.reduce((sum, c, i) => sum + c * this.q[i], 0) < 0 ? -1 : 1;
     const contact = before.map((c, i) => c * (1 - part) + this.q[i] * same * part);
-    return this.#hit(contact, t - dt * (1 - part));
+    this.through = { contact, at: t - dt * (1 - part), until: t + TUNING.throughMs };
+    return this.#onward(t);
+  }
+
+  // Report the swing once its speed has peaked.
+  #onward(t) {
+    const { through } = this;
+    this.peak = Math.max(this.peak, this.rate, crest(this.recent));
+    if (this.rate > this.peak * 0.985 && t < through.until) return null;
+    return this.#hit(through.contact, through.at);
   }
 
   #hit(contact, at) {
-    const { peak, max, topAt, leftAt } = this;
+    const { peak, max, topAt, leftAt } = this, trust = this.calm || this.club === 'putter' ? 1 : TUNING.hurriedFace;
     this.state = 'waiting';
     this.window = [];
     this.#address(0);
@@ -326,7 +352,7 @@ export class SwingDetector {
       type: 'swing',
       rate: peak,
       power: Math.max(0, Math.min(1.1, peak / (this.fullRate * (this.club === 'putter' ? PUTTER_RATE : 1)))),
-      faceDeg: Math.max(-60, Math.min(60, twistOf(contact))),
+      faceDeg: Math.max(-60, Math.min(60, twistOf(contact) * trust)),
       tempo: (topAt - leftAt) / Math.max(1, at - topAt),
       backswing: max,
     };

@@ -342,10 +342,10 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   }
 
   // ---------- from the big screen ----------
-  function feel(kind) {
+  function feel(kind, advice) {
     if (!Object.hasOwn(FEEL, kind)) return;
     const [words, color] = FEEL[kind];
-    say(kind === 'hit' && play?.detect === 'bowl' ? 'Good roll!' : words);
+    say(typeof advice === 'string' && advice ? advice.slice(0, 90) : kind === 'hit' && play?.detect === 'bowl' ? 'Good roll!' : words);
     if (kind === 'hit') sound.whack(0.7);
     if (kind === 'good') { sound.tone(660, 990, 0.14, 0.3); sound.tone(990, 1320, 0.2, 0.25, 0.12); }
     if (kind === 'miss') sound.tone(260, 130, 0.18, 0.25);
@@ -374,7 +374,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     message(msg) {
       switch (msg.t) {
         case 'echo': send({ t: 'echo', at: msg.at }); return true;
-        case 'feel': if (sport) feel(msg.kind); return true;
+        case 'feel': if (sport) feel(msg.kind, msg.say); return true;
         case 'sport': {
           if (!sport) return true;
           const mine = play?.yourTurn;

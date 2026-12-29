@@ -1,6 +1,7 @@
 import { surfaceAt } from './course.js';
 import { createCrowd } from './crowd.js';
 import { CLUBS, launch, stepBall } from './physics.js';
+import { powerNeeded, shapeOf, tipFor } from './advice.js';
 import * as rules from './rules.js';
 import { createScene } from './scene.js';
 import { createArcade } from './arcade.js';
@@ -426,12 +427,26 @@ function next() {
   changed();
 }
 
+// How hard the shot in front of a player has to be hit. Only worked out again when something about it changed.
+let needKey = '', needValue = null;
+function needFor(p) {
+  if (!p?.pos || game.phase !== 'ready') return null;
+  const key = JSON.stringify([game.holeIndex, p.club, p.pos.x, p.pos.z, game.wind]);
+  if (key !== needKey) { needKey = key; needValue = powerNeeded({ hole: rules.holeOf(game), pos: p.pos, club: p.club, wind: game.wind }); }
+  return needValue;
+}
+function markPower(need) {
+  const mark = $('power').querySelector('b');
+  mark.hidden = need == null;
+  if (need != null) mark.style.left = `${Math.min(98, need * 100)}%`;
+}
+
 function swing(id, power, faceDeg) {
   if (!Number.isFinite(power) || !Number.isFinite(faceDeg)) return;
   power = Math.max(0, Math.min(1.1, power));
   const before = rules.currentPlayer(game);
   if (before?.id !== id || !before.pos) return;
-  const { club, aim } = before;
+  const { club, aim } = before, need = needFor(before), handed = before.handed;
   const pos = { ...before.pos };
   endPractice();
   const launched = rules.applySwing(game, id, { power, faceDeg });
@@ -443,9 +458,13 @@ function swing(id, power, faceDeg) {
   showPower(power);
   sound.hit(club, power);
   const face = Math.abs(faceDeg);
-  const quality = face < 6 ? 'Pure!' : face < 16 ? 'Good contact' : faceDeg > 0 ? 'Pushed right' : 'Pulled left';
+  const off = need === null || (need === 1 && power > 1) ? 0 : power - need, close = 0.1;
+  const quality = face >= 16 ? (faceDeg > 0 ? 'Pushed right' : 'Pulled left') : off > close ? 'Too strong' : off < -close ? 'Too soft' : face < 6 ? 'Pure!' : 'Good contact';
+  const shape = shapeOf(faceDeg, handed), tip = tipFor({ power, need, faceDeg, club, handed });
   toast(quality, 1100);
-  phones.get(id)?.link.send({ t: 'impact', quality });
+  $('swingNote').textContent = `${Math.round(power * 100)}% power · ${shape}. ${tip}`;
+  $('swingNote').hidden = false;
+  phones.get(id)?.link.send({ t: 'impact', quality, need, shape, tip });
   changed();
 }
 
@@ -474,6 +493,7 @@ function changed() {
       yourTurn: active?.id === id,
       turnName: active?.name ?? '',
       club: me.club,
+      need: active?.id === id ? needFor(me) : null,
       clubs: Object.values(CLUBS).filter((c) => !rules.holeOf(game).mini || c.id === 'putter').map(({ id: clubId, name, carry }) => ({ id: clubId, name, carry })),
       distance: me.pos ? distanceFor(me) : null,
       par: rules.holeOf(game).par,
@@ -609,6 +629,7 @@ function paint() {
   $('windArrow').style.transform = `rotate(${Math.atan2(wind.x, -wind.z)}rad)`;
   $('windSpeed').textContent = `Wind ${Math.hypot(wind.x, wind.z).toFixed(0)} m/s`;
   $('turn').hidden = !active;
+  if (game.phase === 'ready' || !golfing) markPower(watching ? null : needFor(active));
   if (active) {
     $('turnName').textContent = active.connected ? active.name : `Waiting for ${active.name}'s phone`;
     $('turnInfo').textContent = `${CLUBS[active.club]?.name ?? ''} (up to ${CLUBS[active.club]?.carry ?? 0} m) · ${metres(distanceFor(active))} to the pin`;
@@ -632,6 +653,7 @@ function paint() {
   if (game.phase !== lastPhase || turnKey !== lastTurn) {
     if (game.phase === 'ready') {
       showPower(0);
+      $('swingNote').hidden = true;
       if (game.players.length > 1 && active) toast(`${active.name}'s turn`, 1500);
     } else if (game.phase === 'result' || (game.phase === 'holeOver' && ball)) toast(game.message, 2600);
     lastPhase = game.phase;
@@ -707,7 +729,7 @@ function frame(now) {
   const events = ball?.events ?? [];
   for (const e of events) sound.event(typeof e === 'string' ? e : e.type);
   const picture = {
-    ball,
+    ball: drawnBall(),
     winners: game.phase === 'gameOver' ? golfFinish()[0] ?? [] : null,
     player: active?.pos ? { id: active.id, avatar: active.avatar, handed: active.handed, pos: active.pos, color: active.color, club: active.club, aim: active.aim } : null,
     others: game.players.filter((p) => p.id !== active?.id && (game.phase === 'gameOver' || spots[p.id] || (!p.done && p.pos)))
@@ -793,6 +815,13 @@ function moveBall(dt) {
     stepBall(rules.holeOf(game), ball, STEP);
     accumulator -= STEP;
   }
+}
+
+/** The ball where it is right now: the simulation moves in fixed steps, which would make the camera judder. */
+function drawnBall() {
+  if (watching || !rolling(ball) || !(accumulator > 0)) return ball;
+  const k = Math.min(accumulator, STEP);
+  return { ...ball, x: ball.x + ball.vx * k, y: ball.mode === 'fly' ? ball.y + ball.vy * k : ball.y, z: ball.z + ball.vz * k };
 }
 
 function practiceResult() {

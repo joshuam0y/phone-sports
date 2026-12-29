@@ -285,6 +285,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     act = null; hadBall = false; celebrate = 0; lastPhase = null; cam.snap = true;
     drawPen(null);
     thin();
+    cold = 2;
   }
 
   function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, winners = null, shot = null, dt = 1 / 60, relaxed = false }) {
@@ -429,7 +430,24 @@ export function createScene(canvas, { adaptive = true } = {}) {
     camera.getWorldDirection(tmp); tmp.multiplyScalar(11).add(camera.position);
     petals.update(dt, w, tmp, world.ground(tmp.x, tmp.z), camera.position);
     particles.update(dt, w);
+    if (cold && --cold === 0) { warmUp(); last = 0; }
     draw(scene, camera, relaxed);
+  }
+
+  // The first time something is drawn the graphics card has to prepare it, which freezes the picture. The ball, its
+  // trail and the sparks first show at the very moment of a hit, so everything hidden is drawn once in advance.
+  let cold = 0;
+  function warmUp() {
+    const changed = [];
+    scene.traverse((o) => {
+      const was = { visible: o.visible, frustumCulled: o.frustumCulled, count: o.isInstancedMesh ? o.count : null };
+      if (o.visible && !o.frustumCulled && was.count !== 0) return;
+      changed.push([o, was]);
+      o.visible = true; o.frustumCulled = false;
+      if (was.count === 0) o.count = 1;
+    });
+    renderer.render(scene, camera);
+    for (const [o, was] of changed) { o.visible = was.visible; o.frustumCulled = was.frustumCulled; if (was.count !== null) o.count = was.count; }
   }
 
   /** Also used by the plaza, which shares this canvas. */

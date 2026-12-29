@@ -46,11 +46,12 @@ export const TUNING = {
   raisingRate: 330,    // deg/s; coming up after hanging still for raisingMs: slower is lifting it to read
   raisingMs: 600,
   // arc, level, levelRate: a bat first drops off the shoulder, which is a tip downward rather than a turn around;
-  //   below levelRate at least `level` of the turn must be around the vertical, the right way for the hand
+  //   below levelRate (risingRate for an uppercut) at least `level` of the turn must be around the vertical, the
+  //   right way for the hand
   // carry: deg/s of twist from which an upright racket is taken to be carried round by the arm
   // min: slowest hit after a wind-up; solo: slowest without one; refractory: ms between reports
   racket: { fullRate: 900, min: 105, solo: 600, refractory: 170, carry: 220 },
-  bat: { fullRate: 1150, min: 360, solo: 420, wrongWay: 900, refractory: 700, arc: 40, level: 0.8, levelRate: 600 },
+  bat: { fullRate: 1150, min: 250, solo: 300, wrongWay: 900, refractory: 700, arc: 40, level: 0.8, levelRate: 600, risingRate: 400, fallingRate: 460 },
   throw: { fullRate: 1100, min: 340, solo: 560, refractory: 500 },
   shoot: { fullRate: 1200, min: 220, solo: 470, refractory: 450 },
   // windowMs: a thumb lifts late, so the release is looked for this far back. loose: deg/s of twist every arm has
@@ -322,7 +323,12 @@ export class MotionDetector {
     }
     if (this.kind === 'shoot' && Math.abs(m.turned[1]) > 0.75 * size(m.turned)) return false; // up and over, not round
     if (this.kind === 'bat' && m.turned[1] * this.hand < 0) need = Math.max(need, limits.wrongWay);
-    if (this.kind === 'bat' && top.swing[1] * this.hand < limits.level * rate) need = Math.max(need, limits.levelRate);
+    if (this.kind === 'bat') {
+      // Down is the bat leaving the shoulder, up is somebody swinging for the fence.
+      const path = cross(top.pure, top.long), rise = path[1] / Math.max(1, size(path));
+      if (rise < -0.2) need = Math.max(need, limits.fallingRate);
+      if (top.swing[1] * this.hand < limits.level * rate) need = Math.max(need, rise > 0.15 ? limits.risingRate : limits.levelRate);
+    }
 
     const upright = Math.abs(m.turned[1]) < 0.55 * size(m.turned); // swings up and down, not around
     const serve = this.stroke === 'under' && this.kind === 'racket';

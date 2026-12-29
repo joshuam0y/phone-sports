@@ -76,7 +76,9 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 #grip[data-look=ready] { background-color:#fff; background-image:none; color:#0b6b2c; } #grip[data-look=ready] #status { font-size:clamp(60px,22vw,120px); }
 #grip[data-look=swing], #grip[data-look=hit] { background-color:#cf3514; color:#fff; }
 #last { display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center; font-size:17px; font-variant-numeric:tabular-nums; }
-#meter { height:16px; border-radius:99px; overflow:hidden; background:#0004; } #meter i { display:block; height:100%; transform-origin:left; transform:scaleX(0); background:var(--sun); }
+#meter { position:relative; height:18px; border-radius:99px; overflow:hidden; background:#0004; } #meter i { display:block; height:100%; transform-origin:left; transform:scaleX(0); background:var(--sun); }
+#meter b { position:absolute; top:0; bottom:0; width:6px; margin-left:-3px; border-radius:3px; background:#fff; box-shadow:0 0 0 2px var(--ink); }
+#lastTip { grid-column:1/-1; font-size:17px; line-height:1.25; }
 #grip[data-look=ready] #meter i { background:var(--green); }
 
 .sheet { position:fixed; inset:0; z-index:5; display:flex; align-items:flex-end; background:#12321fb3; }

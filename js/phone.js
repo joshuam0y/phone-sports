@@ -377,6 +377,7 @@ function onMessage(msg) {
       break;
     case 'impact':
       if (outcome) { outcome.quality = text(msg.quality); paintGrip(); }
+      if (last) { last.need = Number.isFinite(msg.need) ? msg.need : null; last.shape = text(msg.shape); last.tip = text(msg.tip); paintLast(); }
       break;
     case 'bump': tone(240, 120, 0.12, 0.2); break;
     case 'chat':
@@ -504,11 +505,18 @@ function faceWords(deg) {
 }
 
 function paintLast() {
-  $('last').hidden = !last;
-  if (!last) return;
-  $('lastPower').textContent = `${Math.round(last.power * 100)}%`;
-  $('lastFace').textContent = faceWords(last.faceDeg);
-  $('meter').firstElementChild.style.transform = `scaleX(${Math.min(1, last.power)})`;
+  // Before a shot the bar shows how hard to swing; after it, how hard and how straight it was.
+  const next = Number.isFinite(state?.need) && state.yourTurn && !waiting && !practice ? state.need : null, shown = next === null ? last : null;
+  $('last').hidden = !shown && next === null;
+  if ($('last').hidden) return;
+  const mark = next ?? shown.need;
+  $('lastPower').textContent = next !== null ? 'Swing' : `${Math.round(shown.power * 100)}%`;
+  $('lastFace').textContent = next !== null ? (next >= 1 ? 'full power' : `about ${Math.round(next * 100)}%`) : shown.shape || faceWords(shown.faceDeg);
+  $('meter').firstElementChild.style.transform = `scaleX(${shown ? Math.min(1, shown.power) : 0})`;
+  $('meter').lastElementChild.hidden = mark == null;
+  if (mark != null) $('meter').lastElementChild.style.left = `${Math.min(98, mark * 100)}%`;
+  setText($('lastTip'), last?.tip ?? '');
+  $('lastTip').hidden = !last?.tip;
 }
 
 function grip() {
@@ -584,6 +592,7 @@ function refresh() {
   const lobby = phase === 'lobby';
   const over = ['result', 'holeOver', 'gameOver'].includes(phase);
   const mine = myTurn();
+  paintLast();
   $('holeLine').textContent = state && !lobby ? `Hole ${text(state.hole)} · Par ${text(state.par)}\n${text(state.strokes)} ${state.strokes === 1 ? 'stroke' : 'strokes'}` : `Room ${room}`;
   $('turnLine').textContent = !state ? 'Joining…'
     : lobby ? 'Ready when you are'

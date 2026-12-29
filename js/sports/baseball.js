@@ -17,7 +17,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
   const cheer = (v) => { noise(1.6, 1400, 0.3 * v); noise(1.1, 2600, 0.2 * v); };
   function onEvent([, kind, text]) {
     view.event(kind, frame);
-    if (kind.startsWith('feel-')) { if (!watching) send(text, { t: 'feel', kind: kind.slice(5) }); return; }
+    if (kind.startsWith('feel-')) { if (!watching) send(text, { t: 'feel', kind: kind.slice(5), say: g.tip }); return; }
     if (kind === 'pitch') { noise(0.2, 700, 0.25); if (derby) tone(160, 0.14, { type: 'triangle', to: 70, gain: 0.3 }); }
     if (kind === 'crack') { noise(0.07, 2300, 1); tone(980, 0.13, { type: 'triangle', to: 240, gain: 0.45 }); }
     if (kind === 'tap') { noise(0.06, 1200, 0.6); tone(420, 0.09, { type: 'triangle', to: 180, gain: 0.3 }); }
@@ -44,7 +44,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
     setConnected(id, on) { g.setConnected(id, on); },
     setHanded(id, handed) { g.setHanded(id, handed); },
     hud() {
-      const f = frame, prompt = f.ph === 'ready' || f.ph === 'windup' ? (g.seat.pitch >= 0 && !watching && f.ph === 'ready' ? `${g.players[g.seat.pitch].name} pitches to ${batName(f)}` : `${batName(f)}, watch the ring`) : f.ph === 'pitch' ? 'Swing when the ring closes!' : '';
+      const f = frame, prompt = f.ph === 'ready' || f.ph === 'windup' ? (g.seat.pitch >= 0 && !watching && f.ph === 'ready' ? `${g.players[g.seat.pitch].name} pitches to ${batName(f)}` : `${batName(f)}, watch the ring`) : f.ph === 'pitch' ? 'Swing when the ring closes!' : !watching && f.bat >= 0 && (f.ph === 'play' || f.ph === 'result') ? g.tip ?? '' : '';
       if (derby) return {
         title: 'Home Run Derby', info: f.bat >= 0 && f.derby ? `Pitch ${Math.min(PITCHES_EACH, f.derby[f.bat][0] + (f.ph === 'result' ? 0 : 1))} of ${PITCHES_EACH}` : '',
         scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: `${f.derby[i][1]} HR`, active: i === f.bat, off: !f.on[i] })), prompt,
