@@ -54,9 +54,6 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   // ---------- markup ----------
   const card = make('<button type="button" id="sportCard"><i></i><span><b></b><small></small></span><em>Change</em></button>');
   $('ledBy').before(card);
-  const fightModes = make('<div id="fightModes" role="group" aria-label="Who are you playing against?" hidden><span>Who are you playing?</span><div></div></div>');
-  card.after(fightModes);
-  fightModes.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && state?.leading) choose(menu.sport, b.dataset.mode); });
   const panel = make(`<section id="arcade" hidden>
     <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p></div>
     <div id="acButtons" role="group" aria-label="Choices"></div>
@@ -163,20 +160,6 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       }));
     }
     for (const b of $('pickModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
-    fightModes.hidden = !lobby || !state?.leading || Boolean(tour) || !['boxing', 'sword'].includes(s.id);
-    if (!fightModes.hidden) {
-      setText(fightModes.firstElementChild, s.id === 'boxing' ? 'Who are you boxing?' : 'How do you want to play?');
-      const choices = fightModes.lastElementChild;
-      if (choices.dataset.sport !== s.id) {
-        choices.dataset.sport = s.id;
-        choices.replaceChildren(...s.modes.map((m) => {
-          const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.name });
-          b.dataset.mode = m.id;
-          return b;
-        }));
-      }
-      for (const b of choices.children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
-    }
     // The same choice in the settings, so that changing the level never needs the sport list.
     const free = Boolean(state?.leading) && state.phase === 'lobby' && !state.tour;
     setText($('setGame'), `${s.name}: ${mode?.name ?? ''}`);

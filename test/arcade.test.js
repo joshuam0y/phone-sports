@@ -100,5 +100,6 @@ test('boxing and swordplay put people against each other by default, and the lea
   for (const mode of ['computer', 'versus']) assert.deepEqual(cleanChoice('boxing', mode), { sport: 'boxing', mode });
   assert.equal(usualMode('sword', 1), 'duel');
   assert.equal(usualMode('sword', 2), 'duel');
+  for (let n = 3; n <= 8; n++) assert.equal(usualMode('sword', n), 'melee');
   for (const mode of ['duel', 'crowd', 'slice', 'melee']) assert.deepEqual(cleanChoice('sword', mode), { sport: 'sword', mode });
 });
