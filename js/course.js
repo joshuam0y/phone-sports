@@ -127,7 +127,7 @@ export const HOLES = [
   plant({
     name: 'Sunny Start', par: 3, seed: 1, hills: 0.5,
     tee: { x: 0, z: 0 }, cup: { x: 3, z: -130 },
-    bounds: { minX: -55, maxX: 55, minZ: -170, maxZ: 18 },
+    bounds: { minX: -55, maxX: 55, minZ: -215, maxZ: 18 },
     path: [{ x: 0, z: -25 }, { x: 0, z: -125 }], width: 16,
     green: { x: 0, z: -130, rx: 15, rz: 13, y: 0.6, tilt: 0.006 },
     water: [],
