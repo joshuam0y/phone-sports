@@ -66,7 +66,7 @@ const arcade = createArcade({
     celebrate(humanWon);
     if (watching || !party.running) return;
     const list = seats.map((s) => ({ id: s.id, name: s.info.name }));
-    party.score(placesFrom(result, list), result.rows.find((r) => String(r.name).includes(list[0].name))?.text);
+    party.score(placesFrom(result, list), result.rows.find((r) => String(r.name).includes(list[0].name))?.text, result.lowWins === true);
   },
   party: () => party,
 });

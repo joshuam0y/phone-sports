@@ -60,6 +60,7 @@ test('places are read from what the sports show', () => {
   assert.deepEqual(placesFrom({ rows: [{ name: 'Ann & Cat', text: '7 points' }, { name: 'Bob & Rex', text: '11 points', winner: true }] }, [a, b, c]), [['p1'], ['p0', 'p2']]);
   assert.deepEqual(placesFrom({ rows: [{ name: 'Computer', text: '3 games', winner: true }, { name: 'Ann', text: '1 games' }] }, [a]), [['p0']]);
   assert.deepEqual(placesFrom({ places: [['p1'], 'p0', ['evil']] }, [a, b]), [['p1'], ['p0']]);
+  assert.deepEqual(placesFrom({ rows: [{ name: 'Bob', text: '0 left', winner: true }, { name: 'Ann', text: '40 left' }, { name: 'Cat', text: '12 left' }] }, [a, b, c]), [['p1'], ['p2'], ['p0']]);
   assert.deepEqual(placesFrom(null, [a]), []);
 });
 

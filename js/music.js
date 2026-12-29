@@ -18,10 +18,23 @@ export const MELODY = [
 ];
 export const LENGTH = BARS * 4 * BEAT;
 
-/** An AudioBuffer that repeats without a seam. */
+const CHUNK = 2, TAIL = 1.2; // bars rendered at a time, and seconds for their last notes to ring out
+
+/** An AudioBuffer that repeats without a seam: what rings on after the end is added to the beginning. */
 export async function renderSong() {
-  // Two rounds, and the second is kept: it already contains the ringing end of the first.
-  const ctx = new OfflineAudioContext(1, Math.ceil(LENGTH * 2 * RATE), RATE), out = ctx.createGain();
+  const n = Math.round(LENGTH * RATE), whole = new Float32Array(n);
+  // In small pieces: a browser gets much slower with thousands of notes waiting in one context.
+  for (let bar = 0; bar < BARS; bar += CHUNK) {
+    const part = (await renderBars(bar, bar + CHUNK)).getChannelData(0), from = Math.round(bar * 4 * BEAT * RATE);
+    for (let i = 0; i < part.length; i++) whole[(from + i) % n] += part[i];
+  }
+  const loop = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: RATE });
+  loop.copyToChannel(whole, 0);
+  return loop;
+}
+
+function renderBars(first, end) {
+  const ctx = new OfflineAudioContext(1, Math.ceil(((end - first) * 4 * BEAT + TAIL) * RATE), RATE), out = ctx.createGain();
   out.gain.value = 0.55; out.connect(ctx.destination);
   const hiss = ctx.createBuffer(1, RATE, RATE), h = hiss.getChannelData(0);
   for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1;
@@ -37,23 +50,20 @@ export async function renderSong() {
     a.gain.setValueAtTime(gain, t); a.gain.exponentialRampToValueAtTime(0.0004, t + length);
     s.connect(f).connect(a).connect(out); s.start(t, (t * 7) % 0.8); s.stop(t + length + 0.01);
   };
-  for (const round of [0, 1]) {
-    const at = (beat) => round * LENGTH + beat * BEAT;
-    for (const [beat, note, beats] of MELODY) { // half marimba, half whistle
-      const t = at(beat), long = beats * BEAT + 0.22;
-      pluck(t, note, long, 0.2, 'triangle'); pluck(t, note + 12, 0.16, 0.07, 'sine'); pluck(t, note, long, 0.09, 'sine', 0.05, 0.985);
-    }
-    CHORDS.forEach(([bass, ...notes], bar) => {
-      const b = bar * 4;
-      for (const [beat, up] of [[0, 0], [1.5, 0], [2, 7], [3, 12]]) pluck(at(b + beat), bass + up, 0.42, 0.34, 'triangle');
-      for (const beat of [0.5, 1, 1.5, 2.5, 3, 3.5]) notes.forEach((n, i) => pluck(at(b + beat) + i * 0.012, n, beat % 1 ? 0.2 : 0.3, 0.055, 'triangle'));
-      for (let i = 0; i < 8; i++) tick(at(b + i / 2), 0.045, 6200, i % 2 ? 0.1 : 0.05);          // shaker
-      for (const beat of [1, 3]) { tick(at(b + beat), 0.09, 1700, 0.26); }                       // finger snap
-      for (const beat of [0, 2, 2.5]) pluck(at(b + beat), 31, 0.16, beat === 2.5 ? 0.22 : 0.42, 'sine', 0.002, 2.4); // soft drum
-    });
+  const at = (beat) => (beat - first * 4) * BEAT, here = (beat) => beat >= first * 4 && beat < end * 4;
+  for (const [beat, note, beats] of MELODY) { // half marimba, half whistle
+    if (!here(beat)) continue;
+    const t = at(beat), long = beats * BEAT + 0.22;
+    pluck(t, note, long, 0.2, 'triangle'); pluck(t, note + 12, 0.16, 0.07, 'sine'); pluck(t, note, long, 0.09, 'sine', 0.05, 0.985);
   }
-  const both = (await ctx.startRendering()).getChannelData(0), n = Math.round(LENGTH * RATE);
-  const loop = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: RATE });
-  loop.copyToChannel(both.subarray(both.length - n), 0);
-  return loop;
+  CHORDS.forEach(([bass, ...notes], bar) => {
+    const b = bar * 4;
+    if (!here(b)) return;
+    for (const [beat, up] of [[0, 0], [1.5, 0], [2, 7], [3, 12]]) pluck(at(b + beat), bass + up, 0.42, 0.34, 'triangle');
+    for (const beat of [0.5, 1, 1.5, 2.5, 3, 3.5]) notes.forEach((n, i) => pluck(at(b + beat) + i * 0.012, n, beat % 1 ? 0.2 : 0.3, 0.055, 'triangle'));
+    for (let i = 0; i < 8; i++) tick(at(b + i / 2), 0.045, 6200, i % 2 ? 0.1 : 0.05);          // shaker
+    for (const beat of [1, 3]) { tick(at(b + beat), 0.09, 1700, 0.26); }                       // finger snap
+    for (const beat of [0, 2, 2.5]) pluck(at(b + beat), 31, 0.16, beat === 2.5 ? 0.22 : 0.42, 'sine', 0.002, 2.4); // soft drum
+  });
+  return ctx.startRendering();
 }

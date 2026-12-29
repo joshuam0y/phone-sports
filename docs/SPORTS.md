@@ -48,3 +48,17 @@ Phone -> host: `{t:'pick',sport,mode}` (leader, lobby) `{t:'hand',handed}` `{t:'
 Host -> phone: `state` gains `menu:{sport,mode}` and, during a match, `phase:'sport'` with `sport:{id,n,loading,playing,over,title,play}`; `play` is the
 module's phoneState. `{t:'sport',play}` when only that changes. `{t:'echo',at}` once a second: half the median round trip is `lagSec`.
 Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
+
+## The plaza, tournaments, replays and sound
+- **Plaza** (the lobby): `js/plaza.js` walking rules (pure), `js/plaza-pieces.js` one set piece per sport, `js/plaza-scene.js` the 3D park, `js/lobby.js` ties them to
+  the page. It draws with golf's renderer (`view.draw`), so there is no second WebGL context; it is built when the lobby opens and disposed when a game starts. The golf
+  course is built when golf first shows. A new catalog entry gets a spot, a sign and a tile by itself; without an entry in `PIECES` its piece is a trophy.
+- **Tournament**: `js/tournament.js` rules (pure), `js/party.js` flow and panel. A sport can help with, all optional:
+  catalog `tour: 'modeId'` or `{2: 'modeId', 3: ...}` (the mode for that many players); `result().places` = `[[ids of the winners], [second], ...]`, otherwise the rows are read
+  by name (`A & B` is a team); `result().lowWins: true` when a lower number is better (needed for the solo tour; with a winner row it is noticed).
+- **Replays** (`js/replay.js`): needs `view: {render(frame, dt), event(kind, ...), stage?}` on the sport object. Plans for bowling, baseball and the racket sports are in `PLANS`; a new sport
+  exports `replay = {on(...event), from(...event), lead, tail, speed(s), camera?(frame, s)}` next to `createSport`. The match is not updated while a replay is on, so nothing can get out of step.
+- **Sound** (`js/sound.js`): `tone`, `noise` (long and bright = a cheering crowd), `cheer(level)`, `event(name)`, `music(on)` (`js/music.js`, only in the plaza), `ambience(name)`. Muting is remembered.
+
+Phone -> host: `{t:'move',x,y}` `{t:'jump'}` `{t:'emote',name}` (lobby); `{t:'tour',act:'plan'|'toggle'|'surprise'|'stop',sport}` and `{t:'start'}` = the lobby's big button (leader); `{t:'skip'}` (replay); `{t:'mute',on}` (leader).
+State for phones adds `tour`, `action {label, ready}`, `sound`, `replay`; snapshots for watching screens add `plaza` (people by public id, see `cleanPeople`), `tour` (see `cleanView`) and `replay`.

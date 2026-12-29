@@ -37,7 +37,9 @@ export function placesFrom(result, seats) {
     if (k >= 0) r.team.push(...left.splice(k, 1));
   }
   for (const r of rows) for (const s of [...left]) if (String(r.row.name).split(/\s*(?:&|,|\+| and )\s*/).includes(s.name)) { r.team.push(s); left.splice(left.indexOf(s), 1); }
-  rows.sort((a, b) => Boolean(b.row.winner) - Boolean(a.row.winner) || b.score - a.score || a.i - b.i);
+  // Where the winner has the lowest number (darts from 301), fewer is better for everybody.
+  const top = rows.find((r) => r.row.winner)?.score, low = result?.lowWins === true || (Number.isFinite(top) && rows.some((r) => r.score > top) && !rows.some((r) => r.score < top));
+  rows.sort((a, b) => Boolean(b.row.winner) - Boolean(a.row.winner) || (low ? a.score - b.score : b.score - a.score) || a.i - b.i);
   let before = null;
   for (const r of rows) {
     if (!r.team.length) continue;
