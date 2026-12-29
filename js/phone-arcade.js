@@ -42,6 +42,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   const panel = make(`<section id="arcade" hidden>
     <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p></div>
     <div id="acButtons" role="group" aria-label="Choices"></div>
+    <button type="button" id="acSkip" class="quiet" hidden>Skip replay</button>
     <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p></div>
     <button type="button" id="acHold" hidden><b>Hold</b><small>swing, then let go</small></button>
     <div id="acGrip"><p id="acLast"></p><p id="acHow"></p></div></section>`);
@@ -246,6 +247,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     const b = e.target.closest('button');
     if (b) { send({ t: 'button', id: b.dataset.id, seq: nextSeq() }); sound.tone(700, 700, 0.03, 0.12); }
   });
+  $('acSkip').onclick = () => send({ t: 'skip' });
   $('acAgain').onclick = () => send({ t: 'next' });
   $('acMenu').onclick = () => send({ t: 'end' });
 
@@ -277,6 +279,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     panel.dataset.turn = String(Boolean(play?.yourTurn && !sport.over));
     paintButtons();
     $('acOver').hidden = !sport.over;
+    $('acSkip').hidden = sport.over || !play?.replay;
     $('acMenu').hidden = !state?.leading;
     $('acAgain').hidden = !state?.leading || Boolean(state.tour);
     setText($('acMenu'), state?.tour ? 'Standings' : 'Back to the park');

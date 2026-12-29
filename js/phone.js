@@ -588,9 +588,10 @@ function refresh() {
   $('screenSound').textContent = `Big screen: sound ${state?.sound === 'muted' ? 'off' : 'on'}`;
   $('ledBy').textContent = state && !state.leading && (lobby || over) && state.leader ? `${text(state.leader)} leads the group and ${lobby ? 'picks the sport' : 'moves on'}.` : '';
   if (state?.sound === 'waiting' && lobby && state.leading) $('ledBy').textContent = 'No music? Click once on the big screen.';
+  $('skip').hidden = !state?.replay;
   $('park').hidden = phase !== 'gameOver' || !state?.leading || Boolean(state.tour);
   paintSeats();
-  $('next').hidden = !over || !(state?.leading || phase === 'result');
+  $('next').hidden = !over || state.replay || !(state?.leading || phase === 'result');
   $('next').textContent = phase === 'gameOver' ? (state.tour ? 'Standings' : 'Play again') : phase === 'holeOver' ? 'Next hole' : 'Next';
   $('editCharacter').hidden = mine || !state || phase === 'flight';
   $('social').hidden = !state || (mine && !practice); // keep the shot screen simple
@@ -1025,6 +1026,7 @@ watchForUpdates(() => screen === 'home' && !document.activeElement?.matches('inp
 
 $('start').onclick = () => send({ t: 'start' });
 $('next').onclick = () => send({ t: 'next' });
+$('skip').onclick = () => send({ t: 'skip' });
 $('park').onclick = () => send({ t: 'end' });
 $('phoneSound').onclick = () => { quiet = !quiet; store.set('quiet', quiet ? '1' : '0'); tone(660, 990, 0.12, 0.25); refresh(); };
 $('screenSound').onclick = () => send({ t: 'mute', on: state?.sound !== 'muted' });

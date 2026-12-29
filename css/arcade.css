@@ -16,6 +16,10 @@
 .ac-loading { inset:0; display:grid; place-items:center; font-size:clamp(28px,4vw,56px); color:var(--paper); background:var(--ink); }
 @media (max-width:820px) { .ac-title b, .ac-prompt { font-size:20px; } .ac-corner span { display:none; } .ac-scores { min-width:150px; font-size:16px; } }
 
+:is(#arcadeHud .ac-replay,#golfReplay) { display:none; position:fixed; top:0; left:0; right:0; border-radius:0; padding:1.6vh 0; font-size:clamp(20px,2.4vw,40px); color:var(--paper); background:#12181cd9; box-shadow:0 calc(100vh - 7vh) 0 0 #12181cd9; } :is(#arcadeHud .ac-replay,#golfReplay) { height:7vh; line-height:1; }
+.ac-replay::before { content:""; display:inline-block; width:.7em; height:.7em; margin-right:.5em; border-radius:50%; background:var(--flag); animation:rec 1s infinite; } @keyframes rec { 50% { opacity:.2; } }
+:is(#arcadeHud[data-replay] .ac-replay,body[data-replay] #golfReplay) { display:block; } body[data-replay] #hud, #arcadeHud[data-replay] ~ #toast, body[data-replay] #toast { visibility:hidden; } #arcadeHud[data-replay] :is(.ac-title,.ac-scores,.ac-prompt,.ac-corner) { visibility:hidden; }
+
 /* ---------- phone: menu ---------- */
 #sportCard { display:flex; align-items:center; gap:14px; width:100%; min-height:76px; padding:8px 16px 8px 10px; text-align:left; color:#fff; background:var(--c); }
 #sportCard:disabled { opacity:1; } #sportCard svg { display:block; width:56px; height:56px; }

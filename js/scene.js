@@ -287,7 +287,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     thin();
   }
 
-  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, winners = null, dt = 1 / 60, relaxed = false }) {
+  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, winners = null, shot = null, dt = 1 / 60, relaxed = false }) {
     dt = clamp(dt || 0, 0, 0.1); time += dt; env.time.value = time;
     if (!world) return;
     const w = env.wind.value, k = damp(1.5, dt);
@@ -384,6 +384,10 @@ export function createScene(canvas, { adaptive = true } = {}) {
       });
 
       moveCamera(dt);
+      if (shot) { // a replay looks from its own side
+        camera.position.set(shot.eye.x, Math.max(shot.eye.y, world.ground(shot.eye.x, shot.eye.z) + 0.35), shot.eye.z); camera.lookAt(shot.look.x, shot.look.y, shot.look.z);
+        cam.snap = true;
+      }
 
       // draw the ball larger than life, growing with distance
       const d = camera.position.distanceTo(pos), gone = act.mode === 'holed' || act.mode === 'water';

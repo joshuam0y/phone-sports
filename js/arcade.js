@@ -3,6 +3,7 @@
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
 import { CATALOG, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
 import { placesFrom } from './tournament.js';
+import { attachReplays } from './replay.js';
 
 const MAX_LAG = 0.25;        // seconds
 const ECHOES = 7;            // round trips remembered per phone
@@ -85,14 +86,16 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   const title = el('b'), info = el('span'), scores = el('ol', 'ac-scores'), prompt = el('div', 'ac-prompt');
   const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), soundButton = el('button', 'sound-button'), endButton = el('button', '', 'End game');
   const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), leave = el('button', '', 'Back to the park'), again = el('button', 'quiet', 'Play again');
-  const cardButtons = el('div', 'ac-buttons'), veil = el('div', 'ac-loading', 'Getting ready…');
+  const cardButtons = el('div', 'ac-buttons'), replayTag = el('button', 'ac-replay', watching ? 'Replay' : 'Replay · click to skip'), veil = el('div', 'ac-loading', 'Getting ready…');
   titleCard.append(title, info);
   corner.append(roomTag, soundButton, endButton);
   cardButtons.append(leave, again);
   card.append(cardTitle, table, cardButtons);
-  ui.append(veil, titleCard, scores, prompt, corner, card);
+  ui.append(veil, replayTag, titleCard, scores, prompt, corner, card);
   $('hud').before(ui);
   endButton.hidden = cardButtons.hidden = watching;
+  replayTag.disabled = watching;
+  replayTag.onclick = () => { replayTag.blur(); match?.replays?.stop(); };
   let endTimer;
   endButton.onclick = () => { // two clicks, as in golf
     const sure = endButton.textContent !== 'End game';
@@ -221,6 +224,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
           if (seat && match === mine) phones.get(seat.id)?.link.send(msg);
         },
       });
+      try { mine.replays = attachReplays({ sport: mine.sport, module, file: mine.def.file, sound }); } catch (err) { console.error(err); } // a game without replays is still a game
       shownHud = '';
       sync();
       changed();
@@ -301,7 +305,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   const playOf = (seat) => {
     const { yourTurn, detect, prompt: words, status, buttons, handed } = match.sport.phoneState(seat.pid);
-    return { yourTurn, detect, prompt: words, status, buttons, handed: handed ?? seat.info.handed };
+    return { yourTurn, detect, prompt: words, status, buttons, handed: handed ?? seat.info.handed, replay: Boolean(match.replays?.active) };
   };
 
   /** True when the message was for the menu or a sport, and golf must not see it. */
@@ -318,11 +322,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!match) return false;
     if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
     if (msg.t === 'next') { if (leading && match.over && !party().running) begin(); else if (leading && match.over) end(); return true; }
+    if (msg.t === 'skip') { if (match.seats.some((s) => s.id === id)) match.replays?.stop(); return true; }
     if (!Number.isFinite(msg.seq)) return true; // golf's own messages
     phones.get(id)?.link.send({ t: 'swingAck', seq: msg.seq }); // also for a repeat: the first answer may be lost
     const seat = match.seats.find((s) => s.id === id);
     if (!seat || !match.sport || match.over || !linkOf(id).seen(msg.seq)) return true;
     const clean = cleanInput(msg, match.def.inputs, msg.t === 'button' ? match.sport.phoneState(seat.pid).buttons : []);
+    if (clean) match.replays?.stop(); // whoever is ready to play does not have to watch
     if (clean) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
     return true;
   }
@@ -332,7 +338,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const mine = match;
     try {
       const anyone = watching || mine.seats.some(here);
-      mine.sport.update(anyone ? dt : 0);
+      const replaying = Boolean(mine.replays?.tick(dt));
+      ui.toggleAttribute('data-replay', replaying);
+      if (!replaying) mine.sport.update(anyone ? dt : 0);
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
           mine.ping = [...mine.seats].some((s) => here(s) && !linkOf(s.id).lag.seconds) ? 0.25 : 1;
@@ -347,7 +355,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
             phones.get(s.id).link.send({ t: 'sport', play });
           }
         }
-        if (!mine.over && mine.sport.result() && (mine.wait -= dt) <= 0) { decided(); changed(); }
+        if (!mine.over && !replaying && mine.sport.result() && (mine.wait -= dt) <= 0) { decided(); changed(); }
       }
       paintHud();
     } catch (err) {
@@ -370,7 +378,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   const snapshot = () => ({
     menu,
-    arcade: match && { n: match.n, id: match.def.id, mode: match.mode, over: match.over, players: match.seats.map((s) => s.info), snap: match.sport?.snapshot() ?? null },
+    arcade: match && { n: match.n, id: match.def.id, mode: match.mode, over: match.over, players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), snap: match.sport?.snapshot() ?? null },
   });
 
   /** On a watching screen. Everything comes from another computer, so nothing is taken on trust. */
@@ -388,12 +396,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       }
       if (match.sport && s.snap) {
         try {
-          match.sport.applySnapshot(s.snap);
+          if (!match.replays?.active) match.sport.applySnapshot(s.snap);
+          match.replays?.follow(s.replay === true);
           s.players.forEach((p, i) => {
             const seat = match.seats[i];
             if (seat && p.handed !== seat.info.handed) { seat.info = p; match.sport.setHanded?.(p.id, p.handed); }
           });
-          if (s.over && !match.over && match.sport.result()) decided();
+          if (s.over && !match.over && !match.replays?.active && match.sport.result()) decided();
         } catch (err) { console.error(err); close(); }
       }
     }

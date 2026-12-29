@@ -8,6 +8,7 @@ import { createLobby } from './lobby.js';
 import { createParty } from './party.js';
 import { golfPlaces, placesFrom } from './tournament.js';
 import { throwConfetti } from './confetti.js';
+import { PLANS, createRun, createTape } from './replay.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
 import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
@@ -236,7 +237,8 @@ function handleInput(id, msg, link) {
     case 'move': crowd.move(id, msg.x, msg.y, performance.now()); break;
     case 'jump': crowd.jump(id); break;
     case 'promote': if (id === leader && msg.name === game.players[msg.seat]?.name) promote(msg.seat); break;
-    case 'next': if (id === leader || game.phase === 'result') next(); break;
+    case 'skip': stopGolfReplay(); break;
+    case 'next': stopGolfReplay(); if (id === leader || game.phase === 'result') next(); break;
   }
 }
 
@@ -422,6 +424,7 @@ function changed() {
       tour: tourForPhones,
       action,
       sound: sound.state(),
+      replay: Boolean(golfReplay?.on),
       ...arcade.stateFor(id),
     });
   }
@@ -439,7 +442,7 @@ function withoutIds() {
 function sendSnapshot() {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), replay: Boolean(golfReplay?.on), ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) if (!w.busy) w.send(snap);
 }
@@ -538,8 +541,9 @@ function paint() {
   sound.ambience(arcade.active ? 'crowd' : golfing ? 'park' : null);
   if (!over) { clearTimeout(cardTimer); $('card').hidden = true; }
   else if (game.phase !== lastPhase) {
-    // Let the last putt be celebrated before the scorecard covers it.
-    cardTimer = setTimeout(() => { $('card').hidden = false; }, game.phase === 'holeOver' && ball ? 2800 : 0);
+    // Let the last putt be celebrated (and shown again) before the scorecard covers it.
+    const show = () => { if (golfReplay) cardTimer = setTimeout(show, 300); else $('card').hidden = false; };
+    cardTimer = setTimeout(show, game.phase === 'holeOver' && ball ? 2800 : 0);
   }
 
   const turnKey = `${game.holeIndex}/${active?.id}/${active?.strokes}`;
@@ -605,6 +609,12 @@ function frame(now) {
     return;
   }
 
+  if (golfReplay && playGolfReplay(dt)) {
+    if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
+    requestAnimationFrame(frame);
+    return;
+  }
+
   if (!watching) advanceSimulation(dt);
   else if (ball) glide(dt);
 
@@ -613,7 +623,7 @@ function frame(now) {
   if (!watching) moveCrowd(active, dt);
   const events = ball?.events ?? [];
   for (const e of events) sound.event(typeof e === 'string' ? e : e.type);
-  view.update({
+  const picture = {
     ball,
     winners: game.phase === 'gameOver' ? golfFinish()[0] ?? [] : null,
     player: active?.pos ? { id: active.id, avatar: active.avatar, pos: active.pos, color: active.color, club: active.club, aim: active.aim } : null,
@@ -623,9 +633,9 @@ function frame(now) {
     wind: game.wind,
     swingAngle,
     pen,
-    dt,
-    relaxed,
-  });
+  };
+  recordShot(picture, dt);
+  view.update({ ...picture, dt });
   paintTag(active);
   if (events.length) {
     pendingEvents.push(...events);
@@ -634,6 +644,52 @@ function frame(now) {
   if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
   requestAnimationFrame(frame);
 }
+
+// ---------- the replay of a ball that drops in from far away ----------
+const LONG_PUTT = 5; // metres
+const golfTape = createTape();
+let golfClock = 0, golfReplay = null, wasHoled = false, hostReplayed = false;
+function recordShot(picture, dt) {
+  golfClock += dt;
+  golfTape.add(golfClock, picture, (key, v) => (key === 'avatar' ? undefined : v));
+  const holed = ball?.mode === 'holed' && !practice && Boolean(shooter?.pos) && game.phase !== 'lobby';
+  if (holed && !wasHoled) {
+    const cup = rules.holeOf(game).cup;
+    if (shooter.strokes === 1 || Math.hypot(shooter.pos.x - cup.x, shooter.pos.z - cup.z) >= LONG_PUTT) golfReplay = createRun(PLANS.golf, golfClock, golfTape);
+  }
+  wasHoled = holed;
+}
+function stopGolfReplay() {
+  if (!golfReplay) return;
+  const shown = golfReplay.on;
+  golfReplay = null;
+  hostReplayed = false;
+  golfTape.clear();
+  document.body.removeAttribute('data-replay');
+  if (shown) changed();
+}
+/** True while it is on: the game waits. */
+function playGolfReplay(dt) {
+  const now = game.phase === 'lobby' ? false : golfReplay.tick(dt);
+  if (now === null) return false;
+  if (now === false) { stopGolfReplay(); return false; }
+  const avatarOf = (p) => p && { ...p, avatar: game.players.find((q) => q.id === p.id)?.avatar };
+  const f = golfTape.at(now.t), cup = rules.holeOf(game).cup, picture = { ...f, player: avatarOf(f.player), others: f.others.map(avatarOf) };
+  if (now.first) { // back to before the shot
+    const { pos, aim } = shooter ?? {};
+    view.update({ ...picture, ball: null, phase: 'ready', player: { ...picture.player, ...(pos && { pos, aim }) }, dt: 0.001 });
+    document.body.setAttribute('data-replay', '');
+    sound.event('replay');
+    changed();
+  }
+  if (now.passed) sound.event('holed');
+  const b = f.ball ?? cup, from = shooter?.pos ?? b, d = Math.hypot(cup.x - from.x, cup.z - from.z) || 1, x = (cup.x - from.x) / d, z = (cup.z - from.z) / d;
+  const ground = Math.min(b.y ?? 0, 99);
+  view.update({ ...picture, dt: now.dt, shot: { eye: { x: cup.x + x * 2.4 + z * 0.9, y: ground + 0.8, z: cup.z + z * 2.4 - x * 0.9 }, look: { x: (cup.x + b.x) / 2, y: b.y + 0.1, z: (cup.z + b.z) / 2 } } });
+  $('nameTag').hidden = true;
+  return true;
+}
+$('golfReplay').onclick = stopGolfReplay;
 
 // The name over the head of whoever is swinging. It goes once the ball is away.
 function paintTag(active) {
@@ -802,6 +858,7 @@ function watch() {
       spots = msg.spots ?? {};
       pen = msg.pen ?? null;
       target = msg.ball;
+      if (msg.replay) hostReplayed = true; else if (hostReplayed && golfReplay?.on) stopGolfReplay();
       if (!msg.ball) ball = null;
       else if (!ball) ball = { ...msg.ball };
       else {
@@ -847,5 +904,5 @@ if (watching) {
   addEventListener('pagehide', () => room.close());
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 }
-window.__screenTest = Object.assign(arcade, { lobby, party, view, sound, golf: () => game }); // for the end-to-end tests
+window.__screenTest = Object.assign(arcade, { lobby, party, view, sound, golf: () => game, __swing: (power) => swing(game.players[game.turn].id, power, 0) }); // for the end-to-end tests
 requestAnimationFrame(frame);
