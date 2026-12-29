@@ -1,4 +1,4 @@
-import { HOLES, surfaceAt } from './course.js';
+import { surfaceAt } from './course.js';
 import { createCrowd } from './crowd.js';
 import { CLUBS, launch, stepBall } from './physics.js';
 import * as rules from './rules.js';
@@ -205,7 +205,7 @@ function practiceSwing(id, power, faceDeg) {
   power = Math.max(0, Math.min(1.1, power));
   const { club, aim } = player;
   const pos = { ...player.pos };
-  ball = launch({ hole: HOLES[game.holeIndex], pos, club, power, faceDeg, aim, wind: game.wind });
+  ball = launch({ hole: rules.holeOf(game), pos, club, power, faceDeg, aim, wind: game.wind });
   shooter = { ...player, pos };
   if (game.phase === 'lobby') range = id;
   practice = { from: pos, left: PRACTICE_SECONDS };
@@ -273,7 +273,7 @@ function start() {
   if (game.phase !== 'lobby' || !game.players.length || arcade.start()) return;
   endPractice();
   range = null;
-  rules.startGame(game);
+  rules.startGame(game, arcade.menu.mode ?? 'lake');
   changed();
 }
 
@@ -330,7 +330,7 @@ function swing(id, power, faceDeg) {
 
 // ---------- telling everybody ----------
 function distanceFor(player) {
-  const cup = HOLES[game.holeIndex].cup;
+  const cup = rules.holeOf(game).cup;
   return Math.hypot(player.pos.x - cup.x, player.pos.z - cup.z);
 }
 
@@ -350,9 +350,9 @@ function changed() {
       yourTurn: active?.id === id,
       turnName: active?.name ?? '',
       club: me.club,
-      clubs: Object.values(CLUBS).map(({ id: clubId, name, carry }) => ({ id: clubId, name, carry })),
+      clubs: Object.values(CLUBS).filter((c) => !rules.holeOf(game).mini || c.id === 'putter').map(({ id: clubId, name, carry }) => ({ id: clubId, name, carry })),
       distance: me.pos ? distanceFor(me) : null,
-      par: HOLES[game.holeIndex].par,
+      par: rules.holeOf(game).par,
       hole: game.holeIndex + 1,
       strokes: me.strokes,
       players: game.players.filter((p) => p.connected).length,
@@ -428,12 +428,12 @@ let cardTimer;
 let lastPhase = '';
 let lastTurn = '';
 function paint() {
-  const hole = HOLES[game.holeIndex];
+  const hole = rules.holeOf(game);
   const active = rules.currentPlayer(game);
   const inLobby = game.phase === 'lobby';
   arcade.paint();
-  if (shownHole !== game.holeIndex) {
-    shownHole = game.holeIndex;
+  if (shownHole !== hole) {
+    shownHole = hole;
     view.setHole(hole);
   }
 
@@ -450,7 +450,7 @@ function paint() {
   $('start').disabled = !game.players.length;
 
   $('holeName').textContent = hole.name;
-  $('holeInfo').textContent = `Hole ${game.holeIndex + 1} of ${HOLES.length} · Par ${hole.par}`;
+  $('holeInfo').textContent = `Hole ${game.holeIndex + 1} of ${rules.courseOf(game).length} · Par ${hole.par}`;
   $('scores').replaceChildren(...game.players.map((p) => {
     const li = el('li', p.name, { className: `${p.connected ? '' : 'off'} ${active?.id === p.id ? 'now' : ''}` });
     li.style.setProperty('--c', p.color);
@@ -489,12 +489,12 @@ function paintCard() {
   const final = game.phase === 'gameOver';
   $('cardTitle').textContent = game.message || (final ? 'Final scores' : 'Hole complete');
   const head = el('tr', '');
-  head.append(el('th', 'Player'), ...HOLES.map((h, i) => el('th', `${i + 1} (${h.par})`)), el('th', 'Total'));
-  const full = game.players.filter((p) => HOLES.every((_, i) => p.scores[i] != null));
+  head.append(el('th', 'Player'), ...rules.courseOf(game).map((h, i) => el('th', `${i + 1} (${h.par})`)), el('th', 'Total'));
+  const full = game.players.filter((p) => rules.courseOf(game).every((_, i) => p.scores[i] != null));
   const best = Math.min(...full.map(total));
   $('cardTable').replaceChildren(head, ...game.players.map((p) => {
     const row = el('tr', '', { className: final && full.includes(p) && total(p) === best ? 'win' : '' });
-    row.append(el('td', p.name), ...HOLES.map((_, i) => el('td', p.scores[i] ?? '–')), el('td', total(p)));
+    row.append(el('td', p.name), ...rules.courseOf(game).map((_, i) => el('td', p.scores[i] ?? '–')), el('td', total(p)));
     return row;
   }));
   $('next').textContent = final ? 'Play again' : 'Next hole';
@@ -564,7 +564,7 @@ const rolling = (b) => b?.mode === 'fly' || b?.mode === 'roll';
 function moveBall(dt) {
   accumulator += dt * FLIGHT_SPEED;
   while (accumulator >= STEP && rolling(ball)) {
-    stepBall(HOLES[game.holeIndex], ball, STEP);
+    stepBall(rules.holeOf(game), ball, STEP);
     accumulator -= STEP;
   }
 }
@@ -580,7 +580,7 @@ function moveCrowd(active, dt) {
   spots = {};
   pen = null;
   if (game.phase === 'lobby' || !active?.pos) return;
-  const hole = HOLES[game.holeIndex];
+  const hole = rules.holeOf(game);
   crowd.setShot(active.id, active.pos, active.aim, active.club, (x, z) =>
     ['water', 'bunker', 'out'].includes(surfaceAt(hole, x, z)) || hole.trees.some((t) => Math.hypot(t.x - x, t.z - z) < 1.6));
   crowd.setMembers(game.players.filter((p) => p.connected && p.id !== active.id).map((p) => p.id));

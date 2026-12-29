@@ -32,7 +32,30 @@ function pathDist2(path, x, z) {
   return best;
 }
 
+/** The nearest point on the centreline of a path. */
+export function onPath(path, x, z) {
+  let best = Infinity, at = path[0];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], ux = path[i].x - a.x, uz = path[i].z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz)));
+    const p = { x: a.x + t * ux, z: a.z + t * uz }, d = Math.hypot(x - p.x, z - p.z);
+    if (d < best) { best = d; at = p; }
+  }
+  return at;
+}
+
+/** Holes in the sea: metres past the edge of the land. Below 0 is land, up to sea.face is the cliff. */
+export function offshore(hole, x, z) {
+  const { strips = [], islands = [], wobble = 0 } = hole.sea;
+  let d = Infinity;
+  for (const s of strips) d = Math.min(d, Math.sqrt(pathDist2(s.path, x, z)) - s.width);
+  for (const i of islands) d = Math.min(d, (Math.sqrt(ell2(i, x, z)) - 1) * Math.min(i.rx, i.rz));
+  return d + wobble * (Math.sin(z * 0.11 + x * 0.05) + 0.6 * Math.sin(x * 0.17 - z * 0.07));
+}
+
 export function surfaceAt(hole, x, z) {
+  if (hole.mini) return pathDist2(hole.path, x, z) < hole.width * hole.width ? 'green' : 'rough';
+  if (hole.sea && offshore(hole, x, z) > hole.sea.face) return 'water';
   const b = hole.bounds;
   if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return 'out';
   for (let i = 0; i < hole.water.length; i++) if (ell2(hole.water[i], x, z) < 1) return 'water';
@@ -45,6 +68,10 @@ export function surfaceAt(hole, x, z) {
 export function heightAt(hole, x, z) {
   // Rolling hills, faded out around the tee.
   let h = 0;
+  if (hole.mini) {
+    for (const b of hole.bumps) { const d = ell2(b, x, z); if (d < 1) h += b.h * (1 - d) * (1 - d); }
+    return h;
+  }
   if (hole.hills) {
     const tx = x - hole.tee.x, tz = z - hole.tee.z;
     h = hole.hills * smooth(6, 40, Math.sqrt(tx * tx + tz * tz)) *
@@ -66,6 +93,10 @@ export function heightAt(hole, x, z) {
     if (d < 1) return w.level;
     if (d < 2.56) h = w.level + (h - w.level) * smooth(1, 1.6, Math.sqrt(d));
   }
+  if (hole.sea) {
+    const d = offshore(hole, x, z), { level, face } = hole.sea;
+    if (d > 0) h = d >= face ? level : h + (level - h) * smooth(0, face, d);
+  }
   return h;
 }
 
@@ -78,7 +109,8 @@ function plant(hole, count) {
     const x = b.minX + 3 + rnd() * (b.maxX - b.minX - 6);
     const z = b.minZ + 3 + rnd() * (b.maxZ - b.minZ - 6);
     const h = 6 + rnd() * 5;
-    const clear = hole.width + 6;
+    if (hole.sea && (offshore(hole, x, z) > -3 || pathDist2([hole.path.at(-1), hole.cup], x, z) < 240)) continue;
+    const clear = hole.width + (hole.mini ? 3 : 6);
     if (pathDist2(hole.path, x, z) < clear * clear) continue;
     if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 12) continue;
     if (ell2(hole.green, x, z) < 3.5) continue;
@@ -128,3 +160,38 @@ export const HOLES = [
     bunkers: [{ x: -37, z: -390, rx: 6, rz: 6 }, { x: 25, z: -205, rx: 6, rz: 9 }],
   }, 50),
 ];
+
+// The adventure course. mini: a lane with walls, putter only. sea: land surrounded by water.
+// wind: slowest and fastest wind in m/s. drop: where a ball is placed after a second splash.
+const ADVENTURE = [
+  plant({
+    name: 'Windmill Lane', par: 3, seed: 5, hills: 0, mini: true, wind: [0, 2],
+    tee: { x: 0, z: 0 }, cup: { x: 11, z: -19.5 },
+    bounds: { minX: -26, maxX: 36, minZ: -44, maxZ: 22 },
+    path: [{ x: 0, z: 1 }, { x: 0, z: -19 }, { x: 11.5, z: -19.5 }], width: 2,
+    green: { x: 11, z: -19.5, rx: 2, rz: 2, y: 0, tilt: 0 },
+    water: [], bunkers: [],
+    posts: [{ x: -1.55, z: -10, r: 0.5 }, { x: 1.55, z: -10, r: 0.5 }], // the legs of the windmill
+    bumps: [{ x: 5.8, z: -19.3, rx: 2.4, rz: 5, h: 0.16 }],
+  }, 26),
+  plant({
+    name: 'Windy Cliffs', par: 4, seed: 9, hills: 0.6, wind: [4, 7],
+    tee: { x: 0, z: 0 }, cup: { x: 53, z: -346 },
+    bounds: { minX: -75, maxX: 125, minZ: -410, maxZ: 45 },
+    path: [{ x: 0, z: -25 }, { x: 0, z: -150 }, { x: 26, z: -245 }], width: 19,
+    green: { x: 55, z: -345, rx: 16, rz: 15, y: 1, tilt: 0.006 },
+    water: [], bunkers: [{ x: -21, z: -196, rx: 6, rz: 8 }, { x: 77, z: -340, rx: 4.5, rz: 6 }],
+    sea: { level: -15, face: 7, wobble: 2.2, strips: [{ path: [{ x: 0, z: 14 }, { x: 0, z: -150 }, { x: 26, z: -248 }], width: 34 }], islands: [{ x: 56, z: -346, rx: 37, rz: 33 }] },
+  }, 24),
+  plant({
+    name: 'Island Green', par: 3, seed: 4, hills: 0, wind: [0, 3],
+    tee: { x: 0, z: 0 }, cup: { x: 3, z: -89 },
+    bounds: { minX: -70, maxX: 70, minZ: -150, maxZ: 40 },
+    path: [{ x: 0, z: -4 }, { x: 0, z: -9 }], width: 7,
+    green: { x: 0, z: -86, rx: 15, rz: 16, y: 0.5, tilt: 0.004 },
+    water: [], bunkers: [], drop: { x: -4, z: -76 },
+    sea: { level: -1.3, face: 2, wobble: 0.35, strips: [], islands: [{ x: 0, z: 2, rx: 24, rz: 17 }, { x: 0, z: -86, rx: 20, rz: 21 }] },
+  }, 5),
+];
+
+export const COURSES = { lake: HOLES, adventure: ADVENTURE };
