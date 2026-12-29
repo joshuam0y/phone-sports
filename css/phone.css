@@ -87,3 +87,15 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
   #maker { display:grid; grid-template-columns:2fr 3fr; grid-template-rows:auto auto 1fr auto; } #maker header { grid-column:1/-1; } #stage { grid-row:2/-1; } #tabs { margin:0; padding:2px 0 6px; min-width:0; } #choices { overflow-y:auto; min-height:0; }
 }
 @media (max-height:600px) and (orientation:portrait) { .screen { gap:8px; } #controls { gap:8px; } #distance b { font-size:44px; } #turnLine { font-size:24px; } #grip { min-height:120px; padding-top:10px; } }
+
+/* Chat and reactions */
+#social { display:flex; gap:8px; align-items:stretch; } #reactions { flex:1; display:grid; grid-template-columns:repeat(6,1fr); gap:4px; }
+#reactions button { min-width:0; min-height:56px; padding:0; font-size:26px; background:#ffffff73; box-shadow:none; border-radius:14px; } #reactions button:active { transform:scale(1.25); }
+#openChat { position:relative; font-size:17px; padding:6px 14px; min-height:56px; }
+#unread { position:absolute; top:-5px; right:-5px; width:18px; height:18px; border-radius:50%; background:var(--deep); border:3px solid var(--paper); }
+#heard { margin:0; font-size:16px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; } #heard:empty { display:none; }
+.sheet.top { align-items:flex-start; } .sheet.top > div { border-radius:0 0 28px 28px; padding:max(18px,env(safe-area-inset-top)) 18px 20px; gap:12px; }
+#chat header { display:flex; justify-content:space-between; align-items:center; } #chat h2 { margin:0; }
+#chatLog { list-style:none; margin:0; padding:0; height:22vh; overflow-y:auto; display:grid; gap:6px; align-content:start; font-size:18px; } #chatLog li { overflow-wrap:anywhere; } #chatLog b { color:var(--c); margin-right:8px; } #chatLog:empty::before { content:"No messages yet"; opacity:.7; }
+#quick { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } #quick button { min-height:56px; padding:4px 6px; font-size:15px; background:#e9e4cb; color:var(--ink); box-shadow:none; }
+#chatForm { display:flex; gap:8px; } #chatForm input { flex:1; min-width:0; margin:0; font-size:19px; height:58px; } #chatForm button { min-height:58px; padding:0 20px; }

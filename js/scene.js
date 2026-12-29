@@ -266,7 +266,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
       focus = lobbyView();
       const t = world.hole.tee;
       everyone.forEach((p, i) => {
-        const c = person(p), x = t.x + 1.35 + (i - (everyone.length - 1) / 2) * 0.95, z = t.z - 2.6;
+        const c = person(p), x = t.x + 1.1 + (i - (everyone.length - 1) / 2) * 0.9, z = t.z - 2.6;
         if (c.greet === undefined) c.greet = 1.8;
         c.group.visible = true; c.group.position.set(x, world.ground(x, z), z); c.faceTo(camera.position.x, camera.position.z);
         c.greet -= dt; c.animate(c.greet > 0 ? 'wave' : 'idle', time, dt);

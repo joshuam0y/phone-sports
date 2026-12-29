@@ -68,6 +68,8 @@
       <button type="button" id="editCharacter" class="character quiet" hidden><span class="thumb" aria-hidden="true"></span>Edit character</button>
       <button type="button" id="practice" class="quiet" aria-pressed="false"><i aria-hidden="true"></i>Practice</button>
     </div>
+    <div id="social"><div id="reactions" role="group" aria-label="Reactions"></div><button type="button" id="openChat" class="quiet">Chat<i id="unread" hidden></i></button></div>
+    <p id="heard" aria-live="polite"></p>
   </section>
   <section id="grip" data-look="idle">
     <p id="status" role="status"></p>
@@ -87,6 +89,15 @@
     <p class="safety">Hold on tight, use a strap or case, and check for space. If the screen flips while you swing, turn on Portrait Orientation Lock in Control Center.</p>
     <p class="safety">No sound? Take your iPhone off silent and turn the volume up.</p>
     <button type="button" id="closeSettings" class="big">Done</button>
+  </div>
+</section>
+
+<section id="chat" class="sheet top" role="dialog" aria-modal="true" aria-label="Chat" hidden>
+  <div>
+    <header><h2>Chat</h2><button type="button" id="closeChat" class="quiet">Close</button></header>
+    <ul id="chatLog"></ul>
+    <div id="quick" role="group" aria-label="Quick messages"></div>
+    <form id="chatForm"><input id="chatInput" aria-label="Message" placeholder="Say something" maxlength="60" autocomplete="off" enterkeyhint="send"><button>Send</button></form>
   </div>
 </section>
 

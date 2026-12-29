@@ -46,3 +46,14 @@ h1 { font-size:clamp(56px,11vw,168px); line-height:.86; margin:0 0 .22em; letter
 th,td { padding:9px 16px; text-align:center; } th:first-child,td:first-child { text-align:left; } tr + tr { border-top:2px solid #12321f22; } .win td { color:var(--flag); }
 @media (max-width:820px) { #lobby { grid-template-columns:1fr; background:rgba(14,61,32,.88); } #turn b { font-size:20px; } #roomTag { display:none; } #power { bottom:120px; } }
 @media (prefers-reduced-motion:reduce) { #toast { transition:none; } }
+
+#chatFeed { position:fixed; right:22px; bottom:92px; width:min(340px,30vw); display:grid; gap:8px; justify-items:end; pointer-events:none; z-index:3; }
+#chatFeed p { margin:0; background:rgba(255,253,243,.95); color:var(--ink); padding:8px 14px; border-radius:16px 16px 4px 16px; overflow-wrap:anywhere; animation:pop .2s ease-out; }
+#chatFeed b { color:var(--c); margin-right:8px; }
+#floaters { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:3; }
+#floaters span { position:absolute; bottom:12vh; display:grid; justify-items:center; font-size:clamp(48px,6vw,92px); line-height:1; animation:float 2.6s ease-out forwards; }
+#floaters small { font-size:16px; line-height:1.3; margin-top:6px; padding:2px 12px; border-radius:99px; color:#fff; text-shadow:0 1px 2px #0008; background:var(--c); }
+@keyframes float { 0% { transform:translateY(40px) scale(.4); opacity:0; } 12% { transform:none; opacity:1; } 75% { opacity:1; } 100% { transform:translateY(-46vh) rotate(var(--tilt)); opacity:0; } }
+@keyframes pop { from { transform:translateY(10px); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { #chatFeed p { animation:none; } @keyframes float { 0%,80% { opacity:1; } 100% { opacity:0; } } }
+body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:7vw; bottom:16px; justify-items:start; }

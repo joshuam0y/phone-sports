@@ -4,6 +4,7 @@ import * as rules from './rules.js';
 import { createScene } from './scene.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
 import { cleanAvatar, randomAvatar } from './avatar.js';
+import { REACTIONS, cleanText, createLimiter } from './chat.js';
 import * as sound from './sound.js';
 import QR from '../vendor/qrcode.js';
 
@@ -83,7 +84,7 @@ function onPhone(link) {
         return;
       }
       const previous = phones.get(id);
-      phones.set(id, { link, lastSeq: previous?.lastSeq });
+      phones.set(id, { link, lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter() });
       previous?.link.close();
       link.send({ t: 'you', color: player.color, name: player.name });
       changed();
@@ -127,6 +128,18 @@ function handleInput(id, msg, link) {
     case 'avatar': {
       const player = game.players.find((p) => p.id === id);
       if (player && game.phase !== 'flight') { player.avatar = cleanAvatar(msg.avatar); changed(); }
+      break;
+    }
+    case 'react':
+    case 'chat': {
+      const player = game.players.find((p) => p.id === id);
+      const react = msg.t === 'react';
+      const body = react ? REACTIONS.find((r) => r === msg.text) : cleanText(msg.text);
+      if (!player || !body || !phones.get(id)?.mayChat(performance.now())) return;
+      const line = { t: msg.t, name: player.name, color: player.color, text: body };
+      showChat(line);
+      for (const p of phones.values()) p.link.send(line);
+      for (const w of watchers) w.send(line);
       break;
     }
     case 'start': start(); break;
@@ -263,6 +276,26 @@ function toast(text, ms = 2200) {
   $('toast').classList.add('on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
+}
+
+function showChat({ t, name, color, text }) {
+  if (t === 'react') {
+    const node = el('span', text);
+    node.append(el('small', name));
+    node.style.setProperty('--c', color);
+    node.style.setProperty('--tilt', `${Math.random() * 40 - 20}deg`);
+    node.style.left = `${25 + Math.random() * 45}%`;
+    $('floaters').append(node);
+    setTimeout(() => node.remove(), 2700);
+    while ($('floaters').children.length > 14) $('floaters').firstChild.remove();
+    return;
+  }
+  const line = el('p', '');
+  line.append(el('b', name), text);
+  line.style.setProperty('--c', color);
+  $('chatFeed').append(line);
+  setTimeout(() => line.remove(), 8000);
+  while ($('chatFeed').children.length > 4) $('chatFeed').firstChild.remove();
 }
 
 function showPower(value) { $('power').firstElementChild.style.transform = `scaleX(${Math.min(1, value)})`; }
@@ -486,6 +519,7 @@ function watch() {
   joinAsWatcher(watchCode, {
     onOpen: () => { $('help').textContent = 'You’re watching this room. Scan the code to play too; the host starts the game.'; },
     onMessage(msg) {
+      if ((msg.t === 'chat' || msg.t === 'react') && typeof msg.text === 'string') return showChat(msg);
       if (msg.t !== 'snap' || !Array.isArray(msg.game?.players)) return;
       const before = JSON.stringify(game);
       game = msg.game;

@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MAX_TEXT, cleanText, createLimiter } from '../js/chat.js';
+
+test('text is trimmed, shortened and stripped of control characters', () => {
+  assert.equal(cleanText('  hi \n\u202E there\u0000 '), 'hi there');
+  assert.equal(Array.from(cleanText('🐐'.repeat(200))).length, MAX_TEXT);
+  for (const bad of [null, undefined, 5, {}, []]) assert.equal(cleanText(bad), '');
+});
+test('the limiter allows a burst, then slows down', () => {
+  const allow = createLimiter({ burst: 3, every: 1000 });
+  assert.deepEqual([0, 1, 2, 3].map((t) => allow(100000 + t)), [true, true, true, false]);
+  assert.equal(allow(101200), true);
+  assert.equal(allow(101300), false);
+});

@@ -392,7 +392,7 @@ export function createAvatarPreview(canvas) {
       if (dead) return;
       dead = true; cancelAnimationFrame(raf);
       who.dispose(); shade.geometry.dispose(); shade.material.dispose();
-      renderer.dispose(); // the context itself is kept: the canvas may get a new preview later
+      renderer.dispose(); renderer.forceContextLoss(); // phones allow few contexts; use a new canvas for the next preview
     },
   };
 }

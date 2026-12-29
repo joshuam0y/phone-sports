@@ -1,4 +1,5 @@
 // iPhone controller. phone.html loads this only on an iPhone.
+import { QUICK, REACTIONS, cleanText } from './chat.js';
 import { SwingDetector } from './swing.js';
 import { AVATAR_OPTIONS, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
 import { joinAsPhone, cleanCode } from './net.js';
@@ -296,6 +297,8 @@ function onMessage(msg) {
     case 'impact':
       if (outcome) { outcome.quality = text(msg.quality); paintGrip(); }
       break;
+    case 'chat':
+    case 'react': hear(msg); break;
     case 'full':
       hangUp();
       show('home');
@@ -337,7 +340,7 @@ let seq = 0;
 let poseAt = 0;
 
 function detecting() {
-  if (screen !== 'play' || problemKind || !$('settings').hidden) return false;
+  if (screen !== 'play' || problemKind || !$('settings').hidden || !$('chat').hidden) return false;
   return practice || (myTurn() && !waiting);
 }
 
@@ -462,6 +465,7 @@ function refresh() {
   $('next').hidden = !over;
   $('next').textContent = phase === 'gameOver' ? 'Play again' : phase === 'holeOver' ? 'Next hole' : 'Next';
   $('editCharacter').hidden = mine || !state || phase === 'flight';
+  $('social').hidden = !state || (mine && !practice); // keep the shot screen simple
   $('practice').setAttribute('aria-pressed', String(practice));
   $('makerDone').textContent = mine ? 'Done, it’s my shot' : 'Done';
   for (const b of $('strength').children) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === detector.fullRate));
@@ -719,6 +723,38 @@ $('practice').onclick = () => {
   detector.reset();
   refresh();
 };
+// ---------- chat ----------
+function hear({ t, name, color, text: raw }) {
+  const body = cleanText(raw);
+  if (!body) return;
+  const who = text(name);
+  const colour = /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'inherit';
+  $('heard').textContent = `${who}: ${body}`;
+  clearTimeout(heardTimer);
+  heardTimer = setTimeout(() => { $('heard').textContent = ''; }, 6000);
+  if (t === 'react') return;
+  const li = document.createElement('li');
+  li.style.setProperty('--c', colour);
+  li.append(Object.assign(document.createElement('b'), { textContent: who }), body);
+  $('chatLog').append(li);
+  while ($('chatLog').children.length > 40) $('chatLog').firstChild.remove();
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  if ($('chat').hidden) $('unread').hidden = false;
+}
+let heardTimer;
+function closeChat() { $('chatInput').blur(); $('chat').hidden = true; refresh(); }
+const chatButton = (label, onclick) => Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick });
+$('reactions').append(...REACTIONS.map((r) => chatButton(r, () => send({ t: 'react', text: r }))));
+$('quick').append(...QUICK.map((q) => chatButton(q, () => { send({ t: 'chat', text: q }); closeChat(); })));
+$('openChat').onclick = () => { $('chat').hidden = false; $('unread').hidden = true; $('chatLog').scrollTop = $('chatLog').scrollHeight; refresh(); };
+$('closeChat').onclick = closeChat;
+$('chatForm').onsubmit = (e) => {
+  e.preventDefault();
+  const body = cleanText($('chatInput').value);
+  if (body) send({ t: 'chat', text: body });
+  $('chatInput').value = '';
+};
+
 $('start').onclick = () => send({ t: 'start' });
 $('next').onclick = () => send({ t: 'next' });
 $('openSettings').onclick = () => { $('settings').hidden = false; $('closeSettings').focus({ preventScroll: true }); };
