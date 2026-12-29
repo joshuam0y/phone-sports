@@ -67,6 +67,8 @@ export const TUNING = {
   sword: { fullRate: 1200, min: 300, solo: 600, soloSure: 820, sure: 650, early: 450, gain: 5500, arc: 20, back: 0.8, backMs: 1000, refractory: 170, carry: 160, still: 80, guardMs: 110, across: 0.8, lean: 0.4 },
   // speeds of the fist in m/s; push: m/s^2. up: share of the speed that makes an uppercut; turn, back: deg turned
   // inward for a hook, or outward to wind one up
+  // full: deg of tilt for the wheel right over; dead: deg around the middle that count as straight (motion-kart.js)
+  steer: { full: 38, dead: 2.5 },
   box: { fullRate: 3.4, min: 1, push: 7, refractory: 260, returnMs: 650, up: 0.6, turn: 30, back: 12, guardMs: 180 },
 };
 

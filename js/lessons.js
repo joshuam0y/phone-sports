@@ -93,6 +93,16 @@ export const LESSONS = {
       F(5.5, 2, [-0.22, 1.35, 0.46], [1, 0.05, 0.1], [0, 0, -1]), F(7, 2, [-0.22, 1.35, 0.46], [1, 0.05, 0.1], [0, 0, -1]), F(7.4, 2, [-0.1, 1.1, 0.48], [0, 1, 0], [0, 0, -1]), F(8.8, 2, [-0.1, 1.1, 0.48], [0, 1, 0], [0, 0, -1]),
     ],
   },
+  steer: {
+    title: 'Driving a kart', view: 'back', tv: true, wheel: true,
+    steps: ['Turn the phone sideways and hold both ends, like a wheel.', 'Tilt right to go right, left to go left. No gas needed.', 'Tap Drift in a bend to slide. Tap Item to use what you found.'],
+    frames: [
+      F(0, 0, [-0.17, 1.2, 0.44], [1, 0, 0], [0, 0.15, -1], { o: [0.17, 1.2, 0.44] }), F(2.6, 1, [-0.17, 1.2, 0.44], [1, 0, 0], [0, 0.15, -1], { o: [0.17, 1.2, 0.44] }),
+      F(3.3, 1, [-0.15, 1.11, 0.44], [0.87, 0.5, 0], [0, 0.15, -1], { o: [0.15, 1.29, 0.44], turn: -0.08 }), F(4.1, 1, [-0.15, 1.11, 0.44], [0.87, 0.5, 0], [0, 0.15, -1], { o: [0.15, 1.29, 0.44], turn: -0.08 }),
+      F(5, 1, [-0.15, 1.29, 0.44], [0.87, -0.5, 0], [0, 0.15, -1], { o: [0.15, 1.11, 0.44], turn: 0.08 }), F(5.8, 2, [-0.15, 1.29, 0.44], [0.87, -0.5, 0], [0, 0.15, -1], { o: [0.15, 1.11, 0.44], turn: 0.08, thumb: true }),
+      F(6.6, 2, [-0.17, 1.2, 0.44], [1, 0, 0], [0, 0.15, -1], { o: [0.17, 1.2, 0.44] }), F(8, 2, [-0.17, 1.2, 0.44], [1, 0, 0], [0, 0.15, -1], { o: [0.17, 1.2, 0.44] }),
+    ],
+  },
   box: {
     title: 'Punching', view: 'back', tv: true,
     steps: ['Stand it up in your fist, like a torch. Clear two big steps of space.', 'Hold it still in front of your chest to guard.', 'Punch forward, swing round, or drive up. Hold tight!'],

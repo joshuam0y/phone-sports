@@ -4,7 +4,7 @@ import { lessonsFor } from './lessons.js';
 // One rule for the whole game: only press when you hold something that you let go of.
 const PRESS = {
   bowl: 'Press and hold, then let go', dart: 'Press and hold, then let go', bow: 'Press and hold, then let go',
-  shoot: 'No pressing. Just flick', throw: 'No pressing. Just throw', box: 'No pressing. Just punch', sword: 'No pressing. Just slash',
+  steer: 'Tilt to steer. Tap the big buttons', shoot: 'No pressing. Just flick', throw: 'No pressing. Just throw', box: 'No pressing. Just punch', sword: 'No pressing. Just slash',
 };
 /** Does this motion need a thumb on the screen? In words, for one lesson. */
 export const pressWords = (kind) => PRESS[kind] ?? 'No pressing. Just swing';
@@ -22,6 +22,7 @@ export const TIPS = {
   darts: ['Get the ring on it first. Then any flick will do.', 'Hit with all three darts for 30 extra points.', 'Golden balloons are small, but worth 50.', 'On the real board, the triple ring beats the bullseye.'],
   boxing: ['Hold the phone up by your chin to block.', 'Wait for the wind-up, block it, then hit back.', 'Mix straight punches, hooks and uppercuts.'],
   sword: ['Flat blade stops a chop. Upright stops a side cut.', 'A clean block makes them dizzy. Hit back!', 'Wild swinging gets weaker. Pick your moment.', 'Their guard is up? Slash along their blade.'],
+  karts: ['Tap Drift in a bend, then steer straight for a boost.', 'Tap Drift just before Go! for a rocket start.', 'Tap Drift in the air off a ramp for a boost.', 'Leading? Keep a bubble shield for later.', 'Aim for the glowing arrows on the road.'],
   archery: ['Hold until the bow is fully drawn.', 'Aim a little against the wind.', 'Let go gently. A jerk moves the arrow.'],
 };
 /** A different tip every time: n is any number that goes up. */

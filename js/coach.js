@@ -78,6 +78,7 @@ export function createCoach(canvas, { avatar, color, onStep }) {
     who.limb(mine, -0.6, -1, -0.3); who.limb(other, 0.6, -1, -0.3);
     // In the palm it lies on the hand; otherwise the hand goes round the bottom edge.
     phone.position.copy(hand).addScaledVector(along, lesson.palm ? 0.13 : 0.17).addScaledVector(out, lesson.palm ? 0.1 : 0.05).multiplyScalar(who.size);
+    if (lesson.wheel) phone.position.copy(hand).add(other.pos).multiplyScalar(0.5).addScaledVector(out, 0.06).multiplyScalar(who.size); // a hand at each end
     phone.button.material.color.set(m.a.thumb ? '#ff5a36' : '#1f7a3b');
     phone.button.position.z = PHONE.d / 2 + (m.a.thumb ? 0.004 : 0.008);
   }

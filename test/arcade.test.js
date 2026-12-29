@@ -10,6 +10,7 @@ import { MODES as BASKETBALL } from '../js/sports/basketball-core.js';
 import { MODES as DARTS } from '../js/sports/darts-core.js';
 import { MODES as BOXING } from '../js/sports/boxing-core.js';
 import { MODES as SWORD } from '../js/sports/sword-core.js';
+import { MODES as KARTS } from '../js/sports/kart-tracks.js';
 import { MODES as ARCHERY } from '../js/sports/archery-core.js';
 
 test('the menu matches the sport modules', () => {
@@ -21,7 +22,7 @@ test('the menu matches the sport modules', () => {
   }
   assert.deepEqual(modes.baseball, BASEBALL);
   assert.deepEqual(modes.bowling, BOWLING);
-  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, sword: SWORD, archery: ARCHERY })) assert.deepEqual(modes[id], list);
+  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, sword: SWORD, archery: ARCHERY, karts: KARTS })) assert.deepEqual(modes[id], list);
   for (const s of CATALOG) {
     assert.ok(holdFor(s));
     for (const kind of s.inputs) { assert.ok(TUNING[kind]); assert.ok(HOLD[kind]); }
@@ -53,6 +54,8 @@ test('aiming, guarding and the newer shots are cleaned too', () => {
   assert.deepEqual(cleanInput({ t: 'guard', on: true, evil: 1 }, ['box']), { t: 'guard', on: true });
   assert.equal(cleanInput({ t: 'guard', on: true }, ['bow']), null);
   assert.deepEqual(cleanInput({ t: 'bow', x: 9, y: 0, draw: 0.5, steady: 'x' }, ['bow']), { t: 'bow', x: 1, y: 0, draw: 0.5, steady: 0 });
+  assert.deepEqual(cleanInput({ t: 'steer', x: -7, y: 1 }, ['steer']), { t: 'steer', x: -1 });
+  assert.equal(cleanInput({ t: 'steer', x: 1 }, ['box']), null);
   assert.equal(cleanInput({ t: 'bow', x: 0 }, ['dart']), null);
   assert.deepEqual(cleanInput({ t: 'dart', power: 4, x: -3, y: 0.1 }, ['dart']), { t: 'dart', power: 1.1, x: -1, y: 0.1 });
   assert.deepEqual(cleanInput({ t: 'shoot', power: 0.4, x: 1 }, ['shoot']), { t: 'shoot', power: 0.4 });

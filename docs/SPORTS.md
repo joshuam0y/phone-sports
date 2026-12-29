@@ -40,6 +40,7 @@ box:    {t:'box', seq, punch, power}                 punch 'jab'|'hook'|'upper'
 aim:    {t:'aim', on, x, y, draw, steady}            20 times a second while the button of dart or bow is held; on:false when let go without a shot
 sword:  {t:'sword', seq, power, dir}                 dir in radians: where the tip travels, 0 = right, PI/2 = up
 blade:  {t:'blade', x, y, f, on}                     where the sword points (right, up, ahead), 20 times a second while it moves; on = a block. Not answered
+steer:  {t:'steer', x}                               karts: the phone as a wheel, -1..1, right positive; when it changes, no seq
 guard:  {t:'guard', on}                              boxing, when it changes. aim and guard carry no seq and are not answered
 button: {t:'button', id}                             one of phoneState.buttons
 ```
@@ -49,6 +50,11 @@ Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and 
 ## Basketball, darts, boxing, archery
 `js/sports/match.js` (pure: players, phases, events, result rows) and `js/sports/shell.js` (update, input, watchers, cleaning of snapshots, best solo score of the session,
 `great` = worth a replay) are shared, so such a sport is a core, a scene and a short module with `hud`, `phoneState`, `react` and `replay`. `js/motion-more.js` has their detectors; `createDetector` picks the right one.
+
+## Karts
+`kart-tracks.js` (pure: the roads and `near`, `ground`, `spot`), `kart-core.js` (driving, computers, items, laps; speeds in `DRIVE`, item odds in `FRONT` and `BACK`), `karts.js`, `kart-scene.js`.
+Always eight karts; computers fill the seats. On the phone `motion-kart.js` turns gravity and gyro into the wheel and `phone-kart.js` shows two thumb buttons, turned along when the page stays upright.
+Each lap place is `s` in metres; pass the last `s` to `near`, so a bridge is never taken for the road below.
 
 ## How a sport is run
 - `js/catalog.js`: the menu (names, icons, modes, how to hold the phone). Pure data shared by both pages; a test keeps it equal to the modules.
@@ -76,6 +82,7 @@ Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
 - **Tournament**: `js/tournament.js` rules (pure), `js/party.js` flow and panel. A sport can help with, all optional:
   catalog `crowd: 'modeId'` or `{3: 'modeId', 5: ...}` (the usual mode from that many people on; plain text = from five), `tour: 'modeId'` or `{2: 'modeId', 3: ...}` (the mode for that many players); `result().places` = `[[ids of the winners], [second], ...]` (real ids, so not for a module, which only knows `p0`..), otherwise the rows are read
   by name (`A & B` is a team); `result().lowWins: true` when a lower number is better (needed for the solo tour; with a winner row it is noticed).
+- `result().headline: true`: the result card shows the title as it is; without it a win for the computer reads "You lost to ...".
 - **Replays** (`js/replay.js`): needs `view: {render(frame, dt), event(kind, ...), stage?}` on the sport object. Plans for bowling, baseball and the racket sports are in `PLANS`; a new sport
   exports `replay = {on(...event), from(...event), lead, tail, speed(s), camera?(frame, s)}` next to `createSport`. The match is not updated while a replay is on, so nothing can get out of step.
 - **Sound** (`js/sound.js`): `tone`, `noise` (long and bright = a cheering crowd), `cheer(level)`, `event(name)`, `music(on)` (`js/music.js`, only in the plaza), `ambience(name)`. Muting is remembered.

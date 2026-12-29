@@ -75,6 +75,13 @@ export const PIECES = {
     build(add) { add(ball(0.62, 1, 0.62, 0.9).translate(0, 0.22, -2.1), '#8d97a8'); // two swords stuck in a rock
       for (const s of [-1, 1]) { add(at(new THREE.BoxGeometry(0.2, 1.7, 0.07).translate(0, 1.35, 0), 0, 0.25, -2.1 + s * 0.09, 0, 0, s * 0.42), s > 0 ? '#ff6f59' : '#4d9fe6'); add(at(new THREE.BoxGeometry(0.62, 0.12, 0.16).translate(0, 2.2, 0), 0, 0.25, -2.1 + s * 0.09, 0, 0, s * 0.42), '#ffcf3f'); add(at(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 10).translate(0, 2.46, 0), 0, 0.25, -2.1 + s * 0.09, 0, 0, s * 0.42), '#26233d'); } },
   },
+  karts: {
+    paint(c) { circle(c, 0, -0.4, 2.3, '#e9f1f5'); circle(c, 0, -0.4, 2.15, '#565e6b'); circle(c, 0, -0.4, 0.75, '#6cc24a'); for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) rect(c, 0.9 + i * 0.165, 0.1 + j * 0.165, 0.165, 0.165, (i + j) % 2 ? '#23262f' : WHITE); },
+    build(add, colour) { add(roundedBox(1, 0.36, 1.7, 0.14).translate(-0.2, 0.42, -1.95), colour); add(roundedBox(0.66, 0.5, 0.2, 0.09).translate(-0.2, 0.8, -2.45), '#23262f'); add(at(new THREE.TorusGeometry(0.17, 0.035, 8, 18), -0.2, 0.8, -1.6, -0.6), '#23262f'); add(box(1.15, 0.12, 0.2, -0.2, 0.34, -1.08), '#ffd23f');
+      for (const x of [-0.78, 0.38]) for (const z of [-2.45, -1.4]) { add(rod(0.29, 0.26, x, 0.29, z, 0, Math.PI / 2), '#23262f'); add(rod(0.13, 0.28, x, 0.29, z, 0, Math.PI / 2), WHITE); }
+      add(rod(0.05, 2.6, 1.35, 1.3, -2.3), '#5b6577'); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) add(box(0.24, 0.24, 0.03, 1.52 + i * 0.24, 2.46 - j * 0.24, -2.3), (i + j) % 2 ? '#23262f' : WHITE);
+      for (let i = 0; i < 3; i++) add(at(new THREE.TorusGeometry(0.24, 0.12, 8, 18).rotateX(Math.PI / 2), 1.4, 0.12 + i * 0.24, -1.4), i % 2 ? '#e8432e' : '#23262f'); },
+  },
   archery: {
     paint(c) { c.save(); c.scale(1, 1.2); circle(c, 0, -0.3, 2.1, '#5cb548'); c.restore(); line(c, -1, 0.6, 1, 0.6, WHITE, 0.12); },
     build(add) { for (const s of [-1, 1]) add(rod(0.06, 2.3, s * 0.65, 1.1, -2.35, 0.15, s * -0.15), WOOD); add(rod(0.06, 2.1, 0, 1, -2.75, -0.3), WOOD); [[0.95, '#f2dc9b'], [0.88, WHITE], [0.7, '#23262f'], [0.53, '#38b6e8'], [0.35, '#e8432e'], [0.17, '#ffd23f']].forEach(([r, k], i) => add(disc(r, 0.2 + i * 0.015, 0, 1.45, -2.1), k)); add(rod(0.022, 0.8, 0.08, 1.52, -1.65, 1.5), WOOD); add(rod(0.022, 0.8, -0.28, 1.3, -1.65, 1.65), WOOD); },

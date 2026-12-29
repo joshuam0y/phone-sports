@@ -4,6 +4,7 @@ import { CATALOG, HOLD, cleanChoice, holdFor, iconOf, sportById } from './catalo
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
+import { createKartPad } from './phone-kart.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
@@ -208,6 +209,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     const event = ready()?.push(s);
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
     if (event) swung(event);
+    if (detector?.kind === 'steer') pad.moved(detector, performance.now());
     if (detector?.kind === 'box') guard(detector.guard);
     if (detector?.kind === 'sword') blade(detector.blade);
     if (holding !== null && detector?.aim && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); aiming(detector.aim); }
@@ -267,6 +269,12 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     setText($('acLast'), last);
   }
 
+  // ---------- the wheel of a kart ----------
+  const pad = createKartPad({ make, sound, steer: (x) => send({ t: 'steer', x }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
+  const driving = () => Boolean(sport && !sport.over && play?.detect === 'steer' && play.yourTurn && open());
+  $('acButtons').after(make('<button type="button" id="acDrive" class="big" hidden>Back to the wheel</button>'));
+  $('acDrive').onclick = () => { pad.back(); paint(); };
+
   // ---------- hold to bowl, or to aim ----------
   function paintHold(words, more) {
     const kind = HOLDING[play?.detect] ?? HOLDING.bowl;
@@ -314,7 +322,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   $('acMenu').onclick = () => send({ t: 'end' });
 
   function paintButtons() {
-    const list = (Array.isArray(play?.buttons) && !sport.over ? play.buttons : []).slice(0, 12);
+    const list = (Array.isArray(play?.buttons) && !sport.over && play.detect !== 'steer' ? play.buttons : []).slice(0, 12);
     const box = $('acButtons'), key = JSON.stringify(list);
     if (box.dataset.key === key) return; // rebuilt only when they change, so a press is never lost
     box.dataset.key = key;
@@ -334,6 +342,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     paintMenu();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
     paintHands();
+    pad.paint(sport && !sport.over ? play : null, driving());
+    $('acDrive').hidden = !driving() || pad.open;
     panel.hidden = !sport;
     $('play').toggleAttribute('data-sport', Boolean(sport));
     $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
@@ -418,6 +428,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     sample, paint,
     /** Should this touch on the play screen be ignored? */
     blocks(e) {
+      if (play?.detect === 'steer') return false; // steering is not swinging
       if ($('acHold').contains(e.target)) return false; // its press and release are the shot
       return holding !== null || performance.now() < busyUntil;
     },

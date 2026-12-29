@@ -2,6 +2,7 @@
 // Built on MotionDetector, which knows which way is up. Pure: no DOM, no clock of its own.
 import { MotionDetector, TUNING, maths } from './motion.js';
 import { SwordDetector } from './motion-sword.js';
+import { SteerDetector } from './motion-kart.js';
 
 const { clamp, dot, cross, plus, size, apply } = maths;
 
@@ -161,6 +162,7 @@ export class BoxDetector extends MotionDetector {
 
 /** The right detector for a kind of input. */
 export function createDetector(options) {
+  if (options.kind === 'steer') return new SteerDetector();
   if (options.kind === 'dart' || options.kind === 'bow') return new AimDetector(options);
   if (options.kind === 'box') return new BoxDetector(options);
   if (options.kind === 'sword') return new SwordDetector(options);

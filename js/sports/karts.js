@@ -1,0 +1,54 @@
+// Kart racing: eight karts, four tracks, silly items. See docs/SPORTS.md.
+import { createKarts, ITEMS, MODES, nth, TIMES } from './kart-core.js';
+import { createKartScene } from './kart-scene.js';
+import { createShell } from './shell.js';
+
+export const SPORTS = [{ id: 'karts', name: 'Karts', controller: 'steer', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
+
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
+  const g = createKarts({ mode, players, random }), { racers, track } = g, solo = g.players.length === 1;
+  const view = createKartScene(canvas, { players: g.players, mode: g.mode, racers });
+  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), row = (n) => (n ? Math.floor(n) : 0);
+  const person = (who) => row(who) < g.players.length && who !== null; // only what happens to people is heard, or it is one long din
+  return createShell({
+    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k'], lists: ['things'], rows: { k: 17, things: 6 },
+    // 'good:Boost!' is a flash with words of its own
+    send: (id, msg) => { const [kind, say] = msg.t === 'feel' ? String(msg.kind).split(':') : []; send(id, kind ? { ...msg, kind, ...(say && { say }) } : msg); },
+    react(kind, text, who) {
+      if (kind === 'count') tone(440, 0.22, { type: 'triangle', gain: 0.3 });
+      if (kind === 'go') { tone(880, 0.6, { type: 'triangle', gain: 0.34 }); noise(0.7, 500, 0.3); }
+      if (kind === 'last lap') { if (person(who)) [784, 784, 1047].forEach((f, i) => tone(f, 0.16, { type: 'triangle', gain: 0.2, delay: i * 0.13 })); }
+      if (kind === 'over') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.2, delay: i * 0.1 }));
+      if (!person(who)) return;
+      if (kind === 'boost') { noise(0.5, 1500, 0.35); tone(220, 0.45, { type: 'sawtooth', to: 660, gain: 0.08 }); }
+      if (kind === 'box') [660, 880, 1175].forEach((f, i) => tone(f, 0.09, { type: 'triangle', gain: 0.16, delay: i * 0.06 }));
+      if (kind === 'use') { tone(500, 0.16, { type: 'triangle', to: 900, gain: 0.2 }); }
+      if (kind === 'soda') noise(0.8, 2200, 0.4);
+      if (kind === 'snack') tone(110, 0.5, { type: 'triangle', to: 220, gain: 0.35 });
+      if (kind === 'scrape') { noise(0.3, 3200, 0.22); tone(180, 0.2, { type: 'sawtooth', to: 140, gain: 0.05 }); }
+      if (kind === 'hit') { tone(620, 0.5, { type: 'triangle', to: 130, gain: 0.3 }); noise(0.18, 700, 0.6); }
+      if (kind === 'bump') { tone(120, 0.1, { type: 'triangle', to: 60, gain: 0.35 }); noise(0.05, 600, 0.4); }
+      if (kind === 'hop' || kind === 'trick') tone(330, 0.12, { type: 'triangle', to: 560, gain: 0.14 });
+      if (kind === 'land') { tone(100, 0.12, { type: 'triangle', to: 50, gain: 0.3 }); noise(0.07, 400, 0.4); }
+      if (kind === 'shield') tone(700, 0.18, { to: 1400, gain: 0.14 });
+      if (kind === 'pop') tone(1200, 0.18, { to: 300, gain: 0.14 });
+      if (kind === 'lap') tone(988, 0.25, { type: 'triangle', gain: 0.18 });
+      if (kind === 'finish') { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.25, { type: 'triangle', gain: 0.2, delay: i * 0.09 })); sound?.cheer?.(0.8); }
+    },
+    hud: (f) => {
+      const me = f.k[0] ?? [], ended = f.left >= 0 && f.ph === 'race';
+      return {
+        title: track.name, info: solo ? (f.ph === 'grid' ? `${track.laps} laps` : f.ph === 'race' && !me[16] ? g.show(f.t) : '') : `${track.laps} laps`,
+        // Everybody's own pane shows lap, place and item already.
+        scores: solo ? [] : g.players.map((p, i) => ({ name: p.name, color: p.color, text: nth(f.k[i]?.[15] ?? 1), active: false, off: !f.on[i] })),
+        prompt: f.ph === 'grid' ? 'Hold it sideways, like a steering wheel' : ended && f.left <= TIMES.LAST - 2 ? `Race ends in ${Math.ceil(f.left)}` : '',
+      };
+    },
+    phoneState(p) {
+      const k = g.karts[g.slotOf(p.id)], ready = g.charged(k), jump = k.air && !k.hop && !k.trick, drift = { id: 'drift', label: ready ? 'Boost!' : jump ? 'Trick!' : 'Drift' };
+      if (k.done) return { detect: 'steer', prompt: `You came ${nth(k.place)}!`, status: nth(k.place) };
+      if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', prompt: 'Tilt to steer. Ready…', status: `${track.laps} laps`, buttons: [drift] };
+      return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: ready ? 'Now steer straight!' : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };
+    },
+  });
+}

@@ -40,6 +40,9 @@ export const CATALOG = [
   { id: 'archery', name: 'Archery', blurb: 'Hold, aim, let go. Mind the wind.', color: '#4b7a1e', file: 'archery', inputs: ['bow'],
     modes: [{ id: 'six', name: 'One target' }, { id: 'three', name: 'Three targets' }],
     icon: '<path d="M18 5q34 8 34 27T18 59" fill="none" stroke="#c97a3a" stroke-width="7" stroke-linecap="round"/><path d="M18 5L10 32l8 27" fill="none" stroke="#fffdf3" stroke-width="3"/><path d="M8 32h46" stroke="#fffdf3" stroke-width="4"/><path d="M50 24l12 8-12 8z" fill="#ffd23f"/><path d="M4 26l10 6-10 6z" fill="#ff5a36"/>' },
+  { id: 'karts', name: 'Karts', blurb: 'Tilt to steer, grab a box, cause a little chaos. Eight karts, four tracks.', color: '#b3246b', file: 'karts', inputs: ['steer'],
+    modes: [{ id: 'park', name: 'Sunny Park' }, { id: 'city', name: 'Neon City' }, { id: 'volcano', name: 'Lava Beach' }, { id: 'candy', name: 'Candy Cosmos' }],
+    icon: '<path d="M8 40q2-10 14-11l6-9h11l4 10 13 3q5 2 4 9v3H8z" fill="#ffd23f"/><path d="M29 29l3-6h5l2 6z" fill="#7a1548"/><path d="M4 26h13" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/><path d="M3 34h8" stroke="#fffdf3" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="47" r="10" fill="#26324a"/><circle cx="19" cy="47" r="4" fill="#fffdf3"/><circle cx="48" cy="47" r="10" fill="#26324a"/><circle cx="48" cy="47" r="4" fill="#fffdf3"/>' },
 ];
 
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
@@ -74,6 +77,7 @@ export const HOLD = {
   dart: 'Hold it like a TV remote, top pointing at the board, thumb on the button. Hold the button and tilt to aim, then flick forward and lift your thumb. Keep hold of the phone!',
   bow: 'Hold it like a TV remote, top pointing at the target. Hold the button to draw the bow, tilt to aim, keep still, then lift your thumb.',
   sword: 'Hold the bottom edge like a sword, top toward the screen. Clear two big steps of space and keep hold of it!',
+  steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
   box: 'Hold tight! Use a strap or a grippy case and clear two big steps of space all round. Stand the phone up in your fist, like a torch, in front of your chest. Still is your guard; punch forward, swing round or drive up.',
 };
 export const holdFor = (sport) => HOLD[sport?.inputs[0] ?? 'golf'];
