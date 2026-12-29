@@ -424,8 +424,13 @@ export function createScene(canvas, { adaptive = true } = {}) {
     camera.getWorldDirection(tmp); tmp.multiplyScalar(11).add(camera.position);
     petals.update(dt, w, tmp, world.ground(tmp.x, tmp.z), camera.position);
     particles.update(dt, w);
+    draw(scene, camera, relaxed);
+  }
+
+  /** Also used by the plaza, which shares this canvas. */
+  function draw(what, from, relaxed = false) {
     if (frames++ % (quality < 0.8 ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
+    renderer.render(what, from);
     if (adaptive && !relaxed) tune(); else last = performance.now();
   }
 
@@ -465,5 +470,5 @@ export function createScene(canvas, { adaptive = true } = {}) {
     return tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.95 ? { x: (tmp.x + 1) / 2, y: (1 - tmp.y) / 2 } : null;
   }
 
-  return { setHole, update, resize, above, debug: { renderer, camera, scene } };
+  return { setHole, update, resize, above, draw, canvas, debug: { renderer, camera, scene } };
 }
