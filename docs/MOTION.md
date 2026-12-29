@@ -26,10 +26,14 @@ Everywhere: easy first. Direction comes from the path of the hand, a small twist
 | Boxing, uppercut | Down a little, then drive up | The same | The same, upward | New |
 | Boxing, guard | Fists up and still | The same | Upright and still for 0.2 s | New. Told to the game only when it changes |
 | Archery | Draw to the chin, settle, let go | Like a TV remote, thumb on the button | `bow`: holding the button draws the bow (no pull needed: players never did it), tilt aims once it is drawn, steadiness from the trembling, thumb up is the release | New. The pull itself does not move the aim |
+| Swordplay, slash | Wind up, then cut through | Bottom edge, top toward the screen | `sword`: which way the tip travels, told about 30 ms after the swing gets fast, so before its peak; the power is an estimate | New. The slower way back is not a second slash, a fast left-right-left is three |
+| Swordplay, block | The blade held across the body | The same | Still for 0.11 s and lying across the front, with its direction | New. A blade that points at the screen is just ready |
 
 ## Results with the model
 Strokes felt: tennis 100%, pickleball 92 to 100%, badminton 95 to 100%, table tennis 92 to 100%; the right side at least 95%. Jabs 88 to 100%, hooks 95 to 100%,
 uppercuts 100%, the right punch at least 97% when single and over 90% in combinations. Golf: driver, wedge and putter 37 to 40 of 40 at two speeds, both hands.
+
+Sword: all slashes felt, 80 to 100% within 45 degrees of where the tip really went, in eight directions with both hands; left-right-left told as three in 18 of 20. An upward wind-up that is very fast can count as a slash (2 in 160).
 
 False alarms that are left: walking about while reading the phone gave a "punch" in 5 of 30 tries of 8 s, lowering the phone in 3 of 30. Both only matter while a round runs.
 

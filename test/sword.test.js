@@ -1,0 +1,138 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CROSS, MODES, SLASH, TIMES, createSword, crossing, groupsOf, stops } from '../js/sports/sword-core.js';
+import { fits, tidy } from '../js/sports/shell.js';
+import { placesFrom } from '../js/tournament.js';
+
+const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const DT = 1 / 30, Q = Math.PI / 2, people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i + 1}`, connected: true }));
+const make = (mode, n, seed = 1) => createSword({ mode, players: people(n), random: random(seed) });
+const blade = (g, id, dir) => g.input(id, dir === null ? { t: 'blade', x: 0, y: 0.7, f: 0.7, on: false } : { t: 'blade', x: Math.cos(dir), y: Math.sin(dir), f: 0, on: true });
+const slash = (g, id, dir, power = 0.7) => g.input(id, { t: 'sword', dir, power });
+const fight = (g) => { while (g.phase !== 'fight') g.update(DT); };
+function play(g, bot, most = 420) {
+  let t = 0;
+  for (; t < most && g.phase !== 'over'; t += DT) { bot(g, t); g.update(DT); }
+  assert.equal(g.phase, 'over', `${g.mode} not finished after ${most} s`);
+  JSON.stringify(g.frame(), (k, v) => { assert.ok(typeof v !== 'number' || Number.isFinite(v), `${k} is not a number`); return v; });
+  assert.ok(g.result().title && g.result().rows.length >= g.players.length);
+  return t;
+}
+const each = (g, f) => g.men.forEach((m) => { if (m.who >= 0) f(m, g.players[m.who].id); });
+/** Watches the other one: blocks what is coming, hits the dizzy, cuts along a held blade. */
+function reader(r) {
+  const plan = new Map();
+  return (g, m, id) => {
+    const foe = m.target, s = plan.get(id) ?? { next: 0.5, seen: Q }; plan.set(id, s);
+    if (g.mode === 'slice' || !foe) return;
+    if (foe.at >= 0) s.seen = foe.dir;
+    if (foe.tell > 0) { if (foe.long - foe.tell > 0.3) blade(g, id, Math.PI - foe.plan + Q); return; } // 0.3 s to see it
+    if (foe.stun > 0.3 && !foe.hurt) { if (m.at < 0) slash(g, id, r() * 6 - 3); return; }
+    if (foe.guard && (s.next -= DT * 3) < 0) { s.next = 0.6; slash(g, id, Math.PI - foe.held); return; }
+    blade(g, id, Math.PI - s.seen + Q);
+    if ((s.next -= DT) < 0) { s.next = 0.7 + r() * 0.6; slash(g, id, r() * 6 - 3); }
+  };
+}
+const masher = (r) => (g, m, id) => { blade(g, id, null); if (r() < 0.25) slash(g, id, r() * 6.28 - 3.14, 1); };
+const turtle = () => (g, m, id) => blade(g, id, 0);
+const all = (bot) => (g) => each(g, (m, id) => bot(g, m, id));
+const slicer = (r, good = 0.85) => { const done = new Set(); return (g) => { for (const [id, kind, , , , , dir, cut, slot] of g.frame().things) { const z = g.frame().things.find((x) => x[0] === id)[4]; if (kind === 4 || cut || done.has(id) || z < -1.2) continue; done.add(id); if (r() < good) slash(g, `p${g.men[slot].who}`, dir + (r() - 0.5) * 0.8); } }; };
+
+test('sword: a blade across the path stops a slash, one along it does not; the two see left and right mirrored', () => {
+  assert.ok(stops(0, -Q) && stops(Math.PI, -Q), 'flat stops a chop'); assert.ok(stops(Q, 0) && stops(Q, Math.PI), 'upright stops a side cut');
+  assert.ok(!stops(0, 0) && !stops(Q, -Q));
+  // A cut toward the slasher's upper right goes to the other one's upper left, so a blade from lower left to upper right lies across it.
+  const up = Math.PI / 4;
+  assert.ok(stops(up, up) && stops(up - Math.PI, up) && stops(up, up - Math.PI)); assert.ok(!stops(3 * up, up) && !stops(-up, up));
+  assert.ok(stops(3 * up, 3 * up) && !stops(up, 3 * up) && stops(-up, 3 * up));
+  for (const cut of [-Q, 0, up, 3 * up, -up]) for (const off of [-40, 40]) assert.ok(stops(Math.PI - cut + Q + off * Math.PI / 180, cut), `${cut} ${off}`); // forgiving
+  assert.ok(Math.abs(crossing(3, 3 - Math.PI)) < 1e-9 && CROSS < 0.8);
+});
+
+test('sword: a duel plays the same rule: diagonal cuts against both diagonal blocks', () => {
+  const up = Math.PI / 4;
+  for (const [cut, held, blocked] of [[up, up, true], [up, 3 * up, false], [3 * up, 3 * up, true], [3 * up, up, false], [-3 * up, up, true], [-Q, 0, true], [-Q, Q, false], [0, Q, true]]) {
+    const g = make('duel', 2); fight(g); blade(g, 'p1', held); g.update(DT); slash(g, 'p0', cut);
+    for (let i = 0; i < 6; i++) g.update(DT);
+    const kinds = g.events.map((e) => e[1]); assert.equal(kinds.includes('clang'), blocked, `cut ${cut} on ${held}`); assert.equal(kinds.includes('hit'), !blocked); assert.equal(g.men[0].stun > 0.5, blocked);
+  }
+});
+
+test('sword: a slash that comes a little early is played as soon as it can be; one far too early is forgotten', () => {
+  const g = make('duel', 2); fight(g); g.men[1].x = 4; g.men[1].z = 0; // out of reach
+  const count = () => g.events.filter((e) => e[1] === 'slash').length, n = () => { const c = count(); return c; };
+  slash(g, 'p0', 0); let t = 0; while (t < 0.17) { g.update(DT); t += DT; }
+  assert.ok(slash(g, 'p0', Math.PI)); assert.equal(n(), 1); for (let i = 0; i < 5; i++) g.update(DT);
+  assert.equal(n(), 2, 'left, right: both seen'); assert.ok(Math.abs(Math.abs(g.men[0].dir) - Math.PI) < 1e-9);
+  for (let i = 0; i < 20; i++) g.update(DT);
+  g.men[0].stun = 1; slash(g, 'p0', 0); for (let i = 0; i < 30; i++) g.update(DT); assert.equal(n(), 2, 'dizzy');
+  assert.ok(SLASH.hit <= 0.1);
+});
+
+test('sword: neither mashing nor hiding behind a block wins', (t) => {
+  const score = { masher: 0, turtle: 0 };
+  for (const [name, bot] of [['masher', masher], ['turtle', turtle]]) {
+    let wins = 0;
+    for (let i = 0; i < 20; i++) {
+      const r = random(i + 77), g = make('duel', 2, i), good = reader(r), bad = bot(r), side = i % 2;
+      play(g, () => each(g, (m, id) => (m.slot === side ? good : bad)(g, m, id)));
+      if (g.players[side].wins) wins++;
+    }
+    score[name] = wins; t.diagnostic(`reader beats ${name}: ${wins}/20`);
+  }
+  assert.ok(score.masher >= 14, `masher ${score.masher}`); assert.ok(score.turtle >= 18, `turtle ${score.turtle}`);
+});
+
+test('sword: computers warn long enough, with the direction already told; a feint still leaves time', (t) => {
+  const least = {}; let from = null, dir = null, turned = 0;
+  for (const seed of [2, 3, 4]) { const g = make('duel', 1, seed), bot = all(reader(random(seed))); from = null;
+  play(g, () => { const row = g.frame().men[1]; if (row[7] === 7) { if (from === null) { from = g.clock; dir = row[9]; } if (row[9] !== dir) { turned++; dir = row[9]; from = g.clock; } } else if (from !== null) { if (row[7] === 1) least[g.heat] = Math.min(least[g.heat] ?? 9, g.clock - from); from = null; } bot(g); }); }
+  t.diagnostic(`shortest warning per rival ${JSON.stringify(least)}, feints ${turned}`); assert.ok(least[0] >= 0.85, JSON.stringify(least)); assert.ok(turned > 0); for (const v of Object.values(least)) assert.ok(v >= 0.58, JSON.stringify(least));
+});
+
+test('sword: every mode, from one person to eight, ends in good time and says who won', (t) => {
+  for (const { id: mode } of MODES) for (const n of [1, 2, 3, 5, 8]) {
+    const r = random(n + 20), g = make(mode, n, n), time = play(g, mode === 'slice' ? slicer(r) : all(reader(r))), result = g.result();
+    t.diagnostic(`${mode} ${n}: ${time.toFixed(0)} s, ${result.title} | ${result.rows.map((x) => `${x.name} ${x.text}`).join(' | ')}`);
+    assert.ok(time > 20 && time < (mode === 'duel' ? (n === 1 ? 240 : 160) : mode === 'crowd' ? 300 : 165), `${mode} ${n}: ${time}`);
+    if (n > 1) assert.equal(placesFrom(result, g.players.map((p) => ({ id: p.id, name: p.name }))).flat().length, n);
+  }
+  assert.deepEqual(groupsOf(5).map((x) => x.length), [3, 2]); assert.deepEqual(groupsOf(8).flat(), [0, 1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('sword: nobody moving still gets to the end; idle people do not beat the computer', () => {
+  for (const { id: mode } of MODES) { const g = make(mode, 2, 4); play(g, () => {}, 500); if (mode === 'crowd') assert.equal(g.cleared, false); if (mode === 'slice') assert.equal(g.players[0].score, 0); }
+  const g = make('duel', 1, 6); play(g, () => {}); assert.equal(g.players[0].wins, 0); assert.ok(g.result().rows[0].winner && g.result().rows[0].name !== 'P1');
+});
+
+test('sword: somebody leaving in the middle never stops it, and their fighter goes on fighting', () => {
+  for (const { id: mode } of MODES) {
+    const r = random(7), g = make(mode, 2, 9), bot = mode === 'slice' ? slicer(r) : all(reader(r)); let swung = 0, seen = 0;
+    play(g, () => { if (g.clock > 8) g.setConnected('p1', false); for (const e of g.events) if (e[0] > seen) { seen = e[0]; if (g.clock > 12 && e[1] === 'slash' && e[3] === 1) swung++; } bot(g); }, 500);
+    if (mode === 'duel' || mode === 'melee') assert.ok(swung > 1, `${mode} ${swung}`);
+  }
+  for (const { id: mode } of MODES) { const g = make(mode, 2, 9); play(g, () => { if (g.clock > 8) for (const p of g.players) g.setConnected(p.id, false); }, 500); }
+});
+
+test('sword: nonsense from a phone does no harm', () => {
+  for (const { id: mode } of MODES) {
+    const r = random(8), bad = [NaN, Infinity, -1e9, 'x', null, undefined, {}, []], junk = () => bad[Math.floor(r() * bad.length)], g = make(mode, 2, 8);
+    play(g, () => { if (r() < 0.2) g.input(r() < 0.8 ? 'p0' : 'nobody', { t: ['sword', 'blade', '__proto__'][Math.floor(r() * 3)], dir: junk(), power: junk(), x: junk(), y: junk(), f: junk(), on: junk() }, junk()); g.input('p0', null); }, 500);
+    for (const p of g.players) assert.ok(Number.isFinite(p.score));
+  }
+});
+
+test('sword: the picture for the scene: blade angles go there and back, frames fit a watching screen', () => {
+  const g = make('duel', 2);
+  for (const v of [[0.7, 0, 0.7], [0, 1, 0], [-1, 0, 0], [0.5, -0.5, 0.707], [0, 0.6, -0.8]]) {
+    g.input('p0', { t: 'blade', x: v[0], y: v[1], f: v[2], on: false }); const [pitch, roll] = g.frame().blade[0], n = Math.hypot(...v);
+    [Math.sin(roll), Math.cos(roll) * Math.sin(pitch), Math.cos(roll) * Math.cos(pitch)].forEach((a, i) => assert.ok(Math.abs(a - v[i] / n) < 0.01, `${v}`));
+  }
+  const [a, b] = g.frame().men; assert.equal(a[4], 0); assert.ok(a[3] > 0 && b[3] < 0, 'the first looks to -z at the second'); assert.ok(Math.abs(Math.abs(b[4]) - Math.PI) < 0.01);
+  for (const { id: mode } of MODES) {
+    const h = make(mode, 3, 2), own = h.frame(), r = random(1), bot = mode === 'slice' ? slicer(r) : all(reader(r)); let most = 0;
+    play(h, () => { const f = tidy(JSON.parse(JSON.stringify(h.frame()))), rows = [f.men.length, f.blade.length, f.things.length]; f.view = own.view; assert.ok(fits(f, own, {}, { men: 13, blade: 2, things: 9 })); assert.deepEqual([f.men.length, f.blade.length, f.things.length], rows); most = Math.max(most, f.men.length); bot(h); });
+    assert.ok(most < 20);
+  }
+  assert.ok(TIMES.INTRO >= 2.5);
+});

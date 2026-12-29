@@ -61,6 +61,10 @@ export const TUNING = {
   dart: { fullRate: 620, min: 150, reach: 16, moving: 95, settled: 50, windowMs: 450, autoMs: 320 },
   // drawMs: how long the button is held until the string is fully back
   bow: { fullRate: 1, reach: 11, drawMs: 850, least: 0.35, backMs: 90 },
+  // speeds of the sword in deg/s. A slash is told at once when it is `sure`, or `early` but gaining speed fast (gain, deg/s^2);
+  // a slow one (min) at its peak. solo, soloSure: the same without a wind-up before it. arc: deg swung before its direction counts. back: the way back is slower than this share of
+  // the slash. across: how much of the blade must lie in front of the body for a block. lean: radians
+  sword: { fullRate: 1200, min: 300, solo: 600, soloSure: 820, sure: 650, early: 450, gain: 5500, arc: 20, back: 0.8, backMs: 1000, refractory: 170, carry: 160, still: 80, guardMs: 110, across: 0.8, lean: 0.4 },
   // speeds of the fist in m/s; push: m/s^2. up: share of the speed that makes an uppercut; turn, back: deg turned
   // inward for a hook, or outward to wind one up
   box: { fullRate: 3.4, min: 1, push: 7, refractory: 260, returnMs: 650, up: 0.6, turn: 30, back: 12, guardMs: 180 },
@@ -121,7 +125,7 @@ function crest(a, b, c) {
   return Math.min(b.v * 1.1, b.v - slope * slope / (4 * curve));
 }
 
-const KINDS = ['racket', 'bat', 'bowl', 'throw', 'shoot', 'dart', 'bow', 'box'];
+const KINDS = ['racket', 'bat', 'bowl', 'throw', 'shoot', 'dart', 'bow', 'box', 'sword'];
 export const maths = { clamp, dot, cross, plus, size, apply };
 
 export class MotionDetector {
@@ -204,7 +208,7 @@ export class MotionDetector {
     // Held upright, a racket carried round by the arm only twists. What tells that from rolling the phone in the
     // hand is the pull of the arm's circle, so a twist counts as far as the accelerometer feels one.
     const pull = this.accel ? plus(apply(this.q, this.accel), [0, 1, 0], -9.81) : [0, 0, 0]; // what the hand does, m/s^2
-    if (this.kind === 'racket') {
+    if (this.limits.carry) {
       const turn = twist * DEG;
       const felt = clamp((size(pull) - 2) / Math.max(2.5, 0.22 * turn * turn) - 0.25, 0, 1) * clamp(Math.abs(twist) / this.limits.carry - 0.5, 0, 1);
       this.carried += (Math.abs(long[1]) * felt - this.carried) * clamp(dt / 45, 0.1, 1); // evened out: it is noisy

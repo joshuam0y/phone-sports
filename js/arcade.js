@@ -21,6 +21,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   // Where the phone points and whether it guards, told many times a second.
   if (msg?.t === 'aim') return inputs.some((k) => k === 'dart' || k === 'bow') ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
   if (msg?.t === 'guard') return inputs.includes('box') ? { t: 'guard', on: msg.on === true } : null;
+  if (msg?.t === 'blade') return inputs.includes('sword') ? { t: 'blade', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1), f: between(msg.f, -1, 1) } : null;
   if (msg?.t === 'bow' && inputs.includes('bow')) return { t: 'bow', ...pointing(msg) };
   if (!inputs.includes(msg?.t) || !Number.isFinite(msg.power)) return null;
   const power = between(msg.power, 0, 1.1), spin = between(msg.spin, -1, 1), lift = between(msg.lift, -1, 1);
@@ -32,6 +33,7 @@ export function cleanInput(msg, inputs, buttons = []) {
     case 'shoot': return { t: 'shoot', power };
     case 'dart': return { t: 'dart', power, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) };
     case 'box': return ['jab', 'hook', 'upper'].includes(msg.punch) ? { t: 'box', power, punch: msg.punch } : null;
+    case 'sword': return Number.isFinite(msg.dir) ? { t: 'sword', power, dir: between(msg.dir, -Math.PI, Math.PI) } : null;
     default: return null;
   }
 }
@@ -369,7 +371,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
     if (msg.t === 'next') { if (leading && match.over && !party().running) begin(); else if (leading && match.over) end(); return true; }
     if (msg.t === 'skip') { if (match.seats.some((s) => s.id === id)) match.replays?.stop(); return true; }
-    if (msg.t === 'aim' || msg.t === 'guard') { // no answer needed: the next one is on its way
+    if (msg.t === 'aim' || msg.t === 'guard' || msg.t === 'blade') { // no answer needed: the next one is on its way
       const seat = match.over ? null : match.seats.find((s) => s.id === id), clean = seat && match.sport && cleanInput(msg, match.def.inputs);
       if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
       return true;

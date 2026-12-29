@@ -9,18 +9,19 @@ import { MODES as BOWLING } from '../js/sports/bowling-core.js';
 import { MODES as BASKETBALL } from '../js/sports/basketball-core.js';
 import { MODES as DARTS } from '../js/sports/darts-core.js';
 import { MODES as BOXING } from '../js/sports/boxing-core.js';
+import { MODES as SWORD } from '../js/sports/sword-core.js';
 import { MODES as ARCHERY } from '../js/sports/archery-core.js';
 
 test('the menu matches the sport modules', () => {
   const modes = Object.fromEntries(CATALOG.map((s) => [s.id, s.modes]));
-  assert.equal(CATALOG.length, 11);
+  assert.equal(CATALOG.length, 12);
   for (const id of Object.keys(SPORT)) {
     assert.deepEqual(modes[id], RALLY_MODES.map(({ id: m, name }) => ({ id: m, name })));
     assert.equal(CATALOG.find((s) => s.id === id).name, SPORT[id].name);
   }
   assert.deepEqual(modes.baseball, BASEBALL);
   assert.deepEqual(modes.bowling, BOWLING);
-  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, archery: ARCHERY })) assert.deepEqual(modes[id], list);
+  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, sword: SWORD, archery: ARCHERY })) assert.deepEqual(modes[id], list);
   for (const s of CATALOG) {
     assert.ok(holdFor(s));
     for (const kind of s.inputs) { assert.ok(TUNING[kind]); assert.ok(HOLD[kind]); }
@@ -56,6 +57,10 @@ test('aiming, guarding and the newer shots are cleaned too', () => {
   assert.deepEqual(cleanInput({ t: 'dart', power: 4, x: -3, y: 0.1 }, ['dart']), { t: 'dart', power: 1.1, x: -1, y: 0.1 });
   assert.deepEqual(cleanInput({ t: 'shoot', power: 0.4, x: 1 }, ['shoot']), { t: 'shoot', power: 0.4 });
   assert.equal(cleanInput({ t: 'box', power: 1, punch: 'kick' }, ['box']), null);
+  assert.deepEqual(cleanInput({ t: 'sword', power: 3, dir: 9, evil: 1 }, ['sword']), { t: 'sword', power: 1.1, dir: Math.PI });
+  assert.equal(cleanInput({ t: 'sword', power: 1, dir: 'up' }, ['sword']), null);
+  assert.deepEqual(cleanInput({ t: 'blade', on: 1, x: 5, y: NaN, f: 0.5 }, ['sword']), { t: 'blade', on: false, x: 1, y: 0, f: 0.5 });
+  assert.equal(cleanInput({ t: 'blade', on: true }, ['box']), null);
 });
 
 test('a repeated message counts once', () => {

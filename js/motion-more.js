@@ -1,6 +1,7 @@
 // Darts, the bow and boxing: the games that need where the phone points or how fast the fist travels.
 // Built on MotionDetector, which knows which way is up. Pure: no DOM, no clock of its own.
 import { MotionDetector, TUNING, maths } from './motion.js';
+import { SwordDetector } from './motion-sword.js';
 
 const { clamp, dot, cross, plus, size, apply } = maths;
 
@@ -162,6 +163,7 @@ export class BoxDetector extends MotionDetector {
 export function createDetector(options) {
   if (options.kind === 'dart' || options.kind === 'bow') return new AimDetector(options);
   if (options.kind === 'box') return new BoxDetector(options);
+  if (options.kind === 'sword') return new SwordDetector(options);
   return new MotionDetector(options);
 }
 export { TUNING };

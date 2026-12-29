@@ -34,6 +34,9 @@ export const CATALOG = [
   { id: 'boxing', name: 'Boxing', blurb: 'Jab, hook and guard in the big top. Three short rounds.', color: '#a3263f', file: 'boxing', inputs: ['box'], crowd: 'versus', tour: { 2: 'versus', 3: 'versus', 4: 'versus' },
     modes: [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }],
     icon: '<path d="M14 40V22Q14 6 32 6h6q17 0 17 18 0 10-9 16z" fill="#ff5a36"/><path d="M14 20q-9 0-9 9 0 10 13 10l12-6" fill="#ff7d5c" stroke="#8c1f1f" stroke-width="3"/><rect x="14" y="42" width="31" height="16" rx="5" fill="#fffdf3"/><path d="M22 50h15" stroke="#a3263f" stroke-width="4" stroke-linecap="round"/>' },
+  { id: 'sword', name: 'Swordplay', blurb: 'Your phone is the sword. Slash, block and splash!', color: '#1f6f8b', file: 'sword', inputs: ['sword'], tour: { 1: 'slice', 2: 'duel', 3: 'melee', 4: 'melee', 5: 'slice', 6: 'slice', 7: 'slice', 8: 'slice' },
+    modes: [{ id: 'duel', name: 'Duel' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }],
+    icon: '<path d="M22 42L46 8l10-3-1 10-25 35z" fill="#fffdf3" stroke="#26324a" stroke-width="3" stroke-linejoin="round"/><path d="M27 43L49 12" stroke="#8fd6ea" stroke-width="4" stroke-linecap="round"/><path d="M14 34l22 17" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"/><path d="M23 45L11 58" stroke="#ff5a36" stroke-width="9" stroke-linecap="round"/>' },
   { id: 'archery', name: 'Archery', blurb: 'Hold, aim, let go. Mind the wind.', color: '#4b7a1e', file: 'archery', inputs: ['bow'],
     modes: [{ id: 'six', name: 'One target' }, { id: 'three', name: 'Three targets' }],
     icon: '<path d="M18 5q34 8 34 27T18 59" fill="none" stroke="#c97a3a" stroke-width="7" stroke-linecap="round"/><path d="M18 5L10 32l8 27" fill="none" stroke="#fffdf3" stroke-width="3"/><path d="M8 32h46" stroke="#fffdf3" stroke-width="4"/><path d="M50 24l12 8-12 8z" fill="#ffd23f"/><path d="M4 26l10 6-10 6z" fill="#ff5a36"/>' },
@@ -70,6 +73,7 @@ export const HOLD = {
   shoot: 'Hold it by the bottom edge in front of your chest, screen toward you, top pointing up. When the ring closes, flick up and forward as if you let a ball go. Keep hold of it!',
   dart: 'Hold it like a TV remote, top pointing at the board, thumb on the button. Hold the button and tilt to aim, then flick forward and lift your thumb. Keep hold of the phone!',
   bow: 'Hold it like a TV remote, top pointing at the target. Hold the button to draw the bow, tilt to aim, keep still, then lift your thumb.',
+  sword: 'Hold the bottom edge like a sword, top toward the screen. Clear two big steps of space and keep hold of it!',
   box: 'Hold tight! Use a strap or a grippy case and clear two big steps of space all round. Stand the phone up in your fist, like a torch, in front of your chest. Still is your guard; punch forward, swing round or drive up.',
 };
 export const holdFor = (sport) => HOLD[sport?.inputs[0] ?? 'golf'];

@@ -26,6 +26,8 @@ const FEEL = {
   hit: ['Contact!', '#2f9a4e'], good: ['Great!', '#ffd23f'], miss: ['Missed', '#8a44cf'], bad: ['Unlucky', '#5b6470'],
 };
 
+const DUEL = { hit: 'Hit!', good: 'Blocked!', miss: 'Stopped!', bad: 'Ouch!' }; // the same in words of the sword
+
 /**
  * open(): the play screen is showing with nothing on top of it. fullRate(): the swing strength setting.
  * sound: {tone, whack}. stopPractice(): leave golf's driving range.
@@ -207,6 +209,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
     if (event) swung(event);
     if (detector?.kind === 'box') guard(detector.guard);
+    if (detector?.kind === 'sword') blade(detector.blade);
     if (holding !== null && detector?.aim && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); aiming(detector.aim); }
   }
 
@@ -223,6 +226,14 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     send({ t: 'guard', on });
   }
 
+  let bladeAt = 0, bladeWas = '', bladeOn = false;
+  function blade(b) { // where the sword points, 20 times a second while it moves; a block at once
+    const now = performance.now(), key = [b.x, b.y, b.f].map((v) => v.toFixed(2)).join() + b.on;
+    if (key === bladeWas ? now - bladeAt < 500 : b.on === bladeOn && now - bladeAt < AIM_MS) return;
+    bladeWas = key; bladeOn = b.on; bladeAt = now;
+    send({ t: 'blade', x: round(b.x), y: round(b.y), f: round(b.f), on: b.on });
+  }
+
   let seq = 0;
   let pending = null;
   let resendTimer;
@@ -237,7 +248,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     send(msg);
     if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;
-    say(event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : `${Math.round(power * 100)}% power`);
+    say(event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : event.t === 'sword' ? 'Slash!' : `${Math.round(power * 100)}% power`);
     sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, power));
     clearInterval(resendTimer);
     // A late stroke or bat swing is a miss, so only shots that wait for the player are repeated.
@@ -360,7 +371,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   function feel(kind, advice) {
     if (!Object.hasOwn(FEEL, kind)) return;
     const [words, color] = FEEL[kind];
-    say(typeof advice === 'string' && advice ? advice.slice(0, 90) : kind === 'hit' && play?.detect === 'bowl' ? 'Good roll!' : words);
+    say(typeof advice === 'string' && advice ? advice.slice(0, 90) : kind === 'hit' && play?.detect === 'bowl' ? 'Good roll!' : play?.detect === 'sword' ? DUEL[kind] : words);
+    if (play?.detect === 'sword') navigator.vibrate?.(kind === 'hit' ? 40 : kind === 'good' ? [30, 40, 60] : kind === 'miss' ? [90, 50, 90] : 160); // Android only
     if (kind === 'hit') sound.whack(0.7);
     if (kind === 'good') { sound.tone(660, 990, 0.14, 0.3); sound.tone(990, 1320, 0.2, 0.25, 0.12); }
     if (kind === 'miss') sound.tone(260, 130, 0.18, 0.25);

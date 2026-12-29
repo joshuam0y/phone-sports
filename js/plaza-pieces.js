@@ -70,6 +70,11 @@ export const PIECES = {
     paint(c) { rect(c, 0, -0.4, 4.4, 4.8, '#22307a'); rect(c, 0, -0.4, 4, 4.4, '#e9eef6'); circle(c, 0, 0, 0.8, '#ffd23f'); circle(c, 0, 0, 0.65, '#e9eef6'); },
     build(add) { for (const s of [-1, 1]) { add(rod(0.09, 1.5, s * 1.9, 0.75, -2.4), s > 0 ? '#e8432e' : '#2878e0'); for (const [i, y] of [0.55, 0.92, 1.3].entries()) { add(box(0.05, 0.05, 1.6, s * 1.9, y, -1.6), ['#e8432e', WHITE, '#2878e0'][i]); } } for (const [i, y] of [0.55, 0.92, 1.3].entries()) add(box(3.8, 0.05, 0.05, 0, y, -2.4), ['#e8432e', WHITE, '#2878e0'][i]); for (const s of [-1, 1]) { add(ball(0.3, 1, 0.95, 1.1).translate(s * 0.42, 0.55, -1.9), '#e8432e'); add(at(new THREE.CylinderGeometry(0.2, 0.22, 0.24, 14), s * 0.42, 0.2, -1.9), WHITE); } },
   },
+  sword: {
+    paint(c) { circle(c, 0, -0.4, 2.3, '#2fa7c4'); circle(c, 0, -0.4, 2, '#f0d9ac'); circle(c, 0, -0.4, 1.1, '#1fb5a8'); circle(c, 0, -0.4, 0.85, '#fff3da'); },
+    build(add) { add(ball(0.62, 1, 0.62, 0.9).translate(0, 0.22, -2.1), '#8d97a8'); // two swords stuck in a rock
+      for (const s of [-1, 1]) { add(at(new THREE.BoxGeometry(0.2, 1.7, 0.07).translate(0, 1.35, 0), 0, 0.25, -2.1 + s * 0.09, 0, 0, s * 0.42), s > 0 ? '#ff6f59' : '#4d9fe6'); add(at(new THREE.BoxGeometry(0.62, 0.12, 0.16).translate(0, 2.2, 0), 0, 0.25, -2.1 + s * 0.09, 0, 0, s * 0.42), '#ffcf3f'); add(at(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 10).translate(0, 2.46, 0), 0, 0.25, -2.1 + s * 0.09, 0, 0, s * 0.42), '#26233d'); } },
+  },
   archery: {
     paint(c) { c.save(); c.scale(1, 1.2); circle(c, 0, -0.3, 2.1, '#5cb548'); c.restore(); line(c, -1, 0.6, 1, 0.6, WHITE, 0.12); },
     build(add) { for (const s of [-1, 1]) add(rod(0.06, 2.3, s * 0.65, 1.1, -2.35, 0.15, s * -0.15), WOOD); add(rod(0.06, 2.1, 0, 1, -2.75, -0.3), WOOD); [[0.95, '#f2dc9b'], [0.88, WHITE], [0.7, '#23262f'], [0.53, '#38b6e8'], [0.35, '#e8432e'], [0.17, '#ffd23f']].forEach(([r, k], i) => add(disc(r, 0.2 + i * 0.015, 0, 1.45, -2.1), k)); add(rod(0.022, 0.8, 0.08, 1.52, -1.65, 1.5), WOOD); add(rod(0.022, 0.8, -0.28, 1.3, -1.65, 1.65), WOOD); },

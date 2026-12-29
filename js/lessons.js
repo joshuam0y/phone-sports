@@ -83,6 +83,16 @@ export const LESSONS = {
       F(6.6, 2, [-0.3, 1.26, 0.46], [0, 0.12, 1], [0, 1, 0]), F(7.8, 2, [-0.3, 1.26, 0.46], [0, 0.12, 1], [0, 1, 0]),
     ],
   },
+  sword: {
+    title: 'Swordplay', view: 'back', tv: true,
+    steps: ['Hold the bottom edge like a sword, top toward the screen.', 'Swing it. The slash goes the way you swing.', 'Hold it still across your body to block. Keep hold of it!'],
+    frames: [
+      F(0, 0, [-0.2, 1.1, 0.42], [0, 0.7, 0.75], [0, 0.75, -0.7]), F(2.4, 1, [-0.2, 1.1, 0.42], [0, 0.7, 0.75], [0, 0.75, -0.7]),
+      F(3, 1, [-0.5, 1.35, 0.2], [-0.8, 0.6, 0.1], [0.1, 0, -1], { turn: -0.35 }), F(3.25, 1, [0.08, 1.15, 0.52], [0.8, -0.2, 0.55], [0, 1, 0.3], { turn: 0.35 }), F(3.8, 1, [-0.2, 1.1, 0.42], [0, 0.7, 0.75], [0, 0.75, -0.7]),
+      F(4.3, 1, [-0.26, 1.6, 0.28], [0, 0.9, -0.4], [0, -0.4, -0.9]), F(4.55, 1, [-0.18, 1.05, 0.6], [0, -0.2, 1], [0, 1, 0.2], { lean: 0.12 }), F(5.1, 2, [-0.2, 1.1, 0.42], [0, 0.7, 0.75], [0, 0.75, -0.7]),
+      F(5.5, 2, [-0.22, 1.35, 0.46], [1, 0.05, 0.1], [0, 0, -1]), F(7, 2, [-0.22, 1.35, 0.46], [1, 0.05, 0.1], [0, 0, -1]), F(7.4, 2, [-0.1, 1.1, 0.48], [0, 1, 0], [0, 0, -1]), F(8.8, 2, [-0.1, 1.1, 0.48], [0, 1, 0], [0, 0, -1]),
+    ],
+  },
   box: {
     title: 'Punching', view: 'back', tv: true,
     steps: ['Stand it up in your fist, like a torch. Clear two big steps of space.', 'Hold it still in front of your chest to guard.', 'Punch forward, swing round, or drive up. Hold tight!'],

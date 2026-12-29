@@ -26,7 +26,7 @@ Rendering uses `vendor/three.module.js` and `createCharacter` from `js/scene-cha
 No keyboard play: iPhones are the only controllers.
 
 ## Phone motion messages (`js/motion.js`)
-`detect` tells the phone which detector to run: `null | 'golf' | 'racket' | 'bat' | 'bowl' | 'throw' | 'shoot' | 'dart' | 'bow' | 'box'`.
+`detect` tells the phone which detector to run: `null | 'golf' | 'racket' | 'bat' | 'bowl' | 'throw' | 'shoot' | 'dart' | 'bow' | 'box' | 'sword'`.
 ```
 racket: {t:'racket', seq, power, side, lift, spin}   sent at the moment of peak speed
   power 0..1.1; side 'fore'|'back'|'over' (over = overhead/smash) already corrected for handedness; lift -1..1 (downward..upward path); spin -1..1 (slice..topspin)
@@ -38,10 +38,12 @@ dart:   {t:'dart', seq, power, x, y}                 a flick with the button hel
 bow:    {t:'bow', seq, x, y, draw, steady}           the thumb lifts after a hold; draw and steady 0..1
 box:    {t:'box', seq, punch, power}                 punch 'jab'|'hook'|'upper'
 aim:    {t:'aim', on, x, y, draw, steady}            20 times a second while the button of dart or bow is held; on:false when let go without a shot
+sword:  {t:'sword', seq, power, dir}                 dir in radians: where the tip travels, 0 = right, PI/2 = up
+blade:  {t:'blade', x, y, f, on}                     where the sword points (right, up, ahead), 20 times a second while it moves; on = a block. Not answered
 guard:  {t:'guard', on}                              boxing, when it changes. aim and guard carry no seq and are not answered
 button: {t:'button', id}                             one of phoneState.buttons
 ```
-`phoneState` may add `stroke: 'over' | 'under'` when a racket game expects a serve or a high ball. docs/MOTION.md compares every motion with the real one.
+`phoneState` may add `stroke: 'over' | 'under'` when a racket game expects a serve or a high ball, or `'point'` when a sword should point at the screen. docs/MOTION.md compares every motion with the real one.
 Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and a screen flash. With `say` it also shows those words; a core that uses `shell.js` writes `g.event('feel', 'miss|A bit softer', id)`.
 
 ## Basketball, darts, boxing, archery
