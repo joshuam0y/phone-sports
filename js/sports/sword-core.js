@@ -46,14 +46,14 @@ export function createSword(options) {
   // Who is on the platform when. Duels: [a, b], b = -1 is the computer. Three people all meet; from four on it is one duel each, and somebody plays twice when they are odd.
   g.heats = !duel ? groupsOf(n) : alone ? RIVALS.map(() => [0, -1]) : n === 2 ? [[0, 1]] : n === 3 ? [[0, 1], [1, 2], [2, 0]] : Array.from({ length: Math.ceil(n / 2) }, (_, i) => [i * 2, (i * 2 + 1) % n]);
   g.need = duel && n < 3 ? 2 : 1; // falls to win a duel
-  g.heat = 0; g.men = []; g.falls = [0, 0]; g.wave = 0; g.dist = 0; g.lives = 0; g.cleared = false; g.onward = false; g.left = 0; g.note = '';
+  g.heat = 0; g.men = []; g.falls = [0, 0]; g.wave = 0; g.dist = 0; g.lives = 0; g.cleared = false; g.onward = false; g.both = false; g.left = 0; g.note = '';
   g.length = (slice ? TIMES.SLICE : crowd ? TIMES.CROWD : melee ? TIMES.MELEE : n > 3 ? TIMES.SHORT : TIMES.DUEL) * (g.heats.length > 1 && !duel ? 0.75 : 1);
   let nextId = 0, spare = [], belt = [], born = 0;
 
   const make = (who, more = {}) => ({
     slot: nextId++, who, kind: 0, level: 0, name: who >= 0 ? players[who].name : 'Computer', x: 0, z: 0, vx: 0, vz: 0, face: 0, h: 0, hp: 1, life: 1, most: 1,
     at: -1, landed: false, dir: 0, power: 0, wind: 1, stun: 0, hurt: 0, guard: false, up: 0, held: QUARTER, shield: 1, safe: 0, fall: -1, wet: false, down: 0, gone: 0, stride: 0, walking: false, cheer: false,
-    plan: 0, tell: 0, long: 1, wait: 1.2, cover: 0, hits: 0, pushed: 0, by: null, target: null, points: 0, when: 0, next: null, again: false, feint: false, ...more,
+    plan: 0, tell: 0, long: 1, wait: 1.2, cover: 0, hits: 0, pushed: 0, by: null, target: null, points: 0, when: 0, next: null, again: false, feint: false, clash: 0, ...more,
   });
   const human = (m) => m.who >= 0 && g.here(players[m.who]);
   const skill = (m) => (m.kind ? FOES[m.kind] : RIVALS[m.level] ?? RIVALS[0]);
@@ -72,7 +72,7 @@ export function createSword(options) {
     const people = g.men.filter((m) => !m.kind);
     people.forEach((m, i) => {
       const a = i * TAU / people.length, r = duel ? 0.95 : 2.6;
-      Object.assign(m, { vx: 0, vz: 0, h: 0, at: -1, wind: 1, stun: 0, hurt: 0, guard: false, shield: 1, tell: 0, cover: 0, fall: -1, wet: false, down: 0, pushed: 0, cheer: false, wait: between(1, 2), target: null, safe: 0, by: null, hits: 0 });
+      Object.assign(m, { vx: 0, vz: 0, h: 0, at: -1, wind: 1, stun: 0, hurt: 0, guard: false, shield: 1, tell: 0, cover: 0, fall: -1, wet: false, down: 0, pushed: 0, cheer: false, wait: between(1, 2), target: null, safe: 0, by: null, hits: 0, clash: 0 });
       if (duel || melee) { m.x = Math.sin(a) * r; m.z = Math.cos(a) * r; m.face = -a; }
       else { m.x = (i - (people.length - 1) / 2) * (crowd ? LANE : 2.8); m.z = crowd ? 0 : 1.5; m.face = 0; }
     });
@@ -125,11 +125,11 @@ export function createSword(options) {
   }
   function wound(m, t) {
     const weak = t.stun > 0.3, share = (0.75 + 0.4 * m.power) * (0.45 + 0.55 * m.wind) * (weak ? 1.35 : 1) * (t.guard ? 0.7 : 1);
-    Object.assign(t, { at: -1, tell: 0, cover: 0, guard: false, again: false, hurt: HURT, stun: 0.38, safe: 0.3, by: m, wait: Math.max(t.wait, 0.5) }); t.hits++;
+    Object.assign(t, { at: -1, tell: 0, cover: 0, guard: false, again: false, clash: 0, hurt: HURT, stun: 0.38, safe: 0.3, by: m, wait: Math.max(t.wait, 0.5) }); t.hits++;
     g.event('hit', '', t.slot); feel(m, 'hit'); feel(t, 'bad');
     if (!crowd) {
-      const late = 1 + 0.7 * clamp(1 - g.left / g.length, 0, 1); // the longer it takes, the further they fly
-      shove(t, m, 1.05 * share * late * (human(m) ? 1 : skill(m).push)); earn(m, 1);
+      const late = 1 + 4 * clamp(1 - g.left / g.length, 0, 1) ** 2; // the longer it takes, the further they fly
+      shove(t, m, 0.85 * share * late * (human(m) ? 1 : skill(m).push)); earn(m, 1);
     } else if (m.kind) { // a foe hits a person
       t.hp = Math.max(0, t.hp - skill(m).hurt); shove(t, m, 0.35);
       if (!t.hp) { t.down = DOWN; t.stun = 0; }
@@ -145,7 +145,12 @@ export function createSword(options) {
     for (const t of all.slice(0, m.kind || duel ? 1 : 3)) {
       if (t.guard && stops(t.held, m.dir)) { parried(m, t); return; }
       if (t.at >= 0 && !t.landed && t.target === m) { // both at once
-        for (const [a, b] of [[m, t], [t, m]]) { a.at = -1; a.stun = 0.3; shove(a, b, 0.35); feel(a, 'miss'); }
+        const a = m.power * m.wind, b = t.power * t.wind;
+        if (a > b * 1.15) { wound(m, t); continue; }
+        if (b > a * 1.15) { t.landed = true; wound(t, m); return; }
+        // About equal: both are pushed away from the middle between them, further every time in a row, until somebody gets wet.
+        const far = Math.min(5, 0.4 * 1.45 ** Math.max(m.clash, t.clash)), middle = { x: (m.x + t.x) / 2, z: (m.z + t.z) / 2 };
+        for (const f of [m, t]) { f.at = -1; f.stun = 0.3; f.clash++; shove(f, middle, crowd ? 0.35 : far); feel(f, 'miss'); }
         g.event('clang', '', t.slot); return;
       }
       wound(m, t);
@@ -246,6 +251,8 @@ export function createSword(options) {
     spread(dt);
   }
   function fell(m) {
+    const other = duel && g.men[1 - m.slot];
+    if (other && other.fall >= 0 && Math.abs(other.fall - m.fall) < 0.12) { g.both = true; g.event('fall', 'Both in the water! Again!'); pause('Nobody gets that one'); return; }
     const by = m.by ?? (duel ? g.men[1 - m.slot] : null);
     if (by) { earn(by, 5); if (by.who >= 0) players[by.who].falls++; }
     if (duel) drop(1 - m.slot, `${m.name} is in the water!`); else g.event('big', by ? `${by.name} splashes ${m.name}!` : '', m.slot);
@@ -385,7 +392,7 @@ export function createSword(options) {
       if (g.onward) mob(dt, false); else for (const m of g.men) body(m, dt);
       if (g.time < (g.onward ? STALL : TIMES.BETWEEN)) return;
       if (g.onward) { g.onward = false; g.go('fight'); call(); }
-      else if (duel && Math.max(...g.falls) < g.need) { place(); g.left = g.length; g.go('fight'); g.event('go', 'Fight!'); }
+      else if (duel && Math.max(...g.falls) < g.need) { place(); if (!g.both || g.left < 3) g.left = g.length; g.both = false; g.go('fight'); g.event('go', 'Fight!'); }
       else next();
     } else if (g.phase === 'fight') {
       const before = Math.ceil(g.left);
@@ -395,7 +402,7 @@ export function createSword(options) {
       if (g.phase !== 'fight' || g.left > 0) return;
       if (duel) { // whoever was pushed back further loses this one
         if (g.men.some((m) => m.fall >= 0)) return;
-        const [a, b] = g.men.map((m) => Math.hypot(m.x, m.z)); drop(Math.abs(a - b) < 0.05 ? Math.floor(random() * 2) : a < b ? 0 : 1, 'Time! Nearest to the middle wins');
+        const [a, b] = g.men.map((m) => Math.hypot(m.x, m.z)); const [p, q] = g.men.map((m) => m.points); drop(Math.abs(a - b) > 0.05 ? (a < b ? 0 : 1) : p !== q ? (p > q ? 0 : 1) : Math.floor(random() * 2), 'Time! Nearest to the middle wins');
       } else { g.event('fall', 'Time!'); pause('Time!'); for (const m of g.men) m.cheer = able(m); }
     }
   };

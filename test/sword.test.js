@@ -83,10 +83,21 @@ test('sword: neither mashing nor hiding behind a block wins', (t) => {
   assert.ok(score.masher >= 14, `masher ${score.masher}`); assert.ok(score.turtle >= 18, `turtle ${score.turtle}`);
 });
 
+test('sword: two people swinging in step do not cancel each other for ever', (t) => {
+  for (const equal of [true, false]) {
+    const r = random(5), g = make('duel', 2, 5); fight(g); let time = 0;
+    for (; time < 40 && g.phase === 'fight'; time += DT) { if (r() < 0.3) { const p = r(); slash(g, 'p0', 0, equal ? p : r()); slash(g, 'p1', 0, equal ? p : r()); } g.update(DT); }
+    t.diagnostic(`shortest: ${equal ? 'equal' : 'different'} swings, a fall after ${time.toFixed(0)} s, ${g.note}`); assert.ok(time < 25, `${time}`);
+  }
+  const g = make('duel', 2, 5); fight(g); slash(g, 'p0', 0, 0.5); slash(g, 'p1', 0, 0.9); for (let i = 0; i < 6; i++) g.update(DT);
+  assert.ok(g.men[0].hurt && !g.men[1].hurt, 'the stronger one gets through');
+});
+
 test('sword: computers warn long enough, with the direction already told; a feint still leaves time', (t) => {
   const least = {}; let from = null, dir = null, turned = 0;
   for (const seed of [2, 3, 4]) { const g = make('duel', 1, seed), bot = all(reader(random(seed))); from = null;
-  play(g, () => { const row = g.frame().men[1]; if (row[7] === 7) { if (from === null) { from = g.clock; dir = row[9]; } if (row[9] !== dir) { turned++; dir = row[9]; from = g.clock; } } else if (from !== null) { if (row[7] === 1) least[g.heat] = Math.min(least[g.heat] ?? 9, g.clock - from); from = null; } bot(g); }); }
+  play(g, () => { if (seed > 2) g.men[1].level = seed - 2; // Quinn, Storm
+    const row = g.frame().men[1]; if (row[7] === 7) { if (from === null) { from = g.clock; dir = row[9]; } if (row[9] !== dir) { turned++; dir = row[9]; from = g.clock; } } else if (from !== null) { if (row[7] === 1) least[g.men[1].level] = Math.min(least[g.men[1].level] ?? 9, g.clock - from); from = null; } bot(g); }); }
   t.diagnostic(`shortest warning per rival ${JSON.stringify(least)}, feints ${turned}`); assert.ok(least[0] >= 0.85, JSON.stringify(least)); assert.ok(turned > 0); for (const v of Object.values(least)) assert.ok(v >= 0.58, JSON.stringify(least));
 });
 
