@@ -7,8 +7,8 @@ const RALLY = [
 
 // inputs: the motion messages a sport accepts. file: loaded when a match starts; golf is built into the page.
 export const CATALOG = [
-  { id: 'golf', name: 'Golf', blurb: 'Three holes by the lake, or mini golf, cliffs and an island.', color: '#1f7a3b', file: null, inputs: [],
-    modes: [{ id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }],
+  { id: 'golf', name: 'Golf', blurb: 'Five courses: lake, adventure, desert canyon, snowy peaks and neon night.', color: '#1f7a3b', file: null, inputs: [],
+    modes: [{ id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }],
     icon: '<path d="M4 54q28-20 56 0v10H4z" fill="#8be06a"/><path d="M34 50V8l20 9-20 9" fill="#ff5a36" stroke="#fffdf3" stroke-width="4" stroke-linejoin="round"/><circle cx="19" cy="48" r="5" fill="#fffdf3"/>' },
   { id: 'tennis', name: 'Tennis', blurb: 'Big swings by the sea. First to 2 games.', color: '#c4501f', file: 'rally', inputs: ['racket'], modes: RALLY,
     icon: '<circle cx="32" cy="32" r="25" fill="#dff53a"/><path d="M13 16q15 16 0 32M51 16q-15 16 0 32" fill="none" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/>' },

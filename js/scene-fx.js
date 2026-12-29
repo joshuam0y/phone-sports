@@ -61,7 +61,7 @@ export class Particles {
 
 /** A few petals drifting on the wind around the camera's subject. */
 export class Petals {
-  constructor(scene, n = 46) {
+  constructor(scene, n = 90) {
     this.box = [26, 7, 26];
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.07), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), n);
     this.mesh.frustumCulled = false; this.o = new THREE.Object3D(); this.time = 0;
@@ -70,7 +70,13 @@ export class Petals {
       this.mesh.setColorAt(i, c.set(cols[i % 4]));
       return { x: Math.random() * 26, y: Math.random() * 7, z: Math.random() * 26, r: Math.random() * 6, v: 0.7 + Math.random() * 0.6 };
     });
-    scene.add(this.mesh);
+    scene.add(this.mesh); this.fall = 0;
+  }
+  /** Petals, sand or snowflakes: their colours, and 1 when they come down like snow. */
+  theme(colors, fall = 0) {
+    const c = new THREE.Color(); this.fall = fall;
+    this.p.forEach((_, i) => this.mesh.setColorAt(i, c.set(colors[i % colors.length])));
+    this.mesh.instanceColor.needsUpdate = true;
   }
   update(dt, wind, focus, floorY, eye) {
     this.time += dt;
@@ -79,10 +85,10 @@ export class Petals {
     this.p.forEach((p, i) => {
       const t = this.time * p.v;
       p.x += (wind.x * p.v + Math.sin(t * 1.7 + p.r) * 0.4) * dt; p.z += (wind.y * p.v + Math.cos(t * 1.3 + p.r) * 0.4) * dt;
-      p.y += (Math.sin(t * 2.1 + p.r) * 0.6 - 0.25) * dt;
+      p.y += (Math.sin(t * 2.1 + p.r) * 0.6 - 0.25 - this.fall * 0.9) * dt;
       p.x = wrap(p.x, focus.x, 26); p.z = wrap(p.z, focus.z, 26); p.y = wrap(p.y, floorY + 3.6, 7);
       const edge = Math.max(Math.abs(p.x - focus.x), Math.abs(p.z - focus.z)) / 13;
-      const s = smooth(1, 0.8, edge) * smooth(0, 0.6, p.y - floorY) * smooth(0, 1.5, speed + 0.6) * smooth(2.5, 6, Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z));
+      const s = smooth(1, 0.8, edge) * smooth(0, 0.6, p.y - floorY) * (this.fall ? 1 : smooth(0, 1.5, speed + 0.6)) * smooth(2.5, 6, Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z));
       this.o.position.set(p.x, p.y, p.z); this.o.rotation.set(t * 2.3 + p.r, t * 1.7, t * 1.1); this.o.scale.setScalar(s + 1e-4);
       this.o.updateMatrix(); this.mesh.setMatrixAt(i, this.o.matrix);
     });

@@ -27,7 +27,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
   scene.fog = new THREE.Fog(HORIZON, 160, 860);
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.15, 1600);
 
-  scene.add(new THREE.HemisphereLight(0xe4f4ff, 0x9dbd7c, 1.55));
+  const ambient = new THREE.HemisphereLight(0xe4f4ff, 0x9dbd7c, 1.55); scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xfff3d6, 2.25);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -259,7 +259,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
       if (s === 'bunker') { particles.emit(46, p, { speed: 2.4, up: 5.5 * hard + 1, size: 0.1 * far, life: 0.9, colors: ['#f7e2a4', '#e6c67c', '#fff1c4'] }); particles.ring(p, 1.3 * far, '#fff0c0', 0.5); }
       else {
         particles.emit(9, p, { speed: 1.6, up: 1.2, size: 0.2 * far, life: 0.5, gravity: 1, drag: 3, grow: 1.4, colors: ['#ffffff', '#f2ffe8'] });
-        particles.emit(12, p, { speed: 1.8, up: 3.4 * hard, size: 0.07 * far, life: 0.7, flat: 0.4, colors: ['#4fae3c', '#8fe06a', '#3c8f33'] });
+        particles.emit(12, p, { speed: 1.8, up: 3.4 * hard, size: 0.07 * far, life: 0.7, flat: 0.4, colors: world.theme.chips });
         particles.ring(p, 0.9 * far, '#ffffff', 0.45);
       }
     } else if (type === 'splash') {
@@ -267,7 +267,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
       particles.emit(24, p, { speed: 0.7, up: 12, size: 0.16 * far, life: 1.3, colors: ['#ffffff', '#e2faff'] });
       for (let i = 0; i < 3; i++) particles.ring(p, (1.6 + i * 0.9) * far, '#ffffff', 1.2, i * 0.22);
     } else if (type === 'tree') {
-      p.y = pos.y; particles.emit(34, p, { speed: 2.6, up: 2, size: 0.17 * far, life: 1.5, gravity: 3.5, drag: 1.4, flat: 0.25, colors: ['#4fb445', '#33974c', '#8fdc62'] });
+      p.y = pos.y; particles.emit(34, p, { speed: 2.6, up: 2, size: 0.17 * far, life: 1.5, gravity: 3.5, drag: 1.4, flat: 0.25, colors: world.theme.leaves });
       for (const q of particles.list.slice(-34)) q.floor = world.ground(q.x, q.z);
     } else if (type === 'holed') {
       celebrate = 4;
@@ -281,6 +281,11 @@ export function createScene(canvas, { adaptive = true } = {}) {
   function setHole(hole) {
     if (world) world.dispose();
     world = buildHole(scene, hole, env);
+    const th = world.theme;
+    renderer.setClearColor(th.horizon); scene.fog.color.set(th.horizon); [scene.fog.near, scene.fog.far] = th.fog;
+    ambient.color.set(th.ambient[0]); ambient.groundColor.set(th.ambient[1]); ambient.intensity = th.ambient[2];
+    sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
+    sky.userData.theme(th); petals.theme(th.air, th.falling);
     particles.clear(); trail.clear(); watcher.reset();
     act = null; hadBall = false; celebrate = 0; lastPhase = null; cam.snap = true;
     drawPen(null);

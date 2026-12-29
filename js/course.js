@@ -78,6 +78,8 @@ export function heightAt(hole, x, z) {
       (Math.sin(x * 0.034 + hole.seed) + Math.sin(z * 0.027 + hole.seed * 2) +
         0.5 * Math.sin((x + z) * 0.05));
   }
+  // A raised tee: the ground falls away toward the fairway.
+  if (hole.lift) h += hole.lift.h * (1 - smooth(hole.lift.from, hole.lift.to, Math.hypot(x - hole.tee.x, z - hole.tee.z)));
   // Greens sit on a level pad with a barely visible tilt toward the tee.
   const g = hole.green, gd = ell2(g, x, z);
   if (gd < 4) {
@@ -113,6 +115,7 @@ function plant(hole, count) {
     const clear = hole.width + (hole.mini ? 3 : 6);
     if (pathDist2(hole.path, x, z) < clear * clear) continue;
     if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 12) continue;
+    if (hole.path[0].z < -35 && pathDist2([hole.tee, hole.path[0]], x, z) < 100) continue; // nothing in the way of a tee shot
     if (ell2(hole.green, x, z) < 3.5) continue;
     if (hole.water.some((w) => ell2(w, x, z) < 1.5)) continue;
     if (hole.bunkers.some((w) => ell2(w, x, z) < 3)) continue;
@@ -194,4 +197,91 @@ const ADVENTURE = [
   }, 5),
 ];
 
-export const COURSES = { lake: HOLES, adventure: ADVENTURE };
+// lift: a raised tee, h metres up, coming down between `from` and `to` metres away.
+const CANYON = [
+  plant({
+    name: 'Mesa Drop', par: 3, seed: 21, hills: 0.5, wind: [0, 3], lift: { h: 9, from: 7, to: 60 },
+    tee: { x: 0, z: 0 }, cup: { x: -4, z: -141 },
+    bounds: { minX: -60, maxX: 60, minZ: -205, maxZ: 20 },
+    path: [{ x: 0, z: -70 }, { x: -2, z: -132 }], width: 14,
+    green: { x: -2, z: -140, rx: 15, rz: 13, y: 0.7, tilt: 0.006 },
+    water: [{ x: 23, z: -116, rx: 11, rz: 9, level: -0.9 }], bunkers: [{ x: -26, z: -128, rx: 7, rz: 6 }],
+  }, 22),
+  plant({
+    name: 'Canyon Leap', par: 4, seed: 23, hills: 0.6, wind: [1, 5],
+    tee: { x: 0, z: 0 }, cup: { x: -22, z: -300 },
+    bounds: { minX: -85, maxX: 70, minZ: -365, maxZ: 40 },
+    path: [{ x: 0, z: -25 }, { x: 0, z: -158 }, { x: -8, z: -190 }], width: 19,
+    green: { x: -20, z: -298, rx: 17, rz: 15, y: 1, tilt: 0.006 },
+    water: [], bunkers: [{ x: 21, z: -176, rx: 6, rz: 8 }, { x: -46, z: -296, rx: 6, rz: 7 }],
+    sea: { level: -24, face: 6, wobble: 2.6, strips: [{ path: [{ x: 0, z: 14 }, { x: 0, z: -158 }, { x: -8, z: -192 }], width: 36 }], islands: [{ x: -20, z: -300, rx: 42, rz: 36 }] },
+  }, 18),
+  plant({
+    name: 'Rattlesnake Bend', par: 4, seed: 27, hills: 1, wind: [0, 4],
+    tee: { x: 0, z: 0 }, cup: { x: -47, z: -292 },
+    bounds: { minX: -110, maxX: 60, minZ: -350, maxZ: 18 },
+    path: [{ x: 0, z: -30 }, { x: 4, z: -165 }, { x: -14, z: -222 }, { x: -44, z: -284 }], width: 18,
+    green: { x: -45, z: -290, rx: 15, rz: 14, y: 0.9, tilt: 0.007 },
+    water: [{ x: -52, z: -238, rx: 13, rz: 11, level: -1.2 }],
+    bunkers: [{ x: -26, z: -170, rx: 9, rz: 14 }, { x: 28, z: -205, rx: 7, rz: 12 }, { x: -22, z: -291, rx: 5, rz: 7 }],
+  }, 34),
+];
+
+const SNOW = [
+  plant({
+    name: 'First Snow', par: 3, seed: 31, hills: 0.6, wind: [0, 3],
+    tee: { x: 0, z: 0 }, cup: { x: 4, z: -118 },
+    bounds: { minX: -55, maxX: 55, minZ: -185, maxZ: 18 },
+    path: [{ x: 0, z: -40 }, { x: 0, z: -112 }], width: 14,
+    green: { x: 2, z: -118, rx: 15, rz: 13, y: 0.6, tilt: 0.006 },
+    water: [{ x: -24, z: -96, rx: 12, rz: 15, level: -0.9 }], bunkers: [{ x: 26, z: -112, rx: 6, rz: 6 }],
+  }, 34),
+  plant({
+    name: 'Ski Run', par: 4, seed: 33, hills: 0.7, wind: [0, 4], lift: { h: 16, from: 8, to: 150 },
+    tee: { x: 0, z: 0 }, cup: { x: 28, z: -318 },
+    bounds: { minX: -65, maxX: 85, minZ: -375, maxZ: 18 },
+    path: [{ x: 0, z: -35 }, { x: 0, z: -200 }, { x: 28, z: -308 }], width: 20,
+    green: { x: 27, z: -316, rx: 15, rz: 14, y: 0.8, tilt: 0.007 },
+    water: [], bunkers: [{ x: -26, z: -212, rx: 7, rz: 11 }, { x: 35, z: -226, rx: 7, rz: 9 }, { x: 5, z: -312, rx: 5, rz: 6 }],
+  }, 46),
+  plant({
+    name: 'Frozen Lake', par: 4, seed: 37, hills: 0.6, wind: [1, 4],
+    tee: { x: 0, z: 0 }, cup: { x: -9, z: -292 },
+    bounds: { minX: -75, maxX: 75, minZ: -350, maxZ: 18 },
+    path: [{ x: 0, z: -30 }, { x: 0, z: -190 }], width: 19,
+    green: { x: -7, z: -291, rx: 16, rz: 14, y: 0.9, tilt: 0.006 },
+    water: [{ x: 4, z: -240, rx: 46, rz: 24, level: -1.3 }], bunkers: [{ x: 19, z: -296, rx: 6, rz: 7 }],
+  }, 40),
+];
+
+const NIGHT = [
+  plant({
+    name: 'Glow Lane', par: 3, seed: 41, hills: 0.3, wind: [0, 2],
+    tee: { x: 0, z: 0 }, cup: { x: -3, z: -108 },
+    bounds: { minX: -50, maxX: 50, minZ: -170, maxZ: 18 },
+    path: [{ x: 0, z: -22 }, { x: 0, z: -102 }], width: 13,
+    green: { x: 0, z: -108, rx: 16, rz: 14, y: 0.5, tilt: 0.005 },
+    water: [{ x: 26, z: -92, rx: 11, rz: 18, level: -0.9 }], bunkers: [{ x: -24, z: -99, rx: 5, rz: 6 }],
+  }, 26),
+  plant({
+    name: 'Zigzag Bay', par: 4, seed: 43, hills: 0.2, wind: [0, 4],
+    tee: { x: 0, z: 0 }, cup: { x: 50, z: -278 },
+    bounds: { minX: -70, maxX: 115, minZ: -340, maxZ: 40 },
+    path: [{ x: 0, z: -20 }, { x: 0, z: -176 }], width: 18,
+    green: { x: 48, z: -277, rx: 17, rz: 16, y: 0.6, tilt: 0.005 },
+    water: [], bunkers: [{ x: -19, z: -168, rx: 6, rz: 8 }], drop: { x: 46, z: -268 },
+    sea: { level: -2, face: 2.2, wobble: 1.2, strips: [{ path: [{ x: 0, z: 10 }, { x: 0, z: -180 }], width: 30 }], islands: [{ x: 48, z: -278, rx: 34, rz: 32 }] },
+  }, 14),
+  plant({
+    name: 'Moonlight Mile', par: 5, seed: 47, hills: 0.5, wind: [0, 3],
+    tee: { x: 0, z: 0 }, cup: { x: 21, z: -398 },
+    bounds: { minX: -75, maxX: 85, minZ: -455, maxZ: 18 },
+    path: [{ x: 0, z: -30 }, { x: -6, z: -190 }, { x: 18, z: -300 }, { x: 20, z: -390 }], width: 19,
+    green: { x: 20, z: -396, rx: 16, rz: 14, y: 0.8, tilt: 0.006 },
+    water: [{ x: -34, z: -285, rx: 22, rz: 34, level: -1.2 }, { x: 52, z: -372, rx: 14, rz: 22, level: -1 }],
+    bunkers: [{ x: 24, z: -188, rx: 7, rz: 11 }, { x: -8, z: -388, rx: 6, rz: 7 }],
+  }, 44),
+];
+
+export const COURSES = { lake: HOLES, adventure: ADVENTURE, canyon: CANYON, snow: SNOW, night: NIGHT };
+for (const [theme, holes] of Object.entries(COURSES)) for (const h of holes) h.theme = theme; // see themes.js

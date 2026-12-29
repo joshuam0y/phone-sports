@@ -2,8 +2,11 @@
 import * as THREE from '../vendor/three.module.js';
 import { surfaceAt, heightAt, offshore, onPath } from './course.js';
 import { clamp, lerp, smooth, rng, noise2, mergeColored, disposeTree } from './scene-util.js';
+import { THEMES, themeOf } from './themes.js';
+import { PROPS, TREES, wheelGeometry } from './scene-trees.js';
 
-export const HORIZON = 0xcdeeff;
+export { pineGeometry, roundGeometry } from './scene-trees.js';
+export const HORIZON = THEMES.lake.horizon;
 export const CUP_RADIUS = 0.22; // larger than life, to match the forgiving cup in physics.js
 
 const glsl = (hex) => {
@@ -104,8 +107,8 @@ function paintMasks(hole, spots, margin) {
   return { a: tex(a), b: tex(c), rect: new THREE.Vector4(x0, z0, sx, sz) };
 }
 
-function terrainMaterial(masks, time) {
-  const m = new THREE.MeshLambertMaterial();
+function terrainMaterial(masks, time, th, hole) {
+  const m = new THREE.MeshLambertMaterial(), far = th.land !== 'hills' && th.land !== 'flat';
   m.userData.textures = [masks.a, masks.b];
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
@@ -131,42 +134,49 @@ function terrainMaterial(masks, time) {
       float n1 = texture2D(mN, p * 0.013).r, n2 = texture2D(mN, p * 0.09).g, n3 = texture2D(mN, p * 0.9).b;
       float n4 = texture2D(mN, p * 0.27 + 0.4).r;
       // rough and the land outside the hole
-      vec3 rough = mix(${glsl(0x3f9a35)}, ${glsl(0x5cb544)}, smoothstep(0.3, 0.7, n1 * 0.5 + n4 * 0.5));
+      vec3 rough = mix(${glsl(th.rough[0])}, ${glsl(th.rough[1])}, smoothstep(0.3, 0.7, n1 * 0.5 + n4 * 0.5));
       rough *= 0.86 + 0.28 * mix(n2, n3, 0.55);
-      vec3 wild = mix(${glsl(0x3b8a3a)}, ${glsl(0x67a848)}, smoothstep(0.35, 0.65, n1)) * (0.88 + 0.24 * n2);
+      vec3 wild = mix(${glsl(th.wild[0])}, ${glsl(th.wild[1])}, smoothstep(0.35, 0.65, n1)) * (0.88 + 0.24 * n2);
       vec3 col = mix(rough, wild, smoothstep(0.1, 0.9, B.g) * 0.85);
       // fairway with first cut, green with collar, tee
-      col = mix(col, ${glsl(0x5cb544)} * (0.92 + 0.16 * n2), cov(A.r, 0.14) * 0.75);
-      vec3 fair = mix(${glsl(0x66c443)}, ${glsl(0x86dc55)}, 0.5 + 0.5 * stripe(p.x + p.y * 0.12, 5.0)) * (0.93 + 0.14 * mix(n2, n3, 0.5));
+      col = mix(col, ${glsl(th.cut)} * (0.92 + 0.16 * n2), cov(A.r, 0.14) * 0.75);
+      vec3 fair = mix(${glsl(th.fairway[0])}, ${glsl(th.fairway[1])}, 0.5 + 0.5 * stripe(p.x + p.y * 0.12, 5.0)) * (0.93 + 0.14 * mix(n2, n3, 0.5));
       col = mix(col, fair, cov(A.r, 0.5));
       float ck = stripe(p.x + p.y, 1.6) * 0.5 + stripe(p.x - p.y, 1.6) * 0.5;
-      vec3 green = mix(${glsl(0x86e46a)}, ${glsl(0xa6f584)}, 0.5 + 0.5 * ck) * (0.96 + 0.08 * n3);
-      col = mix(col, ${glsl(0x68c74a)}, cov(A.g, 0.1) * 0.9);
+      vec3 green = mix(${glsl(th.green[0])}, ${glsl(th.green[1])}, 0.5 + 0.5 * ck) * (0.96 + 0.08 * n3);
+      col = mix(col, ${glsl(th.collar)}, cov(A.g, 0.1) * 0.9);
       col = mix(col, green, cov(A.g, 0.5));
-      vec3 teeC = mix(${glsl(0x74d052)}, ${glsl(0x90e468)}, 0.5 + 0.5 * stripe(p.y, 1.0)) * (0.95 + 0.1 * n3);
+      vec3 teeC = mix(${glsl(th.tee[0])}, ${glsl(th.tee[1])}, 0.5 + 0.5 * stripe(p.y, 1.0)) * (0.95 + 0.1 * n3);
       col = mix(col, teeC, cov(B.r, 0.5));
       // bunker: grass lip, shaded inner edge, raked sand
       float sandE = cov(A.b, 0.5);
-      col = mix(col, ${glsl(0x4da23a)}, cov(A.b, 0.16) * (1.0 - sandE) * 0.75);
+      col = mix(col, ${glsl(th.lip)}, cov(A.b, 0.16) * (1.0 - sandE) * 0.75);
       float rake = stripe(p.y + sin(p.x * 0.9) * 0.35 + n4 * 1.2, 0.22);
-      vec3 sand = ${glsl(0xf7e2a4)} * (0.95 + 0.025 * rake + 0.08 * (n3 - 0.5));
-      sand = mix(${glsl(0xc99f5c)}, sand, smoothstep(0.5, 0.86, A.b));
+      vec3 sand = ${glsl(th.sand[1])} * (0.95 + 0.025 * rake + 0.08 * (n3 - 0.5));
+      sand = mix(${glsl(th.sand[0])}, sand, smoothstep(0.5, 0.86, A.b));
       col = mix(col, sand, sandE);
       col *= mix(0.62, 1.0, clamp(B.b * 2.0 - 1.0, 0.0, 1.0));
       // cliffs: bands of rock that follow the height
-      float band = 0.5 + 0.5 * sin(vW.y * 2.6 + n1 * 7.0 + n4 * 3.0);
-      vec3 rock = mix(${glsl(0x8f7f6c)}, ${glsl(0xc9b796)}, band) * (0.78 + 0.4 * mix(n2, n3, 0.6));
-      col = mix(col, rock, cov(B.a, 0.4));
+      float layer = vW.y * ${th.land === 'mesa' ? '1.1' : '2.6'} + n1 * ${th.land === 'mesa' ? '3.0' : '7.0'} + n4 * ${th.land === 'mesa' ? '0.6' : '3.0'};
+      float band = 0.5 + 0.5 * sin(layer) * (1.0 - smoothstep(0.5, 2.2, fwidth(layer)));
+      vec3 rock = mix(${glsl(th.rock[0])}, ${glsl(th.rock[1])}, band) * (0.78 + 0.4 * mix(n2, n3, 0.6));
+      // Steep ground shows bare rock; country far below the slope stays covered.
+      vec3 up = normalize(cross(dFdx(vW), dFdy(vW)));
+      float steep = smoothstep(0.24, 0.42, 1.0 - abs(up.y)) * (1.0 - cov(A.g, 0.1)) * (1.0 - cov(A.b, 0.16));
+      col = mix(col, rock, max(cov(B.a, 0.4), steep));
+      // the shadows of clouds passing over
+      col *= 1.0 - ${th.shade.toFixed(3)} * smoothstep(0.47, 0.6, texture2D(mN, p * 0.0021 + uTime * vec2(0.0016, 0.0007)).r);
       // water: sandy bank, foam line, two scrolling ripple layers
+      ${hole.sea && far ? `A.a *= 1.0 - smoothstep(${(hole.sea.level + 0.4).toFixed(2)}, ${(hole.sea.level + 1).toFixed(2)}, vW.y);` : ''}
       float wE = cov(A.a, 0.5);
-      col = mix(col, ${glsl(0xc9ab72)}, cov(A.a, 0.2));
+      col = mix(col, ${glsl(th.bank)}, cov(A.a, 0.2));
       float r1 = texture2D(mN, p * 0.055 + vec2(uTime * 0.012, uTime * 0.017)).r;
       float r2 = texture2D(mN, p * 0.085 + vec2(-uTime * 0.016, uTime * 0.009)).r;
       float rip = r1 + r2 - 1.0;
       vec3 V = normalize(cameraPosition - vW);
       float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
-      vec3 wcol = mix(${glsl(0x52d3e8)}, ${glsl(0x1f8fdc)}, smoothstep(0.5, 1.0, A.a + rip * 0.25));
-      wcol = mix(wcol, ${glsl(0xb5e6ff)}, clamp(fres * 0.5 + rip * 0.35, 0.0, 0.7));
+      vec3 wcol = mix(${glsl(th.water[0])}, ${glsl(th.water[1])}, smoothstep(0.5, 1.0, A.a + rip * 0.25));
+      wcol = mix(wcol, ${glsl(th.water[2])}, clamp(fres * 0.5 + rip * 0.35, 0.0, 0.7));
       float line = smoothstep(0.035, 0.0, abs(rip - 0.03)) * 0.4;
       float edge = A.a + rip * 0.22 + sin(uTime * 1.4 + n1 * 20.0) * 0.03;
       line = max(line, 1.0 - smoothstep(0.62, 0.68, edge));
@@ -174,23 +184,36 @@ function terrainMaterial(masks, time) {
       float sp = texture2D(mN, p * 0.5 + vec2(uTime * 0.05, -uTime * 0.03)).b * texture2D(mN, p * 0.41 - vec2(uTime * 0.04, 0.0)).b;
       gGlow = vec3(1.0) * smoothstep(0.7, 0.8, sp) * wE * 0.8;
       col = mix(col, wcol, wE);
+      ${th.edge ? `float neon = (1.0 - smoothstep(0.0, 0.2, abs(A.r - 0.4))) + (1.0 - smoothstep(0.0, 0.25, abs(A.g - 0.4))) * 0.8 + (1.0 - smoothstep(0.0, 0.2, abs(A.b - 0.4))) * 0.4;
+      gGlow += ${glsl(th.edge)} * min(neon, 1.0) * (1.0 - wE) * 0.75 + col * 0.18;` : ''}
       diffuseColor.rgb = col;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;');
   };
+  m.customProgramCacheKey = () => `ground ${hole.theme} ${hole.sea && far ? hole.sea.level : ''}`;
   return m;
 }
 
 /** Height everywhere: the hole itself inside its bounds, rolling hills beyond. */
-function groundFn(hole) {
-  const b = hole.bounds;
+function groundFn(hole, th) {
+  const b = hole.bounds, land = th.land;
+  const ridge = (x, z) => 1 - Math.abs(noise2(x, z) * 2 - 1);
+  // The country beyond the hole: d metres outside its bounds.
+  const country = {
+    hills: (x, z, d, roll, big) => smooth(4, 130, d) * (roll * 13 - 2) + smooth(110, 560, d) * (12 + big * 95),
+    flat: (x, z, d, roll) => smooth(4, 130, d) * (roll * 7 - 2),
+    // Table mountains: steps with steep sides.
+    mesa: (x, z, d, roll, big) => { const m = noise2(x * 0.0085 + 3, z * 0.0085 + 8) + roll * 0.12; return smooth(4, 130, d) * (roll * 8 - 2) + smooth(35, 90, d) * (smooth(0.54, 0.6, m) * 26 + smooth(0.68, 0.74, m) * 24) + smooth(200, 520, d) * smooth(0.42, 0.52, big) * 85; },
+    peaks: (x, z, d, roll) => smooth(4, 130, d) * (roll * 15 - 2) + smooth(90, 420, d) * (20 + ridge(x * 0.0062 + 2, z * 0.0062 + 7) ** 2 * 150 + ridge(x * 0.021, z * 0.021) * 24),
+  }[land];
   return (x, z) => {
     const cx = clamp(x, b.minX, b.maxX), cz = clamp(z, b.minZ, b.maxZ);
     const h = heightAt(hole, cx, cz);
     const d = Math.hypot(x - cx, z - cz);
     if (d === 0) return h;
-    if (hole.sea) return hole.sea.level;
+    if (hole.sea && (land === 'hills' || land === 'flat')) return hole.sea.level;
     const roll = noise2(x * 0.011 + 40, z * 0.011 + 40), big = noise2(x * 0.0042 + 9, z * 0.0042 + 3);
-    return lerp(h, 0, smooth(0, 120, d)) + smooth(4, 130, d) * (roll * 13 - 2) + smooth(110, 560, d) * (12 + big * 95);
+    if (hole.sea) { const rim = smooth(16, 40, d); return lerp(hole.sea.level, 3 + Math.max(0, country(x, z, d + 90, roll, big)), rim); } // the far side of the canyon
+    return lerp(h, 0, smooth(0, 120, d)) + country(x, z, d, roll, big);
   };
 }
 
@@ -225,26 +248,9 @@ function buildTerrain(hole, ground, material) {
 
 // ---- trees -------------------------------------------------------------
 
-// Unit trees: 1 m tall, scaled by height.
-export function pineGeometry() {
-  const cone = (r, h, y) => new THREE.ConeGeometry(r, h, 7).rotateY(y * 9).translate(0, y, 0);
-  return mergeColored([
-    [new THREE.CylinderGeometry(0.03, 0.045, 0.26, 6).translate(0, 0.12, 0), 0x8a5a34],
-    [cone(0.25, 0.38, 0.36), 0x2a8443], [cone(0.2, 0.34, 0.57), 0x33974c], [cone(0.14, 0.32, 0.84), 0x40ab58],
-  ]);
-}
-export function roundGeometry() {
-  const blob = (r, x, y, z) => new THREE.IcosahedronGeometry(r, 1).rotateY(x * 7 + y).translate(x, y, z);
-  return mergeColored([
-    [new THREE.CylinderGeometry(0.035, 0.055, 0.45, 6).translate(0, 0.21, 0), 0x94623a],
-    [blob(0.225, 0, 0.64, 0), 0x4fb445], [blob(0.16, 0.12, 0.52, 0.06), 0x45a63e],
-    [blob(0.15, -0.12, 0.54, -0.07), 0x4aad42], [blob(0.17, 0.02, 0.83, 0.02), 0x62c652],
-  ]);
-}
-
 /** Vertex-coloured material that leans and sways with the wind (env.wind, m/s). */
-function swayMaterial(env, avoidBall) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+function swayMaterial(env, avoidBall, lit = false) {
+  const m = lit ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: env.time, uWind: env.wind, uBall: env.ball });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uWind; uniform vec3 uBall;')
@@ -253,19 +259,20 @@ function swayMaterial(env, avoidBall) {
         ${avoidBall ? 'transformed *= smoothstep(0.7, 2.0, distance(io.xz, uBall.xz));' : ''}
         float sw = sin(uTime * (1.1 + length(uWind) * 0.2) + io.x * 0.35 + io.z * 0.21);
         vec2 push = (vec2(0.012, 0.008) * sw + uWind * (0.004 + 0.003 * sw)) * position.y * position.y * ${avoidBall ? '14.0' : '1.0'};
+        ${avoidBall ? '' : 'vColor.rgb *= mix(0.66, 1.1, smoothstep(0.12, 0.95, position.y));' /* darker near the ground */}
         // instances are only rotated about y, so undo that rotation
         vec2 cs = normalize(vec2(instanceMatrix[0].x, instanceMatrix[0].z));
         transformed.x += dot(push, cs); transformed.z += dot(push, vec2(-cs.y, cs.x));`);
   };
-  m.customProgramCacheKey = () => `sway${avoidBall}`;
+  m.customProgramCacheKey = () => `sway${avoidBall}${lit}`;
   return m;
 }
 
-function buildTrees(spots, ground, env) {
+function buildTrees(spots, ground, env, th) {
   const group = new THREE.Group();
-  const mat = swayMaterial(env, false);
+  const mat = swayMaterial(env, false, Boolean(th.edge));
   const o = new THREE.Object3D(), c = new THREE.Color();
-  const kinds = [pineGeometry(), roundGeometry()];
+  const kinds = th.trees.map((k) => TREES[k]());
   for (const far of [false, true]) for (let kind = 0; kind < 2; kind++) {
     const list = spots.filter((t) => t.far === far && t.kind === kind);
     if (!list.length) continue;
@@ -285,7 +292,7 @@ function buildTrees(spots, ground, env) {
   return group;
 }
 
-function treeSpots(hole) {
+function treeSpots(hole, th) {
   const r = rng(77 + Math.round(hole.cup.x * 31 + hole.cup.z * 17));
   const spots = hole.trees.map((t) => {
     const kind = r() < 0.5 ? 0 : 1;
@@ -297,7 +304,7 @@ function treeSpots(hole) {
     const spread = r() < 0.6 ? 45 : 230;
     const x = b.minX - spread + r() * (w + spread * 2), z = b.minZ - spread + r() * (l + spread * 2);
     const d = Math.hypot(x - clamp(x, b.minX, b.maxX), z - clamp(z, b.minZ, b.maxZ));
-    if (hole.sea || d < 5 || noise2(x * 0.03, z * 0.03) < 0.42) continue;
+    if (hole.sea || d < 5 || noise2(x * 0.03, z * 0.03) < (th.land === 'mesa' ? 0.62 : 0.42)) continue;
     if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 26) continue;
     const h = 7 + r() * 8;
     spots.push({ x, z, h, kind: noise2(x * 0.02 + 5, z * 0.02) < 0.5 ? 0 : 1, fat: 1.05 + r() * 0.35, r: h * 0.3, rnd: r(), far: true });
@@ -305,7 +312,7 @@ function treeSpots(hole) {
   return spots;
 }
 
-function buildTufts(hole, ground, env) {
+function buildTufts(hole, ground, env, th) {
   const r = rng(5), b = hole.bounds;
   const blades = [];
   for (let i = 0; i < 5; i++) {
@@ -313,7 +320,7 @@ function buildTufts(hole, ground, env) {
     const dx = Math.cos(a), dz = Math.sin(a);
     g.setAttribute('position', new THREE.Float32BufferAttribute([
       dx * 0.03 - dz * w, 0, dz * 0.03 + dx * w, dx * 0.03 + dz * w, 0, dz * 0.03 - dx * w, dx * 0.17, 0.3 + (i % 2) * 0.09, dz * 0.17], 3));
-    blades.push([g, i % 2 ? 0x63b848 : 0x52a53d]);
+    blades.push([g, th.blades[i % 2 ? 0 : 1]]);
   }
   const geo = mergeColored(blades);
   // Light the blades like the ground, not like tiny walls.
@@ -321,7 +328,7 @@ function buildTufts(hole, ground, env) {
   const mat = swayMaterial(env, true);
   const N = 3800, mesh = new THREE.InstancedMesh(geo, mat, N), o = new THREE.Object3D(), c = new THREE.Color();
   mat.side = THREE.DoubleSide;
-  const blooms = [0xffffff, 0xffe14d, 0xff8fc0];
+  const blooms = th.blooms;
   const flowers = [];
   let k = 0;
   for (let i = 0; i < N * 5 && k < N; i++) {
@@ -331,7 +338,7 @@ function buildTufts(hole, ground, env) {
     const s = 0.7 + r() * 0.8; o.scale.set(s, s, s); o.updateMatrix(); mesh.setMatrixAt(k, o.matrix);
     const v = 0.85 + r() * 0.35;
     mesh.setColorAt(k++, c.setRGB(v, v, v));
-    if (r() < 0.12) flowers.push([x + 0.3, z + 0.2, blooms[(r() * 3) | 0], 0.8 + r() * 0.5]);
+    if (r() < th.bloomShare) flowers.push([x + 0.3, z + 0.2, blooms[(r() * 3) | 0], 0.8 + r() * 0.5]);
   }
   mesh.count = k; mesh.frustumCulled = false; mesh.receiveShadow = true;
   mesh.name = 'grass'; mesh.userData.full = k;
@@ -449,35 +456,60 @@ function buildMarkers(hole, ground) {
   return g;
 }
 
+/** Buildings, rocks or a skyline behind the green, on the ground there. */
+function buildProps(hole, ground, th) {
+  const group = new THREE.Group(), parts = [], b = hole.bounds, far = hole.sea ? 60 : 34;
+  if (hole.mini) return { group };
+  const x = hole.cup.x + (th.prop === 'club' ? -34 : th.prop === 'chalets' ? 16 : 0), z = b.minZ - far;
+  if (hole.sea && th.prop === 'club') return { group };
+  PROPS[th.prop]((g, c) => parts.push([g, c]));
+  const mesh = new THREE.Mesh(mergeColored(parts), th.edge ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const low = (w) => { let y = Infinity; for (let i = -2; i <= 2; i++) y = Math.min(y, ground(x + i * w, z)); return y; };
+  mesh.position.set(x, low(th.prop === 'club' ? 6 : 14) - 0.4, z); group.add(mesh);
+  if (th.prop !== 'city') return { group };
+  const wheel = new THREE.Mesh(wheelGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }));
+  wheel.position.set(x - 26, mesh.position.y + 24, z - 6); group.add(wheel);
+  return { group, turn: (dt) => { wheel.rotation.z += dt * 0.12; } };
+}
+
 /** Build everything for one hole. env: shared uniforms {time, wind, ball}. */
 export function buildHole(scene, hole, env) {
-  const root = new THREE.Group();
-  const ground = groundFn(hole);
-  const trees = treeSpots(hole);
-  root.add(buildTerrain(hole, ground, terrainMaterial(paintMasks(hole, trees, 24), env.time)));
-  root.add(buildTrees(trees, ground, env), buildTufts(hole, ground, env), buildMarkers(hole, ground));
-  const pin = buildPin(hole, ground, env);
-  root.add(pin.pinGroup);
+  const root = new THREE.Group(), th = themeOf(hole);
+  const ground = groundFn(hole, th);
+  const trees = treeSpots(hole, th);
+  root.add(buildTerrain(hole, ground, terrainMaterial(paintMasks(hole, trees, 24), env.time, th, hole)));
+  root.add(buildTrees(trees, ground, env, th), buildTufts(hole, ground, env, th), buildMarkers(hole, ground));
+  const pin = buildPin(hole, ground, env), props = buildProps(hole, ground, th);
+  root.add(pin.pinGroup, props.group);
   const mini = hole.mini ? buildMini(hole, ground) : null;
   if (mini) root.add(mini.group);
   scene.add(root);
-  return { hole, turn: mini?.turn, root, ground, trees, ...pin, dispose: () => disposeTree(root) };
+  return { hole, theme: th, turn: mini?.turn ?? props.turn, root, ground, trees, ...pin, dispose: () => disposeTree(root) };
 }
 
 /** Sky dome and clouds; shared by all holes. */
 export function buildSky(sunDir) {
   const g = new THREE.Group();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1100, 32, 20), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { sun: { value: sunDir } },
+    side: THREE.BackSide, depthWrite: false, uniforms: { sun: { value: sunDir }, low: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, top: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, night: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 d; uniform vec3 sun; void main(){ vec3 n = normalize(d); float h = max(n.y, 0.0);
-      vec3 c = mix(${glsl(HORIZON)}, ${glsl(0x7fd0ff)}, smoothstep(0.0, 0.22, h));
-      c = mix(c, ${glsl(0x2f8df0)}, smoothstep(0.12, 0.75, h));
-      float s = max(dot(n, sun), 0.0); c += vec3(1.0, 0.9, 0.6) * (pow(s, 900.0) * 2.0 + pow(s, 24.0) * 0.18);
+    fragmentShader: `varying vec3 d; uniform vec3 sun, low, mid, top, glow; uniform float night;
+      float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      void main(){ vec3 n = normalize(d); float h = max(n.y, 0.0);
+      vec3 c = mix(low, mid, smoothstep(0.0, 0.22, h));
+      c = mix(c, top, smoothstep(0.12, 0.75, h));
+      float s = max(dot(n, sun), 0.0); c += glow * (pow(s, 900.0) * 2.0 + pow(s, 24.0) * 0.18);
+      if (night > 0.5) {
+        vec3 q = n * 130.0, id = floor(q); float r = hash(id);
+        c += vec3(0.9, 0.95, 1.0) * step(0.985, r) * smoothstep(0.42, 0.1, length(fract(q) - 0.5)) * smoothstep(0.05, 0.3, h) * (0.4 + 0.6 * hash(id + 3.0));
+        float m = dot(n, normalize(vec3(0.34, 0.2, -0.9)));
+        c = mix(c, vec3(1.0, 0.93, 0.78), smoothstep(0.9975, 0.998, m)); c += vec3(0.5, 0.4, 0.75) * pow(max(m, 0.0), 60.0) * 0.5;
+      }
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
       }`,
   }));
+  const u = dome.material.uniforms;
   dome.renderOrder = -10; dome.frustumCulled = false; g.add(dome);
 
   const r = rng(21), puffs = [];
@@ -490,6 +522,11 @@ export function buildSky(sunDir) {
   }
   const clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9db6cc, fog: false }), puffs.length);
   clouds.frustumCulled = false; g.add(clouds);
+  g.userData.theme = (th) => {
+    u.low.value.set(th.horizon); u.mid.value.set(th.sky[0]); u.top.value.set(th.sky[1]); u.glow.value.set(th.glow); u.night.value = th.stars;
+    clouds.material.color.set(th.cloud[0]); clouds.material.emissive.set(th.cloud[1]);
+  };
+  g.userData.theme(THEMES.lake);
   const o = new THREE.Object3D(), drift = new THREE.Vector2();
   /** Clouds move with the wind and wrap around far away. */
   g.userData.update = (dt, wind) => {
