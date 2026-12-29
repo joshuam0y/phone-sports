@@ -1,9 +1,10 @@
 // All sounds are synthesised, so there are no audio files to load. Browsers stay silent until the first click
 // or tap: everything here does nothing until unlock() has worked, and says so through onChange.
 import { renderSong } from './music.js';
+import { mixFor, renderTrack, trackFor } from './venue-music.js';
 
 const KEY = 'pocket-sports-muted';
-let ctx, master, fx, songBus, room, hiss;
+let ctx, master, fx, songBus, venueBus, room, hiss;
 let muted = false;
 try { muted = localStorage.getItem(KEY) === '1'; } catch { /* private browsing */ }
 const listeners = new Set();
@@ -17,6 +18,7 @@ function build() {
   master.connect(limit).connect(ctx.destination);
   fx = ctx.createGain(); fx.connect(master);
   songBus = ctx.createGain(); songBus.gain.value = 0; songBus.connect(master);
+  venueBus = ctx.createGain(); venueBus.connect(master);
   // A little open-air echo on everything that happens in a game.
   const length = Math.ceil(ctx.sampleRate * 0.9), tail = ctx.createBuffer(2, length, ctx.sampleRate);
   for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 4; }
@@ -25,7 +27,7 @@ function build() {
   fx.connect(room).connect(wet).connect(master);
   hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  ctx.onstatechange = () => { tellAll(); if (ready()) { playMusic(); playAmbience(); } };
+  ctx.onstatechange = () => { tellAll(); if (ready()) { playMusic(); playVenue(); playAmbience(); } };
 }
 const ready = () => ctx?.state === 'running';
 
@@ -34,7 +36,7 @@ export function unlock() {
   try {
     if (!ctx) build();
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
-    else { playMusic(); playAmbience(); }
+    else { playMusic(); playVenue(); playAmbience(); }
   } catch { /* no sound on this computer */ }
 }
 export const isMuted = () => muted;
@@ -45,6 +47,7 @@ export function setMuted(on) {
   muted = on === true;
   try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch { /* not remembered */ }
   master?.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.03);
+  mixVenue();
   tellAll();
 }
 
@@ -140,9 +143,72 @@ export function event(name) {
   }
 }
 
-// ---------- music: only where the players wait ----------
+// ---------- music: the lobby tune where the players wait, a venue's own tune during a game ----------
 let song = null, songSource = null, wantMusic = false, rendering = false;
-export function music(on) { if (wantMusic !== on) { wantMusic = on; playMusic(); } }
+export function music(on) { if (wantMusic !== on) { wantMusic = on; playMusic(); } scene({ lobby: on }); }
+
+// The venue music: one track at a time, each with a normal loop and a dramatic loop that play together,
+// so moving between them is only a change of volume. Everything goes through the one shared AudioContext.
+let venueWant = { lobby: true, sport: null, intensity: 0, replay: false };
+let venue = null;          // { track, normal, hype, gainN, gainH, started }
+const venueCache = new Map(); // track -> Promise of its loops (the last two, so going back is quick)
+let venueLoading = null;
+export function scene(next) {
+  const merged = { ...venueWant, ...next };
+  if (merged.lobby === venueWant.lobby && merged.sport === venueWant.sport && merged.intensity === venueWant.intensity && merged.replay === venueWant.replay) return;
+  venueWant = merged;
+  playVenue();
+}
+/** What is playing, for tests and debugging. */
+export const sceneNow = () => ({ ...venueWant, track: venue?.track ?? null });
+
+async function playVenue() {
+  if (!ready()) return;
+  const track = venueWant.lobby ? null : trackFor(venueWant.sport);
+  const id = track && track !== 'lobby' ? track : null;
+  if (id && venue?.track !== id && venueLoading !== id) {
+    venueLoading = id;
+    if (!venueCache.has(id)) {
+      venueCache.set(id, renderTrack(id).catch(() => null));
+      for (const k of venueCache.keys()) if (venueCache.size > 2 && k !== id) { venueCache.delete(k); break; }
+    }
+    const loops = await venueCache.get(id);
+    if (venueLoading === id) venueLoading = null;
+    const stillWanted = !venueWant.lobby && trackFor(venueWant.sport) === id;
+    if (loops && stillWanted && venue?.track !== id) startVenue(id, loops);
+  }
+  if (!id && venue) stopVenue();
+  mixVenue();
+}
+function startVenue(id, loops) {
+  if (venue) stopVenue(0.6);
+  const t = ctx.currentTime;
+  const mk = (buffer) => {
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buffer; src.loop = true; g.gain.value = 0; src.connect(g).connect(venueBus); src.start(t);
+    return { src, g };
+  };
+  const a = mk(loops.normal), b = mk(loops.hype);
+  venue = { track: id, normal: a, hype: b };
+}
+function stopVenue(fade = 0.8) {
+  const old = venue; venue = null;
+  if (!old) return;
+  for (const part of [old.normal, old.hype]) { part.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); try { part.src.stop(ctx.currentTime + fade + 0.2); } catch { /* already stopped */ } }
+}
+function mixVenue() {
+  if (!ready()) return;
+  const track = venueWant.lobby ? null : trackFor(venueWant.sport);
+  const mix = mixFor({ lobby: venueWant.lobby, track: track && track !== 'lobby' ? track : null, intensity: venueWant.intensity, replay: venueWant.replay, muted });
+  const t = ctx.currentTime, level = venueWant.intensity | 0;
+  // fade between the lobby tune and the game music
+  songBus.gain.setTargetAtTime(venueWant.lobby && wantMusic ? 0.36 : mix.lobby, t, mix.lobby ? 0.5 : 0.35);
+  if (!venue) return;
+  const share = level >= 2 ? 1 : level === 1 ? 0.45 : 0; // how much of the dramatic loop is heard
+  const on = venue.track === track;
+  venue.normal.g.gain.setTargetAtTime(on ? mix.venue * (1 - share * 0.55) : 0, t, 0.6);
+  venue.hype.g.gain.setTargetAtTime(on ? mix.venue * share : 0, t, 0.6);
+}
 async function playMusic() {
   if (!ready()) return;
   if (wantMusic && !song && !rendering) {
@@ -153,7 +219,7 @@ async function playMusic() {
   if (wantMusic && song && !songSource) {
     songSource = ctx.createBufferSource(); songSource.buffer = song; songSource.loop = true; songSource.connect(songBus); songSource.start();
   }
-  songBus.gain.setTargetAtTime(wantMusic ? 0.36 : 0, ctx.currentTime, wantMusic ? 0.5 : 0.25);
+  if (venueWant.lobby) songBus.gain.setTargetAtTime(wantMusic ? 0.36 : 0, ctx.currentTime, wantMusic ? 0.5 : 0.25);
   if (!wantMusic && songSource) { const old = songSource; songSource = null; old.stop(ctx.currentTime + 1.5); }
 }
 

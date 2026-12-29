@@ -19,6 +19,7 @@ import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
+import { intensityOf } from './venue-music.js';
 import QR from '../vendor/qrcode.js';
 
 const $ = (id) => document.getElementById(id);
@@ -715,6 +716,7 @@ function frame(now) {
   if (relaxed && (resting = !resting)) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (now - previous) / 1000);
   previous = now;
+  followMusic(now);
   if (arcade.active) { // golf rests: no physics, no drawing
     $('nameTag').hidden = true;
     arcade.frame(dt);
@@ -771,6 +773,24 @@ function frame(now) {
   }
   if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
   requestAnimationFrame(frame);
+}
+
+// ---------- music for wherever the players are ----------
+let musicChecked = -1;
+function followMusic(now) {
+  if (now - musicChecked < 250) return; // a few times a second is plenty
+  musicChecked = now;
+  const lobbyShown = !$('lobby').hidden;
+  if (lobbyShown) return sound.scene({ lobby: true, sport: null, intensity: 0, replay: false });
+  if (arcade.active) {
+    const a = arcade.snapshot().arcade;
+    const sport = a?.id ?? null;
+    return sound.scene({ lobby: false, sport, intensity: a?.snap ? intensityOf(sport, a.snap, a.mode) : 0, replay: Boolean(a?.replay) });
+  }
+  const golfing = game.phase !== 'lobby' || Boolean(practice || onRange(range));
+  if (!golfing) return sound.scene({ lobby: true, sport: null, intensity: 0, replay: false });
+  const holes = rules.courseOf(game).length;
+  sound.scene({ lobby: false, sport: 'golf', intensity: game.phase === 'lobby' ? 0 : intensityOf('golf', { ...game, holes }), replay: Boolean(golfReplay?.on) });
 }
 
 // ---------- the replay of a ball that drops in from far away ----------
