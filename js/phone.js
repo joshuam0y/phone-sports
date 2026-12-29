@@ -136,6 +136,14 @@ function onMotion(e) {
   handleSample({ t, rx: r?.alpha, ry: r?.beta, rz: r?.gamma, gx, gy, gz });
 }
 
+// Said when a swing did not count, so the player knows what to change.
+const TIPS = {
+  slow: 'Almost! Swing down faster, right through the ball.',
+  offplane: 'Almost! Swing back down the way you went up.',
+  timeout: 'Start again: hold still, then swing.',
+  gap: 'Lost the motion signal for a moment. Try again.',
+};
+let tip = '';
 let wasDetecting = false;
 function handleSample(sample) {
   if (Number.isFinite(sample?.rx) && Number.isFinite(sample.ry) && Number.isFinite(sample.rz)) {
@@ -156,7 +164,9 @@ function handleSample(sample) {
     outcome = null;
     tone(880, 880, 0.06, 0.25);
     tone(1320, 1320, 0.09, 0.25, 0.09);
-  } else if (event?.type === 'swing') onSwing(event);
+    tip = '';
+  } else if (event?.type === 'swing') { tip = ''; onSwing(event); }
+  else if (event?.type === 'reset') tip = TIPS[event.reason] ?? '';
   if (event || detector.state !== before) paintGrip();
   sendPose();
 }
@@ -429,7 +439,7 @@ function grip() {
     const note = practice ? 'Practice: this won’t count' : '';
     if (detector.state === 'armed') return ['ready', 'READY', note || 'Swing when you like'];
     if (detector.state !== 'waiting') return ['swing', 'Swing!', note];
-    return ['idle', 'Hold still', `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
+    return ['idle', 'Hold still', tip || `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
   }
   if (!state) return ['idle', 'Connecting', 'You can practice while you wait.'];
   if (state.phase === 'lobby') return ['idle', 'You’re in', 'Turn on Practice to hit a ball before the game starts.'];
@@ -478,6 +488,7 @@ function refresh() {
   if (mine) paintClubs();
   else stopAim();
   $('start').hidden = !lobby;
+  $('endGame').hidden = !state || lobby;
   $('next').hidden = !over;
   $('next').textContent = phase === 'gameOver' ? 'Play again' : phase === 'holeOver' ? 'Next hole' : 'Next';
   $('editCharacter').hidden = mine || !state || phase === 'flight';
@@ -633,6 +644,10 @@ $('choices').addEventListener('click', (e) => {
 });
 $('randomize').onclick = () => { avatar = randomAvatar(); paintAvatar(); paintMaker(); };
 $('makerDone').onclick = () => {
+  if (makerFrom === 'home' && typed) {
+    store.set('avatar', JSON.stringify(avatar));
+    return freshPage();
+  }
   closePreview();
   hasAvatar = true;
   store.set('avatar', JSON.stringify(avatar));
@@ -661,9 +676,44 @@ function readHome() {
   return true;
 }
 
+// Swinging counts as "shake to undo" on an iPhone: after typing, it brings up an Undo Typing alert
+// in the middle of the shot. A fresh page has nothing to undo, so typing is always followed by one.
+let typed = false;
+for (const id of ['nameInput', 'codeInput']) $(id).addEventListener('input', () => { typed = true; });
+function freshPage() {
+  store.set('name', $('nameInput').value.trim());
+  location.replace(`phone.html?room=${encodeURIComponent(room)}`);
+}
+
+// Chat happens mid-game, where a reload would be rude. Edits made by script leave no undo history.
+$('chatInput').addEventListener('beforeinput', (e) => {
+  const input = e.target;
+  if (!e.cancelable || e.isComposing) return;
+  const { value } = input;
+  let from = input.selectionStart, to = input.selectionEnd, added = '';
+  if (e.inputType === 'insertText' || e.inputType === 'insertReplacementText' || e.inputType === 'insertFromPaste') {
+    added = (e.data ?? e.dataTransfer?.getData('text/plain') ?? '').replace(/\s+/g, ' ');
+    if (e.inputType === 'insertReplacementText' && from === to) from = value.slice(0, from).search(/\S*$/);
+  } else if (e.inputType.startsWith('delete')) {
+    if (from === to) {
+      const before = value.slice(0, from);
+      if (e.inputType === 'deleteContentBackward') from -= (Array.from(before).at(-1) ?? '').length;
+      else if (e.inputType === 'deleteWordBackward') from = before.search(/\S*\s*$/);
+      else if (/LineBackward$/.test(e.inputType)) from = 0;
+      else return;
+    }
+  } else return;
+  e.preventDefault();
+  const next = value.slice(0, from) + added + value.slice(to);
+  if (next.length > input.maxLength) return;
+  input.value = next;
+  input.setSelectionRange(from + added.length, from + added.length);
+});
+
 async function join() {
   if (!readHome()) return;
   if (!hasAvatar) { openMaker(); return; }
+  if (typed) return freshPage();
   document.activeElement?.blur();
   const answer = askForMotion(); // first, while this still counts as the tap
   unlockAudio();
@@ -777,6 +827,22 @@ watchForUpdates(() => screen === 'home' && !document.activeElement?.matches('inp
 $('start').onclick = () => send({ t: 'start' });
 $('next').onclick = () => send({ t: 'next' });
 $('openSettings').onclick = () => { $('settings').hidden = false; $('closeSettings').focus({ preventScroll: true }); };
+// The first tap asks, the second does it.
+for (const [id, label, act] of [
+  ['endGame', 'End game for everyone', () => send({ t: 'end' })],
+  ['leave', 'Leave game', () => { hangUp(); show('home'); paintHome(); }],
+]) {
+  let timer;
+  $(id).onclick = () => {
+    const sure = $(id).textContent !== label;
+    clearTimeout(timer);
+    $(id).textContent = sure ? label : 'Tap again to confirm';
+    if (!sure) { timer = setTimeout(() => { $(id).textContent = label; }, 3500); return; }
+    $('settings').hidden = true;
+    act();
+    refresh();
+  };
+}
 $('closeSettings').onclick = () => { $('settings').hidden = true; refresh(); };
 $('strength').addEventListener('click', (e) => {
   const b = e.target.closest('button');

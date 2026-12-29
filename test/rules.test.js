@@ -4,7 +4,7 @@ import { HOLES, heightAt, surfaceAt } from '../js/course.js';
 import { suggestClub, suggestAim, launch, stepBall } from '../js/physics.js';
 import {
   createGame, currentPlayer, startGame, addPlayer, setConnected, setClub, nudgeAim,
-  applySwing, finishShot, advance,
+  applySwing, finishShot, advance, endGame,
 } from '../js/rules.js';
 
 const P = (id, extra = {}) => ({ id, name: id.toUpperCase(), color: '#123456', ...extra });
@@ -344,4 +344,19 @@ test('a sloppy bot (power +-10%, face +-20 deg) still gets round', () => {
     sum += s.reduce((a, b) => a + b, 0) / 4;
   }
   assert.ok(sum <= 20, `average ${sum}, par 12`);
+});
+
+test('ending a game in any phase goes back to a clean lobby that can start again', () => {
+  for (const phase of ['ready', 'flight', 'result', 'gameOver']) {
+    const g = started('a', 'b', 'c');
+    setConnected(g, 'c', false);
+    if (phase !== 'ready') swing(g);
+    if (phase === 'gameOver') g.players.forEach((p) => { p.scores = [3, 4, 5]; });
+    g.phase = phase;
+    endGame(g);
+    assert.equal(g.phase, 'lobby');
+    assert.deepEqual(g.players.map((p) => [p.id, p.strokes, p.scores.length, p.done]), [['a', 0, 0, false], ['b', 0, 0, false]]);
+    startGame(g);
+    assert.equal(turn(g), 'a');
+  }
 });

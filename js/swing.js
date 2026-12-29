@@ -7,21 +7,26 @@
 const DEG = Math.PI / 180;
 
 export const TUNING = {
-  stillMs: 500,        // hold this long to arm
-  stillRate: 40,       // deg/s; hands tremble
-  stillDrift: 4,       // deg of net movement allowed while "still"
-  stillBump: 3,        // m/s^2 of acceleration change allowed; footsteps exceed it
-  downFraction: 0.55,  // share of gravity along the long axis: about 33 deg below level
-  gapMs: 130,          // longer without gyro data and the orientation cannot be trusted
+  stillMs: 350,        // hold this long to arm
+  stillRate: 60,       // deg/s; hands tremble
+  stillDrift: 7,       // deg of net movement allowed while "still"
+  stillBump: 4.5,       // m/s^2 of acceleration change allowed; footsteps exceed it
+  downFraction: 0.42,  // share of gravity along the long axis: about 25 deg below level
+  gapMs: 220,          // longer without gyro data and the orientation cannot be trusted
   planeDeg: 80,        // backswing plane is refined up to here, then fixed
   crossRatio: 0.4,     // impact speed / peak speed; lowering a phone slows down before address
   maxOffPlane: 0.85,   // sine of the sideways miss at impact
   parkedMs: 700,       // still for this long on top of stillMs, away from address: re-address
   swingMs: 5000,       // address to impact
   // start: leaves address; back: smallest backswing; rate: slowest downswing; drop: past the top
-  full: { start: 15, back: 40, rate: 220, drop: 3 },
-  wedge: { start: 12, back: 28, rate: 160, drop: 3 },
-  putter: { start: 4, back: 7, rate: 33, drop: 1.2 },
+  full: { start: 15, back: 30, rate: 190, drop: 3, sure: 340 },
+  wedge: { start: 12, back: 24, rate: 150, drop: 3, sure: 280 },
+  putter: { start: 4, back: 7, rate: 33, drop: 1.2, sure: Infinity,
+    stillMs: 500, stillRate: 40, stillDrift: 4 },
+  // Real swings rarely come back exactly through address. One at least `sure` fast that flows straight
+  // on from the backswing counts anyway, once it has covered most of the way and is slowing down.
+  // Raising the phone to read it and lowering it again has a pause (quietMs) in between.
+  flowShare: 0.55, flowSlow: 0.5, quietRate: 60, quietMs: 380,
 };
 
 const num = Number.isFinite;
@@ -113,6 +118,8 @@ export class SwingDetector {
     this.leftAt = t;
     this.topAt = t;
     this.parkedAt = null;
+    this.quiet = 0; // ms spent nearly motionless since leaving address
+    this.atPeak = null;
   }
 
   // Address is the pose early in the still window, not the latest one:
@@ -164,20 +171,21 @@ export class SwingDetector {
 
   #still(t, step) {
     const w = this.window;
+    const { stillMs, stillRate, stillDrift } = { ...TUNING, ...this.limits };
     this.travel = this.travel.map((v, i) => v + step[i]);
     w.push({ t, at: this.travel, rate: Math.hypot(...this.last.r), g: this.gravity });
-    while (w.length > 2 && w[1].t <= t - TUNING.stillMs) w.shift();
-    if (w.length < 8 || t - w[0].t < TUNING.stillMs) return false;
+    while (w.length > 2 && w[1].t <= t - stillMs) w.shift();
+    if (w.length < 8 || t - w[0].t < stillMs) return false;
     let low = Infinity, high = -Infinity;
     for (const x of w) {
-      if (x.rate > TUNING.stillRate || !x.g) return false;
+      if (x.rate > stillRate || !x.g) return false;
       low = Math.min(low, x.g.size);
       high = Math.max(high, x.g.size);
     }
     if (low < 7 || high > 12.5 || high - low > TUNING.stillBump) return false;
     return [0, 1, 2].every((i) => {
       const v = w.map((x) => x.at[i]);
-      return Math.max(...v) - Math.min(...v) < TUNING.stillDrift;
+      return Math.max(...v) - Math.min(...v) < stillDrift;
     });
   }
 
@@ -229,6 +237,7 @@ export class SwingDetector {
 
   #swinging(t, dt, before, still, down) {
     const { limits } = this;
+    if (this.rate < TUNING.quietRate) this.quiet += dt;
     const [x, y, z] = apply(this.q, 0, 1, 0);
     const away = Math.atan2(Math.hypot(x, z), y) / DEG;
 
@@ -265,7 +274,10 @@ export class SwingDetector {
 
     this.recent.push({ t, v: this.rate });
     if (this.recent.length > 3) this.recent.shift();
-    if (this.speed < 0) this.peak = Math.max(this.peak, this.rate, crest(this.recent));
+    if (this.speed < 0) {
+      if (this.rate > this.peak) this.atPeak = this.q;
+      this.peak = Math.max(this.peak, this.rate, crest(this.recent));
+    }
 
     if (this.angle <= 0) {
       if (this.max < limits.back) { // only a waggle; the address still stands
@@ -284,19 +296,29 @@ export class SwingDetector {
         return { type: 'top', angle: this.max };
       }
     }
+    if (this.state === 'downswing' && this.#flows() && this.max - this.angle > Math.max(30, this.max * TUNING.flowShare)
+      && this.rate < this.peak * TUNING.flowSlow) return this.#hit(this.atPeak, t);
     return null;
   }
 
+  #flows() {
+    return this.peak >= this.limits.sure && this.quiet < TUNING.quietMs;
+  }
+
   #impact(t, dt, part, before, previousSpeed, sideways) {
-    const { peak, max, topAt, leftAt } = this;
+    const { peak } = this;
     const speed = -(previousSpeed + (this.speed - previousSpeed) * part);
-    if (peak < this.limits.rate || speed < peak * TUNING.crossRatio) return this.#cancel('slow');
-    if (Math.abs(sideways) > TUNING.maxOffPlane) return this.#cancel('offplane');
+    if (peak < this.limits.rate || speed < peak * TUNING.crossRatio) return this.#flows() ? this.#hit(this.atPeak, t) : this.#cancel('slow');
+    if (Math.abs(sideways) > TUNING.maxOffPlane) return this.#flows() ? this.#hit(this.atPeak, t) : this.#cancel('offplane');
 
     // The ball is met between two samples: turn part of the way from one to the other.
     const same = before.reduce((sum, c, i) => sum + c * this.q[i], 0) < 0 ? -1 : 1;
     const contact = before.map((c, i) => c * (1 - part) + this.q[i] * same * part);
-    const at = t - dt * (1 - part);
+    return this.#hit(contact, t - dt * (1 - part));
+  }
+
+  #hit(contact, at) {
+    const { peak, max, topAt, leftAt } = this;
     this.state = 'waiting';
     this.window = [];
     this.#address(0);

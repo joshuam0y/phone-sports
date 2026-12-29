@@ -101,3 +101,4 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 #chatForm { display:flex; gap:8px; } #chatForm input { flex:1; min-width:0; margin:0; font-size:19px; height:58px; } #chatForm button { min-height:58px; padding:0 20px; }
 .version { margin:0; font-size:13px; opacity:.75; }
 #mismatch { background:var(--paper); border-radius:14px; padding:10px 14px; margin:0; font-size:17px; }
+#exits { display:grid; grid-template-columns:1fr 1fr; gap:8px; } #exits button { background:#e9e4cb; color:var(--ink); min-height:60px; font-size:16px; padding:6px 10px; } #exits button:only-child, #endGame[hidden] + #leave { grid-column:1/-1; }

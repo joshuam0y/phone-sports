@@ -114,6 +114,18 @@ export function startGame(game) {
   return game;
 }
 
+/** Back to the lobby at any moment. Scores are dropped, and so are players who have left. */
+export function endGame(game) {
+  if (game.phase === 'lobby') return;
+  const present = game.players.filter((p) => p.connected);
+  if (present.length) game.players = present;
+  Object.assign(game, { phase: 'lobby', holeIndex: 0, turn: 0, wind: { x: 0, z: 0 }, message: '' });
+  for (const p of game.players) {
+    p.scores = [];
+    toTee(HOLES[0], p);
+  }
+}
+
 // ---------- people coming and going ----------
 
 /** Adds a player, or reconnects one with the same id. Returns the player, or null when full. */

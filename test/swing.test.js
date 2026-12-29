@@ -188,7 +188,8 @@ test('two swings give two swings, and it re-arms only after holding still at add
   m.to(-150, 100).hold(300).to(0, 900, 0);
   const back = m.theta.length;
   m.hold(1000).to(140, 800, -30).strike(900, -10).hold(300);
-  const { swings, events } = run(sample(m));
+  // As on the phone: the gravity sign is known, so pointing up in the follow-through cannot arm.
+  const { swings, events } = run(sample(m), 'driver', { gravitySign: 1 });
   assert.equal(swings.length, 2);
   assert.ok(Math.abs(swings[1].faceDeg + 10) < 4);
   const arms = events.filter((e) => e.type === 'armed');
@@ -258,5 +259,21 @@ test('once the gravity sign is known, holding the phone upright to read it does 
     const address = sample(new Motion().hold(1500), { down: 52, sign });
     assert.equal(run(upright, 'driver', { gravitySign: sign }).types.length, 0);
     assert.deepEqual(run(address, 'driver', { gravitySign: sign }).types, ['armed']);
+  }
+});
+
+test('natural swings that do not come back exactly through address still count, once', () => {
+  for (const hz of [60, 100]) for (const club of ['driver', 'wedge']) {
+    const cases = {
+      'stops short': new Motion().hold(700).to(120, 650, -30).to(28, 230, 5).hold(1500),
+      'short and quick': new Motion().hold(700).to(55, 400).to(8, 170).hold(1500),
+      'eases into the ball': new Motion().hold(700).to(130, 700, -30).to(-3, 330, 5).hold(1500),
+      'shaky hands': new Motion().wave(1.6, 3, 1200, 1).to(140, 700, -40).strike(600, 5).hold(1500),
+    };
+    for (const [label, m] of Object.entries(cases)) {
+      const { swings, events } = run(sample(m, { hz }), club);
+      assert.equal(swings.length, 1, `${label} ${club} ${hz}: ${JSON.stringify(events)}`);
+      assert.ok(Math.abs(swings[0].faceDeg) < 40, label);
+    }
   }
 });

@@ -144,6 +144,7 @@ function handleInput(id, msg, link) {
       break;
     }
     case 'start': start(); break;
+    case 'end': end(); break;
     case 'next': next(); break;
   }
 }
@@ -183,6 +184,19 @@ function start() {
   if (game.phase !== 'lobby' || !game.players.length) return;
   endPractice();
   rules.startGame(game);
+  changed();
+}
+
+function end() {
+  if (game.phase === 'lobby') return;
+  endPractice();
+  ball = null;
+  shooter = null;
+  followThrough = 0;
+  swingAngle = 0;
+  charge = null;
+  rules.endGame(game);
+  toast('Game ended', 1500);
   changed();
 }
 
@@ -325,6 +339,7 @@ function paint() {
 
   $('lobby').hidden = !inLobby || Boolean(practice);
   $('hud').hidden = inLobby;
+  $('end').hidden = watching;
   $('players').replaceChildren(...game.players.map((p) => {
     const li = el('li', p.name, { className: p.connected ? '' : 'off' });
     li.style.setProperty('--c', p.color);
@@ -384,6 +399,7 @@ function paintCard() {
   }));
   $('next').textContent = final ? 'Play again' : 'Next hole';
   $('next').hidden = watching;
+
 }
 
 // ---------- main loop ----------
@@ -495,6 +511,16 @@ addEventListener('pointerdown', () => sound.unlock());
 addEventListener('resize', () => view.resize());
 
 $('start').onclick = () => { start(); $('start').blur(); };
+// Two clicks, so a stray one cannot throw a round away.
+let endTimer;
+$('end').onclick = () => {
+  const sure = $('end').textContent !== 'End game';
+  clearTimeout(endTimer);
+  $('end').textContent = sure ? 'End game' : 'Click again to end';
+  if (sure) end();
+  else endTimer = setTimeout(() => { $('end').textContent = 'End game'; }, 3500);
+  $('end').blur();
+};
 $('next').onclick = () => { next(); $('next').blur(); };
 $('keyboard').onclick = () => { seat(KEYBOARD, 'Keyboard', randomAvatar()); changed(); $('keyboard').blur(); };
 $('copyWatch').onclick = async () => {
