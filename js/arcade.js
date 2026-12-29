@@ -285,8 +285,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   const playOf = (seat) => {
-    const { yourTurn, detect, prompt: words, status, buttons, handed } = match.sport.phoneState(seat.pid);
-    return { yourTurn, detect, prompt: words, status, buttons, handed: handed ?? seat.info.handed };
+    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke } = match.sport.phoneState(seat.pid);
+    return { yourTurn, detect, prompt: words, status, buttons, handed: handed ?? seat.info.handed, stroke };
   };
 
   /** True when the message was for the menu or a sport, and golf must not see it. */

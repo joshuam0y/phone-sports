@@ -529,7 +529,7 @@ function frame(now) {
   for (const e of events) sound.event(typeof e === 'string' ? e : e.type);
   view.update({
     ball,
-    player: active?.pos ? { id: active.id, avatar: active.avatar, pos: active.pos, color: active.color, club: active.club, aim: active.aim } : null,
+    player: active?.pos ? { id: active.id, avatar: active.avatar, handed: active.handed, pos: active.pos, color: active.color, club: active.club, aim: active.aim } : null,
     others: game.players.filter((p) => p.id !== active?.id && (spots[p.id] || (!p.done && p.pos)))
       .map(({ id, avatar, pos, color, done }) => ({ id, avatar, color, pos: done ? null : pos, spot: spots[id] })),
     phase: practice ? (rolling(ball) ? 'flight' : 'result') : onRange(range) ? 'ready' : game.phase,

@@ -215,7 +215,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
   const derby = mode !== 'game';
   const g = {
     mode: derby ? 'derby' : 'game', derby, phase: 'intro', time: 0, clock: 0, pitchNo: 0, events: [], eventId: 0,
-    players: players.map((p) => ({ ...p, connected: p.connected !== false, away: 9, side: p.handed === 'left' ? -1 : 1, late: 0, pitches: 0, homers: 0, best: 0, total: 0, choice: 'fast', spot: [0, 0] })),
+    players: players.map((p) => ({ ...p, connected: p.connected !== false, away: 9, side: p.handed === 'left' ? -1 : 1, left: p.handed === 'left', late: 0, pitches: 0, homers: 0, best: 0, total: 0, choice: 'fast', spot: [0, 0] })),
     turn: 0, inning: 1, half: 0, outs: 0, balls: 0, strikes: 0, bases: [null, null, null], teams: [], lineup: [0, 0], order: [0, 0],
     pitch: null, swing: null, play: null, note: null, bot: null,
   };
@@ -256,7 +256,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     if (!msg) g.pace = derby ? 1.08 : 1;
     x = clamp(x, -0.95, 0.95); y = clamp(y, 0.12, 1.75);
     const f = PITCHES[type], time = f.time * g.pace;
-    g.pitch = { type, x, y, dx: f.dx, time, from: derby ? [0, 1.25, MOUND + 1.1] : [-0.45, 1.85, MOUND + 1.2], at: time };
+    g.pitch = { type, x, y, dx: f.dx, time, from: derby ? [0, 1.25, MOUND + 1.1] : [msg && g.players[g.seat.pitch]?.left ? 0.45 : -0.45, 1.85, MOUND + 1.2], at: time };
     g.swing = null; g.pitchNo++; go('windup');
   }
 
@@ -396,7 +396,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     else if (g.phase === 'result') { if (g.time >= (g.note.kind === 'homer' ? 2.4 : g.note.kind === 'ball' || g.note.kind === 'strike' || g.note.kind === 'foul' ? 1.1 : TIMES.result)) nextPitch(); }
   };
 
-  g.setHanded = (id, handed) => { const p = g.players.find((q) => q.id === id); if (p && g.phase !== 'pitch' && g.phase !== 'play') p.side = handed === 'left' ? -1 : 1; };
+  g.setHanded = (id, handed) => { const p = g.players.find((q) => q.id === id); if (p) p.left = handed === 'left'; if (p && g.phase !== 'pitch' && g.phase !== 'play') p.side = handed === 'left' ? -1 : 1; };
   g.setConnected = (id, on) => { const p = g.players.find((q) => q.id === id); if (p) { if (p.connected && !on) p.away = 0; p.connected = !!on; } };
 
   // ---- what a screen needs ----------------------------------------------------

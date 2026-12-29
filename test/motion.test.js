@@ -116,7 +116,7 @@ function record(arm, opt = {}) {
       w[0] += m.axis[0] * v; w[1] += m.axis[1] * v * hand; w[2] += m.axis[2] * v * hand; // a mirrored turn
     }
     const total = add(w, y, tw);
-    frames.push({ x: [...x], y: [...y], w: total, p: add(limb, y, 0.09), rate: len(cross(total, y)) });
+    frames.push({ x: [...x], y: [...y], w: total, p: add(limb, y, 0.09), rate: len(cross(total, y)), whole: len(total) });
     for (let i = 0; i < 3; i++) { step[i] = total[i] * D * STEP / 1000; part[i] = w[i] * 0.55 * D * STEP / 1000; }
     spinBy(x, step); spinBy(y, step); spinBy(limb, part);
   }
@@ -138,7 +138,7 @@ function record(arm, opt = {}) {
   const strokes = arm.strokes.map((s) => {
     let top = Math.floor(s.from / STEP);
     for (let i = top; i < s.to / STEP; i++) if (frames[i].rate > frames[top].rate) top = i;
-    return { ...s, at: top * STEP, peak: frames[top].rate };
+    return { ...s, at: top * STEP, peak: frames[top].rate, whole: frames[top].whole };
   });
   // fastest the long axis truly turned between two moments
   const fastest = (from, to) => frames.slice(Math.max(0, Math.floor(from / STEP)), Math.ceil(to / STEP)).reduce((best, f) => Math.max(best, f.rate), 0);
@@ -209,7 +209,9 @@ class Score {
       if (e.side === s.side) this.sided++;
       this.late.push(e.at - s.at);
       if (o.hz === 60 && !o.drop) this.clean.push(e.at - s.at); // a phone behaving itself
-      this.power.push(e.power / Math.min(1.1, s.peak / fullRate) - 1);
+      // An upright racket carried round by the arm twists, and part of that twist counts as speed.
+      const least = Math.min(1.1, s.peak / fullRate), most = Math.min(1.1, s.whole / fullRate);
+      this.power.push(e.power < least ? e.power / least - 1 : Math.max(0, e.power / most - 1));
       pairs.push([s, e]);
     }
     this.extra += left.length;

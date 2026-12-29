@@ -87,7 +87,10 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       out.detect = 'racket';
       const serve = m.phase === 'serve' && m.server === p.seat, hit = m.phase === 'rally' && m.contact?.seat === p.seat;
       out.yourTurn = serve || hit;
-      out.prompt = serve ? (sportId === 'tennis' ? 'Your serve: swing when the ball is at the top' : 'Your serve: swing!')
+      // Tells the phone which way the arm is about to move (js/motion.js, expect).
+      const under = sportId === 'pickleball' || sportId === 'badminton';
+      out.stroke = serve ? (sportId === 'tennis' ? 'over' : under ? 'under' : null) : hit && m.contact.high && sportId !== 'tabletennis' ? 'over' : null;
+      out.prompt = serve ? (sportId === 'tennis' ? 'Your serve: swing overhead when the ball is at the top' : under ? 'Your serve: swing up from below' : 'Your serve: a short swing')
         : hit ? (m.contact.high ? 'Overhead!' : m.contact.fore ? 'Forehand!' : 'Backhand!') : 'Get ready';
       return out;
     },

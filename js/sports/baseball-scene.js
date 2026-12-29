@@ -1,5 +1,5 @@
 // Harbour Park: a little ballpark by the sea. Draws the plain frames made by baseball-core.js.
-import { THREE, Stage, Crowd, Trail, sign, text, pose, runPose, teamAvatar, createCharacter, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
+import { THREE, Stage, Crowd, Trail, sign, text, pose, flip, runPose, teamAvatar, createCharacter, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
 import { BASES, FIELDERS, MOUND, ZONE, fenceAt, WALL, pitchAt } from './baseball-core.js';
 
 const RAD = Math.PI / 180, BALL = 0.115;
@@ -234,8 +234,9 @@ export function createBaseballScene(canvas, { derby, players, teams }) {
         if (run === 1) { if (moved) c.group.rotation.y = Math.atan2(x - px, z - pz); runPose(c, t + k); }
         else if (run === 2) { if (f.ball) face(c, f.ball[0] + 0.001, f.ball[2]); const high = f.ball && f.ball[1] > 1.45 ? 1 : 0; pose(c, { right: [-0.3, 1.1, 0.35], left: [0.22, 1.15 + high * 0.35, 0.5], legs: [[-0.3, -0.12], [0.3, 0.12]] }); }
         else if (k === 0 && throwT >= 0 && throwT < 1.5) {
+          const throwing = (p) => pose(c, players[f.pit]?.left ? flip(p) : p);
           c.group.rotation.y = 0; const a = smooth(0, 0.45, throwT), b = smooth(0.6, 0.88, throwT), e = smooth(0.95, 1.4, throwT);
-          pose(c, { right: [lerp(-0.2, -0.62, a), lerp(1.0, 1.5, a) - b * 0.15 - e * 0.6, lerp(lerp(0.4, -0.35, a), 0.62, b) - e * 0.2], left: [0.32, 1.1 - b * 0.3, 0.42 - b * 0.3], turn: lerp(-0.7 * a, 0.45, b) * (1 - e * 0.5), lean: 0.42 * b * (1 - e * 0.4), legs: [[-0.1 - 0.45 * b, -0.05], [lerp(a * 1.25, 0.5, b) * (1 - e * 0.6), 0.05]], drop: lerp(0, 0.09, b) });
+          throwing({ right: [lerp(-0.2, -0.62, a), lerp(1.0, 1.5, a) - b * 0.15 - e * 0.6, lerp(lerp(0.4, -0.35, a), 0.62, b) - e * 0.2], left: [0.32, 1.1 - b * 0.3, 0.42 - b * 0.3], turn: lerp(-0.7 * a, 0.45, b) * (1 - e * 0.5), lean: 0.42 * b * (1 - e * 0.4), legs: [[-0.1 - 0.45 * b, -0.05], [lerp(a * 1.25, 0.5, b) * (1 - e * 0.6), 0.05]], drop: lerp(0, 0.09, b) });
         } else if (k === 1) { c.group.visible = f.ph === 'play' || (f.ph === 'result' && !!f.play) || f.ph === 'change'; // would hide the plate from this camera
           c.group.rotation.y = Math.PI; pose(c, { lean: 0.3, legs: [[1.05, -0.55], [1.05, 0.55]], drop: 0.42, right: [-0.3, 0.75, 0.3], left: [0.12, 0.98, 0.62], head: [-0.25, 0] }); }
         else { if (f.ball) face(c, f.ball[0] + 0.001, f.ball[2]); else c.group.rotation.y = Math.atan2(-x, -z); pose(c, { lean: 0.3 + Math.sin(t * 2 + k) * 0.03, legs: [[0.12, -0.22], [0.12, 0.22]], right: [-0.32, 0.78, 0.38], left: [0.32, 0.78, 0.4], head: [-0.28, 0] }); }

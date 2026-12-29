@@ -39,16 +39,28 @@ export const TUNING = {
   busyMs: 2500,
   busyRate: 230,
   hangingRate: 330,    // deg/s; phone pointing at the floor: slower is an arm swinging while walking
+  servingRate: 200,    // deg/s; the same when the game is waiting for an underhand serve
   loweringRate: 400,   // deg/s; falling from upright without tipping back first: slower is lowering the phone
   raisingRate: 330,    // deg/s; coming up after hanging still for raisingMs: slower is lifting it to read
   raisingMs: 600,
   // arc, level, levelRate: a bat first drops off the shoulder, which is a tip downward rather than a turn around;
   //   below levelRate at least `level` of the turn must be around the vertical, the right way for the hand
+  // carry: deg/s of twist from which an upright racket is taken to be carried round by the arm
   // min: slowest hit after a wind-up; solo: slowest without one; refractory: ms between reports
-  racket: { fullRate: 900, min: 105, solo: 600, refractory: 170 },
-  bat: { fullRate: 1300, min: 380, solo: 420, wrongWay: 900, refractory: 700, arc: 40, level: 0.87, levelRate: 600 },
+  racket: { fullRate: 900, min: 105, solo: 600, refractory: 170, carry: 220 },
+  bat: { fullRate: 1150, min: 360, solo: 420, wrongWay: 900, refractory: 700, arc: 40, level: 0.8, levelRate: 600 },
   throw: { fullRate: 1100, min: 340, solo: 560, refractory: 500 },
-  bowl: { fullRate: 500, min: 90, windowMs: 170, aimMs: 90, angle: 25, spin: 150 },
+  // windowMs: a thumb lifts late, so the release is looked for this far back. loose: deg/s of twist every arm has
+  bowl: { fullRate: 500, min: 90, windowMs: 260, aimMs: 90, angle: 25, spin: 135, loose: 15 },
+};
+
+// The same detector, set for each racket game: how fast a full stroke is, and how small one may be.
+// over: does the game have overhead strokes? A table tennis bat held up is not one.
+export const RACKETS = {
+  tennis: { fullRate: 1100, solo: 650 },
+  pickleball: { fullRate: 880, min: 90, solo: 580, windLight: 1.08, carry: 60 },
+  badminton: { fullRate: 1000, solo: 680, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
+  tabletennis: { fullRate: 950, min: 80, solo: 700, refractory: 220, over: false, minArc: 7, windArc: 7, windRatio: 1, windLight: 1.08, carry: 60 },
 };
 
 const num = Number.isFinite;
@@ -98,18 +110,27 @@ function crest(a, b, c) {
 }
 
 export class MotionDetector {
-  constructor({ kind, fullRate, handed = 'right' } = {}) {
+  constructor({ kind, sport, fullRate, strength = 1, handed = 'right' } = {}) {
     if (!['racket', 'bat', 'bowl', 'throw'].includes(kind)) throw new Error(`unknown motion kind: ${kind}`);
     this.kind = kind;
-    this.limits = TUNING[kind];
-    this.fullRate = fullRate > 0 ? fullRate : this.limits.fullRate;
+    this.limits = { ...TUNING[kind], ...(kind === 'racket' && Object.hasOwn(RACKETS, sport ?? '') ? RACKETS[sport] : null) };
+    this.fullRate = fullRate > 0 ? fullRate : this.limits.fullRate * strength; // strength: the setting in the phone's menu
+    this.stroke = null;
     this.hand = handed === 'left' ? -1 : 1;
     this.reset();
   }
 
+  /**
+   * What the game is waiting for. 'under', an underhand serve: a soft swing up from a hanging arm counts now.
+   * 'over', a high ball or an overhead serve: a swing up from behind the back is not mistaken for a scoop.
+   */
+  expect(stroke) { this.stroke = ['under', 'over'].includes(stroke) ? stroke : null; }
+
   reset() {
     this.q = null; // phone -> world
     this.rate = 0; // current speed of the long axis, deg/s
+    this.carried = 0; // share of a twist that is the arm carrying an upright racket round
+    this.facing = null; // where the phone pointed when it was last held still
     this.last = null;
     this.accel = null;
     this.fastUntil = -Infinity;
@@ -160,9 +181,18 @@ export class MotionDetector {
     const long = apply(this.q, [0, 1, 0]);
     const spin = apply(this.q, r);
     const twist = dot(spin, long);
-    const swing = plus(spin, long, -twist); // the turn of the long axis itself
+    const pure = plus(spin, long, -twist); // the turn of the long axis itself
+    // Held upright, a racket carried round by the arm only twists. What tells that from rolling the phone in the
+    // hand is the pull of the arm's circle, so a twist counts as far as the accelerometer feels one.
+    if (this.kind === 'racket' && this.accel) {
+      const pull = plus(apply(this.q, this.accel), [0, 1, 0], -9.81), turn = twist * DEG;
+      const felt = clamp((size(pull) - 2) / Math.max(2.5, 0.22 * turn * turn) - 0.25, 0, 1) * clamp(Math.abs(twist) / this.limits.carry - 0.5, 0, 1);
+      this.carried += (Math.abs(long[1]) * felt - this.carried) * clamp(dt / 45, 0.1, 1); // evened out: it is noisy
+    }
+    const carried = this.carried;
+    const swing = carried ? plus(pure, long, twist * carried) : pure;
     this.rate = size(swing);
-    const now = { t, dt: broken ? 0 : dt, v: this.rate, swing, long, twist };
+    const now = { t, dt: broken ? 0 : dt, v: this.rate, swing, pure, long, twist, loose: twist * (1 - carried) };
     if (this.kind === 'bowl') {
       if (this.hold) this.#track(now);
       return null;
@@ -192,6 +222,7 @@ export class MotionDetector {
     if (v < TUNING.quietRate) {
       this.quietAt ??= t;
       if (this.move) this.#endMove(t);
+      if (t - this.quietAt >= TUNING.restMs && Math.abs(now.long[1]) < 0.9) this.facing = now.long; // ready: roughly at the screen
       if (this.follow && t - this.quietAt >= TUNING.restMs) this.follow.rested = true;
       if (this.follow && t - this.quietAt >= TUNING.followMs) this.follow = null;
       // Back from a swing and standing still: the return was not a wind-up.
@@ -202,12 +233,14 @@ export class MotionDetector {
     if (this.move && dot(swing, this.move.lead) < 0) this.#endMove(t);
     if (!this.move && this.wind && t - this.wind.end > TUNING.windMs) this.wind = null;
     const m = this.move ??= {
-      turned: [0, 0, 0], lead: swing, arc: 0, peak: 0, best: 0, falling: 0, fired: false,
+      turned: [0, 0, 0], tipped: [0, 0, 0], lead: swing, arc: 0, peak: 0, best: 0, falling: 0, fired: false,
       from: t, startHeight: now.long[1], topHeight: now.long[1], height: 0,
     };
 
     const step = now.dt / 1000;
     m.turned = plus(m.turned, swing, step);
+    m.tipped = plus(m.tipped, now.pure, step);
+    m.lowest = Math.min(m.lowest ?? 1, now.long[1]);
     m.arc += v * step;
     m.height += now.long[1] * v * step;
     m.topHeight = Math.max(m.topHeight, now.long[1]);
@@ -247,8 +280,9 @@ export class MotionDetector {
       this.wind = null;
       return;
     }
-    if (m.arc >= TUNING.windArc / 2) this.idle = [...this.idle.slice(1 - TUNING.busyMoves), t];
-    if (m.arc >= TUNING.windArc) {
+    const windArc = this.limits.windArc ?? TUNING.windArc;
+    if (m.arc >= windArc / 2) this.idle = [...this.idle.slice(1 - TUNING.busyMoves), t];
+    if (m.arc >= windArc) {
       this.wind = { axis: m.turned, peak: m.peak, end: t, home: !!this.follow };
       this.follow = null;
     }
@@ -256,22 +290,24 @@ export class MotionDetector {
 
   #isHit(m, rate, top) {
     const { limits, wind, follow } = this;
-    if (m.arc < (limits.arc ?? TUNING.minArc) || top.t - this.firedAt < limits.refractory) return false;
+    if (m.arc < (limits.arc ?? limits.minArc ?? TUNING.minArc) || top.t - this.firedAt < limits.refractory) return false;
 
+    const least = this.stroke === 'under' ? limits.min * 0.7 : limits.min;
     let need = limits.solo;
     if (follow) {
       const share = follow.peak * TUNING.followRatio;
-      need = Math.max(limits.min, follow.rested ? Math.min(share, TUNING.followRest) : share);
+      need = Math.max(least, follow.rested ? Math.min(share, TUNING.followRest) : share);
     } else if (wind && dot(wind.axis, m.turned) < 0) {
-      const ratio = rate < TUNING.lightRate ? TUNING.windLight : TUNING.windRatio;
-      need = Math.min(limits.solo, Math.max(limits.min, wind.peak * ratio));
+      const ratio = rate < TUNING.lightRate ? limits.windLight ?? TUNING.windLight : limits.windRatio ?? TUNING.windRatio;
+      need = Math.min(limits.solo, Math.max(least, wind.peak * ratio));
     }
     if (this.kind === 'bat' && m.turned[1] * this.hand < 0) need = Math.max(need, limits.wrongWay);
     if (this.kind === 'bat' && top.swing[1] * this.hand < limits.level * rate) need = Math.max(need, limits.levelRate);
 
     const upright = Math.abs(m.turned[1]) < 0.55 * size(m.turned); // swings up and down, not around
-    if (upright && m.height / m.arc < -0.8) need = Math.max(need, TUNING.hangingRate);
-    if (upright && m.startHeight < -0.6 && wind && m.from - wind.end > TUNING.raisingMs) need = Math.max(need, TUNING.raisingRate);
+    const serve = this.stroke === 'under' && this.kind === 'racket';
+    if (upright && m.height / m.arc < -0.8) need = Math.max(need, serve ? TUNING.servingRate : TUNING.hangingRate);
+    if (upright && !serve && m.startHeight < -0.6 && wind && m.from - wind.end > TUNING.raisingMs) need = Math.max(need, TUNING.raisingRate);
     const falling = top.long[1] < m.startHeight && m.topHeight < m.startHeight + 0.03;
     if (upright && falling) need = Math.max(need, TUNING.loweringRate);
     if (this.idle.length >= TUNING.busyMoves && top.t - this.idle[0] < TUNING.busyMs) need = Math.max(need, TUNING.busyRate);
@@ -281,8 +317,8 @@ export class MotionDetector {
   // ---------- messages ----------
   #message(m, top, peak) {
     const power = clamp(peak / this.fullRate, 0, 1.1);
-    const path = cross(top.swing, top.long); // where the phone's far end is going
-    const lift = clamp(path[1] / Math.max(1, size(path)), -1, 1);
+    const path = cross(top.pure, top.long); // where the phone's far end is going
+    const lift = clamp(path[1] / Math.max(1, size(path), 0.6 * top.v), -1, 1);
     if (this.kind === 'bat') return { t: 'bat', power, lift };
 
     const high = m.height / m.arc; // average height of the far end, -1..1
@@ -291,15 +327,22 @@ export class MotionDetector {
       return { t: 'throw', power, spin: clamp(top.twist / Math.max(300, peak) * (high > 0 ? -1 : 1), -1, 1) };
     }
 
-    const around = m.turned[1] / size(m.turned);
-    const side = Math.abs(around) < 0.55 && high > 0.2 && m.startHeight > -0.2 ? 'over' : around * this.hand > 0 ? 'fore' : 'back';
-    // Spin: a rising path brushes up the ball, and rolling the top edge forward adds to it.
+    // Overhead: the far end goes up and over rather than round. A proper serve starts with it hanging down behind
+    // the back, so what counts is where it is at its fastest.
+    const around = m.turned[1] / size(m.turned), tip = Math.hypot(m.tipped[0], m.tipped[2]);
+    // A lift from below comes up in front of the player, where rising means moving back toward them.
+    const { facing } = this, forward = facing ? path[0] * facing[0] + path[2] * facing[2] : 0;
+    const over = this.limits.over !== false && this.stroke !== 'under' && tip > Math.abs(m.turned[1]) * (this.stroke === 'over' ? 0.7 : 1.1)
+      && (this.stroke === 'over' || (m.startHeight > -0.2 ? high > 0.2 || (top.long[1] > 0.3 && forward > 0) : top.long[1] > 0.1 && forward > 0.1 * size(path)));
+    // Straight up from below is played with the open hand: a forehand unless it clearly goes the other way.
+    const side = over ? 'over' : around * this.hand > (Math.abs(around) < 0.2 ? -0.12 : 0) ? 'fore' : 'back';
+    // Spin: a rising path brushes up the ball, and rolling the top edge forward adds a little.
     // The roll that comes free with circling at a raised angle is taken off first.
     const flat = Math.max(0.35, Math.hypot(top.long[0], top.long[2]));
     const circling = (top.long[2] * path[0] - top.long[0] * path[2]) / (flat * flat);
-    const roll = -(top.twist - circling * top.long[1]) * Math.sign(around);
+    const roll = -(top.loose - circling * top.long[1]) * Math.sign(around);
     const brush = lift * Math.abs(around) * 1.4;
-    const spin = side === 'over' ? 0 : clamp(brush + 0.5 * roll / Math.max(200, peak), -1, 1);
+    const spin = over ? 0 : clamp(brush + 0.3 * clamp(roll / Math.max(300, peak), -1, 1), -1, 1);
     return { t: 'racket', power, side, lift, spin };
   }
 
@@ -321,10 +364,12 @@ export class MotionDetector {
     if (!path || path.length < 4) return null;
     const end = path.at(-1).t;
     const recent = path.filter((p) => p.t > end - limits.windowMs);
-    let k = recent.length - 1;
-    recent.forEach((p, i) => { if (p.v > recent[k].v) k = i; });
+    // With the start known, the backswing cannot be taken for the release.
+    const ahead = (p) => !heading || p.swing[2] * heading[0] - p.swing[0] * heading[2] > 0;
+    let k = -1;
+    recent.forEach((p, i) => { if (ahead(p) && (k < 0 || p.v > recent[k].v)) k = i; });
     const top = recent[k];
-    if (top.v < limits.min) return null;
+    if (!top || top.v < limits.min) return null;
 
     // Which way the arm is travelling over the ground, from the axis it turns about.
     const travel = (list) => {
@@ -342,11 +387,12 @@ export class MotionDetector {
     const right = front[0] * go[2] - front[2] * go[0];
     const angle = Math.atan2(right, dot(go, front)) / DEG;
     const twist = recent.reduce((sum, p) => sum + p.twist * p.dt, 0) / recent.reduce((sum, p) => sum + p.dt, 0);
+    const curl = Math.sign(twist) * Math.max(0, Math.abs(twist) - limits.loose);
     const power = k > 0 && k < recent.length - 1 ? crest(recent[k - 1], top, recent[k + 1]) : top.v;
     return {
       t: 'bowl',
       power: clamp(power / this.fullRate, 0, 1.1),
-      spin: clamp(twist / limits.spin, -1, 1), // clockwise from above curves right
+      spin: clamp(curl / limits.spin, -1, 1), // clockwise from above curves right
       angle: clamp(angle / limits.angle, -1, 1),
     };
   }

@@ -122,12 +122,13 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   function ready() {
     const kind = wanted();
     const handed = play?.handed === 'left' ? 'left' : play?.handed === 'right' ? 'right' : hand;
-    const key = kind ? `${kind}/${handed}/${fullRate()}` : '';
+    const key = kind ? `${kind}/${sport.id}/${handed}/${fullRate()}` : '';
     if (key !== detectorKey) {
       detectorKey = key;
-      detector = kind ? new MotionDetector({ kind, handed, fullRate: TUNING[kind].fullRate * fullRate() / NORMAL_RATE }) : null;
+      detector = kind ? new MotionDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
       dropHold();
     }
+    detector?.expect(play.stroke);
     return detector;
   }
 

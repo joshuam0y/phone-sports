@@ -13,15 +13,17 @@ export const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => {
 export const box = (w, h, d, x = 0, y = 0, z = 0, ry = 0) => at(new THREE.BoxGeometry(w, h, d), x, y, z, 0, ry);
 export const cyl = (a, b, h, x = 0, y = 0, z = 0, n = 20) => at(new THREE.CylinderGeometry(a, b, h, n), x, y, z);
 
+const MAX_PIXELS = 1600 * 1000;
 export class Stage {
   constructor(canvas, { fov = 45, far = 700, sky = 0x8fd3f4, exposure = 1 } = {}) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMappingExposure = exposure;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(sky);
     this.camera = new THREE.PerspectiveCamera(fov, 1, 0.2, far); this.fov = fov;
     this.eye = new THREE.Vector3(0, 2, 5); this.look = new THREE.Vector3(0, 1, -5); this.shake = 0; this.time = 0;
+    this.quality = 1; this.slow = 0; this.frames = 0;
     this.fx = new Particles(this.scene);
     this.paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.resize();
@@ -57,11 +59,15 @@ export class Stage {
     this.camera.lookAt(this.look);
     const fov = (this.zoom ?? this.fov) * (this.camera.aspect < 1.2 ? 1.25 : 1);
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    this.slow = lerp(this.slow, dt, 0.02);
+    if (this.slow > 0.027 && this.quality > 0.55) { this.quality *= 0.85; this.slow = 0.016; this.resize(); }
+    if (this.frames++ % 2 === 0) this.renderer.shadowMap.needsUpdate = true; // every second frame is enough
     this.renderer.render(this.scene, this.camera);
   }
   resize() {
     const w = this.canvas.clientWidth || this.canvas.width || 1280, h = this.canvas.clientHeight || this.canvas.height || 720;
-    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
+    // Never more than MAX_PIXELS, and fewer when the computer cannot keep up.
+    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (w * h))) * this.quality);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
@@ -164,6 +170,12 @@ export function pose(ch, { right = [-0.42, 0.62, 0.1], left = [0.42, 0.62, 0.1],
   ch.upper.position.set(0, HIP, 0); ch.upper.rotation.set(lean, turn, tip); ch.head.rotation.set(head[0], head[1], 0);
   ch.m.legs.forEach((l, i) => l.rotation.set(-legs[i][0], 0, legs[i][1]));
   ch.arms.forEach((a) => { a.pos.set(...(a.s < 0 ? right : left)); ch.limb(a, a.s * 0.8, -0.6, -0.5); });
+}
+/** The same pose for somebody who uses the other hand. */
+export function flip({ right, left, turn = 0, tip = 0, legs, head, ...rest }) {
+  const x = (p) => p && [-p[0], p[1], p[2]];
+  return { ...rest, ...(left && { right: x(left) }), ...(right && { left: x(right) }), turn: -turn, tip: -tip,
+    ...(legs && { legs: [[legs[1][0], -legs[1][1]], [legs[0][0], -legs[0][1]]] }), ...(head && { head: [head[0], -head[1]] }) };
 }
 export function runPose(ch, t, speed = 1) {
   const s = Math.sin(t * 13 * speed), c = Math.abs(Math.cos(t * 13 * speed));

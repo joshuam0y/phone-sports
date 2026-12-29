@@ -37,6 +37,7 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
     },
     input(id, msg) { if (!watching && g.input(id, msg) && msg.t === 'bowl') send(id, { t: 'feel', kind: 'hit' }); },
     setConnected(id, on) { g.setConnected(id, on); },
+    setHanded(id, handed) { g.setHanded(id, handed); },
     hud() {
       const f = frame, p = g.players[f.turn], c = scoreCard(f.rolls[f.turn], g.frames), wait = Math.ceil(75 - f.t);
       return {

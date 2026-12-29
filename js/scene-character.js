@@ -253,14 +253,16 @@ export class Character {
 
   /** Stand so that the club head rests just behind the ball. */
   address(pos, aim, ground) {
-    const c = CLUBS[this.clubId], fx = Math.sin(aim), fz = -Math.cos(aim), rx = Math.cos(aim), rz = Math.sin(aim);
+    // A left-hander stands on the other side of the ball, as a mirror image.
+    const m = this.left ? -1 : 1, c = CLUBS[this.clubId], fx = Math.sin(aim), fz = -Math.cos(aim), rx = Math.cos(aim) * m, rz = Math.sin(aim) * m;
+    this.body.scale.x = Math.abs(this.body.scale.x) * m;
     let off = 0.9, y = pos.y;
     for (let i = 0; i < 3; i++) {
       y = clamp(ground(pos.x - rx * off, pos.z - rz * off), pos.y - 0.35, pos.y + 0.35);
       off = this.solve(pos.y - y);
     }
     this.group.position.set(pos.x - rx * off - fx * c.behind, y, pos.z - rz * off - fz * c.behind);
-    this.group.rotation.y = Math.PI / 2 - aim;
+    this.group.rotation.y = m * Math.PI / 2 - aim;
   }
 
   faceTo(x, z) { this.group.rotation.y = Math.atan2(x - this.group.position.x, z - this.group.position.z); }

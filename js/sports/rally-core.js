@@ -417,14 +417,15 @@ function humanHit(m, p, msg, err) {
   const { c, contact: k } = m, W = windowOf(m), s = sideOf(p.team), e = clamp(err / W, -1, 1);
   const from = shotPos(m.shot, m.time), half = m.width / 2;
   const over = msg.side === 'over', match = over ? k.high || k.y > 1.5 : k.high || (msg.side === 'fore') === k.fore;
-  const q = clamp(1 - 0.62 * e * e - (match ? 0 : 0.2) - Math.max(0, k.stress - 0.75) * 0.5, 0.05, 1);
-  const pw = clamp(+msg.power || 0, 0.15, 1.1) * (match ? 1 : 0.8), lift = clamp(+msg.lift || 0, -1, 1), spin = clamp(+msg.spin || 0, -1, 1);
+  const q = clamp(1 - 0.62 * e * e - (match ? 0 : 0.13) - Math.max(0, k.stress - 0.75) * 0.5, 0.05, 1);
+  const pw = clamp(+msg.power || 0, 0.15, 1.1) * (match ? 1 : 0.9), lift = clamp(+msg.lift || 0, -1, 1), spin = clamp(+msg.spin || 0, -1, 1);
   // Early pulls the ball across the body; late sends it the other way.
   const aim = k.side * Math.sign(e) * Math.abs(e) ** 0.8;
   let lx = clamp(s * from.x * 0.3, -half * 0.4, half * 0.4) + aim * half * 0.8;
   lx = clamp(lx, -half * 0.92, half * 0.92);
   let depth = lerp(0.52, 0.84, Math.min(1, pw)) + 0.05 * lift, T = lerp(c.slow, c.fast, Math.min(1, pw) * (0.6 + 0.4 * q)), kind = 'drive';
-  if (over && k.y > (c.top ? 1.15 : 1.6) && pw > 0.35) { kind = 'smash'; T = lerp(c.fast, c.smash, Math.min(1, pw) * q); depth = 0.72; }
+  // An overhead that still climbs when it is fastest is a clear, not a smash.
+  if (over && lift < 0.5 && k.y > (c.top ? 1.15 : 1.6) && pw > 0.35) { kind = 'smash'; T = lerp(c.fast, c.smash, Math.min(1, pw) * q); depth = 0.72; }
   else if (lift > 0.45) { kind = 'lob'; T *= 1.12 + 0.2 * lift; depth = Math.max(depth, 0.74); }
   else if (pw < 0.4 && lift < 0.2) { kind = 'drop'; depth = c.kitchen ? 0.24 : 0.36; T = lerp(c.fast, c.slow, 0.35); }
   T *= 1 - 0.18 * heat(m);
@@ -483,7 +484,7 @@ export function swing(m, id, msg, lagSec = 0) {
       q = Math.abs(e) < TOSS.window ? 1 - 0.5 * (e / TOSS.window) ** 2 : 0.45;
       if (q > 0.5) aim = clamp(e / TOSS.window, -1, 1) * 0.45 * hand;
     }
-    show(m.time, hand, m.sportId === 'tennis');
+    show(m.time, hand, m.sportId === 'tennis'); p.swing.under = m.sportId === 'pickleball' || m.sportId === 'badminton';
     serveBall(m, p, { power: +msg.power || 0, side: msg.side, spin: +msg.spin || 0, q, aim });
     emit(m, 'feel', { id2: p.id, kind: q > 0.9 ? 'good' : 'hit' });
     return 'serve';
@@ -614,7 +615,7 @@ function tick(m, dt) {
       const ready = m.sportId === 'tennis' ? Math.abs((tossTime(m) ?? 9) - TOSS.ideal) < dt : m.time >= m.botServeAt;
       if (ready && (settled || wait > 6) && wait > 0.7) {
         const v = m.level, bad = m.random() < v.fault * (m.serveNo > 1 ? 0.3 : 1) * (m.c.serves > 1 ? 1.4 : 0.5);
-        p.swing = { t: m.time, at: m.time, side: p.left ? -1 : 1, high: m.sportId === 'tennis' };
+        p.swing = { t: m.time, at: m.time, side: p.left ? -1 : 1, high: m.sportId === 'tennis', under: m.sportId === 'pickleball' || m.sportId === 'badminton' };
         serveBall(m, p, { power: clamp(v.pace + 0.1 + gauss(m) * 0.15, 0.2, 1), side: m.random() < 0.5 ? 'fore' : 'back', q: 0.85, fail: bad ? (m.random() < 0.5 ? 'net' : 'long') : null });
       }
     } else if (wait > SERVE_WAIT) {
@@ -668,7 +669,7 @@ export function pack(m) {
   s.shot = h && { id: h.id, t0: r3(h.t0), by: h.by, team: h.team, serve: h.serve, kind: h.kind, good: h.good, landing: h.landing, sa: r3(h.slowAt), sf: r3(h.slowFor), sk: r3(h.slowK ?? SLOW),
     segs: h.segs.map((g) => SEG.map((f) => r3(g[f]))), ev: h.events.slice(0, 4).map((e) => [r3(e.u), e.type, r3(e.x), r3(e.y), r3(e.z)]) };
   s.k = k && [k.seat, r3(k.t), r3(k.x), r3(k.y), r3(k.z), k.side, +k.fore, +k.high];
-  s.p = m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, p.swing ? r3(p.swing.t) : -9, p.swing ? r3(p.swing.at) : -9, p.swing?.side || 1, +!!p.swing?.high]);
+  s.p = m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, p.swing ? r3(p.swing.t) : -9, p.swing ? r3(p.swing.at) : -9, p.swing?.side || 1, +!!p.swing?.high + 2 * !!p.swing?.under]);
   s.ev = m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel');
   return s;
 }
@@ -677,7 +678,7 @@ export function unpack(m, s) {
   const h = s.shot;
   m.shot = h && { ...h, slowAt: h.sa, slowFor: h.sf, slowK: h.sk, segs: h.segs.map((g) => Object.fromEntries(SEG.map((f, i) => [f, g[i]]))), events: h.ev.map(([u, type, x, y, z]) => ({ u, type, x, y, z })) };
   m.contact = s.k && { seat: s.k[0], t: s.k[1], x: s.k[2], y: s.k[3], z: s.k[4], side: s.k[5], fore: !!s.k[6], high: !!s.k[7] };
-  s.p.forEach((a, i) => { const p = m.players[i]; if (p) { [p.nx, p.nz, p.vx, p.vz] = a; p.bot = !!a[4]; p.swing = a[6] > -9 ? { t: a[5], at: a[6], side: a[7], high: !!a[8] } : null; } });
+  s.p.forEach((a, i) => { const p = m.players[i]; if (p) { [p.nx, p.nz, p.vx, p.vz] = a; p.bot = !!a[4]; p.swing = a[6] > -9 ? { t: a[5], at: a[6], side: a[7], high: a[8] === 1, under: a[8] === 2 } : null; } });
   for (const e of s.ev) if (e.id > m.eventId) { m.eventId = e.id; m.events.push(e); }
   if (m.events.length > 40) m.events.splice(0, m.events.length - 40);
 }

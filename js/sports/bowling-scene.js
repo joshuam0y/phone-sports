@@ -1,5 +1,5 @@
 // Moonbeam Lanes: a bowling alley under a paper-moon sky. Draws the plain frames made by bowling-core.js.
-import { THREE, Stage, Crowd, sign, text, pose, createCharacter, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
+import { THREE, Stage, Crowd, sign, text, pose, flip, createCharacter, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
 import { LANE, scoreCard, TIMES } from './bowling-core.js';
 import { BALL_R, PIN_CM, PIN_SPOTS } from './bowling-physics.js';
 
@@ -150,20 +150,21 @@ export function createBowlingScene(canvas, { players, frames }) {
       const look = JSON.stringify(players[i].avatar); if (c.look !== look) { c.look = look; c.setAvatar(players[i].avatar); }
       c.group.visible = true;
       if (i !== f.turn) { c.group.position.set(-2.55 + slot * 0.1, 0, 0.6 + slot * 1.05); c.group.rotation.y = 2.3; slot++; c.animate(party || f.ph === 'over' ? 'cheer' : 'idle', t, dt); return; }
-      // The right hand lets go above the start point: the body stands to the left of it.
+      // The bowling hand lets go above the start point: the body stands beside it.
+      const lefty = players[i].left, m = lefty ? -1 : 1, set = (p) => pose(c, lefty ? flip(p) : p);
       const far = lerp(1.75, 0.62, smooth(0, 0.85, f.ph === 'throw' ? u : f.ph === 'intro' || f.ph === 'ready' ? 0 : 1)), gone = f.ph === 'roll' || f.ph === 'result';
-      c.group.position.set(x0 - 0.47, 0, far); c.group.rotation.y = Math.PI - aimY;
+      c.group.position.set(x0 - 0.47 * m, 0, far); c.group.rotation.y = Math.PI - aimY;
       if (party && f.t > 0.5 || f.ph === 'over') { c.group.rotation.y = Math.PI - 0.25; c.animate('cheer', t, dt); return; }
-      if (f.ph === 'intro' || f.ph === 'ready') { const b = Math.sin(t * 2.2) * 0.015; pose(c, { right: [-0.24, 1.06 + b, 0.42], left: [0.1, 1.02 + b, 0.44], lean: 0.1, legs: [[0.05, -0.05], [0, 0.05]], head: [0.08, 0] }); }
+      if (f.ph === 'intro' || f.ph === 'ready') { const b = Math.sin(t * 2.2) * 0.015; set({ right: [-0.24, 1.06 + b, 0.42], left: [0.1, 1.02 + b, 0.44], lean: 0.1, legs: [[0.05, -0.05], [0, 0.05]], head: [0.08, 0] }); }
       else {
         const s = f.ph === 'throw' ? u : 1, back = smooth(0, 0.5, s), fwd = smooth(0.5, 0.95, s), out = gone ? smooth(0, 0.5, f.ph === 'result' ? 9 : f.t) : 0;
         const a = lerp(lerp(0.9, -1.25, back), 0.25, fwd) + out * 1.7, r = 0.66; // arm angle from straight down
         const relax = f.ph === 'result' ? smooth(0, 0.4, f.t) : 0;
-        pose(c, { right: [-0.44, 1.18 - Math.cos(a) * r - 0.1 * fwd * (1 - out), Math.sin(a) * r + 0.18 * fwd], left: [lerp(0.35, 0.78, back), lerp(1.0, 1.12, back) - relax * 0.4, 0.05], lean: lerp(0.1, 0.5, fwd) * (1 - relax * (sad ? 0.1 : 0.9)), turn: -0.12 * back,
+        set({ right: [-0.44, 1.18 - Math.cos(a) * r - 0.1 * fwd * (1 - out), Math.sin(a) * r + 0.18 * fwd], left: [lerp(0.35, 0.78, back), lerp(1.0, 1.12, back) - relax * 0.4, 0.05], lean: lerp(0.1, 0.5, fwd) * (1 - relax * (sad ? 0.1 : 0.9)), turn: -0.12 * back,
           legs: [[lerp(0.1, -0.95, fwd) * (1 - relax), 0.18 * fwd * (1 - relax)], [lerp(0.1, 0.75, fwd) * (1 - relax), 0.02]], drop: lerp(0, 0.17, fwd) * (1 - relax), head: [sad ? 0.5 : -0.3 * fwd, 0] });
       }
     });
-    const c = cast[f.turn], hand = c.arms?.[0]?.pos;
+    const c = cast[f.turn], hand = c.arms?.[players[f.turn].left ? 1 : 0]?.pos;
     held.visible = f.ph === 'intro' || f.ph === 'ready' || f.ph === 'throw';
     if (held.visible && hand) { c.group.updateMatrixWorld(true); held.position.set(hand.x, hand.y - 0.1 + (f.ph === 'throw' ? 0 : 0.2), hand.z + (f.ph === 'throw' ? 0.02 : 0.04)); c.body.localToWorld(held.position); held.position.y = Math.max(held.position.y, BALL_R); held.rotation.x = 0.6; }
     const b = f.ball && !f.ball[4] ? f.ball : null;

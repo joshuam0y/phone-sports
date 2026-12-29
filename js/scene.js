@@ -342,7 +342,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
 
       // golfer
       const golfer = person({ id: act.id, avatar: act.avatar, color: act.color });
-      golfer.group.visible = true; golfer.setClub(act.club);
+      golfer.group.visible = true; golfer.setClub(act.club); if (!act.flying) golfer.left = player?.handed === 'left';
       const putt = act.club === 'putter';
       let target = clamp(Number(swingAngle) || 0, -200, 200);
       if (act.flying) {

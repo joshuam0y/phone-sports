@@ -7,7 +7,7 @@ import { randomAvatar } from '../avatar.js';
 import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored } from '../scene-util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const MAX_PIXELS = 1920 * 1200;
+const MAX_PIXELS = 1600 * 1000;
 // back, up: camera behind the player's waiting place; look: [height, distance from the net on the far side]
 const VIEW = {
   tennis: { z: 17.2, up: 5.7, look: [0.6, 1.5], fov: 46, wide: 9.6 },
@@ -69,7 +69,7 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
     m.renderOrder = 30; m.position.set(x, y, z); m.userData.age = 0; scene.add(m); pops.push(m);
   }
 
-  let side = view, joy = 0, time = 0, ratio = Math.min(globalThis.devicePixelRatio || 1, 2), slow = 0, dead = false;
+  let side = view, frames = 0, joy = 0, time = 0, ratio = Math.min(globalThis.devicePixelRatio || 1, 2), slow = 0, dead = false;
   const cams = [0, 1].map((team) => ({ team, cam: new THREE.PerspectiveCamera(cfg.fov, 1, 0.1, 500), x: 0, z: 0, snap: true }));
   const sides = () => {
     if (side === 0 || side === 1) return [side];
@@ -174,7 +174,7 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
         if (a > 1) { m.material.dispose(); m.removeFromParent(); pops.splice(i, 1); }
       }
       const list = sides(), W = canvas.clientWidth || 1280, H = canvas.clientHeight || 720, gap = list.length > 1 ? 6 : 0, w = (W - gap) / list.length;
-      renderer.shadowMap.needsUpdate = true;
+      if (frames++ % 2 === 0) renderer.shadowMap.needsUpdate = true;
       renderer.setScissorTest(false);
       if (gap) { renderer.setClearColor(0xfffdf3); renderer.setViewport(0, 0, W, H); renderer.clear(); renderer.setClearColor(venue.clear); }
       renderer.setScissorTest(list.length > 1);

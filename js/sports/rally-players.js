@@ -89,7 +89,7 @@ export class RacketPlayer {
       const dir = sw.high ? h3 : -sw.side, k = smooth(-0.07, 0, since), f = smooth(0.03, 0.24, since), out = smooth(0.38, 0.75, since);
       const hit = this.hitPose(sw, dir);
       const follow = sw.high ? P(-h3 * 0.25, 0.75, 0.42, -h3 * 0.4, -0.75, 0.35) : P(-dir * 0.4, 1.42, 0.34, -dir * 0.65, 0.6, -0.35);
-      const b2 = sw.high ? P(h3 * 0.4, 1.62, -0.22, h3 * 0.1, -0.35, -0.9) : P(dir * 0.55, 0.98, -0.2, dir * 0.75, 0.55, -0.5);
+      const b2 = sw.under ? P(h3 * 0.46, 0.72, -0.3, h3 * 0.15, -0.75, -0.6) : sw.high ? P(h3 * 0.4, 1.62, -0.22, h3 * 0.1, -0.35, -0.9) : P(dir * 0.55, 0.98, -0.2, dir * 0.75, 0.55, -0.5);
       goal = P(0, 0, 0, 0, 0, 0);
       mixP(goal, b2, hit, k); mixP(goal, goal, follow, f); mixP(goal, goal, ready, out);
       turn = dir * lerp(0.55, -0.5, Math.max(k * 0.6, f)) * (1 - out); sharp = 60;

@@ -68,7 +68,7 @@ export const TIMES = { INTRO, THROW, RESULT };
 export function createBowling({ mode = 'full', players, random = Math.random, pinfall = null }) {
   const g = {
     frames: mode === 'quick' ? 5 : 10, mode, phase: 'intro', time: 0, turn: 0, events: [], eventId: 0,
-    players: players.map((p) => ({ ...p, connected: p.connected !== false, rolls: [], away: 9 })),
+    players: players.map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', rolls: [], away: 9 })),
     pins: rackPins(), aim: suggestAim(rackPins()), lane: null, shot: null, last: null, fresh: true, rest: 0,
   };
   const event = (k, text) => { g.events.push({ id: ++g.eventId, k, text }); if (g.events.length > 6) g.events.shift(); };
@@ -155,6 +155,7 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     } else if (g.phase === 'result') { if (g.time >= RESULT) advance(); }
   };
 
+  g.setHanded = (id, handed) => { const p = g.players.find((q) => q.id === id); if (p) p.left = handed === 'left'; };
   g.setConnected = (id, on) => { const p = g.players.find((q) => q.id === id); if (p) { if (p.connected && !on) p.away = 0; p.connected = !!on; } };
 
   /** Everything a screen needs to draw, as compact plain data. */
