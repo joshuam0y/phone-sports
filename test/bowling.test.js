@@ -228,3 +228,12 @@ test('frames survive JSON, so watchers can mirror', () => {
     assert.ok(JSON.stringify(f).length < 2500);
   }
 });
+
+test('the bowlers next door: most balls take pins, some take all, a few none', async () => {
+  const { knock } = await import('../js/sports/bowling-neighbours.js');
+  const { rng } = await import('../js/scene-util.js').then((m) => (m.rng ? m : import('../js/sports/baseball-kit.js')));
+  const r = rng(4), all = Array.from({ length: 400 }, () => knock(r));
+  assert.ok(all.every((k) => k.down.every((i) => i >= 0 && i < 10) && Math.abs(k.aim) < 0.7));
+  const part = (f) => all.filter(f).length / 400;
+  assert.ok(part((k) => k.down.length === 10) > 0.2 && part((k) => !k.down.length) > 0.01 && part((k) => k.down.length > 2) > 0.7);
+});

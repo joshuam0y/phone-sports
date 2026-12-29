@@ -1,4 +1,4 @@
-// Basketball shootout: 60 seconds, or five racks. See docs/SPORTS.md.
+// Basketball shootout: three quick rounds, or five racks. See docs/SPORTS.md.
 import { createBasketball, FEEL, MODES } from './basketball-core.js';
 import { createBasketballScene } from './basketball-scene.js';
 import { createShell } from './shell.js';
@@ -25,6 +25,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (kind === 'in' || kind === 'swish') { tone(660, 0.12, { type: 'triangle', gain: 0.16 }); tone(880, 0.18, { type: 'triangle', gain: 0.16, delay: 0.08 }); }
       if (kind === 'gold') [784, 988, 1175].forEach((f, i) => tone(f, 0.25, { type: 'triangle', gain: 0.18, delay: i * 0.08 }));
       if (kind === 'tick') tone(880, 0.06, { gain: 0.15 });
+      if (kind === 'rush') [880, 1175].forEach((f, i) => tone(f, 0.16, { type: 'square', gain: 0.06, delay: i * 0.12 }));
       if (kind === 'go') tone(988, 0.3, { type: 'square', gain: 0.06 });
       if (kind === 'horn') { tone(196, 0.7, { type: 'sawtooth', gain: 0.12 }); tone(247, 0.7, { type: 'sawtooth', gain: 0.1 }); }
       if (kind === 'over') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.2, delay: i * 0.1 }));

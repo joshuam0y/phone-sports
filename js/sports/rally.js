@@ -1,12 +1,12 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
-import { SPORT, RALLY_MODES, createMatch, step, swing, setConnected, pack, unpack, teamName, tennisPoints } from './rally-core.js';
+import { SPORT, RALLY_MODES, createMatch, step, swing, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords } from './rally-core.js';
 import { createRallyScene } from './rally-scene.js';
 
 const BLURB = {
-  tennis: 'Big swings by the sea. First to 3 games.',
-  pickleball: 'Paddles in the park. Mind the kitchen! First to 11.',
-  badminton: 'Smash the shuttle in the big hall. First to 11.',
-  tabletennis: 'Quick hands on the rooftop. First to 11.',
+  tennis: 'Big swings by the sea. First to 2 games.',
+  pickleball: 'Paddles in the park. Mind the kitchen! First to 7.',
+  badminton: 'Smash the shuttle in the big hall. First to 7.',
+  tabletennis: 'Quick hands on the rooftop. First to 7.',
 };
 export const SPORTS = Object.keys(SPORT).map((id) => ({ id, name: SPORT[id].name, blurb: BLURB[id], controller: 'racket', minPlayers: 1, maxPlayers: 4, modes: RALLY_MODES.map((m) => ({ ...m })) }));
 
@@ -36,15 +36,24 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     if (e.type === 'point') {
       const loud = Math.min(1, 0.4 + e.shots * 0.05);
       noise(1.1, 1500, 0.28 * loud); noise(0.7, 2600, 0.18 * loud);
-      if (e.over) [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, { type: 'triangle', gain: 0.2, delay: i * 0.12 }));
-      const why = e.reason === 'Net' ? 'Net!' : e.reason === 'Out' ? 'Out!' : `${e.reason}!`;
-      toast(e.over ? e.text : `${why}  ${e.text}`, e.over ? 2600 : 1700);
+      const mine = peopleTeam(m), lost = mine !== null && mine !== e.team;
+      if (e.over) (lost ? [523, 440, 349] : [523, 659, 784, 1047]).forEach((f, i) => tone(f, 0.35, { type: 'triangle', gain: 0.2, delay: i * 0.12 }));
+      const why = pointCall(m, e.team, e.reason);
+      toast(e.over ? endWords(m, !watching) : `${why}  ${e.text}`, e.over ? 2600 : 1700);
       if (!watching) for (const p of m.players) if (p.human && !p.bot) send(p.id, { t: 'feel', kind: p.team === e.team ? 'good' : 'bad' });
     }
   }
   const me = (id) => m.players.find((p) => p.human && p.id === id);
   const color = (t) => (m.players.find((p) => p.team === t && p.human) || m.players.find((p) => p.team === t)).color;
   const points = (t) => (sportId === 'tennis' ? `${m.games[t]} games · ${tennisPoints(m.score, t)}` : String(m.score[t]));
+
+  /** Which side to get ready on, for the person the ball is coming to. */
+  function call() {
+    const k = m.contact, p = k && m.players[k.seat];
+    if (!p?.human || p.bot) return '';
+    const words = k.high ? 'Overhead!' : k.fore ? 'Forehand!' : 'Backhand!';
+    return m.players.filter((q) => q.human).length > 1 ? `${p.name}: ${words}` : words;
+  }
 
   /** Watching: apply buffered snapshots as the slightly delayed clock reaches them. */
   function follow(dt) {
@@ -71,11 +80,11 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     setView: scene.setView,
     hud() {
       const s = m.players[m.server];
-      const info = sportId === 'tennis' ? `First to 3 games · ${m.serveNo > 1 ? 'second serve' : `game ${m.games[0] + m.games[1] + 1}`}` : `First to 11, win by 2${m.phase === 'rally' && m.shots > 6 ? ` · ${m.shots} hits` : ''}`;
+      const info = sportId === 'tennis' ? `First to 2 games · ${m.serveNo > 1 ? 'second serve' : `game ${m.games[0] + m.games[1] + 1}`}` : `First to 7, win by 2${m.phase === 'rally' && m.shots > 6 ? ` · ${m.shots} hits` : ''}`;
       return {
         title: `${SPORT[sportId].name}${m.doubles ? ' doubles' : ''}`, info,
         scores: [0, 1].map((t) => ({ name: teamName(m, t), color: color(t), text: points(t), active: m.server % 2 === t, off: m.players.filter((p) => p.team === t).every((p) => p.human && p.bot) })),
-        prompt: m.phase === 'serve' ? `${s.name} to serve` : m.phase === 'rally' ? '' : m.message,
+        prompt: m.phase === 'serve' ? `${s.name} to serve` : m.phase === 'rally' ? call() : m.winner !== null ? endWords(m, !watching) : m.message,
       };
     },
     phoneState(playerId) {
@@ -83,7 +92,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       if (!p) return out;
       out.handed = p.left ? 'left' : 'right';
       out.status = `${points(p.team)} : ${points(1 - p.team)}`;
-      if (m.phase === 'over') { out.prompt = m.winner === p.team ? 'You won!' : 'Good game!'; return out; }
+      if (m.phase === 'over') { out.prompt = m.winner === p.team ? 'You won!' : 'You lost this one'; return out; }
       out.detect = 'racket';
       const serve = m.phase === 'serve' && m.server === p.seat, hit = m.phase === 'rally' && m.contact?.seat === p.seat;
       out.yourTurn = serve || hit;
@@ -96,7 +105,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     },
     result() {
       if (m.phase !== 'over') return null;
-      return { title: `${teamName(m, m.winner)} ${m.doubles ? 'win' : 'wins'}!`, rows: [0, 1].map((t) => ({ name: teamName(m, t), text: sportId === 'tennis' ? `${m.games[t]} games` : `${m.score[t]} points`, winner: m.winner === t })) };
+      return { title: endWords(m, !watching), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: sportId === 'tennis' ? `${m.games[t]} games` : `${m.score[t]} points`, winner: m.winner === t })) };
     },
     snapshot: () => pack(m),
     applySnapshot(s) {

@@ -4,9 +4,11 @@ import { CLUBS, launch, stepBall } from './physics.js';
 import * as rules from './rules.js';
 import { createScene } from './scene.js';
 import { createArcade } from './arcade.js';
+import { sportById } from './catalog.js';
 import { createLobby } from './lobby.js';
+import { lessonKeys } from './lessons.js';
 import { createParty } from './party.js';
-import { golfPlaces, placesFrom } from './tournament.js';
+import { golfPlaces, placesFrom, tourMode } from './tournament.js';
 import { throwConfetti } from './confetti.js';
 import { PLANS, createRun, createTape } from './replay.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
@@ -61,7 +63,7 @@ const arcade = createArcade({
   watching, phones, sound, changed: () => changed(), toast: (...a) => toast(...a),
   players: () => game.players,
   room: () => code || watchCode,
-  canPick: () => game.phase === 'lobby',
+  canPick: () => game.phase === 'lobby' && !brief,
   onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
   onEnd(winners) { game.players = game.players.filter((p) => phones.has(p.id)); view.resize(); backInPark(winners); },
   onResult(result, seats, humanWon) {
@@ -82,7 +84,7 @@ const lobby = createLobby({
 const party = createParty({
   watching, sound, changed: () => changed(), toast: (...a) => toast(...a), players: () => game.players,
   aliasOf: (id) => { const i = game.players.findIndex((p) => p.id === id); return i < 0 ? null : `p${i}`; },
-  canPlan: () => game.phase === 'lobby' && !arcade.active,
+  canPlan: () => game.phase === 'lobby' && !arcade.active && !brief,
   liked: (id) => arcade.lastMode(id),
   play(id, mode) {
     if (game.phase !== 'lobby' || !game.players.length || !arcade.play(id, mode)) return false;
@@ -93,6 +95,9 @@ const party = createParty({
   },
   onTrophy() { sound.event('trophy'); throwConfetti($('tags'), 120); },
 });
+let brief = null;     // the lesson everybody is looking at: {n, sport, mode, keys}
+let briefSeen = null; // on a watching screen: what the host said about it
+const taught = new Map(); // player id -> Set of lessons seen in this room
 let nearSport = null; // the sport the leader stands on
 /** Winners dance their way back into the park. */
 function backInPark(winners = []) { nearSport = null; lobby.sync(); lobby.celebrate(winners); }
@@ -104,7 +109,7 @@ const golfFinish = () => golfPlaces(game.players, rules.courseOf(game).length);
 // ---------- saving, so a refresh of the big screen does not end the round ----------
 function save() {
   if (watching || game.phase === 'flight') return;
-  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked], menu: arcade.menu, party: party.save() }));
+  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked], taught: [...taught].map(([id, keys]) => [id, [...keys]]), menu: arcade.menu, party: party.save() }));
 }
 function restore() {
   try {
@@ -114,6 +119,7 @@ function restore() {
     game = saved.game;
     leader = typeof saved.leader === 'string' ? saved.leader : null;
     for (const id of saved.kicked ?? []) kicked.add(id);
+    for (const [id, keys] of saved.taught ?? []) taught.set(id, new Set(keys));
     arcade.restore(saved.menu);
     party.restore(saved.party);
     for (const p of game.players) p.connected = false;
@@ -183,6 +189,9 @@ function onPhone(link) {
 const onRange = (id) => (game.phase === 'lobby' && id && range === id ? game.players.find((p) => p.id === id) : undefined);
 
 function handleInput(id, msg, link) {
+  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); changed(); } return; }
+  if (msg.t === 'notYet') { if (id === leader && brief) { brief = null; changed(); } return; }
+  if (brief && ['practice', 'range'].includes(msg.t)) return;
   if (party.input(msg, id === leader)) return;
   if (msg.t === 'mute') { if (id === leader) sound.setMuted(msg.on); return; }
   if (game.phase === 'lobby' && !arcade.active && lobby.input(id, msg, performance.now())) return;
@@ -327,8 +336,51 @@ function promote(seatNumber) {
   changed();
 }
 
+// ---------- how to hold the phone, before a sport somebody has not played yet ----------
+/** What the big button would start: a tournament's next sport, or the one on the menu. */
+function comingUp() {
+  if (party.view()) {
+    const id = party.upcoming;
+    return id && { sport: id, mode: tourMode(sportById(id), game.players.length, arcade.lastMode(id)) };
+  }
+  return arcade.menu;
+}
+const keysFor = (next) => (next ? lessonKeys(next.sport, next.mode) : []);
+const knows = (id) => brief.keys.every((k) => taught.get(id)?.has(k));
+function learned(id) {
+  if (!taught.has(id)) taught.set(id, new Set());
+  for (const k of brief.keys) taught.get(id).add(k);
+}
+const students = () => game.players.filter((p) => phones.has(p.id));
+
+/** Everybody has seen it: play. The plan has changed: forget it. */
+function settleBrief() {
+  if (!brief) return;
+  const next = comingUp();
+  if (game.phase !== 'lobby' || arcade.active || !students().length || next?.sport !== brief.sport || keysFor(next).join() !== brief.keys.join()) brief = null;
+  else if (students().every((p) => knows(p.id))) { brief = null; play(); }
+}
+const briefView = () => brief && { n: brief.n, sport: brief.sport, mode: brief.mode, list: students().map((p) => ({ name: p.name, color: p.color, done: knows(p.id) })) };
+
+/** The first press shows everybody the lesson; a second one does not wait for the rest. */
 function start() {
-  if (game.phase !== 'lobby' || !game.players.length || arcade.active || party.go() || arcade.start()) return;
+  if (game.phase !== 'lobby' || !game.players.length || arcade.active) return;
+  if (!brief) {
+    const next = comingUp(), keys = keysFor(next);
+    if (keys.length && students().some((p) => !keys.every((k) => taught.get(p.id)?.has(k)))) {
+      endPractice();
+      range = null;
+      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys };
+      changed();
+      return;
+    }
+  }
+  brief = null;
+  play();
+}
+
+function play() {
+  if (party.go() || arcade.start()) return;
   startGolf();
 }
 
@@ -404,7 +456,7 @@ function distanceFor(player) {
 }
 
 function changed() {
-  if (!watching) checkLeader();
+  if (!watching) { checkLeader(); settleBrief(); }
   arcade.sync();
   lobby.sync();
   save();
@@ -412,7 +464,7 @@ function changed() {
   if (watching) return;
   const active = rules.currentPlayer(game), tour = party.view();
   const tourForPhones = tour && { ...tour, list: tour.list.map(({ name, color, total: points, place }) => ({ name, color, total: points, place })) };
-  const action = party.action(arcade.menu.sport);
+  const action = party.action(arcade.menu.sport), lesson = briefView();
   for (const [id, { link }] of phones) {
     const me = game.players.find((p) => p.id === id);
     if (!me) continue;
@@ -434,7 +486,8 @@ function changed() {
       seats: id === leader ? game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected })) : null,
       message: game.message ?? '',
       tour: tourForPhones,
-      action,
+      action: brief ? { label: 'Start now', ready: true } : action,
+      brief: lesson && { ...lesson, done: knows(id) },
       sound: sound.state(),
       replay: Boolean(golfReplay?.on),
       ...arcade.stateFor(id),
@@ -454,7 +507,7 @@ function withoutIds() {
 function sendSnapshot() {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), replay: Boolean(golfReplay?.on), ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), brief: briefView(), replay: Boolean(golfReplay?.on), ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) if (!w.busy) w.send(snap);
 }
@@ -500,6 +553,21 @@ function showPower(value) { $('power').firstElementChild.style.transform = `scal
 const metres = (m) => (m < 10 ? `${m.toFixed(1)} m` : `${Math.round(m)} m`);
 const total = (p) => p.scores.reduce((sum, s) => sum + (s ?? 0), 0);
 
+/** Who is still looking at the lesson on their phone. */
+function paintBrief(b) {
+  const sport = b && sportById(b.sport);
+  $('lobby').toggleAttribute('data-brief', Boolean(sport));
+  $('briefing').hidden = !sport;
+  if (!sport) return;
+  $('briefing').replaceChildren(el('b', `${sport.name}: look at your phone to see how to hold it`), ...(Array.isArray(b.list) ? b.list.slice(0, 8) : []).map((p) => {
+    const chip = el('span', `${p.done ? '✓ ' : ''}${p.name}`, { className: p.done ? 'done' : '' });
+    chip.style.setProperty('--c', p.color);
+    return chip;
+  }));
+  $('start').textContent = 'Start now';
+  $('start').disabled = false;
+}
+
 let cardTimer;
 let lastPhase = '';
 let lastTurn = '';
@@ -510,6 +578,7 @@ function paint() {
   arcade.paint();
   party.paint();
   party.paintButtons(game.players.find((p) => p.id === leader)?.name);
+  paintBrief(watching ? briefSeen : briefView());
   const golfing = !arcade.active && (!inLobby || Boolean(practice || onRange(range)));
   if (golfing && shownHole !== hole) { // the course is built when it is first needed
     shownHole = hole;
@@ -837,7 +906,7 @@ $('joinRoom').onsubmit = (e) => {
 
 $('version').textContent = `Version ${VERSION}`;
 // Only between games; players' phones reconnect to the same room by themselves.
-watchForUpdates(() => game.phase === 'lobby' && !practice && !range && !arcade.active && !party.view());
+watchForUpdates(() => game.phase === 'lobby' && !practice && !range && !arcade.active && !party.view() && !brief);
 
 // ---------- connect ----------
 async function showRoom(roomCode) {
@@ -868,13 +937,15 @@ function watch() {
       const practiceChanged = Boolean(practice) !== Boolean(msg.practice) || range !== msg.range || leader !== msg.leader;
       lobby.apply(msg.plaza);
       const tourChanged = party.apply(msg.tour);
+      const briefChanged = JSON.stringify(briefSeen) !== JSON.stringify(msg.brief ?? null);
+      briefSeen = msg.brief ?? null;
       range = msg.range;
       leader = msg.leader;
       practice = msg.practice;
       spots = msg.spots ?? {};
       pen = msg.pen ?? null;
       target = msg.ball;
-      if (msg.replay) hostReplayed = true; else if (hostReplayed && golfReplay?.on) stopGolfReplay();
+      if (msg.replay) hostReplayed = true; else if (hostReplayed && golfReplay?.on && golfReplay.left > 0.6) stopGolfReplay();
       if (!msg.ball) ball = null;
       else if (!ball) ball = { ...msg.ball };
       else {
@@ -883,7 +954,7 @@ function watch() {
         ball = { ...msg.ball, x, y, z, events };
       }
       arcade.applySnapshot(msg);
-      if (practiceChanged || tourChanged || JSON.stringify(game) !== before) paint();
+      if (practiceChanged || tourChanged || briefChanged || JSON.stringify(game) !== before) paint();
     },
     onClose(reason) {
       $('help').textContent = reason === 'not-found' ? 'That room isn’t open. Ask your friend for a new link. Retrying…' : 'Connection lost. Reconnecting…';
@@ -927,7 +998,7 @@ function openRoom(wanted, onReady) {
 
 /** A fresh code for the same group. The old one stops working; everyone here is taken along. */
 function newCode() {
-  if (watching || moving || game.phase !== 'lobby' || arcade.active) return;
+  if (watching || moving || brief || game.phase !== 'lobby' || arcade.active) return;
   moving = true;
   const old = room;
   let settled = false;

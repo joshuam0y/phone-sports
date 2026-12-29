@@ -1,0 +1,116 @@
+// How to hold the phone, sport by sport: the words, and the movement the little player makes with them.
+// Pure data and maths, no DOM and no 3D (coach.js draws it). test/lessons.test.js checks it.
+//
+// A frame is {at: seconds, step: which line is lit, h: right hand, o: left hand, top: where the top of the phone points,
+// scr: where its screen faces, turn, lean, thumb: the button is held}. Player space: +z ahead, y up, the right hand is at -x.
+// Left-handers get the mirror image.
+import { sportById } from './catalog.js';
+
+const F = (at, step, h, top, scr, more = {}) => ({ at, step, h, top, scr, ...more });
+const BOTH = { both: true };
+
+export const LESSONS = {
+  golf: {
+    title: 'Golf swing', view: 'front', ball: true,
+    steps: ['Grip the bottom edge with both hands, top pointing at the floor.', 'Hold still until your phone says Ready.', 'Turn back, then swing down and through.'],
+    frames: [
+      F(0, 0, [-0.03, 0.8, 0.4], [0, -1, 0.12], [0, 0, 1], { ...BOTH, lean: 0.25 }), F(2.6, 1, [-0.03, 0.8, 0.4], [0, -1, 0.12], [0, 0, 1], { ...BOTH, lean: 0.25 }),
+      F(4, 2, [-0.03, 0.8, 0.4], [0, -1, 0.12], [0, 0, 1], { ...BOTH, lean: 0.25 }), F(5, 2, [-0.36, 1.2, 0.34], [-0.75, 0.65, 0], [0, 0, 1], { ...BOTH, lean: 0.2, turn: -0.6 }),
+      F(5.3, 2, [-0.03, 0.8, 0.4], [0, -1, 0.12], [0, 0, 1], { ...BOTH, lean: 0.25 }), F(5.65, 2, [0.36, 1.3, 0.34], [0.7, 0.7, 0], [0, 0, 1], { ...BOTH, lean: 0.05, turn: 0.7 }), F(6.8, 2, [0.36, 1.3, 0.34], [0.7, 0.7, 0], [0, 0, 1], { ...BOTH, lean: 0.05, turn: 0.7 }),
+    ],
+  },
+  racket: {
+    title: 'Racket swing', view: 'back', tv: true,
+    steps: ['Hold the bottom edge like a racket handle, top pointing up.', 'Forehand: arm back, then swing through as the ring closes.', 'Ball on your other side? Swing from there. That’s a backhand.'],
+    frames: [
+      F(0, 0, [-0.42, 1.08, 0.4], [0, 1, 0.1], [0, 0, -1]), F(2.6, 1, [-0.42, 1.08, 0.4], [0, 1, 0.1], [0, 0, -1]),
+      F(3.4, 1, [-0.85, 1.05, -0.02], [-0.6, 0.8, -0.2], [0.35, 0, -1], { turn: -0.6 }), F(3.8, 1, [-0.85, 1.05, -0.02], [-0.6, 0.8, -0.2], [0.35, 0, -1], { turn: -0.6 }),
+      F(4.1, 1, [-0.2, 1.2, 0.6], [-0.1, 0.9, 0.4], [0, 0, -1], { turn: 0.1 }), F(4.4, 1, [0.24, 1.42, 0.45], [0.6, 0.8, 0], [-0.5, 0, -0.9], { turn: 0.7 }), F(5.2, 1, [0.24, 1.42, 0.45], [0.6, 0.8, 0], [-0.5, 0, -0.9], { turn: 0.7 }),
+      F(5.8, 2, [-0.42, 1.08, 0.4], [0, 1, 0.1], [0, 0, -1]), F(6.6, 2, [0.24, 1.12, 0.44], [0.75, 0.65, 0], [-0.4, 0, -1], { turn: 0.75 }), F(7, 2, [0.24, 1.12, 0.44], [0.75, 0.65, 0], [-0.4, 0, -1], { turn: 0.75 }),
+      F(7.3, 2, [-0.3, 1.2, 0.62], [0, 0.9, 0.4], [0, 0, -1], { turn: 0.15 }), F(7.6, 2, [-0.88, 1.36, 0.2], [-0.7, 0.7, 0], [0.5, 0, -0.9], { turn: -0.3 }), F(8.6, 2, [-0.88, 1.36, 0.2], [-0.7, 0.7, 0], [0.5, 0, -0.9], { turn: -0.3 }),
+    ],
+  },
+  bat: {
+    title: 'Batting', view: 'front',
+    steps: ['Both hands round the bottom edge, like a bat.', 'Bring it up by your back shoulder, top pointing up.', 'Swing level, right across, when the ring closes.'],
+    frames: [
+      F(0, 0, [-0.2, 1.12, 0.42], [-0.15, 1, 0], [0.2, 0, 1], BOTH), F(2.6, 1, [-0.2, 1.12, 0.42], [-0.15, 1, 0], [0.2, 0, 1], BOTH),
+      F(3.4, 1, [-0.34, 1.3, 0.28], [-0.3, 1, -0.15], [0.3, 0, 1], { ...BOTH, turn: -0.5 }), F(4.4, 2, [-0.34, 1.3, 0.28], [-0.3, 1, -0.15], [0.3, 0, 1], { ...BOTH, turn: -0.5 }),
+      F(4.7, 2, [0, 1.08, 0.52], [-0.3, 0.05, 1], [0, 1, 0], { ...BOTH, turn: 0.1 }), F(5, 2, [0.36, 1.18, 0.36], [1, 0.2, 0.1], [0, 1, 0], { ...BOTH, turn: 0.75 }), F(6.1, 2, [0.36, 1.18, 0.36], [1, 0.2, 0.1], [0, 1, 0], { ...BOTH, turn: 0.75 }),
+    ],
+  },
+  throw: {
+    title: 'Pitching', view: 'back', tv: true,
+    steps: ['Hold the bottom edge, top pointing up.', 'Bring it back over your shoulder.', 'Flick it forward. Don’t let go of the phone!'],
+    frames: [
+      F(0, 0, [-0.4, 1.12, 0.4], [0, 1, 0.1], [0, 0, -1]), F(2.6, 1, [-0.4, 1.12, 0.4], [0, 1, 0.1], [0, 0, -1]),
+      F(3.4, 1, [-0.62, 1.55, -0.12], [0, 0.85, -0.5], [0, -0.5, -0.85], { turn: -0.5 }), F(4, 2, [-0.62, 1.55, -0.12], [0, 0.85, -0.5], [0, -0.5, -0.85], { turn: -0.5 }),
+      F(4.3, 2, [-0.34, 1.5, 0.58], [0, 0.5, 0.85], [0, 0.85, -0.5], { turn: 0.25 }), F(4.55, 2, [-0.22, 1.12, 0.62], [0, -0.35, 0.95], [0, 0.95, 0.35], { turn: 0.4, lean: 0.2 }), F(5.7, 2, [-0.22, 1.12, 0.62], [0, -0.35, 0.95], [0, 0.95, 0.35], { turn: 0.4, lean: 0.2 }),
+    ],
+  },
+  bowl: {
+    title: 'Bowling', view: 'back', tv: true, palm: true,
+    steps: ['Lay it along your palm, top at the screen, thumb on the button.', 'Keep holding and swing your arm back.', 'Swing forward and lift your thumb at the bottom.'],
+    frames: [
+      F(0, 0, [-0.42, 0.95, 0.42], [0, 0, 1], [0, 1, 0], { thumb: true }), F(2.8, 1, [-0.42, 0.95, 0.42], [0, 0, 1], [0, 1, 0], { thumb: true }),
+      F(3.4, 1, [-0.44, 0.58, 0.12], [0, -0.95, 0.25], [0, 0.25, 0.95], { thumb: true, lean: 0.15 }), F(4, 2, [-0.44, 0.8, -0.44], [0, -0.65, -0.76], [0, -0.76, 0.65], { thumb: true, lean: 0.4, turn: -0.2 }),
+      F(4.5, 2, [-0.42, 0.56, 0.2], [0, -0.9, 0.45], [0, 0.45, 0.9], { thumb: true, lean: 0.35 }), F(4.85, 2, [-0.36, 1.05, 0.66], [0, 0.35, 0.94], [0, 0.94, -0.35], { lean: 0.25, turn: 0.15 }), F(6, 2, [-0.36, 1.05, 0.66], [0, 0.35, 0.94], [0, 0.94, -0.35], { lean: 0.25, turn: 0.15 }),
+    ],
+  },
+  shoot: {
+    title: 'Shooting', view: 'back', tv: true,
+    steps: ['Hold the bottom edge at your chest, screen toward you.', 'Wait for the ring to close.', 'Flick up and forward. Keep hold of the phone!'],
+    frames: [
+      F(0, 0, [-0.2, 1.1, 0.42], [0, 1, 0.05], [0, 0, -1]), F(2.6, 1, [-0.2, 1.1, 0.42], [0, 1, 0.05], [0, 0, -1]), F(3.8, 2, [-0.2, 1.04, 0.4], [0, 1, -0.05], [0, 0, -1]),
+      F(4.1, 2, [-0.28, 1.62, 0.42], [0, 1, 0.1], [0, 0.1, -1]), F(4.35, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]), F(5.5, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]),
+    ],
+  },
+  dart: {
+    title: 'Throwing a dart', view: 'back', tv: true, palm: true,
+    steps: ['Hold it like a TV remote, top at the screen, thumb on the button.', 'Keep holding and tilt to aim.', 'Flick forward and lift your thumb. Keep hold of the phone!'],
+    frames: [
+      F(0, 0, [-0.32, 1.25, 0.42], [0, 0.05, 1], [0, 1, 0], { thumb: true }), F(2.6, 1, [-0.32, 1.25, 0.42], [0, 0.05, 1], [0, 1, 0], { thumb: true }),
+      F(3.1, 1, [-0.32, 1.27, 0.42], [-0.22, 0.2, 1], [0, 1, 0], { thumb: true }), F(3.7, 1, [-0.32, 1.25, 0.42], [0.22, -0.05, 1], [0, 1, 0], { thumb: true }), F(4.2, 2, [-0.32, 1.26, 0.42], [0, 0.1, 1], [0, 1, 0], { thumb: true }),
+      F(4.7, 2, [-0.34, 1.4, 0.24], [0, 0.65, 0.75], [0, 0.75, -0.65], { thumb: true }), F(4.95, 2, [-0.3, 1.34, 0.66], [0, -0.2, 1], [0, 1, 0.2]), F(6, 2, [-0.3, 1.34, 0.66], [0, -0.2, 1], [0, 1, 0.2]),
+    ],
+  },
+  bow: {
+    title: 'Shooting an arrow', view: 'back', tv: true, palm: true,
+    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Hold the button down. The bow draws by itself.', 'Tilt to aim, keep still, then lift your thumb.'],
+    frames: [
+      F(0, 0, [-0.3, 1.25, 0.46], [0, 0.05, 1], [0, 1, 0]), F(2.4, 1, [-0.3, 1.25, 0.46], [0, 0.05, 1], [0, 1, 0], { thumb: true }), F(3.9, 2, [-0.3, 1.26, 0.46], [0, 0.05, 1], [0, 1, 0], { thumb: true }),
+      F(4.5, 2, [-0.3, 1.28, 0.46], [-0.28, 0.25, 1], [0, 1, 0], { thumb: true }), F(5.2, 2, [-0.3, 1.25, 0.46], [0.25, -0.05, 1], [0, 1, 0], { thumb: true }), F(5.8, 2, [-0.3, 1.26, 0.46], [0, 0.12, 1], [0, 1, 0], { thumb: true }),
+      F(6.6, 2, [-0.3, 1.26, 0.46], [0, 0.12, 1], [0, 1, 0]), F(7.8, 2, [-0.3, 1.26, 0.46], [0, 0.12, 1], [0, 1, 0]),
+    ],
+  },
+  box: {
+    title: 'Punching', view: 'back', tv: true,
+    steps: ['Stand it up in your fist, like a torch. Clear two big steps of space.', 'Hold it still in front of your chest to guard.', 'Punch forward, swing round, or drive up. Hold tight!'],
+    frames: [
+      F(0, 0, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }), F(2.6, 1, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
+      F(4, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }), F(4.2, 2, [-0.14, 1.32, 0.68], [0, 1, 0.15], [0, 0, -1], { o: [0.24, 1.26, 0.36], turn: 0.35 }), F(4.6, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
+      F(5, 2, [-0.62, 1.2, 0.3], [0, 1, 0], [0.3, 0, -1], { o: [0.24, 1.26, 0.36], turn: -0.3 }), F(5.25, 2, [0.04, 1.3, 0.56], [0, 1, 0], [-0.8, 0, -0.6], { o: [0.24, 1.26, 0.36], turn: 0.6 }), F(5.7, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
+      F(6, 2, [-0.24, 0.98, 0.36], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36], lean: 0.15 }), F(6.25, 2, [-0.18, 1.62, 0.5], [0, 1, -0.1], [0, 0, -1], { o: [0.24, 1.26, 0.36] }), F(7, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
+    ],
+  },
+};
+
+/** Which lessons a sport needs, in order. The home run derby has no pitching. */
+export function lessonsFor(sportId, mode) {
+  const sport = sportById(sportId);
+  if (!sport) return [];
+  if (sportId === 'baseball') return mode === 'derby' ? ['bat'] : ['bat', 'throw'];
+  return [sport.inputs[0] ?? 'golf'];
+}
+
+/** What somebody has learned after seeing it. Each sport counts once, and so does each new part of it. */
+export const lessonKeys = (sportId, mode) => lessonsFor(sportId, mode).map((kind) => `${sportId}/${kind}`);
+
+/** The two frames around a moment of the loop, and how far it is between them (eased). */
+export function momentOf(lesson, seconds) {
+  const { frames } = lesson, t = seconds % frames.at(-1).at;
+  let i = 0;
+  while (i < frames.length - 2 && frames[i + 1].at <= t) i++;
+  const a = frames[i], b = frames[i + 1], u = Math.max(0, Math.min(1, (t - a.at) / (b.at - a.at)));
+  return { a, b, k: u * u * (3 - 2 * u), step: a.step };
+}

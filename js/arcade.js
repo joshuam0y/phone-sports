@@ -192,7 +192,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const result = match?.over && match.sport?.result();
     card.hidden = !result;
     if (!result) return;
-    cardTitle.textContent = result.title;
+    const rival = beatenBy(result);
+    cardTitle.textContent = rival && !watching ? `You lost to ${rival}` : result.title;
     again.hidden = party().running;
     leave.textContent = party().running ? 'Standings' : 'Back to the park';
     table.replaceChildren(...result.rows.map((r) => {
@@ -272,11 +273,17 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     endButton.textContent = 'End game';
   }
 
+  /** The computer's name when it beat everybody here, otherwise ''. */
+  function beatenBy(result) {
+    const names = match.seats.map((s) => s.info.name), top = result.rows.filter((r) => r.winner);
+    return top.length && !top.some((r) => names.some((n) => String(r.name).includes(n))) ? String(top[0].name) : '';
+  }
+
   /** Tells the page once that somebody has won. */
   function decided() {
     match.over = true;
-    const result = match.sport.result(), names = match.seats.map((s) => s.info.name), top = result.rows.filter((r) => r.winner);
-    onResult(result, match.seats, !top.length || top.some((r) => names.some((n) => String(r.name).includes(n))), match.def.id);
+    const result = match.sport.result();
+    onResult(result, match.seats, !beatenBy(result), match.def.id);
   }
 
   function begin() {
@@ -325,7 +332,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   const playOf = (seat) => {
     const { yourTurn, detect, prompt: words, status, buttons, handed, stroke } = match.sport.phoneState(seat.pid);
-    return { yourTurn, detect, prompt: words, status, buttons, handed: handed ?? seat.info.handed, stroke, replay: Boolean(match.replays?.active) };
+    const replay = Boolean(match.replays?.active); // it plays to the end, unless somebody skips it
+    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay };
   };
 
   /** True when the message was for the menu or a sport, and golf must not see it. */
@@ -345,8 +353,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (msg.t === 'skip') { if (match.seats.some((s) => s.id === id)) match.replays?.stop(); return true; }
     if (msg.t === 'aim' || msg.t === 'guard') { // no answer needed: the next one is on its way
       const seat = match.over ? null : match.seats.find((s) => s.id === id), clean = seat && match.sport && cleanInput(msg, match.def.inputs);
-      if (clean?.t === 'aim' && clean.on) match.replays?.stop(); // ready for the next one
-      if (clean) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
+      if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
       return true;
     }
     if (!Number.isFinite(msg.seq)) return true; // golf's own messages
@@ -354,8 +361,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const seat = match.seats.find((s) => s.id === id);
     if (!seat || !match.sport || match.over || !linkOf(id).seen(msg.seq)) return true;
     const clean = cleanInput(msg, match.def.inputs, msg.t === 'button' ? match.sport.phoneState(seat.pid).buttons : []);
-    if (clean) match.replays?.stop(); // whoever is ready to play does not have to watch
-    if (clean) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
+    if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
     return true;
   }
 

@@ -57,8 +57,8 @@ export const TUNING = {
   bowl: { fullRate: 500, min: 90, windowMs: 260, aimMs: 90, angle: 25, spin: 135, loose: 15 },
   // reach: deg from the middle to the edge of the aim; moving: deg/s from which the hand is throwing, not aiming
   dart: { fullRate: 620, min: 150, reach: 13, moving: 95, settled: 50, windowMs: 450, autoMs: 320 },
-  // pull: m/s of the hand that starts the draw; drawMs: until the string is fully back; waitMs: draws anyway
-  bow: { fullRate: 1, reach: 11, pull: 0.22, drawMs: 750, waitMs: 700, least: 0.35, backMs: 90 },
+  // drawMs: how long the button is held until the string is fully back
+  bow: { fullRate: 1, reach: 11, drawMs: 850, least: 0.35, backMs: 90 },
   // speeds of the fist in m/s; push: m/s^2. up: share of the speed that makes an uppercut; turn, back: deg turned
   // inward for a hook, or outward to wind one up
   box: { fullRate: 3.4, min: 1, push: 7, refractory: 260, returnMs: 650, up: 0.6, turn: 30, back: 12, guardMs: 180 },

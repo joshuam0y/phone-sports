@@ -75,3 +75,15 @@
 #tourBox { padding:10px 16px; border-radius:16px; background:var(--paper); } #tourBox ol { list-style:none; margin:4px 0 0; padding:0; } #tourBox ol:empty { display:none; } #tourBox li { display:flex; justify-content:space-between; border-left:6px solid var(--c); padding-left:10px; margin-top:4px; }
 @media (max-height:680px) { #play[data-lobby] #start { min-height:60px; } #play[data-lobby] #sportCard { min-height:64px; } #emotes button { min-height:54px; } #pickTiles button { min-height:60px; } }
 @media (max-height:600px) and (orientation:portrait) { #play[data-lobby] #ledBy { display:none; } #play[data-lobby] #start { min-height:54px; font-size:23px; } #play[data-lobby] #controls { gap:8px; } }
+
+/* The lobby fills the whole screen: big targets up top, and the green part takes whatever is left, so nothing is blank.
+   The joystick stays at the bottom of it, always in the same place. */
+#play[data-lobby] #controls { gap:10px; }
+#play[data-lobby] #sportCard { min-height:clamp(64px,13.5svh,118px); } #play[data-lobby] #sportCard svg { width:clamp(48px,9.5svh,78px); height:auto; aspect-ratio:1; } #play[data-lobby] #sportCard b { font-size:clamp(22px,3.8svh,30px); }
+#play[data-lobby] #start { min-height:clamp(54px,11svh,92px); font-size:clamp(23px,4.2svh,32px); }
+#play[data-lobby] #extras { flex-wrap:wrap; } #play[data-lobby] #extras button { flex:1 1 40%; min-height:clamp(48px,8.4svh,62px); background:#fffdf38c; box-shadow:0 3px 0 #12321f2e; }
+@container (min-height:330px) { #play[data-lobby] #emotes { grid-template-columns:repeat(3,1fr); gap:8px; } #play[data-lobby] #emotes button { min-height:clamp(54px,18cqh,84px); font-size:32px; } #play[data-lobby] #emotes small { font-size:14px; } }
+@media (max-height:690px) { #play[data-lobby]:has(#start:not([hidden])) #ledBy { display:none; } }
+@media (max-height:650px) and (orientation:portrait) and (min-width:341px) { #play[data-lobby] #extras { gap:6px; } #play[data-lobby] #extras button { flex:1 1 0; min-width:0; padding:4px 1px; font-size:12.5px; line-height:1.1; } #play[data-lobby] #extras .thumb { display:none; } }
+/* Forehand or backhand: the whole word lights up. */
+#arcade[data-cue=Backhand] #acPrompt { display:inline-block; padding:2px 16px 4px; margin-left:-6px; border-radius:16px; color:#fff; background:#2064bf; } #arcade[data-cue=Forehand] #acPrompt { display:inline-block; padding:2px 16px 4px; margin-left:-6px; border-radius:16px; color:#fff; background:#1f7a3b; }

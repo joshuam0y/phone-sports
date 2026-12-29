@@ -3,6 +3,7 @@
 import { CATALOG, HOLD, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
+import { createLessonSheet } from './lesson-sheet.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
@@ -18,7 +19,7 @@ const PUNCHES = { jab: 'Jab!', hook: 'Hook!', upper: 'Uppercut!' };
 const HOLDING = {
   bowl: { idle: ['Hold', 'swing, then let go'], held: ['Swing!', 'let go at the bottom'], again: 'let go as your arm swings forward' },
   dart: { idle: ['Hold to aim', 'tilt to move the ring'], held: ['Aim, then flick', 'let go as you flick'], again: 'flick forward, then lift your thumb' },
-  bow: { idle: ['Hold and pull back', 'then tilt to aim'], held: ['Steady…', 'let go to shoot'], again: 'pull back a little longer' },
+  bow: { idle: ['Hold to draw', 'tilt to aim'], held: ['Aim…', 'let go to shoot'], again: 'hold a little longer' },
 };
 
 const FEEL = {
@@ -29,7 +30,7 @@ const FEEL = {
  * open(): the play screen is showing with nothing on top of it. fullRate(): the swing strength setting.
  * sound: {tone, whack}. stopPractice(): leave golf's driving range.
  */
-export function createPhoneArcade({ send, store, sound, open, fullRate, refresh, stopPractice }) {
+export function createPhoneArcade({ send, store, sound, open, fullRate, refresh, stopPractice, look }) {
   const $ = (id) => document.getElementById(id);
   const make = (html) => {
     const t = document.createElement('template');
@@ -66,6 +67,9 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     <h2 id="tourTitle">Tournament night</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Sports"></div>
     <div class="pair"><button type="button" id="tourSurprise">Surprise me</button><button type="button" id="tourCancel">Cancel</button></div><button type="button" id="tourStart" class="big"></button></div></section>`);
   $('settings').before(tourSheet);
+  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => send({ t: 'ready', n }), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h) });
+  /** The lesson of what is on now, whenever somebody asks for it. */
+  const review = () => lesson.review(sport ? { sport: sport.id, mode: menu.mode } : state?.phase === 'lobby' ? menu : { sport: 'golf' }, hand);
   const tourBox = make('<div id="tourBox" hidden><b></b><ol></ol></div>');
   card.before(tourBox);
   const hands = make(`<div id="hands"><h2 id="handsTitle">Swinging hand</h2><div role="group" aria-labelledby="handsTitle">
@@ -156,14 +160,16 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   }
 
   // ---------- hands ----------
-  hands.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    hand = b.dataset.hand;
+  function chooseHand(next) {
+    hand = next === 'left' ? 'left' : 'right';
     store.set('handed', hand);
-    send({ t: 'hand', handed: hand });
+    if (state) send({ t: 'hand', handed: hand }); // before joining, the greeting says it
+    paintHands();
     refresh();
-  });
+  }
+  function paintHands() { for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', String(b.dataset.hand === hand)); }
+  for (const group of [hands, $('homeHand')]) group.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) chooseHand(b.dataset.hand); });
+  paintHands();
 
   // ---------- motion ----------
   let detector = null;
@@ -302,7 +308,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
 
   function paint() {
     paintMenu();
-    for (const b of hands.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.hand === hand));
+    if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
+    paintHands();
     panel.hidden = !sport;
     $('play').toggleAttribute('data-sport', Boolean(sport));
     $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
@@ -317,6 +324,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     const prompt = sport.loading ? 'Getting ready…' : !sport.playing ? 'You’re in the next game' : sport.over && !play ? 'Game over' : text(play?.prompt);
     setText($('acPrompt'), prompt);
     setText($('acStatus'), sport.over ? text(sport.title) : sport.playing ? text(play?.status) : 'This one started without you. Watch the big screen.');
+    panel.dataset.cue = /^(Backhand|Forehand|Overhead)/.exec(prompt)?.[1] ?? ''; // told in colour too, there is little time to read
     panel.dataset.turn = String(Boolean(play?.yourTurn && !sport.over));
     paintButtons();
     $('acOver').hidden = !sport.over;
@@ -350,7 +358,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
 
   return {
     get on() { return Boolean(sport); },
-    get menuOpen() { return !sheet.hidden || !tourSheet.hidden; },
+    get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open; },
     get handed() { return hand; },
     /** Before golf reads a state message. */
     state(msg) {
@@ -387,6 +395,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       return holding !== null || performance.now() < busyUntil;
     },
     hint: () => (menu.sport === 'golf' ? null : holdFor(sportById(menu.sport))),
-    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; paint(); },
+    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; lesson.close(); paint(); },
+    review,
   };
 }

@@ -5,15 +5,16 @@
 // A frame-based sport (its object has `view.render(frame, dt)` and `view.event(...)`) can have replays by
 // exporting `replay` next to createSport, in the form of PLANS below. See docs/SPORTS.md.
 
-const KEEP = 9;        // seconds remembered
+const KEEP = 13;       // seconds remembered
 const EVERY = 1 / 45;  // seconds between remembered frames
 const PAUSE = 0.9;     // the first cheer comes before the replay
+const AFTER = 0.75;    // seconds shown after the great moment itself (the pins are down, the ball has landed)
 
 // on(...event): is this worth a replay? from(...event): the moment it is about. lead, tail: seconds shown before and
 // after that moment. speed(s): how fast, s seconds after the moment. camera(frame, s): {eye, look, fov}, or null for the usual one.
 export const PLANS = {
   bowling: {
-    on: (kind) => kind === 'strike', from: (kind) => kind === 'crash', lead: 0.5, tail: 0.95, speed: () => 0.45,
+    on: (kind) => kind === 'strike', from: (kind) => kind === 'crash', lead: 0.5, tail: 0.95, speed: (s) => (s < 0.95 ? 0.5 : 1.8),
     camera: (f, s) => ({ eye: [0.98 - (s + 0.5) * 0.35, 0.62, -16.4], look: [0, 0.16, -18.5], fov: 44 }),
   },
   baseball: {
@@ -27,7 +28,7 @@ export const PLANS = {
   },
   golf: { lead: 1.45, tail: 0.75, speed: (s) => (s < 0 ? 0.5 : 0.8) }, // main.js records and draws this one
   rally: {
-    on: (e) => e.type === 'point' && (e.over || e.reason === 'Ace'), from: (e) => e.type === 'hit', lead: 0.45, tail: 1.05, speed: () => 0.48,
+    on: (e) => e.type === 'point' && (e.over || e.reason === 'Ace'), from: (e) => e.type === 'hit', lead: 0.45, tail: 1.05, speed: (s) => (s < 1.05 ? 0.48 : 1),
   },
 };
 
@@ -66,16 +67,17 @@ export function createTape(keep = KEEP, every = EVERY) {
   };
 }
 
-/** The clock of one replay: waits, runs from `anchor - lead` to `anchor + tail`, and is done. */
-export function createRun(plan, anchor, tape, pause = PAUSE) {
+/** The clock of one replay: waits, runs from `anchor - lead` to `anchor + tail`, or to just after `moment` when that is later, and is done. */
+export function createRun(plan, anchor, tape, pause = PAUSE, moment = anchor) {
   let wait = pause, t = Math.max(tape.start, anchor - plan.lead), started = false;
-  const last = Math.min(tape.end, anchor + plan.tail);
+  let last = Infinity;
   return {
     /** null while waiting; then {t, s, dt, first, passed}; false when finished. */
     tick(dt) {
       if (!started) {
         if ((wait -= dt) > 0) return null;
         started = true;
+        last = Math.min(tape.end, Math.max(anchor + plan.tail, moment + AFTER)); // only now: the tape ran on during the wait
         return { t, s: t - anchor, dt: 0, first: true, passed: false };
       }
       const slow = dt * plan.speed(t - anchor), before = t;
@@ -83,6 +85,7 @@ export function createRun(plan, anchor, tape, pause = PAUSE) {
       return { t, s: t - anchor, dt: slow, first: false, passed: before < anchor && t >= anchor };
     },
     get on() { return started; },
+    get left() { return last - t; },
   };
 }
 
@@ -102,7 +105,7 @@ export function attachReplays({ sport, module, file, sound }) {
     return state ? draw.call(view, a) : draw.call(view, a, b);
   };
   view.event = (...e) => {
-    try { if (plan.from(...e)) anchor = clock; if (plan.on(...e) && anchor && clock - anchor < KEEP - 1) run = createRun(plan, anchor, tape); } catch (err) { console.error(err); }
+    try { if (plan.from(...e)) anchor = clock; if (plan.on(...e) && anchor && clock - anchor < KEEP - 1) run = createRun(plan, anchor, tape, PAUSE, clock); } catch (err) { console.error(err); }
     return tell.apply(view, e);
   };
 
@@ -133,7 +136,7 @@ export function attachReplays({ sport, module, file, sound }) {
     get active() { return Boolean(run?.on); },
     stop,
     /** A watching screen ends its replay when the host's has been skipped. */
-    follow(hostOn) { if (hostOn) seenByHost = true; else if (seenByHost && run?.on) stop(); },
+    follow(hostOn) { if (hostOn) seenByHost = true; else if (seenByHost && run?.on && run.left > 1) stop(); }, // nearly done: just a little behind the host
     /** True while the replay is on and the sport has to wait. */
     tick(dt) {
       if (!run) return false;

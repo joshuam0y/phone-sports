@@ -58,3 +58,23 @@ test('a strike is replayed, the score stands still meanwhile, and it can be skip
   assert.deepEqual(cams.at(-1).slice(0, 3), [[0, 0, 0], [0, 0, 1], 0]);
   assert.equal(attachReplays({ sport: {}, file: 'bowling', sound }), null);
 });
+
+test('a replay runs on until the great moment is over, however long that took', () => {
+  const tape = createTape(13);
+  let t = 0;
+  for (; t < 9; t += 1 / 60) tape.add(t, { t });
+  const run = createRun(PLANS.baseball, 3, tape, 0.9, 9); // hit at 3 s, over the wall at 9 s
+  let last = 0;
+  for (let now; (now = run.tick(1 / 60)) !== false;) if (now) last = now.t; else { t += 1 / 60; tape.add(t, { t }); }
+  assert.ok(last > 9.6, `stopped at ${last}`);
+});
+
+test('a golf replay shows the ball drop: the tape is read when it starts, not when it is ordered', () => {
+  const tape = createTape();
+  let t = 0;
+  for (; t < 5; t += 1 / 60) tape.add(t, { t });
+  const run = createRun(PLANS.golf, 5, tape);
+  let last = 0;
+  for (let now; (now = run.tick(1 / 60)) !== false;) if (now) last = now.t; else { t += 1 / 60; tape.add(t, { t }); }
+  assert.ok(last > 5.5, `stopped at ${last}`);
+});

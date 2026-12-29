@@ -7,11 +7,11 @@ const { clamp, dot, cross, plus, size, apply } = maths;
 /**
  * Hold the button and the phone becomes a pointer. The middle of the aim is wherever it pointed when the hold began.
  *   dart: a flick, then the thumb lifts -> {t:'dart', power, x, y}
- *   bow:  pull back, steady, the thumb lifts -> {t:'bow', x, y, draw, steady}
+ *   bow:  hold while it draws, tilt to aim, the thumb lifts -> {t:'bow', x, y, draw, steady}
  * x and y are -1..1, right and up. `aim` is the same while holding.
  */
 export class AimDetector extends MotionDetector {
-  holdStart() { this.hold = { path: [], x: 0, y: 0, from: null, moving: null, peak: null, v: [0, 0, 0], drawAt: null, draw: 0, shake: 20 }; }
+  holdStart() { this.hold = { path: [], x: 0, y: 0, from: null, moving: null, peak: null, draw: 0, shake: 20 }; }
 
   #begin(now) {
     const h = this.hold, face = apply(this.q, [0, 0, 1]);
@@ -30,15 +30,12 @@ export class AimDetector extends MotionDetector {
     const step = now.dt / 1000, turn = plus(now.pure, now.long, now.twist);
     // Pushing on past the edge does not have to be undone on the way back.
     const at = (v) => clamp(v, -limits.reach, limits.reach);
-    if (this.kind === 'bow') this.#pull(now, h, step);
-    // The aim starts from the middle once the string is back and the arm has come to rest. Somebody who holds the
-    // button first and pulls a moment later has not aimed yet either.
-    if (this.kind === 'bow' && size(h.v) > limits.pull * 0.7 && now.t - h.from < 3000) { h.set = false; h.pulled = now.t; }
-    const waiting = this.kind === 'bow' && !h.set && (h.draw < 1 || now.t - (h.pulled ?? h.from) < 200);
-    if (this.kind === 'bow' && !waiting) h.set = true;
+    if (this.kind === 'bow') this.#draw(now, h, step);
+    // The aim starts from the middle once the string is back, so settling the arm (or pulling, as with a real bow) does no harm.
+    const waiting = this.kind === 'bow' && h.draw < 1;
     if (!h.moving) {
       h.x = at(h.x - turn[1] * step); h.y = at(h.y + dot(turn, h.right) * step);
-      if (waiting) { const k = Math.exp(-step / 0.12); h.x *= k; h.y *= k; } // the pull itself does not spoil the aim
+      if (waiting) { const k = Math.exp(-step / 0.12); h.x *= k; h.y *= k; } // from then on every tilt counts
     }
     h.path.push({ t: now.t, x: h.x, y: h.y, v: now.v });
     while (h.path.length > 2 && h.path[0].t < now.t - 1500) h.path.shift();
@@ -60,12 +57,10 @@ export class AimDetector extends MotionDetector {
     return null;
   }
 
-  #pull(now, h, step) {
-    const { limits } = this;
-    h.v = plus(h.v.map((c) => c * Math.exp(-step / 0.35)), now.pull, step);
+  /** The bow draws by itself while the button is held. */
+  #draw(now, h, step) {
     h.shake += (now.v - h.shake) * (1 - Math.exp(-step / 0.25));
-    if (h.drawAt === null && (size(h.v) > limits.pull || now.t - h.from > limits.waitMs)) h.drawAt = now.t;
-    if (h.drawAt !== null) h.draw = clamp((now.t - h.drawAt) / limits.drawMs, 0, 1);
+    h.draw = clamp((now.t - h.from) / this.limits.drawMs, 0, 1);
   }
 
   // A dart is drawn back before it flies, and that tips the phone up. It is not aiming: the height counts from when

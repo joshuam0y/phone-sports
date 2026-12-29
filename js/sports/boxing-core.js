@@ -14,7 +14,7 @@ export const RIVALS = [
   { name: 'Bouncy Bo', tell: 0.78, gap: [1.1, 2.1], hurt: 0.85, guard: 0.45, look: 1 },
   { name: 'Champion Rex', tell: 0.62, gap: [0.8, 1.6], hurt: 1, guard: 0.6, look: 2 },
 ];
-const LONG = { computer: [60, 40, 28, 21], versus: [60, 60, 60, 38] }, DOWN = 3.2, COUNTER = 1.6, OPEN = 0.85, FLOOR = 10;
+const LONG = { computer: [40, 30, 22, 18], versus: [40, 40, 40, 28] }, DOWN = 3.2, COUNTER = 1.6, OPEN = 0.85, FLOOR = 10;
 export const TIMES = { INTRO: 2.6, BREAK: 3, DOWN };
 
 export function createBoxing(options) {

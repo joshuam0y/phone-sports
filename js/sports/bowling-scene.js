@@ -1,5 +1,6 @@
 // Moonbeam Lanes: a bowling alley under a paper-moon sky. Draws the plain frames made by bowling-core.js.
 import { THREE, Stage, Crowd, sign, text, pose, flip, createCharacter, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
+import { createNeighbours } from './bowling-neighbours.js';
 import { LANE, scoreCard, TIMES } from './bowling-core.js';
 import { BALL_R, PIN_CM, PIN_SPOTS } from './bowling-physics.js';
 
@@ -73,8 +74,8 @@ export function createBowlingScene(canvas, { players, frames }) {
   st.solid(balls, { flat: false, material: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0xaaaaaa }) });
   // Benches either side of the approach and stands behind
   const seats = [];
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
-    const x = s * (3.7 + k * 0.95), h = 0.42 + k * 0.42; room.push([box(0.92, h, 6.6, x, h / 2, 3.2), k % 2 ? '#5a43ab' : '#6a52c4'], [box(0.5, 0.07, 6.5, x, h + 0.035, 3.2), k % 2 ? MINT : TANGERINE]);
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { // outside the last lanes, which have bowlers too
+    const x = s * (5.5 + k * 0.95), h = 0.42 + k * 0.42; room.push([box(0.92, h, 6.6, x, h / 2, 3.2), k % 2 ? '#5a43ab' : '#6a52c4'], [box(0.5, 0.07, 6.5, x, h + 0.035, 3.2), k % 2 ? MINT : TANGERINE]);
     for (let i = 0; i < 8; i++) if ((i * 7 + k * 3) % 5) seats.push([x, h + 0.05, 0.4 + i * 0.8, s * -Math.PI / 2 - s * 0.5]);
   }
   for (let k = 0; k < 2; k++) for (let i = 0; i < 9; i++) if ((i + k) % 4 !== 3) seats.push([-5 + i * 1.25, k * 0.5, 8.2 + k * 1.1, Math.PI]);
@@ -136,6 +137,9 @@ export function createBowlingScene(canvas, { players, frames }) {
 
   // ---- people
   const cast = players.map((p) => { const c = createCharacter(p.avatar, p.color); c.look = JSON.stringify(p.avatar); scene.add(c.group); return c; });
+  // Next to the ball return and the waiting players, they bowl from the free side.
+  const others = createNeighbours(st, { lanes: neighbours.map((i) => ({ x: i * PITCH, left: i === 1 || i === -1 })), pins: still, ballGeo, material: ballMat });
+  still.frustumCulled = false;
   let last = '', who = -1;
   const run = { x: 0 };
 
@@ -188,6 +192,7 @@ export function createBowlingScene(canvas, { players, frames }) {
       for (let i = 0; i < N; i++) { const v = ((i + (t * 0.8) % 1) / N), z = -0.4 - v * 16.6; o.position.set(lerp(x0, target, -z / LANE.length), 0.012, z); o.scale.setScalar((0.5 + 0.9 * v) * k); o.scale.z *= 1.6; o.rotation.set(0, 0, 0); o.updateMatrix(); guide.setMatrixAt(i, o.matrix); } guide.instanceMatrix.needsUpdate = true;
       mark.position.set(target, 0.62 + Math.sin(t * 5) * 0.03, -17.9); mark.rotation.y = t * 2; mark.scale.setScalar(k);
     }
+    others.update(t, dt);
     drawCard(f); stars.rotation.z = Math.sin(t * 0.4) * 0.004;
 
     // ---- camera
@@ -209,5 +214,5 @@ export function createBowlingScene(canvas, { players, frames }) {
     }
     if (kind === 'split' || kind === 'pins') crowd.cheer(0.3);
   }
-  return { render, event, resize: () => st.resize(), stage: st, dispose() { cast.forEach((c) => c.dispose()); geos.forEach((g) => g.dispose()); st.dispose(); } };
+  return { render, event, resize: () => st.resize(), stage: st, dispose() { others.dispose(); cast.forEach((c) => c.dispose()); geos.forEach((g) => g.dispose()); st.dispose(); } };
 }

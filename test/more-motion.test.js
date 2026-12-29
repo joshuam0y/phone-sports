@@ -108,17 +108,19 @@ test('tilting a held phone moves the aim: right is right, up is up, for both han
   }
 });
 
-test('the bow: pull, steady, let go', () => {
-  const shoot = (holdMs, waves = []) => {
-    const det = createDetector({ kind: 'bow' }), { samples } = perform({ ...level, elev: 80, elbow: 15, grip: 0 }, [[300, {}], [600, { elev: 60, elbow: 75, grip: -38, plane: 20 }], [2500, {}]], { before: 300, waves });
+test('the bow: hold still and it draws, tilt aims, let go shoots', () => {
+  const shoot = (holdMs, moves = [[2600, {}]], waves = []) => {
+    const det = createDetector({ kind: 'bow' }), { samples } = perform(level, moves, { before: 300, waves });
     det.holdStart();
     for (const s of samples) { if (s.t - 5000 > holdMs) return det.holdEnd(); assert.equal(det.push(s), null); }
-    return null;
+    return det.holdEnd();
   };
-  assert.equal(shoot(350), null, 'hardly drawn');
-  const full = shoot(2600);
-  assert.equal(full.draw, 1); assert.ok(full.steady > 0.8); assert.ok(Math.hypot(full.x, full.y) < 0.3, JSON.stringify(full));
-  assert.ok(shoot(2600, [{ joint: 'trunk', size: 3, hz: 2 }, { joint: 'elev', size: 3, hz: 2.3 }]).steady < full.steady - 0.2, 'a shaking hand is felt');
+  assert.equal(shoot(150), null, 'hardly drawn');
+  const full = shoot(2000);
+  assert.equal(full.draw, 1); assert.ok(full.steady > 0.8); assert.ok(Math.hypot(full.x, full.y) < 0.1, JSON.stringify(full));
+  const up = shoot(2400, [[1100, {}], [500, { elev: 36 }], [1200, {}]]);
+  assert.ok(up.y > 0.3 && Math.abs(up.x) < 0.2, `tilted up: ${JSON.stringify(up)}`);
+  assert.ok(shoot(2000, [[2600, {}]], [{ joint: 'trunk', size: 3, hz: 2 }, { joint: 'elev', size: 3, hz: 2.3 }]).steady < full.steady - 0.2, 'a shaking hand is felt');
 });
 
 test('nonsense and gaps are harmless', () => {
@@ -148,10 +150,10 @@ test('boxing: punches thrown one after another are told apart', () => {
   assert.ok(n.right / n.all > 0.9, JSON.stringify(n)); assert.ok(n.spare / n.all < 0.08, JSON.stringify(n));
 });
 
-test('the bow: a jolt when the thumb goes down, and a pull that comes late, still leave the aim in the middle', () => {
-  for (const wait of [300, 700, 1100]) for (const left of [false, true]) {
-    const det = createDetector({ kind: 'bow' }), { samples } = perform({ elev: 80, elbow: 15, grip: 0 }, [[60, { z: 0.03 }], [wait, {}], [600, { elev: 60, elbow: 75, grip: -38, plane: 20 }], [1200, {}]], { left, before: 300 });
+test('the bow: a jolt when the thumb goes down leaves the aim in the middle', () => {
+  for (const left of [false, true]) {
+    const det = createDetector({ kind: 'bow' }), { samples } = perform(level, [[60, { z: 0.03 }], [1800, {}]], { left, before: 300 });
     det.holdStart(); for (const s of samples) det.push(s);
-    const shot = det.holdEnd(); assert.equal(shot.draw, 1); assert.ok(Math.hypot(shot.x, shot.y) < 0.2, `${wait}: ${shot.x} ${shot.y}`);
+    const shot = det.holdEnd(); assert.equal(shot.draw, 1); assert.ok(Math.hypot(shot.x, shot.y) < 0.2, `${shot.x} ${shot.y}`);
   }
 });

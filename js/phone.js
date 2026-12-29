@@ -52,6 +52,7 @@ const detector = new SwingDetector({ gravitySign: -1, fullRate: RATES.includes(s
 const arcade = createPhoneArcade({
   send: (msg) => send(msg), store, sound: { tone, whack }, refresh: () => refresh(),
   open: () => canSwing(),
+  look: () => ({ avatar, color: getComputedStyle(document.documentElement).getPropertyValue('--me').trim() }),
   fullRate: () => detector.fullRate,
   stopPractice() { practice = false; },
 });
@@ -600,6 +601,7 @@ function refresh() {
   const strolling = lobby && !practice; // walking around the plaza
   $('play').toggleAttribute('data-lobby', strolling);
   $('emotes').hidden = !strolling;
+  $('howTo').hidden = !strolling;
   $('start').hidden = !lobby || !state?.leading;
   $('start').disabled = state?.action?.ready === false;
   $('endGame').hidden = !state?.leading || lobby;
@@ -1062,6 +1064,8 @@ async function invite() {
   } catch { /* closed the share sheet */ }
 }
 $('invite').onclick = $('settingsInvite').onclick = invite;
+$('howTo').onclick = () => arcade.review();
+$('settingsHowTo').onclick = () => { $('settings').hidden = true; arcade.review(); };
 $('newCode').onclick = () => { send({ t: 'newCode' }); $('settings').hidden = true; refresh(); };
 
 // The first tap asks, the second does it.

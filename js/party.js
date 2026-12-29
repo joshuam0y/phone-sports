@@ -140,6 +140,12 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
       const t = raw?.tour;
       if (t && isReady(cleanTour(t.sports)) && Array.isArray(t.players) && Array.isArray(t.lines) && t.sports[t.index]) tour = t;
     },
+    /** The sport the big button would start, or null when it would not start one. */
+    get upcoming() {
+      if (draft) return isReady(draft) ? draft[0] : null;
+      if (!tour) return null;
+      return tour.stage === 'play' ? tour.sports[tour.index] : tour.stage === 'standings' ? tour.sports[tour.index + 1] : null;
+    },
     action: (sportId) => actionFor(view(), sportId),
   };
 }

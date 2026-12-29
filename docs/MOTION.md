@@ -25,7 +25,7 @@ Everywhere: easy first. Direction comes from the path of the hand, a small twist
 | Boxing, hook | Round from the side with a turning body | The same | The same, with a turn round the vertical toward the other side | New |
 | Boxing, uppercut | Down a little, then drive up | The same | The same, upward | New |
 | Boxing, guard | Fists up and still | The same | Upright and still for 0.2 s | New. Told to the game only when it changes |
-| Archery | Draw to the chin, settle, let go | Like a TV remote, thumb on the button | `bow`: the pull starts the draw (0.75 s), tilt aims once the arm rests, steadiness from the trembling, thumb up is the release | New. The pull itself does not move the aim |
+| Archery | Draw to the chin, settle, let go | Like a TV remote, thumb on the button | `bow`: holding the button draws the bow (no pull needed: players never did it), tilt aims once it is drawn, steadiness from the trembling, thumb up is the release | New. The pull itself does not move the aim |
 
 ## Results with the model
 Strokes felt: tennis 100%, pickleball 92 to 100%, badminton 95 to 100%, table tennis 92 to 100%; the right side at least 95%. Jabs 88 to 100%, hooks 95 to 100%,

@@ -35,7 +35,7 @@ bowl:   {t:'bowl', seq, power, spin, angle}          sent at release, when the t
 throw:  {t:'throw', seq, power, spin}                an overhand or underhand flick
 shoot:  {t:'shoot', seq, power}                      an upward and forward flick
 dart:   {t:'dart', seq, power, x, y}                 a flick with the button held; x, y -1..1 is where it aimed
-bow:    {t:'bow', seq, x, y, draw, steady}           the thumb lifts after a pull; draw and steady 0..1
+bow:    {t:'bow', seq, x, y, draw, steady}           the thumb lifts after a hold; draw and steady 0..1
 box:    {t:'box', seq, punch, power}                 punch 'jab'|'hook'|'upper'
 aim:    {t:'aim', on, x, y, draw, steady}            20 times a second while the button of dart or bow is held; on:false when let go without a shot
 guard:  {t:'guard', on}                              boxing, when it changes. aim and guard carry no seq and are not answered

@@ -2,11 +2,13 @@
 // Metres. The middle of the rim is above x = 0, z = 0; players stand on the +z side, the backboard is on the -z side.
 import { clamp, createMatch, gauss, lerp, num, round } from './match.js';
 
-export const MODES = [{ id: 'timed', name: '60 seconds' }, { id: 'racks', name: 'Five racks' }];
+export const MODES = [{ id: 'timed', name: 'Quick shootout' }, { id: 'racks', name: 'Five racks' }];
 export const RIM = { y: 3.05, r: 0.27 }, BALL = 0.12, BOARD = { z: -0.45, w: 0.92, low: 2.88, high: 3.98 };
 export const ARC = 6.75;
-const ROUNDS = [{ name: 'Close range', r: 4.7, points: 2 }, { name: 'From the arc', r: ARC, points: 3 }, { name: 'The hoop moves!', r: 5.6, points: 3, slide: 1.1 }];
-const ROUND_TIME = 60, SPOT_TIME = 15, RACK_TIME = 26, RACK = 5;
+// beat, first: how often the ring closes, and how soon after the catch. Every round is quicker than the one before.
+const ROUNDS = [{ name: 'Close range', r: 4.7, points: 2, beat: 1.15, first: 0.75 }, { name: 'From the arc', r: ARC, points: 3, beat: 1, first: 0.66 },
+  { name: 'The hoop moves! Last 5 seconds count double', r: 5.6, points: 3, slide: 1.1, beat: 0.9, first: 0.58 }];
+const ROUND_TIME = 20, SPOT_TIME = 5, FIRE = 3, RUSH = 5, RACK_TIME = 26, RACK = 5;
 const ANGLES = [-58, -29, 0, 29, 58];
 export const BEAT = 1.15, FIRST = 0.75;    // the ring closes this often, and first this long after the ball is in hand
 export const PERFECT = 0.13;               // seconds either side of the beat that cost nothing
@@ -56,10 +58,12 @@ export function createBasketball(options) {
   }));
   const { random, players } = g, n = players.length, timed = g.mode === 'timed';
   g.round = 0; g.balls = []; g.ballId = 0; g.left = ROUND_TIME;
-  const laps = n < 3 ? 2 : 1;
+  const laps = 1;
   const rule = () => ROUNDS[g.round] ?? ROUNDS[0];
   const slide = (t) => (timed && rule().slide ? Math.sin(t * 0.9) * rule().slide * clamp(g.phase === 'play' ? g.time / 3 : 1, 0, 1) : 0);
   g.active = (i) => g.phase === 'play' && (timed || i === g.turn);
+  g.first = () => (timed ? rule().first : FIRST); g.beat = () => (timed ? rule().beat : BEAT);
+  const rush = () => timed && g.round === ROUNDS.length - 1 && g.phase === 'play' && g.left <= RUSH;
   const money = (p) => (p.ball % RACK) === RACK - 1;
 
   function place(p, i) { // where a player should stand now
@@ -76,13 +80,13 @@ export function createBasketball(options) {
     if (!p.shots) p.shift = clamp(need - num(power, need), -FEEL.learn, FEEL.learn);
     const flick = num(power, need) + p.shift;
     // How far from the moment the ring closed, on the beat before or after.
-    const u = when - p.since - FIRST, te = u < -0.55 ? -0.55 : u - Math.round(Math.max(0, u) / BEAT) * BEAT, pe = flick - need;
+    const beat = g.beat(), u = when - p.since - g.first(), te = u < -0.55 ? -0.55 : u - Math.round(Math.max(0, u) / beat) * beat, pe = flick - need;
     const over = (v, free) => Math.sign(v) * Math.max(0, Math.abs(v) - free);
     p.shift = clamp(p.shift - pe * 0.3, -FEEL.learn, FEEL.learn);
     const side = clamp(over(te, PERFECT) * 1.05, -0.6, 0.6) + gauss(random) * 0.025, long = 0.06 + clamp(over(pe, FEEL.slack) * 1.9, -0.9, 0.8) + gauss(random) * 0.03;
     const base = g.clock, from = [p.x + (p.left ? -0.15 : 0.15), 2.35, p.z - 0.25];
     const f = flight(from, { side, long, hoop: (t) => slide(base + t) });
-    const gold = money(p), worth = (timed ? rule().points : 1) * (gold ? 2 : 1);
+    const gold = money(p), worth = (timed ? rule().points * (p.streak >= FIRE ? 2 : 1) * (rush() ? 2 : 1) : 1) * (gold ? 2 : 1);
     g.balls.push({ id: ++g.ballId, at: base, f, who: i, gold, worth, told: 0, done: false });
     p.shots++; p.ball++; p.state = 'shot'; p.since = g.clock; p.last = [round(flick), round(need), Math.abs(te) <= PERFECT ? 0 : te < 0 ? -1 : 1];
     g.event('shot', '', p.id);
@@ -93,7 +97,7 @@ export function createBasketball(options) {
     b.done = true;
     if (b.f.scored) {
       p.made++; p.streak++; if (!timed) p.clean++; p.long = Math.max(p.long, p.streak); p.score += b.worth;
-      g.event(b.gold ? 'gold' : b.f.clean ? 'swish' : 'in', b.gold ? `Money ball! +${b.worth}` : p.streak === 3 ? `${p.name} is on fire!` : '', p.id);
+      g.event(b.gold ? 'gold' : b.f.clean ? 'swish' : 'in', b.gold ? `Money ball! +${b.worth}` : p.streak === FIRE ? `${p.name} is on fire!${timed ? ' Double points' : ''}` : '', p.id);
       g.event('feel', b.f.clean || b.gold ? 'good' : 'hit', p.id);
       if (b.gold && p.clean === RACK) g.event('perfect', 'Perfect rack!', p.id);
     } else { p.streak = 0; g.event('miss', '', p.id); g.event('feel', 'miss', p.id); }
@@ -122,7 +126,7 @@ export function createBasketball(options) {
     dt = g.tick(dt);
     players.forEach((p, i) => {
       const [x, z] = place(p, i), dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
-      if (p.state === 'shot' && g.clock - p.since > 0.6) { p.state = 'catch'; p.since = g.clock; }
+      if (p.state === 'shot' && g.clock - p.since > (timed ? 0.45 : 0.6)) { p.state = 'catch'; p.since = g.clock; }
       if (p.state !== 'shot' && d > 0.02) { const s = Math.min(d, dt * 5.2); p.x += dx / d * s; p.z += dz / d * s; p.state = 'run'; p.since = g.clock; }
       else if (p.state === 'run' || (p.state === 'catch' && g.clock - p.since > 0.25)) { if (g.active(i) && (timed || p.ball < RACK)) { p.state = 'ready'; p.since = g.clock; } else p.state = 'catch'; }
       if (!g.active(i) && p.state === 'ready') p.state = 'catch';
@@ -141,6 +145,7 @@ export function createBasketball(options) {
       g.left = Math.max(0, g.left - dt);
       if (Math.ceil(g.left) < before && g.left <= 5 && g.left > 0) g.event('tick');
       if (timed) {
+        if (before > RUSH && Math.ceil(g.left) <= RUSH && rush()) g.event('rush', 'Double points!');
         const m = g.round * 4 + Math.min(3, Math.floor(g.time / SPOT_TIME));
         if (m !== g.moves && g.left > 0) g.moves = m;
         if (g.left <= 0 && !air) { g.event('horn'); g.go('break'); }
@@ -148,7 +153,7 @@ export function createBasketball(options) {
         const p = g.current;
         if ((p.ball >= RACK || g.left <= 0 || (!g.here(p) && players.some(g.here))) && !air) { p.racks++; p.ball = 0; p.clean = 0; g.go('break'); }
       }
-    } else if (g.phase === 'break' && g.time > (timed ? 3.2 : 1.4)) {
+    } else if (g.phase === 'break' && g.time > (timed ? 2.4 : 1.4)) {
       if (!timed) return next();
       for (const p of players) { p.ball = 0; p.streak = 0; }
       if (++g.round >= ROUNDS.length) { g.round = ROUNDS.length - 1; g.event('over'); g.go('over'); } else { g.moves = g.round * 4; intro(); }
@@ -161,7 +166,7 @@ export function createBasketball(options) {
   g.frame = () => ({
     ...g.common(), round: g.round, left: round(g.left), hoop: round(slide(g.clock)),
     // index, x, z, state (0 run, 1 waiting, 2 ball in hand, 3 shooting), its age, money ball, streak, seconds to the beat
-    p: players.map((p, i) => [i, round(p.x), round(p.z), ['run', 'catch', 'ready', 'shot'].indexOf(p.state), round(g.clock - p.since), money(p) ? 1 : 0, p.streak, p.state === 'ready' ? round(toBeat(g.clock - p.since)) : 9]),
+    p: players.map((p, i) => [i, round(p.x), round(p.z), ['run', 'catch', 'ready', 'shot'].indexOf(p.state), round(g.clock - p.since), money(p) ? 1 : 0, p.streak, p.state === 'ready' ? round(toBeat(g.clock - p.since, g.first(), g.beat())) : 9]),
     score: players.map((p) => p.score), ball: players.map((p) => p.ball), rack: players.map((p) => p.racks), aim: players.map((p) => p.last ?? [-1, 0, 0]),
     balls: g.balls.map((b) => { const k = clamp((g.clock - b.at) * 60, 0, b.f.path.length - 1), a = b.f.path[Math.floor(k)], c = b.f.path[Math.min(b.f.path.length - 1, Math.floor(k) + 1)]; return [b.id, ...a.map((v, i) => round(lerp(v, c[i], k % 1))), b.gold ? 1 : 0]; }),
   });
@@ -170,9 +175,9 @@ export function createBasketball(options) {
   return g;
 }
 /** Seconds until the ring closes next; negative just after it did. */
-export function toBeat(age) {
-  const u = age - FIRST;
+export function toBeat(age, first = FIRST, every = BEAT) {
+  const u = age - first;
   if (u < 0) return -u;
-  const r = u % BEAT;
-  return r < 0.2 ? -r : BEAT - r;
+  const r = u % every;
+  return r < 0.2 ? -r : every - r;
 }

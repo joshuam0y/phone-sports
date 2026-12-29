@@ -22,13 +22,13 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     hud: (f) => ({
       title: `Arrow ${Math.min(g.total, f.shot[f.turn] + (f.ph === 'intro' || f.ph === 'ready' ? 1 : 0))} of ${g.total}`, info: `${f.far} m · ${windy(f.wind)}`,
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i] })),
-      prompt: f.ph !== 'ready' ? '' : !f.aim ? 'Hold the button and pull back' : f.aim[2] < 1 ? 'Keep pulling' : Math.abs(f.wind) >= 1.5 ? `Aim a little ${f.wind > 0 ? 'left' : 'right'}, then let go` : 'Steady, then let go',
+      prompt: f.ph !== 'ready' ? '' : !f.aim ? 'Hold the button to draw the bow' : f.aim[2] < 1 ? 'Keep holding' : Math.abs(f.wind) >= 1.5 ? `Aim a little ${f.wind > 0 ? 'left' : 'right'}, then let go` : 'Steady, then let go',
     }),
     phoneState(p) {
       const mine = p === g.current, status = `${p.score} points · ${windy(g.wind)}`;
       if (!mine) return { prompt: `${g.current.name} is shooting`, status };
       const ready = g.phase === 'ready';
-      return { yourTurn: ready, detect: 'bow', status, prompt: ready ? 'Hold, pull back, aim, let go' : g.phase === 'intro' ? 'You are up' : g.phase === 'land' ? g.note : 'Flying' };
+      return { yourTurn: ready, detect: 'bow', status, prompt: ready ? 'Hold, tilt to aim, let go' : g.phase === 'intro' ? 'You are up' : g.phase === 'land' ? g.note : 'Flying' };
     },
   });
 }

@@ -15,13 +15,13 @@ export const TOSS = { every: 2.5, ideal: 0.72, length: 1.15, window: 0.34 };
 // slow/fast: seconds in the air for a soft/hard shot. ideal: comfortable contact height. off: feet to ball.
 export const SPORT = {
   tennis: { name: 'Tennis', L: 19, W: 7.4, W2: 9.8, net: 0.95, top: 0, service: 5.6, g: 9.8, k: 0.12, r: 0.06, bounce: 0.76, grip: 0.8,
-    slow: 1.5, fast: 1.02, smash: 0.72, ideal: 0.95, low: 0.25, high: 2.5, off: 0.85, speed: 5.8, clear: 0.28, base: 9.7, back: 4, scoring: 'tennis', games: 3, serves: 2, spread: 1.5 },
+    slow: 1.5, fast: 1.02, smash: 0.72, ideal: 0.95, low: 0.25, high: 2.5, off: 0.85, speed: 5.8, clear: 0.28, base: 9.7, back: 4, scoring: 'tennis', games: 2, serves: 2, spread: 1.5 },
   pickleball: { name: 'Pickleball', L: 13.41, W: 6.1, W2: 6.1, net: 0.9, top: 0, kitchen: 2.13, g: 9.8, k: 0.4, r: 0.04, bounce: 0.68, grip: 0.8,
-    slow: 1.3, fast: 0.84, smash: 0.62, ideal: 0.85, low: 0.2, high: 2.35, off: 0.68, speed: 4.4, clear: 0.2, base: 6.6, back: 3, scoring: 'rally', target: 11, serves: 1, spread: 1.1 },
+    slow: 1.3, fast: 0.84, smash: 0.62, ideal: 0.85, low: 0.2, high: 2.35, off: 0.68, speed: 4.4, clear: 0.2, base: 6.6, back: 3, scoring: 'rally', target: 7, serves: 1, spread: 1.1 },
   badminton: { name: 'Badminton', L: 13.4, W: 5.18, W2: 6.1, net: 1.55, top: 0, short: 1.98, longDoubles: 0.76, g: 9.8, k: 1.5, r: 0.04, bounce: 0, grip: 0,
-    slow: 1.85, fast: 1.3, smash: 0.66, ideal: 2.15, low: 0.35, high: 2.75, off: 0.6, speed: 4.7, clear: 0.2, base: 3.9, back: 1.2, scoring: 'rally', target: 11, cap: 15, serves: 1, spread: 1.1 },
+    slow: 1.85, fast: 1.3, smash: 0.66, ideal: 2.15, low: 0.35, high: 2.75, off: 0.6, speed: 4.7, clear: 0.2, base: 3.9, back: 1.2, scoring: 'rally', target: 7, cap: 11, serves: 1, spread: 1.1 },
   tabletennis: { name: 'Table tennis', L: 3.4, W: 1.9, W2: 1.9, net: 0.18, top: 0.8, g: 7.4, k: 0.25, r: 0.025, bounce: 0.86, grip: 0.88,
-    slow: 0.82, fast: 0.56, smash: 0.42, ideal: 1.08, low: 0.62, high: 1.9, off: 0.55, speed: 3.1, clear: 0.07, base: 2.45, back: 2.2, scoring: 'table', target: 11, serves: 1, spread: 0.34 },
+    slow: 0.82, fast: 0.56, smash: 0.42, ideal: 1.08, low: 0.62, high: 1.9, off: 0.55, speed: 3.1, clear: 0.07, base: 2.45, back: 2.2, scoring: 'table', target: 7, serves: 1, spread: 0.34 },
 };
 export const RALLY_MODES = [
   { id: 'easy', name: 'Computer: easy' }, { id: 'normal', name: 'Computer: normal' }, { id: 'hard', name: 'Computer: hard' },
@@ -33,6 +33,8 @@ export const LEVEL = {
   normal: { window: 0.185, run: 0.9, warm: 1.1, tire: 0.12, err: 0.075, stress: 0.2, speed: 0.93, pace: 0.64, aim: 0.7, fault: 0.1 },
   hard: { window: 0.18, run: 0.92, warm: 1.15, tire: 0.12, err: 0.022, stress: 0.12, speed: 1.08, pace: 0.85, aim: 0.85, fault: 0.06 },
 };
+// What it costs a person's player to set up for a backhand instead of running round it.
+const DODGE = { tennis: 0.06, badminton: 0.08, pickleball: 0, tabletennis: 0 };
 const BOTS = [['Pip', '#8d95a3'], ['Bolt', '#e39a00'], ['Mango', '#19b5b1'], ['Ziggy', '#8a44cf']];
 
 // ---- flight ---------------------------------------------------------------
@@ -267,7 +269,7 @@ function findContact(m, p) {
       const fx = s * b.x - side * (high ? 0.22 : c.off), dist = Math.hypot(fx - s * p.x, fz - s * p.z);
       const stress = Math.max(0, dist - 0.15) / (speed * Math.max(0.05, u - 0.14));
       if (stress > stretch) continue;
-      let cost = Math.abs(y - c.ideal) * (y > c.ideal ? 0.7 : 1.1) * (c.top ? 2 : 1) + stress * stress * 0.9 + (side === hand ? 0 : 0.22);
+      let cost = Math.abs(y - c.ideal) * (y > c.ideal ? 0.7 : 1.1) * (c.top ? 2 : 1) + stress * stress * 0.9 + (side === hand ? 0 : p.bot || m.mode === 'easy' ? 0.22 : DODGE[m.sportId]);
       if (u < 0.85) cost += (0.85 - u) * (p.bot ? 1 : 3);     // leave people time to react
       if (end - u < 0.3) cost += (0.3 - (end - u)) * 4;
       if (isVolley && c.bounce) cost += s * p.z < c.L * 0.33 ? 0.1 : 1.1;
@@ -417,7 +419,9 @@ function humanHit(m, p, msg, err) {
   const { c, contact: k } = m, W = windowOf(m), s = sideOf(p.team), e = clamp(err / W, -1, 1);
   const from = shotPos(m.shot, m.time), half = m.width / 2;
   const over = msg.side === 'over', match = over ? k.high || k.y > 1.5 : k.high || (msg.side === 'fore') === k.fore;
-  const q = clamp(1 - 0.62 * e * e - (match ? 0 : 0.13) - Math.max(0, k.stress - 0.75) * 0.5, 0.05, 1);
+  // The wrong side still gets it back, but as a soft high ball that asks to be smashed. Easy is gentler.
+  const weak = !match && !over && m.mode !== 'easy', clean = match && !k.fore && !k.high && Math.abs(e) < 0.5;
+  const q = clamp(1 - 0.62 * e * e - (match ? (clean ? -0.05 : 0) : 0.13) - Math.max(0, k.stress - 0.75) * 0.5, 0.05, 1);
   const pw = clamp(+msg.power || 0, 0.15, 1.1) * (match ? 1 : 0.9), lift = clamp(+msg.lift || 0, -1, 1), spin = clamp(+msg.spin || 0, -1, 1);
   // Early pulls the ball across the body; late sends it the other way.
   const aim = k.side * Math.sign(e) * Math.abs(e) ** 0.8;
@@ -428,6 +432,7 @@ function humanHit(m, p, msg, err) {
   if (over && lift < 0.5 && k.y > (c.top ? 1.15 : 1.6) && pw > 0.35) { kind = 'smash'; T = lerp(c.fast, c.smash, Math.min(1, pw) * q); depth = 0.72; }
   else if (lift > 0.45) { kind = 'lob'; T *= 1.12 + 0.2 * lift; depth = Math.max(depth, 0.74); }
   else if (pw < 0.4 && lift < 0.2) { kind = 'drop'; depth = c.kitchen ? 0.24 : 0.36; T = lerp(c.fast, c.slow, 0.35); }
+  if (weak) { kind = 'lob'; T = c.slow * 1.15; depth = 0.62; } else if (clean && kind === 'drive') T *= 0.94;
   T *= 1 - 0.18 * heat(m);
   if (kind !== 'smash') T *= spin > 0 ? 1 - 0.07 * spin : 1 - 0.14 * spin;
   let lz = depth * c.L / 2;
@@ -436,7 +441,7 @@ function humanHit(m, p, msg, err) {
   lx += gauss(m) * noise * 0.5; lz += gauss(m) * noise * 0.7;
   if (pw > 1.02) lz += c.L * 0.03 * (1 - q);
   const dump = q < 0.38 && m.random() < (0.38 - q) * 1.1;
-  const label = Math.abs(e) < 0.24 ? (kind === 'smash' ? 'Smash!' : 'Perfect!') : e < -0.62 ? 'Early' : e > 0.62 ? 'Late' : kind === 'smash' ? 'Smash!' : 'Good';
+  const label = weak ? (k.fore ? 'Forehand side!' : 'Backhand side!') : clean && kind === 'drive' && Math.abs(e) < 0.24 ? 'Great backhand!' : Math.abs(e) < 0.24 ? (kind === 'smash' ? 'Smash!' : 'Perfect!') : e < -0.62 ? 'Early' : e > 0.62 ? 'Late' : kind === 'smash' ? 'Smash!' : 'Good';
   launch(m, p, from, { lx, lz, T, spin, curve: clamp(aim, -1, 1) * -Math.max(0, -spin) * 1.2, dump, q, kind, label });
   emit(m, 'feel', { id2: p.id, kind: q > 0.85 ? 'good' : 'hit' });
 }
@@ -525,6 +530,26 @@ export function tennisPoints(score, team) {
   return CALLS[Math.min(a, 3)];
 }
 export const teamName = (m, t) => m.players.filter((p) => p.team === t).map((p) => p.name).join(' & ');
+
+/** The only team with people in it, or null when friends play each other. */
+export function peopleTeam(m) {
+  const teams = new Set(m.players.filter((p) => p.human).map((p) => p.team));
+  return teams.size === 1 ? [...teams][0] : null;
+}
+/** What the big screen calls after a point. A computer's good shot must never read as the player's win. */
+export function pointCall(m, team, reason) {
+  if (reason !== 'Winner' && reason !== 'Ace') return `${reason}!`;
+  const mine = peopleTeam(m), name = teamName(m, team);
+  if (mine === null) return `${reason} for ${name}!`;
+  if (mine === team) return reason === 'Ace' ? 'Ace!' : 'Great shot!';
+  return reason === 'Ace' ? `Ace for ${name}` : `${name} got that one`;
+}
+/** How the match ended. you: this screen belongs to the people playing (not to somebody watching). */
+export function endWords(m, you = true) {
+  const mine = peopleTeam(m), won = teamName(m, m.winner), verb = m.doubles ? 'win' : 'wins';
+  if (mine === null || !you) return `${won} ${verb}!`;
+  return mine === m.winner ? `You beat ${teamName(m, other(mine))}!` : `You lost to ${won}`;
+}
 
 /** Give the rally to a team and update the score. Exposed for tests. */
 export function awardPoint(m, team, reason = '') {

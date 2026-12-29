@@ -39,20 +39,20 @@ function rallyTo(m, seat, shots = 2) {
   assert.fail('no rally');
 }
 
-test('tennis: 15, 30, 40, deuce, advantage, game and first to three games', () => {
+test('tennis: 15, 30, 40, deuce, advantage, game and first to two games', () => {
   const m = make('tennis'), text = () => [R.tennisPoints(m.score, 0), R.tennisPoints(m.score, 1)].join('-');
   const seen = [text()];
   for (const t of [0, 1, 0, 1, 0, 1, 0, 1, 1]) { point(m, t); seen.push(text()); }
   assert.deepEqual(seen, ['0-0', '15-0', '15-15', '30-15', '30-30', '40-30', '40-40', 'Ad-40', '40-40', '40-Ad']);
   point(m, 1); assert.deepEqual([m.games, m.score, m.server], [[0, 1], [0, 0], 1]); // the serve changes hands
-  for (let g = 0; g < 3; g++) for (let i = 0; i < 4; i++) point(m, 0);
-  assert.deepEqual([m.games, m.winner, m.phase], [[3, 1], 0, 'over']);
+  for (let g = 0; g < 2; g++) for (let i = 0; i < 4; i++) point(m, 0);
+  assert.deepEqual([m.games, m.winner, m.phase], [[2, 1], 0, 'over']);
 });
 
 test('tennis: serve sides alternate, doubles serve rotates and partners keep their receiving side', () => {
   const m = make('tennis', 'doubles', 4);
   const servers = [];
-  for (let g = 0; g < 4; g++) {
+  for (let g = 0; g < 3; g++) {
     servers.push(m.server);
     for (let i = 0; i < 4; i++) {
       assert.equal(m.serveSide, i % 2 ? -1 : 1);
@@ -60,7 +60,7 @@ test('tennis: serve sides alternate, doubles serve rotates and partners keep the
       point(m, g % 2);
     }
   }
-  assert.deepEqual(servers, [0, 1, 2, 3]);
+  assert.deepEqual(servers, [0, 1, 2]);
 });
 
 for (const id of ['pickleball', 'badminton']) test(`${id}: a point every rally, server's court follows the score, win by two`, () => {
@@ -69,9 +69,9 @@ for (const id of ['pickleball', 'badminton']) test(`${id}: a point every rally, 
   point(m, 0); assert.deepEqual([m.server, m.serveSide], [0, -1]);
   point(m, 1); assert.deepEqual([m.server, m.serveSide, m.score], [1, -1, [1, 1]]); // side out scores as well
   point(m, 1); assert.equal(m.serveSide, 1);
-  while (m.score[0] < 10) point(m, 0); while (m.score[1] < 10) point(m, 1);
+  while (m.score[0] < 6) point(m, 0); while (m.score[1] < 6) point(m, 1);
   point(m, 0); assert.equal(m.winner, null); point(m, 1); point(m, 1); assert.equal(m.winner, null);
-  if (id === 'badminton') { while (m.score[0] < 14) { point(m, 0); if (m.score[1] < 14) point(m, 1); } assert.equal(m.winner, null); point(m, 0); assert.equal(m.score[0], 15); } // capped at 15
+  if (id === 'badminton') { while (m.score[0] < 10) { point(m, 0); if (m.score[1] < 10) point(m, 1); } assert.equal(m.winner, null); point(m, 0); assert.equal(m.score[0], 11); } // capped at 11
   else point(m, 1);
   assert.notEqual(m.winner, null); assert.equal(m.phase, 'over');
 });
@@ -85,12 +85,12 @@ for (const id of ['pickleball', 'badminton']) test(`${id} doubles: only the serv
   point(m, 0); assert.deepEqual([m.score, m.server, m.serveSide], [[2, 2], 2, 1]);
 });
 
-test('table tennis: two serves each, one each from 10-10, win by two', () => {
+test('table tennis: two serves each, one each from 6-6, win by two', () => {
   const m = make('tabletennis'), order = [];
   for (let i = 0; i < 8; i++) { order.push(m.server); point(m, i % 2); }
   assert.deepEqual(order, [0, 0, 1, 1, 0, 0, 1, 1]);
-  while (m.score[1] < 10) { if (m.score[0] < 10) point(m, 0); point(m, 1); }
-  assert.deepEqual(m.score, [10, 10]);
+  while (m.score[1] < 6) { if (m.score[0] < 6) point(m, 0); point(m, 1); }
+  assert.deepEqual(m.score, [6, 6]);
   const late = []; for (const t of [0, 1, 0, 1]) { late.push(m.server); point(m, t); }
   assert.deepEqual(late, [0, 1, 0, 1]); assert.equal(m.winner, null);
   point(m, 0); point(m, 0); assert.equal(m.winner, 0);
@@ -272,4 +272,40 @@ test('balance: people with 60-80 ms timing error win easy matches, and harder le
     }
     assert.ok(rate.easy >= 0.85, `${id} easy ${rate.easy}`); assert.ok(rate.hard < rate.easy && rate.hard <= rate.normal && rate.hard > 0, `${id} ${JSON.stringify(rate)}`);
   }
+});
+
+test('people get real backhands, most of all in pickleball and table tennis, and few on easy', () => {
+  const share = (id, mode) => { let back = 0, all = 0;
+    for (let seed = 1; seed < 14; seed++) { const m = make(id, mode, 1, seed); let key = null;
+      run(m, 90, () => { const k = m.contact; if (k && k !== key && !m.players[k.seat].bot && !k.high) { key = k; all++; back += !k.fore; }
+        if (k && !m.players[k.seat].bot && m.time >= k.t) R.swing(m, m.players[k.seat].id, { power: 0.6, side: k.fore ? 'fore' : 'back' }, 0);
+        if (m.phase === 'serve' && !m.players[m.server].bot && m.time - m.phaseAt > 1) R.swing(m, m.players[m.server].id, { power: 0.6, side: 'fore' }, 0); return m.phase === 'over'; }); }
+    return { part: back / all, all }; };
+  for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) { const { part, all } = share(id, 'normal'); console.log(id, 'normal', part.toFixed(2), all, 'easy', share(id, 'easy').part.toFixed(2)); assert.ok(all > 60 && part > 0.2 && part < 0.7, `${id}: ${part}`); }
+});
+
+test('the wrong side comes back soft and high, except on easy', () => {
+  const hit = (mode, wrong) => { const m = make('pickleball', mode, 2, 4), k = rallyTo(m, 0); run(m, 3, () => m.time >= k.t); assert.equal(R.swing(m, 'h0', { power: 0.6, side: k.fore !== wrong ? 'fore' : 'back' }, 0), 'hit'); run(m, 1, () => m.shot.by === 0); return m.shot.kind; };
+  assert.equal(hit('versus', true), 'lob');
+  assert.notEqual(hit('versus', false), 'lob');
+});
+
+test('a computer that wins is never announced as if the player had won', async () => {
+  const { createMatch, awardPoint, pointCall, endWords } = await import('../js/sports/rally-core.js');
+  const person = (n) => ({ id: `id${n}`, name: ['Josh', 'Moos'][n], color: '#fff', connected: true });
+  const solo = createMatch({ sportId: 'tennis', players: [person(0)], mode: 'easy' }), bot = solo.players.find((p) => !p.human), me = solo.players.find((p) => p.human);
+  for (const reason of ['Winner', 'Ace']) {
+    assert.match(pointCall(solo, bot.team, reason), new RegExp(bot.name));
+    assert.doesNotMatch(pointCall(solo, bot.team, reason), /winner|!/i);
+  }
+  assert.equal(pointCall(solo, me.team, 'Winner'), 'Great shot!');
+  solo.winner = bot.team;
+  assert.equal(endWords(solo), `You lost to ${bot.name}`);
+  assert.equal(endWords(solo, false), `${bot.name} wins!`);
+  solo.winner = me.team;
+  assert.equal(endWords(solo), `You beat ${bot.name}!`);
+  const friends = createMatch({ sportId: 'tennis', players: [person(0), person(1)], mode: 'versus' });
+  friends.winner = 1;
+  assert.match(pointCall(friends, 1, 'Winner'), /^Winner for (Josh|Moos)!$/);
+  assert.match(endWords(friends), /^(Josh|Moos) wins!$/);
 });
