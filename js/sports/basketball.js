@@ -15,6 +15,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   return createShell({
     id: 'basketball', g, view, watching, send, toast, sound,
     plain: ['t', 'left', 'hoop'], lists: ['p', 'balls'], rows: { p: 8, balls: 5, aim: 3 },
+    great: (kind) => kind === 'perfect',
     react(kind) {
       if (kind === 'shot') noise(0.12, 900, 0.25);
       if (kind === 'rim') { tone(410, 0.22, { type: 'triangle', to: 380, gain: 0.22 }); tone(1130, 0.12, { to: 1090, gain: 0.08 }); }
@@ -45,6 +46,6 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
 
 /** After a rack without a miss: the last ball again, from beside the hoop. See js/replay.js. */
 export const replay = {
-  on: (kind) => kind === 'perfect', from: (kind) => kind === 'shot', lead: 0.35, tail: 1.9, speed: (s) => (s < 0.7 ? 0.8 : 0.42),
+  on: (kind) => kind === 'encore', from: (kind) => kind === 'shot', lead: 0.35, tail: 1.9, speed: (s) => (s < 0.7 ? 0.8 : 0.42),
   camera: (f, s) => { const [, x, y, z] = f.balls.at(-1) ?? [0, 0, 3, 0]; return s < 0.6 ? { eye: [x * 0.75 + 1.3, 2.1, z * 0.75], look: [x, y, z], fov: 44, cut: s < 0 } : { eye: [1.5, 3.7, 1.5], look: [0, 3.05, 0], fov: 44, cut: s < 0.68 }; },
 };

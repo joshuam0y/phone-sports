@@ -60,7 +60,7 @@ export function createBasketballScene(canvas, { players, mode }) {
   st.solid([
     [at(roundedBox(BOARD.w * 2, tall, 0.07, 0.03), 0, mid, z0 - 0.035), CREAM], [box(BOARD.w * 2 + 0.1, 0.09, 0.1, 0, BOARD.low - 0.02, z0 - 0.04), CORAL],
     ...[[0.62, 0.05, 0, 3.24], [0.62, 0.05, 0, 3.7]].map(([w, h, x, y]) => [box(w, h, 0.02, x, y, z0 + 0.01), CORAL]), ...[-0.29, 0.29].map((x) => [box(0.05, 0.5, 0.02, x, 3.47, z0 + 0.01), CORAL]),
-    [cyl(0.13, 0.17, 3.7, 0, 1.85, -1.9, 14), NAVY], [box(0.13, 0.13, 1.5, 0, 3.5, -1.2), NAVY], [box(1.5, 0.35, 1.1, 0, 0.18, -1.95), TEAL], [at(roundedBox(0.44, 1.7, 0.44, 0.12), 0, 1.15, -1.9), GOLD],
+    [cyl(0.13, 0.17, 3.7, 0, 1.85, -1.9, 14), NAVY], [box(0.13, 0.13, 1.35, 0, 3.5, -1.2), NAVY], [box(1.5, 0.35, 1.1, 0, 0.18, -1.95), TEAL], [at(roundedBox(0.44, 1.7, 0.44, 0.12), 0, 1.15, -1.9), GOLD],
     [box(0.16, 0.07, 0.24, 0, RIM.y - 0.03, z0 + 0.1), '#ff5a36'],
   ], { parent: hoop });
   const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM.r, 0.024, 10, 36).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ff5a36', emissive: '#7a1f08' })); rim.position.y = RIM.y; rim.castShadow = true; hoop.add(rim);

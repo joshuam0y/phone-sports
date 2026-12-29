@@ -1,6 +1,6 @@
 # Sports collection: contract for every sport
 
-The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, baseball, bowling.
+The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, baseball, bowling, basketball, darts, boxing, archery.
 One lobby, one avatar per player, one phone page. Read DESIGN.md first (static site, ES modules, relative URLs, no build, iPhone-only controllers,
 host is authoritative, watchers mirror). Original names and art only: nothing from Nintendo or Golden Tee.
 
@@ -26,22 +26,33 @@ Rendering uses `vendor/three.module.js` and `createCharacter` from `js/scene-cha
 No keyboard play: iPhones are the only controllers.
 
 ## Phone motion messages (`js/motion.js`)
-`detect` tells the phone which detector to run: `null | 'golf' | 'racket' | 'bat' | 'bowl' | 'throw'`.
+`detect` tells the phone which detector to run: `null | 'golf' | 'racket' | 'bat' | 'bowl' | 'throw' | 'shoot' | 'dart' | 'bow' | 'box'`.
 ```
 racket: {t:'racket', seq, power, side, lift, spin}   sent at the moment of peak speed
   power 0..1.1; side 'fore'|'back'|'over' (over = overhead/smash) already corrected for handedness; lift -1..1 (downward..upward path); spin -1..1 (slice..topspin)
 bat:    {t:'bat', seq, power, lift}                  sent at the moment the bat crosses the front, near peak speed
 bowl:   {t:'bowl', seq, power, spin, angle}          sent at release, when the thumb lifts from the hold button; spin and angle -1..1, right positive
 throw:  {t:'throw', seq, power, spin}                an overhand or underhand flick
+shoot:  {t:'shoot', seq, power}                      an upward and forward flick
+dart:   {t:'dart', seq, power, x, y}                 a flick with the button held; x, y -1..1 is where it aimed
+bow:    {t:'bow', seq, x, y, draw, steady}           the thumb lifts after a pull; draw and steady 0..1
+box:    {t:'box', seq, punch, power}                 punch 'jab'|'hook'|'upper'
+aim:    {t:'aim', on, x, y, draw, steady}            20 times a second while the button of dart or bow is held; on:false when let go without a shot
+guard:  {t:'guard', on}                              boxing, when it changes. aim and guard carry no seq and are not answered
 button: {t:'button', id}                             one of phoneState.buttons
 ```
+`phoneState` may add `stroke: 'over' | 'under'` when a racket game expects a serve or a high ball. docs/MOTION.md compares every motion with the real one.
 Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and a screen flash.
+
+## Basketball, darts, boxing, archery
+`js/sports/match.js` (pure: players, phases, events, result rows) and `js/sports/shell.js` (update, input, watchers, cleaning of snapshots, best solo score of the session,
+`great` = worth a replay) are shared, so such a sport is a core, a scene and a short module with `hud`, `phoneState`, `react` and `replay`. `js/motion-more.js` has their detectors; `createDetector` picks the right one.
 
 ## How a sport is run
 - `js/catalog.js`: the menu (names, icons, modes, how to hold the phone). Pure data shared by both pages; a test keeps it equal to the modules.
 - `js/arcade.js` (big screen): menu, lazy import, a new canvas per match, HUD, results, input checks, lag, watchers. `main.js` keeps the room,
   seats and leader, and golf stays in its `lobby` phase meanwhile. Sport modules only ever get public ids (`p0`..`p3`), never a player's real id.
-- `js/phone-arcade.js` (phone): choosing a sport, the play screen, `MotionDetector`, hold-to-bowl. `phone.js` keeps the connection and golf.
+- `js/phone-arcade.js` (phone): choosing a sport, the play screen, the detectors, the hold button. `phone.js` keeps the connection and golf.
 - Optional in a sport module: `setHanded(playerId, 'left'|'right')`. Players also carry `handed`.
 
 Phone -> host: `{t:'pick',sport,mode}` (leader, lobby) `{t:'hand',handed}` `{t:'echo',at}`; motion and button messages carry `seq` and are answered with `swingAck`.
@@ -54,7 +65,7 @@ Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
   the page. It draws with golf's renderer (`view.draw`), so there is no second WebGL context; it is built when the lobby opens and disposed when a game starts. The golf
   course is built when golf first shows. A new catalog entry gets a spot, a sign and a tile by itself; without an entry in `PIECES` its piece is a trophy.
 - **Tournament**: `js/tournament.js` rules (pure), `js/party.js` flow and panel. A sport can help with, all optional:
-  catalog `tour: 'modeId'` or `{2: 'modeId', 3: ...}` (the mode for that many players); `result().places` = `[[ids of the winners], [second], ...]`, otherwise the rows are read
+  catalog `tour: 'modeId'` or `{2: 'modeId', 3: ...}` (the mode for that many players); `result().places` = `[[ids of the winners], [second], ...]` (real ids, so not for a module, which only knows `p0`..), otherwise the rows are read
   by name (`A & B` is a team); `result().lowWins: true` when a lower number is better (needed for the solo tour; with a winner row it is noticed).
 - **Replays** (`js/replay.js`): needs `view: {render(frame, dt), event(kind, ...), stage?}` on the sport object. Plans for bowling, baseball and the racket sports are in `PLANS`; a new sport
   exports `replay = {on(...event), from(...event), lead, tail, speed(s), camera?(frame, s)}` next to `createSport`. The match is not updated while a replay is on, so nothing can get out of step.

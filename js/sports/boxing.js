@@ -11,6 +11,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   const total = g.bouts.length;
   return createShell({
     id: 'boxing', g, view, watching, send, toast, sound, plain: ['t', 'left'], rows: {}, lists: ['box'],
+    great: (kind) => kind === 'down',
     react(kind) {
       if (kind === 'swing') noise(0.12, 800, 0.35);
       if (kind === 'hit') { tone(150, 0.1, { type: 'triangle', to: 70, gain: 0.4 }); noise(0.06, 1300, 0.6); }
@@ -43,6 +44,6 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
 
 /** The punch that knocked somebody down, slowly and from close by. */
 export const replay = {
-  on: (kind) => kind === 'down', from: (kind) => kind === 'swing', lead: 0.2, tail: 1.05, speed: (s) => (s < 0.5 ? 0.28 : 0.5),
+  on: (kind) => kind === 'encore', from: (kind) => kind === 'swing', lead: 0.2, tail: 0.85, speed: (s) => (s < 0.5 ? 0.28 : 0.5),
   camera: (f, s) => ({ eye: [2.3, 1.25, 0.9 - s * 0.5], look: [0, 1.2 - Math.max(0, s - 0.3) * 0.5, 0], fov: 42 }),
 };

@@ -10,6 +10,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), down = g.mode === '301';
   return createShell({
     id: 'darts', g, view, watching, send, toast, sound, plain: ['t', 'aim'], rows: { stuck: 3 }, loose: { aim: 2, dart: 2 },
+    great: (kind) => kind === 'ton' || kind === 'out',
     react(kind) {
       if (kind === 'throw') noise(0.14, 1700, 0.25);
       if (kind === 'stick' || kind === 'big' || kind === 'out' || kind === 'bust') { tone(190, 0.08, { type: 'triangle', to: 90, gain: 0.4 }); noise(0.05, 2400, 0.5); }
@@ -33,6 +34,6 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
 
 /** A turn of a hundred or more, or the dart that ends the game, once more from beside the board. */
 export const replay = {
-  on: (kind) => kind === 'ton' || kind === 'out', from: (kind) => kind === 'throw', lead: 0.25, tail: 0.95, speed: (s) => (s < 0.36 ? 0.22 : 0.6),
+  on: (kind) => kind === 'encore', from: (kind) => kind === 'throw', lead: 0.25, tail: 0.95, speed: (s) => (s < 0.36 ? 0.22 : 0.6),
   camera: (f, s) => ({ eye: [1.15 - (s + 0.25) * 0.25, 2.2, 1.05], look: [0, 1.95, 0.12], fov: 50 }),
 };

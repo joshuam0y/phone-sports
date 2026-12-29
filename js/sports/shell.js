@@ -29,10 +29,11 @@ export function fits(raw, own, loose = {}, rows = {}) {
 /**
  * g: the match (update, input, frame, result, setConnected, players). view: the scene. react(kind, text, who): sounds.
  * plain, lists: what a watching screen glides between (see Mirror). loose, rows: see fits.
+ * great(kind, text, who, frame): worth a replay. The scene hears 'encore' a moment later, when its last frames are on the tape.
  */
-export function createShell({ id, g, view, watching, send, toast, sound, react, plain, lists = [], loose = {}, rows = {}, hud, phoneState }) {
+export function createShell({ id, g, view, watching, send, toast, sound, react, plain, lists = [], loose = {}, rows = {}, great = () => false, hud, phoneState }) {
   const mirror = watching ? new Mirror(plain, lists) : null, key = `${id}/${g.mode}`, solo = g.players.length === 1;
-  let frame = null, seen = 0, final = null, started = false, record = null;
+  let frame = null, seen = 0, final = null, started = false, record = null, encore = 0;
   const now = () => {
     if (g.phase === 'over' && !record) {
       const score = solo ? g.soloScore() : null, before = best.get(key) ?? null;
@@ -57,10 +58,11 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       for (const [n, kind, text, who] of frame.ev) if (n > seen) {
         seen = n;
         if (kind === 'feel') { if (!watching && find(who)) send(who, { t: 'feel', kind: text }); continue; }
-        view.event(kind, text, who, frame); react(kind, text, who); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
+        view.event(kind, text, who, frame); if (great(kind, text, who, frame)) encore = 0.6; react(kind, text, who); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
         if (text) toast(text, kind === 'big' || kind === 'over' ? 2300 : 1500);
       }
       view.render(frame, dt);
+      if (encore > 0 && (encore -= dt) <= 0) view.event('encore', '', null, frame);
     },
     input(pid, msg, lag = 0) { if (!watching) g.input(pid, msg, Math.min(Math.max(Number(lag) || 0, 0), 0.3)); },
     setConnected(pid, on) { g.setConnected(pid, on); },
