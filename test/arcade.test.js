@@ -79,3 +79,15 @@ test('lag is half the median round trip, within limits', () => {
   for (let i = 0; i < 7; i++) lag.add(3000);
   assert.equal(lag.seconds, 0.25);
 });
+
+test('racket sports start on normal, and the leader can still choose easy or another mode', async () => {
+  const { usualMode } = await import('../js/catalog.js');
+  for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) {
+    for (const n of [1, 2, 3, 4]) assert.equal(usualMode(id, n), 'normal');
+    assert.deepEqual(cleanChoice(id), { sport: id, mode: 'normal' });
+    assert.deepEqual(cleanChoice(id, 'nonsense'), { sport: id, mode: 'normal' });
+    for (const mode of ['easy', 'normal', 'hard', 'versus', 'doubles']) assert.deepEqual(cleanChoice(id, mode), { sport: id, mode });
+    assert.equal(usualMode(id, 5), 'versus');
+  }
+  assert.equal(usualMode('golf', 1), 'lake');
+});

@@ -22,7 +22,7 @@ const ROUND_TIME = 15, SPOT_TIME = 5, FIRE = 3, BLAZE = 6, HOP = 3, RUSH = 5, RA
 const ANGLES = [-58, -29, 0, 29, 58];
 export const BEAT = 1.15, FIRST = 0.75;    // the ring closes this often, and first this long after the ball is in hand
 export const PERFECT = 0.17;               // seconds either side of the beat that cost nothing
-export const FEEL = { close: 0.52, far: 0.64, slack: 0.09, learn: 0.5, straight: 0.13 };
+export const FEEL = { close: 0.52, far: 0.64, slack: 0.24, learn: 0.5, straight: 0.13 };
 const RAD = Math.PI / 180, GRAVITY = 9.81;
 
 export const spotAt = (i, r) => { const a = ANGLES[clamp(i, 0, 4)] * RAD; return [Math.sin(a) * r, Math.cos(a) * r]; };

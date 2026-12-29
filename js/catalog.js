@@ -46,7 +46,7 @@ export const CATALOG = [
 ];
 
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
-export const modeOf = (sport, mode) => (sport.modes.find((m) => m.id === mode) ?? sport.modes[0]).name;
+export const modeOf = (sport, mode) => (sport.modes.find((m) => m.id === mode) ?? firstMode(sport)).name;
 export const iconOf = (sport) => `<svg viewBox="0 0 64 64" aria-hidden="true">${sport.icon}</svg>`;
 
 /** The short mode for this many people, or null when the sport needs none. */
@@ -55,14 +55,15 @@ export function crowdMode(sport, players) {
   const from = Object.keys(sport.crowd ?? {}).map(Number).filter((n) => n <= players);
   return from.length ? sport.crowd[Math.max(...from)] : null;
 }
-/** The mode nobody had to choose: the first one, or a shorter one for a crowd. */
-export const usualMode = (sportId, players) => { const s = sportById(sportId); return crowdMode(s, players) ?? s.modes[0]?.id ?? null; };
+const firstMode = (sport) => (sport.modes === RALLY ? RALLY[1] : sport.modes[0]);
+/** The mode nobody had to choose: normal for rackets, otherwise the first one, or a shorter one for a crowd. */
+export const usualMode = (sportId, players) => { const s = sportById(sportId); return crowdMode(s, players) ?? firstMode(s)?.id ?? null; };
 
 /** A menu choice that is certain to exist, or null for an unknown sport. */
 export function cleanChoice(sportId, mode) {
   const sport = typeof sportId === 'string' && sportById(sportId);
   if (!sport) return null;
-  const known = sport.modes.find((m) => m.id === mode) ?? sport.modes[0];
+  const known = sport.modes.find((m) => m.id === mode) ?? firstMode(sport);
   return { sport: sport.id, mode: known?.id ?? null };
 }
 

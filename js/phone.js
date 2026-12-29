@@ -447,7 +447,7 @@ let resendTimer;
 let seq = 0;
 let poseAt = 0;
 
-const canSwing = () => screen === 'play' && !problemKind && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
+const canSwing = () => screen === 'play' && !problemKind && $('endConfirm').hidden && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
 function detecting() {
   if (arcade.on || !canSwing()) return false;
   return practice || (myTurn() && !waiting);
@@ -589,6 +589,7 @@ function paintClubs() {
   for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.club === localClub));
 }
 
+let endFor = '';
 function refresh() {
   const phase = state?.phase;
   const lobby = phase === 'lobby';
@@ -616,7 +617,11 @@ function refresh() {
   $('howTo').hidden = !strolling;
   $('start').hidden = !lobby || !state?.leading;
   $('start').disabled = state?.action?.ready === false;
-  $('endGame').hidden = !state?.leading || lobby;
+  const finished = phase === 'sport' ? Boolean(state?.sport?.over) : phase === 'gameOver';
+  const endKey = phase === 'sport' ? 'sport' + state.sport?.n : 'golf';
+  $('endGame').hidden = screen !== 'play' || !state?.leading || lobby || finished;
+  $('kartEnd').hidden = $('endGame').hidden;
+  if ($('endGame').hidden || endFor !== endKey) $('endConfirm').hidden = true;
   $('newCode').hidden = !state?.leading || !lobby;
   setText($('roomNote'), state && !state.leading ? `${text(state.leader) || 'The leader'} leads this room.` : '');
   $('settingsInvite').textContent = `Invite friends · Room ${room}`;
@@ -1106,7 +1111,6 @@ $('newCode').onclick = () => { send({ t: 'newCode' }); $('settings').hidden = tr
 
 // The first tap asks, the second does it.
 for (const [id, label, act] of [
-  ['endGame', 'End game for everyone', () => send({ t: 'end' })],
   ['leave', 'Leave game', () => { hangUp(); show('home'); paintHome(); }],
 ]) {
   let timer;
@@ -1120,6 +1124,23 @@ for (const [id, label, act] of [
     refresh();
   };
 }
+$('endGame').onclick = $('kartEnd').onclick = () => {
+  if ($('endGame').hidden || !state?.leading) return;
+  endFor = state.phase === 'sport' ? 'sport' + state.sport?.n : 'golf';
+  const pad = $('kartPad');
+  $('endConfirm').dataset.side = pad && !pad.hidden ? (pad.dataset.side ?? 'flat') : 'flat';
+  $('endConfirm').hidden = false;
+  refresh();
+  $('endNo').focus({ preventScroll: true });
+};
+$('endNo').onclick = () => { $('endConfirm').hidden = true; refresh(); };
+$('endYes').onclick = () => {
+  if ($('endConfirm').hidden) return;
+  $('endConfirm').hidden = true;
+  if (state?.leading && !$('endGame').hidden) send({ t: 'end' });
+  refresh();
+};
+
 const TAB_KEY = 'settingsTab';
 function showTab(name) {
   const tabs = [...$('setTabs').children], known = tabs.some((b) => b.dataset.tab === name) ? name : 'swing';

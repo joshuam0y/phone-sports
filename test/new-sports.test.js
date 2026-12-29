@@ -64,7 +64,7 @@ test('basketball: every kind of round lets a good shot in, and each game has its
   assert.ok(plans.size > 8, `${plans.size}`);
 });
 test('basketball: after a miss the phone hears one useful tip', () => {
-  const heard = (power, late) => { const r = random(3), g = hoops.createBasketball({ mode: 'timed', players: people(1), random: r }), p = g.players[0]; p.shots = 1; while (p.state !== 'ready' || g.phase !== 'play') g.update(DT); while (g.clock < p.since + g.first() + late) g.update(DT); g.input('p0', { t: 'shoot', power }); for (let i = 0; i < 200; i++) g.update(DT); return g.events.filter((e) => e[1] === 'feel').at(-1)?.[2]; };
+  const heard = (power, late) => { const r = random(3), g = hoops.createBasketball({ mode: 'timed', players: people(1), random: r }), p = g.players[0]; p.shots = 1; p.flicks = [[0, 0]]; while (p.state !== 'ready' || g.phase !== 'play') g.update(DT); while (g.clock < p.since + g.first() + late) g.update(DT); g.input('p0', { t: 'shoot', power }); for (let i = 0; i < 200; i++) g.update(DT); return g.events.filter((e) => e[1] === 'feel').at(-1)?.[2]; };
   assert.match(heard(0.05, 0), /miss.*harder/); assert.match(heard(1.1, 0), /miss.*softer/); assert.match(heard(0.55, 0.5), /miss.*late/); assert.match(heard(0.55, 0.05), /good|hit/);
 });
 test('basketball: the last ball of a rack counts double, and only a player with a ball can shoot', () => {
