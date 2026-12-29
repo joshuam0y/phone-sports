@@ -1,0 +1,156 @@
+// Peer-to-peer connections. PeerJS's public broker only introduces the devices;
+// game messages then travel directly between them (or through its relay if a network blocks that).
+const PREFIX = 'swinggolf-v1-';
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
+const PING_MS = 2000;
+const DEAD_MS = 9000;
+const CONNECT_MS = 15000;
+
+export function randomCode(length = 6) {
+  const bytes = crypto.getRandomValues(new Uint32Array(length));
+  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
+}
+
+export function cleanCode(raw) {
+  return String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+}
+
+// Keeps a data connection honest: WebRTC can take a long time to notice a phone that went to sleep.
+function watchLink(conn, onDead) {
+  let last = performance.now();
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    clearInterval(timer);
+    try { conn.close(); } catch { /* already gone */ }
+    onDead();
+  };
+  const timer = setInterval(() => {
+    if (performance.now() - last > DEAD_MS) return end();
+    if (conn.open) conn.send({ t: 'ping' });
+  }, PING_MS);
+  conn.on('close', end);
+  conn.on('error', end);
+  return { seen() { last = performance.now(); }, end };
+}
+
+const isMessage = (m) => m && typeof m === 'object' && typeof m.t === 'string';
+
+export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError }) {
+  let peer;
+  let closed = false;
+  let retry;
+  let clashes = 0;
+
+  const start = () => {
+    peer = new Peer(PREFIX + code);
+    peer.on('open', () => onOpen?.(code));
+    peer.on('connection', accept);
+    peer.on('disconnected', () => {
+      // Lost the broker, not the players. Get back on it so new phones can join.
+      clearTimeout(retry);
+      if (!closed) retry = setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000);
+    });
+    peer.on('error', (err) => {
+      if (closed) return;
+      if (err.type === 'unavailable-id') {
+        // After a reload the broker may hold our name for a few seconds. Wait for it,
+        // because connected phones are trying to come back to this same code.
+        peer.destroy();
+        if (++clashes > 6) { code = randomCode(); clashes = 0; }
+        clearTimeout(retry);
+        retry = setTimeout(start, 1500);
+        return;
+      }
+      if (err.type !== 'peer-unavailable') onError?.(err);
+      if (peer.destroyed) {
+        clearTimeout(retry);
+        retry = setTimeout(start, 3000);
+      }
+    });
+  };
+
+  const accept = (conn) => {
+    const role = conn.metadata?.role;
+    conn.on('open', () => {
+      const listeners = [];
+      const closers = [];
+      const queued = [];
+      const link = watchLink(conn, () => closers.forEach((fn) => fn()));
+      const client = {
+        id: null,
+        send(msg) { if (conn.open) conn.send(msg); },
+        on(fn) { listeners.push(fn); queued.splice(0).forEach((m) => fn(m)); },
+        onClose(fn) { closers.push(fn); },
+        close() { link.end(); },
+      };
+      conn.on('data', (msg) => {
+        link.seen();
+        if (!isMessage(msg) || msg.t === 'ping') return;
+        if (listeners.length) listeners.forEach((fn) => fn(msg));
+        else queued.push(msg);
+      });
+      if (role === 'watcher') return onWatcher?.(client);
+      client.id = String(conn.metadata?.id ?? '').slice(0, 64);
+      if (!client.id) return client.close();
+      onPhone?.(client);
+    });
+  };
+
+  start();
+  return { close() { closed = true; clearTimeout(retry); peer.destroy(); } };
+}
+
+function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
+  const peer = new Peer();
+  let conn;
+  let link;
+  let done = false;
+  const finish = (reason) => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    link?.end();
+    peer.destroy();
+    onClose?.(reason);
+  };
+  const timer = setTimeout(() => finish('timeout'), CONNECT_MS);
+  peer.on('open', () => {
+    if (done || conn) return;
+    conn = peer.connect(PREFIX + cleanCode(rawCode), { reliable: true, metadata, serialization: 'json' });
+    conn.on('open', () => {
+      clearTimeout(timer);
+      link = watchLink(conn, () => finish('lost'));
+      onOpen?.();
+    });
+    conn.on('data', (msg) => {
+      link?.seen();
+      if (isMessage(msg) && msg.t !== 'ping') onMessage?.(msg);
+    });
+  });
+  peer.on('error', (err) => {
+    // Once the players are linked, trouble with the broker does not matter.
+    if (conn?.open) return;
+    finish(err.type === 'peer-unavailable' ? 'not-found' : err.type || 'error');
+  });
+  return {
+    send(msg) { if (conn?.open) conn.send(msg); },
+    close() { finish('closed'); },
+  };
+}
+
+export function joinAsPhone(code, { name, id, avatar, ...callbacks }) {
+  const session = join(code, { role: 'phone', id }, {
+    ...callbacks,
+    onOpen() { // always async, so `session` is assigned by now
+      session.send({ t: 'hello', name, id, avatar });
+      callbacks.onOpen?.();
+    },
+  });
+  return session;
+}
+
+export function joinAsWatcher(code, callbacks) {
+  return join(code, { role: 'watcher' }, callbacks);
+}

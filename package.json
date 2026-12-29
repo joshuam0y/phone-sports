@@ -1,0 +1,22 @@
+{
+  "name": "phone-golf",
+  "version": "1.0.0",
+  "description": "Swing your phone, play golf on the big screen",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "python3 -m http.server 8080 --bind 127.0.0.1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "peerjs": "^1.5.5",
+    "qrcode": "^1.5.4",
+    "three": "^0.188.0"
+  }
+}

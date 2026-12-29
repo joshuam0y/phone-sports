@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#ffd23f">
+<meta name="description" content="Your phone is the golf club.">
+<title>Phone Golf club</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2323833f'/><path d='M12 26V5l13 6-13 6' fill='%23ff5a36' stroke='white' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="css/phone.css">
+</head>
+<body>
+
+<main id="sorry" class="screen" hidden>
+  <h1>Phone Golf needs an iPhone</h1>
+  <p>Only an iPhone can be the club. You can still be part of the game:</p>
+  <ul>
+    <li>Watch on the big screen with everyone else.</li>
+    <li>Play there with a keyboard: choose the keyboard option before the game starts.</li>
+    <li>Got an iPhone nearby? Point its camera at the code on the big screen.</li>
+  </ul>
+  <a class="big" href="index.html">Open the big screen</a>
+</main>
+
+<main id="home" class="screen" data-screen hidden>
+  <h1>Your phone<br>is the club</h1>
+  <form id="joinForm" novalidate>
+    <label id="codeRow">Code on the big screen
+      <input id="codeInput" name="room" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" enterkeyhint="done">
+    </label>
+    <label>Your name
+      <input id="nameInput" name="nickname" autocomplete="nickname" autocapitalize="words" spellcheck="false" maxlength="14" enterkeyhint="done">
+    </label>
+    <button type="button" id="homeAvatar" class="character quiet" hidden><span class="thumb" aria-hidden="true"></span>Edit character</button>
+    <p id="homeError" class="error" role="alert"></p>
+    <button type="button" id="join" class="big">Tap to join</button>
+  </form>
+  <p class="safety"><b>Before you swing:</b> hold on tight, use a wrist strap or case, and check there is space all around you.</p>
+</main>
+
+<main id="maker" class="screen" data-screen hidden>
+  <header><h2>Make your character</h2><button type="button" id="randomize" class="quiet">Randomize</button></header>
+  <div id="stage" aria-hidden="true"></div>
+  <div id="tabs" role="tablist" aria-label="Character parts"></div>
+  <div id="choices" role="tabpanel" aria-live="off"></div>
+  <button type="button" id="makerDone" class="big">Done</button>
+</main>
+
+<main id="play" class="screen" data-screen hidden>
+  <header id="bar">
+    <div><b id="myName"></b><span id="holeLine"></span></div>
+    <button type="button" id="openSettings" class="quiet">Settings</button>
+  </header>
+  <p id="link" role="status" hidden><span id="linkText"></span><button type="button" id="changeCode" hidden>Change code</button></p>
+  <section id="board">
+    <p id="turnLine"></p>
+    <p id="distance"><b></b><span>m to the pin</span></p>
+    <p id="message"></p>
+  </section>
+  <section id="controls">
+    <div id="clubs" role="group" aria-label="Club"></div>
+    <div id="aim" role="group" aria-label="Aim">
+      <button type="button" data-aim="-1" aria-label="Aim left">◀&#xFE0E;</button><span>Aim<small>hold to turn</small></span><button type="button" data-aim="1" aria-label="Aim right">▶&#xFE0E;</button>
+    </div>
+    <button type="button" id="start" class="big" hidden>Start game</button>
+    <button type="button" id="next" class="big" hidden>Next</button>
+    <div id="extras">
+      <button type="button" id="editCharacter" class="character quiet" hidden><span class="thumb" aria-hidden="true"></span>Edit character</button>
+      <button type="button" id="practice" class="quiet" aria-pressed="false"><i aria-hidden="true"></i>Practice</button>
+    </div>
+  </section>
+  <section id="grip" data-look="idle">
+    <p id="status" role="status"></p>
+    <p id="hint"></p>
+    <div id="last" hidden><span id="lastPower"></span><div id="meter"><i></i></div><span id="lastFace"></span></div>
+  </section>
+</main>
+
+<section id="settings" class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+  <div>
+    <h2 id="settingsTitle">Swing strength</h2>
+    <p>How hard is a full shot?</p>
+    <div id="strength" role="group" aria-labelledby="settingsTitle">
+      <button type="button" data-rate="600">Easy</button><button type="button" data-rate="800">Normal</button><button type="button" data-rate="1100">Strong</button>
+    </div>
+    <button type="button" id="settingsAvatar" class="character quiet"><span class="thumb" aria-hidden="true"></span>Edit character</button>
+    <p class="safety">Hold on tight, use a strap or case, and check for space. If the screen flips while you swing, turn on Portrait Orientation Lock in Control Center.</p>
+    <p class="safety">No sound? Take your iPhone off silent and turn the volume up.</p>
+    <button type="button" id="closeSettings" class="big">Done</button>
+  </div>
+</section>
+
+<section id="problem" class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="problemTitle" hidden>
+  <div>
+    <h2 id="problemTitle"></h2>
+    <p id="problemText"></p>
+    <ol id="problemSteps"></ol>
+    <button type="button" id="problemRetry" class="big">Try again</button>
+  </div>
+</section>
+
+<noscript>This page needs JavaScript to turn your phone into a golf club.</noscript>
+<script>
+  if (/iPhone|iPod/.test(navigator.userAgent)) {
+    for (const [type, src] of [['text/javascript', 'vendor/peerjs.min.js'], ['module', 'js/phone.js']]) {
+      document.body.append(Object.assign(document.createElement('script'), { type, src, async: false }));
+    }
+  } else document.getElementById('sorry').hidden = false;
+</script>
+</body>
+</html>

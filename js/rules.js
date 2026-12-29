@@ -1,0 +1,230 @@
+// Turn order, scoring and phases. Pure: `game` is plain JSON; every function mutates it in place.
+import { HOLES, heightAt, surfaceAt } from './course.js';
+import { CLUBS, launch, suggestAim, suggestClub } from './physics.js';
+
+const MAX_PLAYERS = 4;
+const MAX_WIND = 7;
+const OVER_PAR_LIMIT = 5;
+// Kept outside the game so it stays plain JSON; a restored game falls back to Math.random.
+const randoms = new WeakMap();
+
+const holeOf = (game) => HOLES[game.holeIndex];
+const byId = (game, id) => game.players.find((p) => p.id === id);
+const playable = (p) => Boolean(p && p.connected && !p.done);
+const distance = (hole, p) => Math.hypot(p.pos.x - hole.cup.x, p.pos.z - hole.cup.z);
+
+function teePos(hole) {
+  return { x: hole.tee.x, y: heightAt(hole, hole.tee.x, hole.tee.z), z: hole.tee.z };
+}
+
+function suggest(hole, p) {
+  p.club = suggestClub(hole, p.pos);
+  p.aim = suggestAim(hole, p.pos);
+}
+
+function toTee(hole, p) {
+  p.pos = teePos(hole);
+  p.strokes = 0;
+  p.done = false;
+  suggest(hole, p);
+}
+
+// Extra fields such as avatar are kept; the game fields are always ours.
+function newPlayer(raw, holeIndex) {
+  const p = { ...raw, scores: [], connected: true };
+  toTee(HOLES[holeIndex], p);
+  return p;
+}
+
+export function createGame(players = [], { random } = {}) {
+  const game = {
+    phase: 'lobby', holeIndex: 0, turn: 0, wind: { x: 0, z: 0 }, message: '',
+    players: players.slice(0, MAX_PLAYERS).map((p) => newPlayer(p, 0)),
+  };
+  if (random) randoms.set(game, random);
+  return game;
+}
+
+/** Whose turn it is, or null when nobody is playing. May be disconnected if everybody left. */
+export function currentPlayer(game) {
+  return ['ready', 'flight', 'result'].includes(game.phase) ? game.players[game.turn] ?? null : null;
+}
+
+// ---------- turns ----------
+
+/** Index of the next player: anyone yet to tee off, then the farthest from the cup. -1 if none. */
+function nextTurn(game) {
+  const hole = holeOf(game);
+  let best = -1;
+  for (let i = 0; i < game.players.length; i++) {
+    const p = game.players[i];
+    if (!playable(p)) continue;
+    if (p.strokes === 0) return i;
+    if (best < 0 || distance(hole, p) > distance(hole, game.players[best])) best = i;
+  }
+  return best;
+}
+
+/** Give the turn to the right player, or end the hole. With nobody connected, just wait. */
+function pickTurn(game) {
+  const i = nextTurn(game);
+  if (i >= 0) {
+    game.turn = i;
+    suggest(holeOf(game), game.players[i]);
+  } else if (game.players.some((p) => p.connected)) {
+    endHole(game);
+  }
+}
+
+/** Re-pick only if the current player can no longer play. */
+function settle(game) {
+  if (game.phase !== 'ready' && game.phase !== 'result') return;
+  if (!playable(game.players[game.turn])) pickTurn(game);
+}
+
+function startHole(game, index) {
+  game.holeIndex = index;
+  const hole = holeOf(game);
+  for (const p of game.players) toTee(hole, p);
+  const random = randoms.get(game) ?? Math.random;
+  const speed = random() * MAX_WIND, angle = random() * Math.PI * 2;
+  game.wind = { x: Math.sin(angle) * speed, z: -Math.cos(angle) * speed };
+  game.phase = 'ready';
+  game.turn = 0;
+  game.message = `Hole ${index + 1}: ${hole.name}, par ${hole.par}`;
+  pickTurn(game);
+}
+
+function endHole(game) {
+  for (const p of game.players) {
+    // Someone who left before finishing has no score for this hole.
+    if (p.scores.length <= game.holeIndex) p.scores[game.holeIndex] = p.done ? p.strokes : null;
+    p.done = true;
+  }
+  game.phase = 'holeOver';
+}
+
+function newGame(game) {
+  for (const p of game.players) p.scores = [];
+  startHole(game, 0);
+}
+
+export function startGame(game) {
+  if (game.phase === 'lobby' && game.players.some((p) => p.connected)) newGame(game);
+  return game;
+}
+
+// ---------- people coming and going ----------
+
+/** Adds a player, or reconnects one with the same id. Returns the player, or null when full. */
+export function addPlayer(game, raw) {
+  const existing = byId(game, raw.id);
+  if (existing) {
+    const { pos, strokes, scores, done, club, aim, connected, ...details } = raw;
+    Object.assign(existing, details);
+    setConnected(game, raw.id, true);
+    return existing;
+  }
+  if (game.players.length >= MAX_PLAYERS) return null;
+  const p = newPlayer(raw, game.holeIndex);
+  const inPlay = ['ready', 'flight', 'result'].includes(game.phase);
+  const missed = game.phase === 'lobby' ? 0 : game.holeIndex + (inPlay ? 0 : 1);
+  p.scores = Array(missed).fill(null);
+  if (!inPlay && game.phase !== 'lobby') p.done = true;
+  game.players.push(p);
+  settle(game);
+  return p;
+}
+
+export function setConnected(game, id, connected) {
+  const p = byId(game, id);
+  if (!p) return;
+  p.connected = Boolean(connected);
+  settle(game);
+}
+
+// ---------- playing ----------
+
+const canAdjust = (game, id) =>
+  (game.phase === 'ready' || game.phase === 'result') && currentPlayer(game)?.id === id;
+
+export function setClub(game, id, club) {
+  if (canAdjust(game, id) && Object.hasOwn(CLUBS, club)) currentPlayer(game).club = club;
+}
+
+export function nudgeAim(game, id, delta) {
+  if (canAdjust(game, id) && Number.isFinite(delta)) currentPlayer(game).aim += delta;
+}
+
+export function applySwing(game, id, { power, faceDeg }) {
+  const p = currentPlayer(game);
+  if (game.phase !== 'ready' || p?.id !== id || !playable(p)) return null;
+  p.strokes++;
+  game.phase = 'flight';
+  game.message = '';
+  return launch({
+    hole: holeOf(game), pos: p.pos, club: p.club, power, faceDeg, aim: p.aim, wind: game.wind });
+}
+
+function scoreName(strokes, par) {
+  if (strokes === 1) return 'Hole in one!';
+  const names = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie!', 0: 'Par', 1: 'Bogey', 2: 'Double bogey' };
+  const over = strokes - par;
+  return names[over] ?? `In the hole, ${over > 0 ? '+' : ''}${over}`;
+}
+
+function restMessage(hole, p) {
+  const left = distance(hole, p);
+  const togo = `${left < 10 ? left.toFixed(1) : Math.round(left)} m to go`;
+  const where = { green: 'On the green!', bunker: 'In the bunker', rough: 'In the rough', fairway: 'On the fairway' };
+  return `${where[surfaceAt(hole, p.pos.x, p.pos.z)] ?? 'Safe'}, ${togo}`.replace('!,', '!');
+}
+
+export function finishShot(game, ball) {
+  if (game.phase !== 'flight') return;
+  const hole = holeOf(game), p = game.players[game.turn], limit = hole.par + OVER_PAR_LIMIT;
+  if (ball.mode === 'holed') {
+    p.done = true;
+    p.pos = { x: hole.cup.x, y: heightAt(hole, hole.cup.x, hole.cup.z), z: hole.cup.z };
+    game.message = scoreName(p.strokes, hole.par);
+  } else if (ball.mode === 'water' || ball.mode === 'out') {
+    p.strokes++;
+    game.message = ball.mode === 'water' ? 'In the water, +1' : 'Out of bounds, +1';
+  } else {
+    p.pos = { x: ball.x, y: heightAt(hole, ball.x, ball.z), z: ball.z };
+    game.message = restMessage(hole, p);
+  }
+  if (!p.done && p.strokes >= limit) {
+    p.strokes = limit;
+    p.done = true;
+    game.message = `Picked up at ${limit}. On to the next!`;
+  }
+  game.phase = 'result';
+  pickTurn(game);
+}
+
+function winnerMessage(game) {
+  const total = (p) => p.scores.reduce((sum, s) => sum + s, 0);
+  const full = game.players.filter((p) => HOLES.every((_, i) => p.scores[i] != null));
+  if (!full.length) return 'Good game!';
+  const best = Math.min(...full.map(total));
+  const winners = full.filter((p) => total(p) === best).map((p) => p.name);
+  if (game.players.length === 1) return `Round complete: ${best} strokes`;
+  return winners.length === 1 ? `${winners[0]} wins with ${best}!` : `${winners.join(' and ')} tie on ${best}!`;
+}
+
+export function advance(game) {
+  if (game.phase === 'result') {
+    game.phase = 'ready';
+    game.message = '';
+    settle(game);
+  } else if (game.phase === 'holeOver') {
+    if (game.holeIndex + 1 < HOLES.length) startHole(game, game.holeIndex + 1);
+    else {
+      game.phase = 'gameOver';
+      game.message = winnerMessage(game);
+    }
+  } else if (game.phase === 'gameOver') {
+    newGame(game);
+  }
+}

@@ -1,0 +1,97 @@
+// Small shared helpers for the scene modules.
+import * as THREE from '../vendor/three.module.js';
+
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
+export const wrapAngle = (a) => { a = (a + Math.PI) % (2 * Math.PI); return (a < 0 ? a + 2 * Math.PI : a) - Math.PI; };
+
+export function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash2(x, y) {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+/** Value noise 0..1; `period` makes it tile. */
+export function noise2(x, y, period = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const fx = x - xi, fy = y - yi;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const w = (n) => (period ? ((n % period) + period) % period : n);
+  const x0 = w(xi), x1 = w(xi + 1), y0 = w(yi), y1 = w(yi + 1);
+  return lerp(lerp(hash2(x0, y0), hash2(x1, y0), u), lerp(hash2(x0, y1), hash2(x1, y1), u), v);
+}
+
+/** Box with rounded edges: gives the toy-like look without extra assets. */
+export function roundedBox(w, h, d, r = 0.04, seg = 3) {
+  r = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4);
+  const g = new THREE.BoxGeometry(w, h, d, seg * 2, seg * 2, seg * 2);
+  const p = g.attributes.position, n = g.attributes.normal;
+  const v = new THREE.Vector3(), c = new THREE.Vector3();
+  const lim = [w / 2 - r, h / 2 - r, d / 2 - r];
+  const half = [w / 2, h / 2, d / 2];
+  // Spend all subdivision on the rounded edge.
+  const remap = (val, i) => {
+    const k = Math.round((val / half[i]) * seg);
+    return k === 0 ? 0 : Math.sign(k) * (lim[i] + r * (Math.abs(k) - 1) / (seg - 1));
+  };
+  for (let i = 0; i < p.count; i++) {
+    v.set(remap(p.getX(i), 0), remap(p.getY(i), 1), remap(p.getZ(i), 2));
+    c.set(clamp(v.x, -lim[0], lim[0]), clamp(v.y, -lim[1], lim[1]), clamp(v.z, -lim[2], lim[2]));
+    v.sub(c);
+    if (v.lengthSq() < 1e-12) v.set(n.getX(i), n.getY(i), n.getZ(i));
+    v.normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+    p.setXYZ(i, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
+  }
+  return g;
+}
+
+/**
+ * Merge [geometry, color] pairs into one vertex-coloured geometry and dispose the inputs.
+ * `flat` recomputes hard-edged normals (low-poly look), otherwise normals are kept.
+ */
+export function mergeColored(parts, flat = true) {
+  const pos = [], col = [], nor = [];
+  const c = new THREE.Color();
+  for (const [geo, color] of parts) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const a = g.attributes.position.array;
+    c.set(color);
+    for (let i = 0; i < a.length; i++) pos.push(a[i]);
+    for (let i = 0; i < a.length; i += 3) col.push(c.r, c.g, c.b);
+    if (!flat) for (const v of g.attributes.normal.array) nor.push(v);
+    if (g !== geo) g.dispose();
+    geo.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  if (flat) out.computeVertexNormals(); else out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return out;
+}
+
+/** Dispose of every geometry, material and texture below `root`. */
+export function disposeTree(root) {
+  const seen = new Set();
+  const drop = (o) => { if (o && !seen.has(o)) { seen.add(o); o.dispose(); } };
+  root.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
+    drop(o.geometry);
+    for (const m of [].concat(o.material || [])) {
+      for (const t of m.userData.textures || []) drop(t);
+      drop(m);
+    }
+  });
+  root.removeFromParent();
+}

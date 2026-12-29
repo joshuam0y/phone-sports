@@ -1,0 +1,754 @@
+// iPhone controller. phone.html loads this only on an iPhone.
+import { SwingDetector } from './swing.js';
+import { AVATAR_OPTIONS, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
+import { joinAsPhone, cleanCode } from './net.js';
+
+const $ = (id) => document.getElementById(id);
+const AIM_STEP = 0.012;      // radians per tick while an aim button is held
+const POSE_MS = 50;
+const RESEND_MS = 700;
+const RESEND_TRIES = 6;
+const SENSOR_WAIT_MS = 2000;
+const BUSY_RATE = 150;       // deg/s; touches during a swing are the hand slipping, not a choice
+
+// ---------- things remembered on this phone ----------
+const store = {
+  get(key) { try { return localStorage.getItem(`phone-golf-${key}`); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(`phone-golf-${key}`, value); } catch { /* private browsing */ } },
+};
+function phoneId() {
+  let id = store.get('id');
+  if (!id) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+    store.set('id', id);
+  }
+  return id;
+}
+function savedAvatar() {
+  try { return cleanAvatar(JSON.parse(store.get('avatar') || 'null') ?? undefined); } catch { return cleanAvatar(); }
+}
+
+const id = phoneId();
+let room = cleanCode(new URLSearchParams(location.search).get('room'));
+let roomFromLink = Boolean(room);
+let hasAvatar = Boolean(store.get('avatar'));
+let avatar = hasAvatar ? savedAvatar() : randomAvatar();
+let screen = 'home';
+
+const RATES = [600, 800, 1100];
+const savedRate = Number(store.get('fullRate'));
+// gravitySign -1: iPhones report gy as negative when upright, so holding the phone up to read it never arms.
+const detector = new SwingDetector({ gravitySign: -1, fullRate: RATES.includes(savedRate) ? savedRate : 800 });
+
+function show(name) {
+  screen = name;
+  for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.id !== name;
+  refresh();
+}
+
+// ---------- sound (the silent switch mutes it; the help text says so) ----------
+let audio;
+function unlockAudio() {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+  } catch { /* no sound on this phone */ }
+}
+function envelope(peak, seconds, delay = 0) {
+  const g = audio.createGain();
+  const t = audio.currentTime + delay;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  g.connect(audio.destination);
+  return g;
+}
+function tone(from, to, seconds, peak, delay = 0) {
+  if (audio?.state !== 'running') return;
+  const t = audio.currentTime + delay;
+  const o = audio.createOscillator();
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + seconds);
+  o.connect(envelope(peak, seconds, delay));
+  o.start(t);
+  o.stop(t + seconds + 0.02);
+}
+function whack(power) {
+  const loud = 0.25 + 0.6 * Math.min(1, power);
+  tone(240, 70, 0.14, loud);
+  if (audio?.state !== 'running') return;
+  const noise = audio.createBuffer(1, audio.sampleRate * 0.06, audio.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 2600;
+  source.buffer = noise;
+  source.connect(filter).connect(envelope(loud, 0.06));
+  source.start();
+}
+
+// ---------- keeping the screen awake ----------
+let wakeLock;
+async function stayAwake() {
+  if (screen === 'home' || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* low battery, or before iOS 16.4 */ }
+}
+
+// ---------- motion sensors ----------
+let listening = false;
+let injected = false;    // the end-to-end test supplies samples instead of the phone
+let sensorAt = -Infinity; // last sample with a gyro reading
+let accelAt = -Infinity;
+let sensorTimer;
+let busyUntil = 0;
+
+// Must be called directly from a tap: iOS only shows its question then.
+async function askForMotion() {
+  if (typeof window.DeviceMotionEvent?.requestPermission !== 'function') return 'missing';
+  try { return await DeviceMotionEvent.requestPermission(); } catch { return 'denied'; }
+}
+
+function listen() {
+  if (!listening) addEventListener('devicemotion', onMotion);
+  listening = true;
+  clearTimeout(sensorTimer);
+  const asked = performance.now();
+  sensorTimer = setTimeout(() => {
+    if (sensorAt >= asked || document.visibilityState !== 'visible') return;
+    problem(accelAt >= asked ? 'nogyro' : 'silent');
+  }, SENSOR_WAIT_MS);
+}
+
+function onMotion(e) {
+  if (injected) return;
+  const g = e.accelerationIncludingGravity;
+  const r = e.rotationRate;
+  const t = e.timeStamp || performance.now();
+  const { x: gx = null, y: gy = null, z: gz = null } = g ?? {};
+  if (Number.isFinite(gx) && Number.isFinite(gy) && Number.isFinite(gz)) {
+    accelAt = performance.now();
+  }
+  // alpha, beta, gamma are the device's x, y, z axes here.
+  handleSample({ t, rx: r?.alpha, ry: r?.beta, rz: r?.gamma, gx, gy, gz });
+}
+
+let wasDetecting = false;
+function handleSample(sample) {
+  if (Number.isFinite(sample?.rx) && Number.isFinite(sample.ry) && Number.isFinite(sample.rz)) {
+    sensorAt = performance.now();
+    if (Math.hypot(sample.rx, sample.rz) > BUSY_RATE) busyUntil = sensorAt + 300;
+    if (problemKind === 'silent' || problemKind === 'nogyro') clearProblem();
+  }
+  const on = detecting();
+  if (on !== wasDetecting) {
+    wasDetecting = on;
+    detector.reset();
+    paintGrip();
+  }
+  if (!on) return;
+  const before = detector.state;
+  const event = detector.push(sample);
+  if (event?.type === 'armed') {
+    outcome = null;
+    tone(880, 880, 0.06, 0.25);
+    tone(1320, 1320, 0.09, 0.25, 0.09);
+  } else if (event?.type === 'swing') onSwing(event);
+  if (event || detector.state !== before) paintGrip();
+  sendPose();
+}
+
+const PROBLEMS = {
+  denied: ['Motion is switched off', 'The game can’t feel your swing without it. Your iPhone remembers “Don’t Allow” until Safari is fully closed.', [
+    'Swipe up from the bottom and pause, then flick Safari off the top of the screen.',
+    'Scan the code again, tap to join, and choose Allow.',
+    'Still no question? Open Settings, find Safari, then Advanced, Website Data. Delete this site and try again.']],
+  missing: ['Open this in Safari', 'This app’s built-in browser can’t feel your swing.', [
+    'Look for a share, menu or compass button and choose Open in Safari.',
+    'Or point the Camera app at the code on the big screen.',
+    'If you are in Safari, check the address starts with https.']],
+  silent: ['No motion coming through', 'Motion is allowed, but nothing is arriving.', [
+    'If this page opened inside another app, open it in Safari instead.',
+    'Lock and unlock your iPhone, then try again.',
+    'If it stays quiet, close Safari fully and scan the code again.']],
+  nogyro: ['No turning measured', 'The swing needs your iPhone’s gyroscope, and it isn’t reporting.', [
+    'Try again in case it was slow to start.',
+    'If this stays, restart your iPhone.']],
+};
+let problemKind = null;
+function problem(kind) {
+  problemKind = kind;
+  const [title, text, steps] = PROBLEMS[kind];
+  $('problemTitle').textContent = title;
+  $('problemText').textContent = text;
+  $('problemSteps').replaceChildren(...steps.map((s) => Object.assign(document.createElement('li'), { textContent: s })));
+  $('problem').hidden = false;
+}
+function clearProblem() {
+  problemKind = null;
+  $('problem').hidden = true;
+}
+
+// ---------- connection ----------
+let session = null;
+let attempt = 0;         // callbacks from an older connection are ignored
+let connected = false;
+let synced = false;      // the big screen has told us where the game stands since we connected
+let wanted = false;
+let connectingSince = 0;
+let retryTimer;
+let failures = 0;
+
+function connect() {
+  clearTimeout(retryTimer);
+  const mine = ++attempt;
+  const old = session;
+  session = null;
+  old?.close();
+  connected = synced = false;
+  wanted = true;
+  connectingSince = performance.now();
+  setLink(failures || state ? 'Reconnecting…' : 'Finding the big screen…');
+  const current = () => mine === attempt;
+  try {
+    session = joinAsPhone(room, {
+      name: myName, id, avatar,
+      onOpen() {
+        if (!current()) return;
+        connected = true;
+        connectingSince = failures = 0;
+        avatarToSend = false; // it went along with the hello
+        setLink('');
+      },
+      onMessage(msg) { if (current()) onMessage(msg); },
+      onClose(reason) { if (current()) lost(reason); },
+    });
+  } catch { lost('error'); }
+}
+
+function lost(reason) {
+  connected = synced = false;
+  connectingSince = 0;
+  session = null;
+  if (!wanted) return;
+  failures++;
+  setLink(reason === 'not-found' ? `Room ${room} isn’t open. Still trying…` : 'Connection lost. Reconnecting…', reason === 'not-found');
+  clearTimeout(retryTimer);
+  // A hidden page stays quiet, so two tabs on one phone don't keep pushing each other out.
+  retryTimer = setTimeout(() => { if (document.visibilityState === 'visible') connect(); }, Math.min(5000, 700 * failures));
+}
+
+// Locking the iPhone or switching apps freezes this page, and the link dies without a word.
+let hiddenAt = 0;
+function wakeUp() {
+  if (document.visibilityState !== 'visible') { hiddenAt ||= Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  stayAwake();
+  if (audio && audio.state !== 'running') audio.resume().catch(() => {});
+  if (listening && !injected) listen();
+  const stuck = !connected && (!connectingSince || performance.now() - connectingSince > 5000);
+  if (wanted && (stuck || away > 8000)) connect();
+}
+document.addEventListener('visibilitychange', wakeUp);
+addEventListener('pageshow', wakeUp);
+addEventListener('online', wakeUp);
+
+function send(msg) { if (connected) session?.send(msg); }
+
+function setLink(text, canChange = false) {
+  $('link').hidden = !text;
+  $('linkText').textContent = text;
+  $('changeCode').hidden = !canChange;
+}
+
+function hangUp() {
+  wanted = false;
+  attempt++;
+  clearTimeout(retryTimer);
+  session?.close();
+  session = null;
+  connected = synced = false;
+  state = null;
+  pending = null;
+  waiting = null;
+}
+
+// ---------- game state from the big screen ----------
+let state = null;
+let myName = '';
+let localClub = 'driver';
+let clubSentAt = -Infinity;
+
+const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 120) : '');
+
+function onMessage(msg) {
+  switch (msg.t) {
+    case 'you':
+      if (/^#[0-9a-f]{3,8}$/i.test(msg.color)) document.documentElement.style.setProperty('--me', msg.color);
+      $('myName').textContent = text(msg.name) || myName;
+      break;
+    case 'state': onState(msg); break;
+    case 'swingAck':
+      if (pending && msg.seq === pending.seq) { pending = null; clearInterval(resendTimer); }
+      break;
+    case 'impact':
+      if (outcome) { outcome.quality = text(msg.quality); paintGrip(); }
+      break;
+    case 'full':
+      hangUp();
+      show('home');
+      $('homeError').textContent = 'Four players are already in this game. You can join when someone leaves.';
+      break;
+  }
+}
+
+function onState(msg) {
+  const before = state;
+  state = msg;
+  synced = true;
+  if (waiting && !(myTurn() && msg.strokes === waiting.strokes)) { // the shot has been taken
+    waiting = null;
+    pending = null;
+    clearInterval(resendTimer);
+  }
+  if (msg.phase === 'ready' && before?.phase !== 'ready' && !practice) outcome = null;
+  if (typeof msg.club === 'string' && performance.now() - clubSentAt > 600) localClub = msg.club;
+  detector.setClub(localClub);
+  if (myTurn() && !(before?.phase === 'ready' && before.yourTurn)) {
+    outcome = null;
+    tone(660, 990, 0.16, 0.2);
+  }
+  if (avatarToSend && msg.phase !== 'flight') sendAvatar();
+  refresh();
+}
+
+const myTurn = () => state?.phase === 'ready' && state.yourTurn === true;
+
+// ---------- swinging ----------
+let practice = false;
+let outcome = null;      // the swing just made, shown large until the next address
+let last = null;
+let pending = null;      // swing not yet acknowledged
+let waiting = null;      // swing sent; the big screen has not moved on yet
+let resendTimer;
+let seq = 0;
+let poseAt = 0;
+
+function detecting() {
+  if (screen !== 'play' || problemKind || !$('settings').hidden) return false;
+  return practice || (myTurn() && !waiting);
+}
+
+function onSwing({ power, rate, faceDeg }) {
+  last = { power, faceDeg };
+  outcome = { power, quality: '', practice };
+  whack(power);
+  paintLast();
+  if (practice) return;
+  // Always higher than before, even after this page reloads.
+  seq = Math.max(seq + 1, Date.now());
+  const round = (v) => Math.round(v * 1000) / 1000;
+  const swing = { t: 'swing', seq, power: round(power), rate: round(rate), faceDeg: round(faceDeg) };
+  pending = swing;
+  waiting = { strokes: state.strokes };
+  const shot = waiting;
+  let tries = 1;
+  let idle = 0;
+  send(swing);
+  clearInterval(resendTimer);
+  resendTimer = setInterval(() => {
+    if (pending === swing && tries < RESEND_TRIES && idle < 12) {
+      if (connected && synced) { send(swing); tries++; } else idle++;
+      return;
+    }
+    clearInterval(resendTimer);
+    if (pending !== swing) return;
+    pending = null;
+    if (waiting === shot) waiting = null;
+    outcome = { failed: true };
+    refresh();
+  }, RESEND_MS);
+  // Acknowledged but not used, for example because the turn had just ended: let them swing again.
+  setTimeout(() => { if (waiting === shot && !pending) { waiting = null; refresh(); } }, 9000);
+}
+
+function sendPose() {
+  const now = performance.now();
+  if (practice || !myTurn() || waiting || now - poseAt < POSE_MS) return;
+  poseAt = now;
+  send({ t: 'pose', angle: Math.round(detector.angle * 10) / 10, state: detector.state });
+}
+
+// ---------- painting ----------
+function setText(el, value) { if (el.textContent !== value) el.textContent = value; }
+
+function faceWords(deg) {
+  const n = Math.round(Math.abs(deg));
+  return n < 2 ? 'Straight' : `${n}° ${deg > 0 ? 'right' : 'left'}`;
+}
+
+function paintLast() {
+  $('last').hidden = !last;
+  if (!last) return;
+  $('lastPower').textContent = `${Math.round(last.power * 100)}%`;
+  $('lastFace').textContent = faceWords(last.faceDeg);
+  $('meter').firstElementChild.style.transform = `scaleX(${Math.min(1, last.power)})`;
+}
+
+function grip() {
+  if (outcome?.failed) return ['idle', 'Swing again', 'That one didn’t reach the big screen.'];
+  if (outcome && (detector.state === 'waiting' || !detecting())) {
+    return ['hit', outcome.quality || (outcome.practice ? 'Practice' : 'Whack!'), outcome.practice ? 'That one didn’t count. Hold still to go again.' : ''];
+  }
+  if (detecting()) {
+    const note = practice ? 'Practice: this won’t count' : '';
+    if (detector.state === 'armed') return ['ready', 'READY', note || 'Swing when you like'];
+    if (detector.state !== 'waiting') return ['swing', 'Swing!', note];
+    return ['idle', 'Hold still', `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
+  }
+  if (!state) return ['idle', 'Connecting', 'You can practice while you wait.'];
+  if (state.phase === 'lobby') return ['idle', 'You’re in', 'Turn on Practice to try a swing.'];
+  if (state.phase === 'flight') return ['idle', 'Watch it fly', 'Look at the big screen.'];
+  if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging.`];
+  return ['idle', 'Nice golf', 'Look at the big screen.'];
+}
+function paintGrip() {
+  const [look, status, hint] = grip();
+  $('grip').dataset.look = look;
+  setText($('status'), status);
+  setText($('hint'), hint);
+}
+
+function paintClubs() {
+  const clubs = (Array.isArray(state?.clubs) ? state.clubs : []).slice(0, 4);
+  const key = JSON.stringify(clubs);
+  const box = $('clubs');
+  if (box.dataset.key !== key) { // rebuild only when the bag changes, so a press is never lost
+    box.dataset.key = key;
+    box.replaceChildren(...clubs.map((club) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text(club?.name) });
+      b.dataset.club = text(club?.id);
+      return b;
+    }));
+  }
+  for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.club === localClub));
+}
+
+function refresh() {
+  const phase = state?.phase;
+  const lobby = phase === 'lobby';
+  const over = ['result', 'holeOver', 'gameOver'].includes(phase);
+  const mine = myTurn();
+  $('holeLine').textContent = state && !lobby ? `Hole ${text(state.hole)} · Par ${text(state.par)} · ${text(state.strokes)} ${state.strokes === 1 ? 'stroke' : 'strokes'}` : `Room ${room}`;
+  $('turnLine').textContent = !state ? 'Joining…'
+    : lobby ? 'Ready when you are'
+      : mine ? 'Your shot'
+        : phase === 'ready' ? `${text(state.turnName) || 'Next player'}’s shot`
+          : phase === 'flight' ? 'In the air' : phase === 'gameOver' ? 'Final scores' : phase === 'holeOver' ? 'Hole complete' : 'Shot done';
+  const distance = state?.distance;
+  $('distance').hidden = !(phase === 'ready' && Number.isFinite(distance));
+  if (Number.isFinite(distance)) $('distance').firstElementChild.textContent = distance < 10 ? distance.toFixed(1) : String(Math.round(distance));
+  $('message').textContent = over ? text(state.message) : '';
+  $('clubs').hidden = $('aim').hidden = !mine;
+  if (mine) paintClubs();
+  else stopAim();
+  $('start').hidden = !lobby;
+  $('next').hidden = !over;
+  $('next').textContent = phase === 'gameOver' ? 'Play again' : phase === 'holeOver' ? 'Next hole' : 'Next';
+  $('editCharacter').hidden = mine || !state || phase === 'flight';
+  $('practice').setAttribute('aria-pressed', String(practice));
+  $('makerDone').textContent = mine ? 'Done, it’s my shot' : 'Done';
+  for (const b of $('strength').children) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === detector.fullRate));
+  paintGrip();
+}
+
+// ---------- the character ----------
+const PARTS = { skin: 'Skin', hair: 'Hair', hairColor: 'Hair color', hat: 'Hat', face: 'Face', glasses: 'Glasses', shirt: 'Shirt', pants: 'Pants', build: 'Size' };
+let part = 'skin';
+let makerFrom = 'home';
+let preview = null;
+let previewTicket = 0;
+let avatarToSend = false;
+
+// A flat drawing: used on buttons, and in the maker until (or instead of) the 3D one.
+function drawAvatar(a) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 130');
+  const scale = { small: 0.86, regular: 0.94, tall: 1 }[a.build] ?? 0.94;
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('transform', `translate(50 128) scale(${scale}) translate(-50 -128)`);
+  svg.append(g);
+  const path = (d, fill, stroke) => {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', fill);
+    if (stroke) { p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', '3'); p.setAttribute('stroke-linecap', 'round'); }
+    g.append(p);
+  };
+  const box = (x, y, w, h, fill) => path(`M${x} ${y}h${w}v${h}h${-w}z`, fill);
+  if (a.hair === 'long') box(24, 18, 52, 50, a.hairColor);
+  if (a.hair === 'afro') path('M50 2a29 29 0 1 0 .1 0z', a.hairColor);
+  box(32, 94, 16, 34, a.pants); box(52, 94, 16, 34, a.pants);
+  box(17, 60, 11, 34, a.skin); box(72, 60, 11, 34, a.skin);
+  box(17, 60, 66, 14, a.shirt); box(30, 60, 40, 36, a.shirt);
+  box(30, 20, 40, 40, a.skin);
+  if (a.hair !== 'none') box(28, 14, 44, 12, a.hairColor);
+  if (a.hair === 'bun') path('M50 0a9 9 0 1 0 .1 0z', a.hairColor);
+  if (a.hair === 'spiky') path('M28 16l4-12 8 8 6-11 8 11 9-9 9 13z', a.hairColor);
+  if (a.hat === 'cap') { box(28, 8, 44, 13, '#ff5a36'); box(28, 20, 54, 5, '#c23a1b'); }
+  if (a.hat === 'visor') { box(28, 17, 44, 6, '#fffdf3'); box(26, 22, 52, 5, '#ff5a36'); }
+  if (a.hat === 'bucket') path('M33 6h34l4 12 9 9H20l9-9z', '#f2e2ac');
+  if (a.hat === 'crown') path('M29 21V3l10 9L50 0l11 12 10-9v18z', '#ffc21a');
+  const ink = '#1a1f1c';
+  if (a.glasses === 'shades') { box(32, 32, 36, 4, ink); box(33, 32, 14, 10, ink); box(53, 32, 14, 10, ink); } else {
+    box(38, 34, 5, 7, ink); box(57, 34, 5, 7, ink);
+    if (a.glasses === 'round') path('M40 30a7 7 0 1 0 .1 0zM60 30a7 7 0 1 0 .1 0zM47 37h6', 'none', ink);
+  }
+  if (a.face === 'determined') path('M36 29l8 3M64 29l-8 3', 'none', ink);
+  if (a.face === 'surprised') path('M50 46a4 4 0 1 0 .1 0z', ink);
+  else path({ smile: 'M42 48q8 7 16 0', cool: 'M44 50q8 2 13-3', determined: 'M43 51h14' }[a.face] ?? 'M42 48q8 7 16 0', 'none', ink);
+  return svg;
+}
+
+function paintThumbs() {
+  for (const el of document.querySelectorAll('.thumb')) el.replaceChildren(drawAvatar(avatar));
+}
+
+function paintAvatar() {
+  if (preview) {
+    try { preview.setAvatar(avatar); return; } catch { closePreview(); }
+  }
+  $('stage').replaceChildren(drawAvatar(avatar));
+}
+
+async function openPreview() {
+  const ticket = ++previewTicket;
+  let made;
+  try {
+    const { createAvatarPreview } = await import('./scene-character.js');
+    if (ticket !== previewTicket) return;
+    const canvas = document.createElement('canvas');
+    canvas.style.visibility = 'hidden';
+    $('stage').append(canvas);
+    made = createAvatarPreview(canvas);
+    made.setAvatar(avatar);
+    made.resize?.();
+    canvas.style.visibility = '';
+    $('stage').replaceChildren(canvas);
+    preview = made;
+  } catch {
+    try { made?.dispose(); } catch { /* half built */ }
+    if (ticket === previewTicket) $('stage').replaceChildren(drawAvatar(avatar)); // the flat drawing does the job
+  }
+}
+function closePreview() {
+  previewTicket++;
+  const old = preview;
+  preview = null;
+  try { old?.dispose(); } catch { /* already gone */ }
+  $('stage').replaceChildren();
+}
+addEventListener('resize', () => { try { preview?.resize?.(); } catch { /* next change redraws */ } });
+
+function openMaker() {
+  makerFrom = screen;
+  $('settings').hidden = true;
+  show('maker');
+  paintAvatar();
+  paintMaker();
+  openPreview();
+}
+
+function paintMaker() {
+  for (const b of $('tabs').children) {
+    const on = b.dataset.part === part;
+    b.setAttribute('aria-selected', String(on));
+    if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  const colors = COLOR_PARTS.includes(part);
+  $('choices').className = colors ? '' : 'words';
+  $('choices').setAttribute('aria-label', PARTS[part]);
+  $('choices').replaceChildren(...AVATAR_OPTIONS[part].map((option, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.option = option;
+    if (colors) {
+      b.style.setProperty('--c', option);
+      b.setAttribute('aria-label', `${PARTS[part]} ${i + 1}`);
+    } else b.textContent = option[0].toUpperCase() + option.slice(1);
+    b.setAttribute('aria-pressed', String(avatar[part] === option));
+    return b;
+  }));
+}
+
+function sendAvatar() {
+  if (!connected || !synced || state?.phase === 'flight') return;
+  avatarToSend = false;
+  send({ t: 'avatar', avatar });
+}
+
+$('tabs').replaceChildren(...Object.keys(AVATAR_OPTIONS).map((key) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: PARTS[key] ?? key });
+  b.dataset.part = key;
+  b.setAttribute('role', 'tab');
+  return b;
+}));
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) { part = b.dataset.part; paintMaker(); }
+});
+$('choices').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  avatar = { ...avatar, [part]: b.dataset.option };
+  for (const other of $('choices').children) other.setAttribute('aria-pressed', String(other === b));
+  paintAvatar();
+});
+$('randomize').onclick = () => { avatar = randomAvatar(); paintAvatar(); paintMaker(); };
+$('makerDone').onclick = () => {
+  closePreview();
+  hasAvatar = true;
+  store.set('avatar', JSON.stringify(avatar));
+  paintThumbs();
+  if (wanted) { avatarToSend = true; sendAvatar(); }
+  show(makerFrom);
+  paintHome();
+};
+for (const button of ['homeAvatar', 'editCharacter', 'settingsAvatar']) $(button).onclick = openMaker;
+
+// ---------- home ----------
+function paintHome() {
+  $('codeRow').hidden = Boolean(room) && roomFromLink;
+  $('homeAvatar').hidden = !hasAvatar;
+  $('join').textContent = hasAvatar ? 'Tap to join' : 'Make your character';
+}
+
+function readHome() {
+  const name = $('nameInput').value.replace(/\s+/g, ' ').trim().slice(0, 14);
+  if (!$('codeRow').hidden) room = cleanCode($('codeInput').value);
+  const missing = !room ? 'codeInput' : !name ? 'nameInput' : null;
+  $('homeError').textContent = missing === 'codeInput' ? 'Enter the code shown on the big screen.' : missing ? 'Enter your name.' : '';
+  if (missing) { $(missing).focus(); return false; }
+  myName = name;
+  store.set('name', name);
+  return true;
+}
+
+async function join() {
+  if (!readHome()) return;
+  if (!hasAvatar) { openMaker(); return; }
+  document.activeElement?.blur();
+  const answer = askForMotion(); // first, while this still counts as the tap
+  unlockAudio();
+  $('join').disabled = true;
+  const result = await answer;
+  $('join').disabled = false;
+  if (result !== 'granted') { problem(result === 'missing' ? 'missing' : 'denied'); return; }
+  clearProblem();
+  listen();
+  $('myName').textContent = myName;
+  show('play');
+  stayAwake();
+  failures = 0;
+  connect();
+}
+$('join').onclick = join;
+$('joinForm').onsubmit = (e) => { e.preventDefault(); document.activeElement?.blur(); };
+
+$('problemRetry').onclick = async () => {
+  const answer = askForMotion();
+  unlockAudio();
+  const result = await answer;
+  if (result !== 'granted') { problem(result === 'missing' ? 'missing' : 'denied'); return; }
+  clearProblem();
+  if (wanted) listen();
+  else join();
+};
+
+// ---------- play controls ----------
+// Capture phase: while the club is moving, no button on this screen reacts.
+for (const type of ['pointerdown', 'click']) {
+  $('play').addEventListener(type, (e) => {
+    if (performance.now() < busyUntil) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+}
+document.addEventListener('pointerdown', () => { if (audio) unlockAudio(); }); // iOS may only resume sound in a tap
+
+$('clubs').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !myTurn()) return;
+  localClub = b.dataset.club;
+  clubSentAt = performance.now();
+  detector.setClub(localClub);
+  send({ t: 'club', club: localClub });
+  paintClubs();
+  paintGrip();
+});
+
+let aimTimer;
+function stopAim() { clearInterval(aimTimer); }
+for (const b of $('aim').querySelectorAll('button')) {
+  const direction = Number(b.dataset.aim);
+  const nudge = (size = 1) => { if (myTurn()) send({ t: 'aim', delta: direction * AIM_STEP * size }); };
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { b.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
+    stopAim();
+    nudge();
+    let ticks = 0;
+    aimTimer = setInterval(() => {
+      if (performance.now() < busyUntil) { stopAim(); return; }
+      if (++ticks > 3) nudge(ticks > 14 ? 2.5 : 1);
+    }, 90);
+  });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(end, stopAim);
+  b.addEventListener('click', (e) => { if (e.detail === 0) nudge(); }); // keyboard or screen reader
+}
+addEventListener('blur', stopAim);
+
+$('practice').onclick = () => {
+  practice = !practice;
+  outcome = null;
+  detector.reset();
+  refresh();
+};
+$('start').onclick = () => send({ t: 'start' });
+$('next').onclick = () => send({ t: 'next' });
+$('openSettings').onclick = () => { $('settings').hidden = false; $('closeSettings').focus({ preventScroll: true }); };
+$('closeSettings').onclick = () => { $('settings').hidden = true; refresh(); };
+$('strength').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  detector.fullRate = Number(b.dataset.rate);
+  store.set('fullRate', b.dataset.rate);
+  refresh();
+});
+$('changeCode').onclick = () => {
+  hangUp();
+  roomFromLink = false;
+  show('home');
+  paintHome();
+  $('codeInput').value = '';
+  $('codeInput').focus();
+};
+
+// ---------- no zooming, no menus ----------
+for (const type of ['gesturestart', 'dblclick', 'contextmenu']) {
+  document.addEventListener(type, (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }, { passive: false });
+}
+
+// For the end-to-end test: samples as SwingDetector.push takes them.
+window.__phoneTest = { push(sample) {
+  if (!injected) detector.gravitySign = 0; // tests may use either sign
+  injected = true;
+  handleSample(sample);
+} };
+
+$('nameInput').value = store.get('name') ?? '';
+$('codeInput').value = room;
+paintThumbs();
+paintHome();
+show('home');

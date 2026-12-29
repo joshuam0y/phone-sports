@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Golf on your big screen. Your iPhone is the club.">
+<title>Phone Golf</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2323833f'/><path d='M12 26V5l13 6-13 6' fill='%23ff5a36' stroke='white' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="css/screen.css">
+</head>
+<body>
+<canvas id="view" aria-label="Golf course"></canvas>
+
+<section id="hud" hidden>
+  <div id="holeCard"><b id="holeName"></b><span id="holeInfo"></span>
+    <div id="wind"><i id="windArrow" aria-hidden="true">↑</i><span id="windSpeed"></span></div></div>
+  <ol id="scores"></ol>
+  <div id="turn"><b id="turnName"></b><span id="turnInfo"></span></div>
+  <div id="power" aria-hidden="true"><i></i></div>
+  <div id="roomTag"></div>
+</section>
+<div id="toast" role="status"></div>
+
+<section id="lobby">
+  <div class="intro">
+    <h1>Phone<br>Golf</h1>
+    <p>Your iPhone is the club. Scan the code, make your character, hold the phone like a golf grip and swing.</p>
+    <ul id="players" aria-label="Players"></ul>
+    <div class="buttons">
+      <button id="start" disabled>Start game</button>
+      <button id="keyboard" class="quiet">Play with keyboard</button>
+    </div>
+    <p id="help" class="small">Up to 4 players. Hold tight, use a case or strap, and check your space.</p>
+  </div>
+  <div class="ticket">
+    <div id="qr"><span>Opening a room…</span></div>
+    <p>Room code</p>
+    <strong id="code">······</strong>
+    <a id="joinLink" target="_blank" rel="noopener"></a>
+    <button id="copyWatch" class="quiet">Copy link for a friend's screen</button>
+  </div>
+</section>
+
+<section id="card" hidden>
+  <h2 id="cardTitle"></h2>
+  <table id="cardTable"></table>
+  <button id="next">Next hole</button>
+</section>
+
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
