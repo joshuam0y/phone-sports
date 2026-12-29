@@ -9,7 +9,7 @@ const LOOKS = [
   { skin: '#8d5524', hair: 'afro', hairColor: '#b3402a', hat: 'none', face: 'determined', glasses: 'none', shirt: '#8a44cf', pants: '#22262e', build: 'small' },
   { skin: '#ffdfc4', hair: 'none', hairColor: '#1d1a1a', hat: 'crown', face: 'cool', glasses: 'shades', shirt: '#22262e', pants: '#d94f70', build: 'tall' },
 ];
-export function createBoxingScene(canvas, { players, mode }) {
+export function createBoxingScene(canvas, { players, mode, cup = false }) {
   const st = new Stage(canvas, { fov: 40, far: 90, sky: '#5a2140' }), { scene } = st;
   scene.fog = new THREE.Fog('#5a2140', 13, 34);
   st.light({ sky: 0xffe6d6, ground: 0x7a4a6a, ambient: 1.55, sun: 0xfff0d0, power: 2.3, from: [2.6, 9, 4.5], area: 5, map: 2048 });
@@ -67,7 +67,7 @@ export function createBoxingScene(canvas, { players, mode }) {
   function render(f, dt) {
     const t = st.time, enter = f.ph !== last; last = f.ph;
     for (const c of all) c.group.visible = false;
-    const bounce = f.ph === 'over' ? 0 : 1, done = f.ph === 'break' || f.ph === 'over'; orbit += dt * 0.12;
+    const bounce = f.ph === 'over' ? 0 : 1, done = f.ph === 'break' || f.ph === 'over' || f.ph === 'draw'; orbit += dt * 0.12;
     const drift = side ? 0 : Math.sin(orbit * 2.2) * 0.25; // the pair wanders round the ring by itself
     f.box.forEach((b, i) => {
       const [who, level, hp, , guard, shield, punch, pt, plan, tell, stun, down] = b, foe = f.box[1 - i];
@@ -80,7 +80,7 @@ export function createBoxingScene(canvas, { players, mode }) {
       const lay = down ? smooth(0, 0.35, TIMES.DOWN - down) * (1 - smooth(TIMES.DOWN - 0.6, TIMES.DOWN - 0.05, TIMES.DOWN - down)) : 0;
       c.group.position.set(x, lay * 0.22, sgn * (gap + step)); c.group.rotation.set(0, i ? 0 : Math.PI, 0); c.body.rotation.set(-lay * 1.45, 0, 0); spot[i] = [x, sgn * gap];
       if (done) {
-        const won = f.ph === 'over' ? who >= 0 && f.score[who] === Math.max(...f.score) : b[12] >= foe[12]; c.group.position.z = sgn * 0.95; c.group.rotation.y = side ? Math.PI / 2 : i ? 0.35 : 0.5; c.animate(won ? 'cheer' : 'idle', t, dt); c.gloves.forEach((g, k) => { g.position.copy(c.arms[k].pos); g.rotation.set(0, 0, 0); g.scale.set(k ? -1 : 1, 1, 1); }); return;
+        const won = f.ph === 'draw' ? false : f.ph === 'over' && !cup ? who >= 0 && f.score[who] === Math.max(...f.score) : b[12] >= foe[12]; c.group.position.z = sgn * 0.95; c.group.rotation.y = side ? Math.PI / 2 : i ? 0.35 : 0.5; c.animate(won ? 'cheer' : 'idle', t, dt); c.gloves.forEach((g, k) => { g.position.copy(c.arms[k].pos); g.rotation.set(0, 0, 0); g.scale.set(k ? -1 : 1, 1, 1); }); return;
       }
       // Which way round: a right-hander stands with the left foot forward and the phone hand strikes.
       const set = (q) => pose(c, lefty ? flip(q) : q);
@@ -108,7 +108,7 @@ export function createBoxingScene(canvas, { players, mode }) {
 
     // ---- camera: over the shoulder against the computer, from the side for two people
     if (f.ph === 'over') st.shot([1.6, 1.75, 4.6], [0, 1.05, 0], enter ? 0 : 2, dt, 40);
-    else if (f.ph === 'break') st.shot(side ? [4, 1.8, 0.4] : [2.3, 1.7, 3.1], [0, 1.05, 0], 3, dt, 38);
+    else if (f.ph === 'break' || f.ph === 'draw') st.shot(side ? [4, 1.8, 0.4] : [2.3, 1.7, 3.1], [0, 1.05, 0], 3, dt, 38);
     else if (f.ph === 'intro') { const u = smooth(0, TIMES.INTRO, f.t); st.shot([lerp(3.8, side ? 4.3 : 1.5, u), lerp(3.2, 2.1, u), lerp(4.4, side ? 0.2 : 3.1, u)], [0, 1.1, 0], first ? 0 : 4, dt, 40); }
     else if (side) st.shot([4.1, 1.95, Math.sin(t * 0.25) * 0.5], [0, 1.18, 0], 4, dt, 37);
     else st.shot([1.0 + drift * 0.6, 2.3, 3.5], [drift * 0.8 - 0.05, 1.3, -0.75], 4, dt, 38);

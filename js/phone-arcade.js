@@ -309,9 +309,12 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     box.dataset.key = key;
     box.hidden = !list.length;
     box.dataset.count = list.length;
+    box.dataset.group = text(list[0]?.group);
     box.replaceChildren(...list.map((item) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text(item?.label) });
       b.dataset.id = text(item?.id);
+      if (item?.group) b.dataset.group = text(item.group); // js/waiting.js
+      if (/^#[0-9a-f]{3,8}$/i.test(item?.color)) b.style.setProperty('--c', item.color);
       return b;
     }));
   }
@@ -347,7 +350,9 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     if (hold && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
     $('acHold').hidden = !hold;
     if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
-    setText($('acHow'), sport.over ? 'The results are on the big screen.' : `${HOLD[play?.detect] ?? holdFor(def)}${play?.detect && !hold ? ' No need to press.' : ''}`);
+    const waits = !sport.over && Boolean(play?.buttons?.[0]?.group);
+    panel.toggleAttribute('data-waits', waits);
+    setText($('acHow'), waits ? 'Your turn will come. Watch the big screen!' : sport.over ? 'The results are on the big screen.' : `${HOLD[play?.detect] ?? holdFor(def)}${play?.detect && !hold ? ' No need to press.' : ''}`);
     ready();
   }
 

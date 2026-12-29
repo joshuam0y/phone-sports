@@ -1,6 +1,7 @@
 // Boxing: three short rounds against the computer, or against each other (pure, no DOM). Cartoon rules: knocked-down
 // boxers see stars and get up again; every round runs its full time and points decide.
 import { clamp, createMatch, num, round } from './match.js';
+import { createCup } from '../bracket.js';
 
 export const MODES = [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }];
 export const PUNCH = { // seconds until it lands, until the glove is back, points of health
@@ -14,19 +15,19 @@ export const RIVALS = [
   { name: 'Bouncy Bo', tell: 0.78, gap: [1.1, 2.1], hurt: 0.85, guard: 0.45, look: 1 },
   { name: 'Champion Rex', tell: 0.62, gap: [0.8, 1.6], hurt: 1, guard: 0.6, look: 2 },
 ];
-const LONG = { computer: [40, 30, 22, 18], versus: [40, 40, 40, 28] }, DOWN = 3.2, COUNTER = 1.6, OPEN = 0.85, FLOOR = 10;
+const LONG = { computer: [40, 30, 22, 18], versus: [40, 40] }, CUP = { 3: 55, 4: 45, 5: 40, 6: 40 }, EXTRA = 10, DOWN = 3.2, COUNTER = 1.6, OPEN = 0.85, FLOOR = 10;
 export const TIMES = { INTRO: 2.6, BREAK: 3, DOWN };
 
 export function createBoxing(options) {
   const only = options.players.length < 2;
   const g = createMatch({ ...options, mode: options.mode === 'versus' && !only ? 'versus' : 'computer' }, () => ({ score: 0, landed: 0, downs: 0, wins: 0, guarding: false }));
   const { players, random } = g, n = players.length, versus = g.mode === 'versus';
-  g.length = LONG[g.mode][n - 1];
+  const cup = g.cup = versus && n > 2 ? createCup({ players, random }) : null; // more than two: a knockout cup, one bout each
+  g.length = cup ? CUP[n] ?? 30 : LONG[g.mode][n - 1] ?? 25; // five and more: one round each against the computer
   g.bouts = []; // [player, player or -1, round 0..2]
-  if (!versus) for (let r = 0; r < 3; r++) players.forEach((p, i) => g.bouts.push([i, -1, r]));
+  if (!versus) for (const r of n > 4 ? [1] : [0, 1, 2]) players.forEach((p, i) => g.bouts.push([i, -1, r]));
   else if (n === 2) for (let r = 0; r < 3; r++) g.bouts.push([0, 1, r]);
-  else for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) g.bouts.push([a, b, 1]);
-  if (versus && n === 4) g.bouts = [[0, 1, 1], [2, 3, 1], [0, 2, 1], [1, 3, 1], [0, 3, 1], [1, 2, 1]]; // nobody boxes three times running
+  else g.bouts.push([...cup.pair(), 1]);
   g.bout = 0; g.left = g.length; g.note = '';
 
   const boxer = (who, level) => ({
@@ -38,10 +39,10 @@ export function createBoxing(options) {
   const rival = (f) => RIVALS[f.level] ?? RIVALS[0];
   const named = (f) => (f.who >= 0 ? players[f.who].name : rival(f).name);
   g.name = (slot) => named(g.box[slot]);
+  function enter() { const [a, b, r] = g.bouts[g.bout]; g.turn = a; g.box = [boxer(a, r), boxer(b, r)]; g.left = g.length; g.note = ''; g.golden = false; }
   function start() {
-    const [a, b, r] = g.bouts[g.bout];
-    g.turn = a; g.box = [boxer(a, r), boxer(b, r)]; g.left = g.length; g.note = '';
-    g.event('round', `${versus && n > 2 ? `Bout ${g.bout + 1}` : `Round ${r + 1}`}: ${named(g.box[0])} v ${named(g.box[1])}`); g.go('intro');
+    enter(); const r = g.bouts[g.bout][2];
+    g.event('round', `${cup ? cup.match().name : `Round ${r + 1}`}: ${named(g.box[0])} v ${named(g.box[1])}`); g.go('intro');
   }
 
   function throwPunch(f, kind, power, lag = 0) {
@@ -91,7 +92,24 @@ export function createBoxing(options) {
     if (f.wait <= 0 && !foe.down) { const k = random(); f.plan = k < 0.5 ? 'jab' : k < 0.82 ? 'hook' : 'upper'; f.tell = r.tell * (f.plan === 'jab' ? 0.9 : 1.1); g.event('tell', '', g.box.indexOf(f)); }
   }
 
+  /** The cup goes on: the next two, or it is over. */
+  function advance() {
+    if (cup.phase === 'done') {
+      const top = g.box.find((f) => f.who === cup.match().winner), low = g.box.find((f) => f !== top);
+      if (top.points <= low.points) top.points = low.points + 1; // the final was never boxed
+      g.event('over'); g.go('over'); return; }
+    g.bouts.push([...cup.pair(), 1]); g.bout = g.bouts.length - 1; enter(); g.go('draw');
+  }
+  /** Somebody stays away: the other one goes through. */
+  function forfeit() {
+    const side = cup.ahead(g.box.map((f) => f.points)), [a, b] = g.box.map((f) => f.points);
+    g.box[side].points++; g.box[1 - side].points = 0; cup.finish(side, [a, b], true); g.event('bell', `${named(g.box[side])} goes through`); advance();
+  }
   function finish() {
+    if (cup && g.box[0].points === g.box[1].points) { // a cup needs a winner: the next hit counts, and in the end the fitter one
+      if (!g.golden) { g.golden = true; g.left = EXTRA; g.event('bell', 'Even! Next hit wins'); return; }
+      g.box[g.box[1].hp > g.box[0].hp ? 1 : 0].points++;
+    }
     const [a, b] = g.box, dead = a.points === b.points;
     if (!dead) { const w = a.points > b.points ? a : b; if (w.who >= 0) players[w.who].wins++; }
     g.note = dead ? 'An even round' : `${named(a.points > b.points ? a : b)} takes it, ${Math.max(a.points, b.points)} to ${Math.min(a.points, b.points)}`;
@@ -111,9 +129,15 @@ export function createBoxing(options) {
   };
   g.update = (dt) => {
     dt = g.tick(dt);
+    if (cup && g.phase !== 'over') {
+      const what = cup.tick(dt);
+      if (what === 'start') start(); else if (what === 'walkover') advance(); else if (what === 'forfeit' && g.phase !== 'break') forfeit();
+      if (g.phase === 'draw' || what) return;
+    }
     if (g.phase === 'intro') { if (g.time >= TIMES.INTRO) { g.go('fight'); g.event('bell', 'Box!'); } return; }
     if (g.phase === 'break') {
       if (g.time < TIMES.BREAK) return;
+      if (cup) { const [a, b] = g.box.map((f) => f.points); cup.finish(b > a ? 1 : 0, [a, b]); advance(); return; }
       g.bout++;
       if (!versus) while (g.bout < g.bouts.length && !g.here(players[g.bouts[g.bout][0]]) && players.some(g.here)) g.bout++;
       if (g.bout >= g.bouts.length) { g.bout = g.bouts.length - 1; g.event('over'); g.go('over'); } else start();
@@ -137,7 +161,7 @@ export function createBoxing(options) {
         if (f.punch && f.at >= p.end) { f.punch = ''; if (!human(f)) f.open = OPEN; }
       }
     });
-    if (g.left <= 0 || (!versus && !human(g.box[0]) && players.some(g.here))) finish();
+    if (g.left <= 0 || (g.golden && g.box[0].points !== g.box[1].points) || (!versus && !human(g.box[0]) && players.some(g.here))) finish();
   };
   g.soloScore = () => players[0].score;
   g.show = (s) => `${s}`;
@@ -149,6 +173,6 @@ export function createBoxing(options) {
     // who (-1 is the computer), level, health, breath, guard, shield, punch, seconds into it, plan, seconds until it comes, stunned, down, points
     box: g.box.map((f) => [f.who, f.level, round(f.hp), round(f.wind), f.guard ? 1 : 0, round(f.shield), KINDS.indexOf(f.punch), round(f.at), KINDS.indexOf(f.plan), round(f.tell), round(f.stun), round(f.down), f.points]),
   });
-  start();
+  if (cup) { enter(); g.go('draw'); } else start();
   return g;
 }

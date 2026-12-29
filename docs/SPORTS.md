@@ -60,6 +60,13 @@ Host -> phone: `state` gains `menu:{sport,mode}` and, during a match, `phase:'sp
 module's phoneState. `{t:'sport',play}` when only that changes. `{t:'echo',at}` once a second: half the median round trip is `lagSec`.
 Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
 
+## Cups, and people who wait
+- **Cup**: a sport for two becomes a knockout cup when 3 to 8 people play it one against one (racket sports, boxing). `js/bracket.js` (pure) has the draw, byes, places and the flow
+  (`createCup`: `tick(dt)` answers `'start'`, `'walkover'` or `'forfeit'`; the sport plays `pair()` and calls `finish(side, score)`). `js/cup-stage.js` `withCup` wraps the sport object: board, phones, snapshots.
+- **Waiting**: `js/waiting.js` (pure) limits what people throw and counts right guesses; `js/waiting-scene.js` draws it, `js/cup-board.js` is the bracket and the cheers in HTML. A sport with turns gets the same four
+  buttons with `withWaiting(sport, {players, canvas, sound, watching, root, size, land, from})`: `land(u, v)` must be a place that never hides a ball, a target or a player.
+- Buttons in `phoneState` may carry `group: 'guess' | 'fun'` and `color`.
+
 ## The plaza, tournaments, replays and sound
 - **Plaza** (the lobby): `js/plaza.js` walking rules (pure), `js/plaza-pieces.js` one set piece per sport, `js/plaza-scene.js` the 3D park, `js/lobby.js` ties them to
   the page. It draws with golf's renderer (`view.draw`), so there is no second WebGL context; it is built when the lobby opens and disposed when a game starts. The golf

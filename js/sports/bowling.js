@@ -2,6 +2,7 @@
 import { cardFor, createBowling, MODES } from './bowling-core.js';
 import { createBowlingScene } from './bowling-scene.js';
 import { Mirror } from './baseball-kit.js';
+import { withWaiting } from '../cup-stage.js';
 
 export const SPORTS = [{ id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', controller: 'bowl', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const BUTTONS = [{ id: 'left', label: 'Step left' }, { id: 'right', label: 'Step right' }, { id: 'aimLeft', label: 'Aim left' }, { id: 'aimRight', label: 'Aim right' }];
@@ -27,7 +28,7 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
       const p = g.players[frame.turn]; if (!watching && p) send(p.id, { t: 'feel', kind: kind === 'strike' || kind === 'spare' ? 'good' : kind === 'gutter' ? 'bad' : 'hit' });
     }
   }
-  return {
+  const sport = {
     update(dt) {
       dt = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
       if (watching) { mirror.tick(dt); frame = mirror.now() || frame; } else { g.update(dt); frame = g.frame(); }
@@ -65,4 +66,7 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
     },
     resize: () => view.resize(), dispose: () => view.dispose(), debug: g, view,
   };
+  // Beside the lane, never on it.
+  const beside = (u, v) => [(u < 0.5 ? -1 : 1) * (1.05 + ((u * 2) % 1) * 0.5), 0.02, -2 - v * 5];
+  return withWaiting(sport, { players: g.players, canvas, sound, watching, root: view.stage.scene, size: 0.5, land: beside, from: (u, v) => { const [x, , z] = beside(u, v); return [x * 3, 1.5, z + 1]; } });
 }

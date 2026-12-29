@@ -1,6 +1,8 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
-import { SPORT, RALLY_MODES, createMatch, step, swing, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords } from './rally-core.js';
+import { SPORT, RALLY_MODES, createMatch, step, swing, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
 import { createRallyScene } from './rally-scene.js';
+import { createCup } from '../bracket.js';
+import { withCup } from '../cup-stage.js';
 
 const BLURB = {
   tennis: 'Big swings by the sea. First to 2 games.',
@@ -8,13 +10,19 @@ const BLURB = {
   badminton: 'Smash the shuttle in the big hall. First to 7.',
   tabletennis: 'Quick hands on the rooftop. First to 7.',
 };
-export const SPORTS = Object.keys(SPORT).map((id) => ({ id, name: SPORT[id].name, blurb: BLURB[id], controller: 'racket', minPlayers: 1, maxPlayers: 4, modes: RALLY_MODES.map((m) => ({ ...m })) }));
+export const SPORTS = Object.keys(SPORT).map((id) => ({ id, name: SPORT[id].name, blurb: BLURB[id], controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: RALLY_MODES.map((m) => ({ ...m })) }));
 
 const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot
 
 /** Beyond the contract: `view` 0 | 1 | 'split' picks the end a screen looks from (default: where the people are). */
 export function createSport({ sportId, mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, view = null }) {
-  const m = createMatch({ sportId, mode, players, random }), scene = createRallyScene(canvas, m, { view });
+  // More than two people, one against one: a cup, on the same court. A court holds four, so with more people it is always one.
+  // pair: the slots of the two who are on it.
+  if (players.length > 4) mode = 'versus';
+  const cup = mode === 'versus' && players.length > 2 ? createCup({ players, random }) : null, rules = cup && cupRules(sportId, players.length);
+  const roster = players.map((p) => ({ ...p })), two = () => pair.map((s) => ({ ...roster[s], connected: cup.isOn(s) }));
+  let pair = cup?.pair();
+  const m = createMatch({ sportId, mode, players: cup ? two() : players, random, rules }), scene = createRallyScene(canvas, m, { view });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   let seen = 0, last = null, queue = [];
   scene.resize();
@@ -45,6 +53,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
   }
   const me = (id) => m.players.find((p) => p.human && p.id === id);
   const color = (t) => (m.players.find((p) => p.team === t && p.human) || m.players.find((p) => p.team === t)).color;
+  const RULE = !cup ? '' : sportId === 'tennis' ? 'One game wins' : `First to ${rules.target}`;
   const points = (t) => (sportId === 'tennis' ? `${m.games[t]} games · ${tennisPoints(m.score, t)}` : String(m.score[t]));
 
   /** Which side to get ready on, for the person the ball is coming to. */
@@ -55,35 +64,58 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     return m.players.filter((q) => q.human).length > 1 ? `${p.name}: ${words}` : words;
   }
 
+  /** The cup goes on: the next two walk on, or it is over. */
+  function change(next = cup.pair()) {
+    if (next.join() === pair.join() && m.phase !== 'over' && m.total[0] + m.total[1] === 0) return;
+    pair = next; restart(m, two()); scene.recast();
+  }
+  function runCup(dt) {
+    const was = cup.phase, what = cup.tick(dt);
+    if (was === 'play' && (what === 'forfeit' || m.phase === 'over')) {
+      const side = what === 'forfeit' && m.winner === null ? cup.ahead(m.total) : m.winner;
+      cup.finish(side, m.total, m.winner === null);
+      if (cup.phase !== 'done') change();
+    } else if (what === 'walkover' && cup.phase !== 'done') change();
+    if (cup.phase === 'done' && m.phase !== 'over') { m.phase = 'over'; m.winner = pair.indexOf(cup.match().winner); m.contact = null; } // decided without a last ball
+    if (what === 'start') { toast(`${teamName(m, 0)} v ${teamName(m, 1)}`, 1500); sound?.event?.('bell'); }
+    if (cup.phase === 'play' || m.phase === 'over') step(m, dt); else hold(m, dt);
+  }
+
   /** Watching: apply buffered snapshots as the slightly delayed clock reaches them. */
   function follow(dt) {
     if (!last) return;
     const aim = last.t - DELAY, gap = aim - m.time;
     m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt + gap * Math.min(1, dt * 3));
-    while (queue.length && queue[0].t <= m.time) unpack(m, queue.shift());
+    while (queue.length && queue[0].t <= m.time) {
+      const s = queue.shift();
+      if (cup && String(s.pair) !== String(pair) && isPair(s.pair)) { change(s.pair); m.time = s.t; }
+      unpack(m, s);
+    }
     for (const p of m.players) if (p.nx !== undefined) {
       const far = Math.hypot(p.nx - p.x, p.nz - p.z) > 3, k = far ? 1 : 1 - Math.exp(-12 * dt);
       p.nx += p.vx * dt; p.nz += p.vz * dt; p.x += (p.nx - p.x) * k; p.z += (p.nz - p.z) * k;
     }
   }
 
-  return {
+  const isPair = (v) => Array.isArray(v) && v.length === 2 && v[0] !== v[1] && v.every((s) => roster[s]);
+
+  const sport = {
     update(dt) {
       dt = Math.min(Math.max(dt || 0, 0), 0.1);
-      if (watching) follow(dt); else step(m, dt);
+      if (watching) follow(dt); else if (cup) runCup(dt); else step(m, dt);
       for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
       scene.render(dt);
     },
     input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, msg, lagSec); },
     setConnected(playerId, on) { setConnected(m, playerId, on); },
-    setHanded(playerId, handed) { const p = me(playerId); if (p) p.left = handed === 'left'; },
+    setHanded(playerId, handed) { for (const q of roster) if (q.id === playerId) q.handed = handed; const p = me(playerId); if (p) p.left = handed === 'left'; },
     setView: scene.setView,
     hud() {
       const s = m.players[m.server];
       const info = sportId === 'tennis' ? `First to 2 games · ${m.serveNo > 1 ? 'second serve' : `game ${m.games[0] + m.games[1] + 1}`}` : `First to 7, win by 2${m.phase === 'rally' && m.shots > 6 ? ` · ${m.shots} hits` : ''}`;
       return {
-        title: `${SPORT[sportId].name}${m.doubles ? ' doubles' : ''}`, info,
-        scores: [0, 1].map((t) => ({ name: teamName(m, t), color: color(t), text: points(t), active: m.server % 2 === t, off: m.players.filter((p) => p.team === t).every((p) => p.human && p.bot) })),
+        title: cup ? cup.match().name : `${SPORT[sportId].name}${m.doubles ? ' doubles' : ''}`, info: cup ? RULE : info,
+        scores: [0, 1].map((t) => ({ name: teamName(m, t), color: color(t), text: cup && sportId === 'tennis' ? tennisPoints(m.score, t) : points(t), active: m.server % 2 === t, off: m.players.filter((p) => p.team === t).every((p) => p.human && p.bot) })),
         prompt: m.phase === 'serve' ? `${s.name} to serve` : m.phase === 'rally' ? call() : m.winner !== null ? endWords(m, !watching) : m.message,
       };
     },
@@ -108,11 +140,11 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       if (m.phase !== 'over') return null;
       return { title: endWords(m, !watching), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: sportId === 'tennis' ? `${m.games[t]} games` : `${m.score[t]} points`, winner: m.winner === t })) };
     },
-    snapshot: () => pack(m),
+    snapshot: () => (cup ? { ...pack(m), pair } : pack(m)),
     applySnapshot(s) {
       if (!watching || !s || (last && s.t === last.t)) return;
       if (last && s.t < last.t - 1) { queue = []; m.time = s.t - DELAY; m.eventId = seen = 0; } // the host started again
-      if (!last) { m.time = s.t - DELAY; seen = m.eventId = s.ev.length ? s.ev.at(-1).id : 0; unpack(m, s); for (const p of m.players) { p.x = p.nx ?? p.x; p.z = p.nz ?? p.z; } }
+      if (!last) { if (cup && isPair(s.pair)) change(s.pair); m.time = s.t - DELAY; seen = m.eventId = s.ev.length ? s.ev.at(-1).id : 0; unpack(m, s); for (const p of m.players) { p.x = p.nx ?? p.x; p.z = p.nz ?? p.z; } }
       last = s; queue.push(s); if (queue.length > 60) queue.shift();
     },
     resize: scene.resize,
@@ -120,4 +152,9 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     debug: m,
     view: scene, // replays (js/replay.js) draw through it
   };
+  if (!cup) return sport;
+  // Things are thrown from the stands and land beside the court, never on it.
+  const c = SPORT[sportId], small = c.top > 0, edge = c.W2 / 2 + (small ? 0.75 : 0.45), wide = small ? 0.7 : 1.3, long = small ? 3.2 : c.L * 0.8;
+  const beside = (u, v) => [(u < 0.5 ? -1 : 1) * (edge + ((u * 2) % 1) * wide), 0.02, (v - 0.5) * long];
+  return withCup(sport, { cup, players, canvas, root: scene.root, size: small ? 0.55 : 1, land: beside, from: (u, v) => { const [x, , z] = beside(u, v); return [x + Math.sign(x) * (small ? 3 : 6), small ? 1.6 : 2.6, z * 0.8]; }, detect: 'racket', rule: RULE, sound, send, watching });
 }

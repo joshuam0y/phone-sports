@@ -112,3 +112,21 @@
 #play[data-lobby] #jump { width:min(37cqw,calc(var(--stick)*.72)); height:min(37cqw,calc(var(--stick)*.72)); font-size:22px; }
 #play #myName::after { content:"✎"; margin-left:.35em; font-size:.8em; opacity:.6; } #nameForm { display:grid; gap:12px; } #nameEdit { width:100%; min-height:58px; font-size:24px; } #nameForm .pair { display:grid; grid-template-columns:1fr 2fr; gap:10px; } #nameForm .big { color:#fff; background:#cf3514; font-size:20px; }
 #play[data-lobby]:has(#start[hidden]) #sportCard { min-height:clamp(60px,29svh,250px); }
+/* ---------- a cup: the bracket between matches (js/cup-board.js) and the phones of people who wait ---------- */
+.cup-board { position:fixed; inset:0; z-index:1; display:none; flex-direction:column; justify-content:center; gap:2.4vh; padding:3vh 4vw 9vh; color:var(--paper); background:#0e2418d9; font-size:clamp(15px,1.5vw,24px); }
+.cup-board[data-on] { display:flex; animation:cup-in .35s ease-out; } @keyframes cup-in { from { opacity:0; } }
+.cup-board h2, .cup-board h3, .cup-board p, .cup-board ol { margin:0; padding:0; } .cup-board header { text-align:center; } .cup-board h2 { font-size:clamp(28px,3.6vw,58px); line-height:1.1; overflow-wrap:anywhere; }
+.cup-board header p { opacity:.85; } .cup-clock { display:inline-block; margin-top:1vh; padding:.2em .9em; border-radius:99px; color:var(--ink); background:var(--sun); font-variant-numeric:tabular-nums; }
+.cup-grid { display:flex; justify-content:center; gap:3vw; } .cup-round { flex:0 1 330px; min-width:0; display:flex; flex-direction:column; justify-content:space-around; gap:1.4vh; }
+.cup-match { padding:8px 12px 10px; border-radius:16px; color:var(--ink); background:var(--paper); } .cup-match.done { background:#dfe5d6; } .cup-match.live { box-shadow:0 0 0 5px var(--sun); }
+.cup-match h3 { font-size:.72em; opacity:.75; } .cup-match ol { list-style:none; } .cup-match li { display:flex; align-items:center; gap:.5em; line-height:1.45; } .cup-match li span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cup-match li::before { content:""; flex:none; width:.7em; height:.7em; border-radius:4px; background:var(--c); } .cup-match li b { margin-left:auto; } .cup-match li.won { font-weight:800; } .cup-match li.won span::after { content:" ✓"; color:var(--green); } .cup-match li:is(.lost,.open) span { opacity:.62; }
+.cup-board footer { display:grid; gap:1vh; min-height:5.5em; align-content:start; } .cup-board footer p { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.4em .8em; } .cup-board footer p:empty { display:none; }
+.cup-board footer b { padding:.05em .7em; border-radius:99px; color:var(--ink); background:var(--paper); border-left:.6em solid var(--c); }
+.cup-board[data-on] ~ #arcadeHud :is(.ac-title,.ac-scores,.ac-prompt) { visibility:hidden; } .cup-board[data-on] ~ #toast { visibility:hidden; }
+.cup-side { position:fixed; z-index:1; top:22px; left:50%; transform:translateX(-50%); display:grid; gap:6px; justify-items:center; pointer-events:none; } .cup-side p { margin:0; padding:3px 14px; border-radius:99px; color:var(--ink); background:rgba(255,253,243,.93); }
+.cup-hold:empty { display:none; } .cup-side .cup-hold { background:var(--sun); font-size:24px; } .cup-cheers { display:flex; gap:8px; } .cup-cheers p { border-left:12px solid var(--c); font-size:16px; white-space:nowrap; animation:cup-cheer 2.2s ease-in forwards; }
+@keyframes cup-cheer { 0% { opacity:0; transform:translateY(14px) scale(.8); } 9%,75% { opacity:1; transform:none; } 100% { opacity:0; } }
+#arcadeHud:has(.ac-card:not([hidden])) ~ .cup-side, .cup-side:has(~ #arcadeHud[data-replay]) { visibility:hidden; }
+#arcade[data-waits] #acButtons { flex:1.6 1 0; min-height:150px; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:12px; } #arcade[data-waits] #acButtons button { min-height:64px; padding:6px; font-size:clamp(19px,5.6vw,26px); overflow-wrap:anywhere; color:var(--ink); background:#fff6da; box-shadow:0 5px 0 #d8cfae; }
+#arcade[data-waits] #acButtons button[data-group="guess"] { font-size:clamp(22px,7vw,34px); border:6px solid var(--c); border-bottom-width:16px; } #arcade[data-waits] #acButtons button:active { transform:translateY(4px); box-shadow:none; }

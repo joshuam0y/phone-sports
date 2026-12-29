@@ -290,10 +290,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     return top.length && !top.some((r) => names.some((n) => String(r.name).includes(n))) ? String(top[0].name) : '';
   }
 
+  /** A module names its places by public id; the tournament needs the real ones. */
+  const named = (r) => (r?.places ? { ...r, places: r.places.map((g) => g.map((pid) => match.seats.find((s) => s.pid === pid)?.id).filter(Boolean)) } : r);
+
   /** Tells the page once that somebody has won. */
   function decided() {
     match.over = true;
-    const result = match.sport.result();
+    const result = named(match.sport.result());
     onResult(result, match.seats, !beatenBy(result), match.def.id);
   }
 
@@ -313,7 +316,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!match) return;
     const decidedAlready = match.over;
     let winners = [];
-    try { if (decidedAlready) winners = placesFrom(match.sport?.result(), match.seats.map((s) => ({ id: s.id, name: s.info.name })))[0] ?? []; } catch (err) { console.error(err); }
+    try { if (decidedAlready) winners = placesFrom(named(match.sport?.result()), match.seats.map((s) => ({ id: s.id, name: s.info.name })))[0] ?? []; } catch (err) { console.error(err); }
     close();
     if (words) toast(words, 1600);
     if (!decidedAlready) party().stop();

@@ -2,13 +2,14 @@
 import { createDarts, MODES } from './darts-core.js';
 import { createDartsScene } from './darts-scene.js';
 import { createShell } from './shell.js';
+import { withWaiting } from '../cup-stage.js';
 
 export const SPORTS = [{ id: 'darts', name: 'Darts', controller: 'dart', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
   const g = createDarts({ mode, players, random }), view = createDartsScene(canvas, { players: g.players, mode: g.mode, from: g.from });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), down = g.mode === '301';
-  return createShell({
+  const sport = createShell({
     id: 'darts', g, view, watching, send, toast, sound, plain: ['t', 'aim'], rows: { stuck: 3 }, loose: { aim: 2, dart: 2 },
     great: (kind) => kind === 'ton' || kind === 'out',
     react(kind) {
@@ -30,6 +31,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       return { yourTurn: ready, detect: 'dart', status, prompt: ready ? `Dart ${Math.min(g.each, g.stuck.length + 1)} of ${g.each}: hold, aim, flick` : g.phase === 'intro' ? 'You are up' : g.phase === 'collect' ? `This turn ${g.taken}` : g.note || 'Flying' };
     },
   });
+  // Against the planks left of the board: clear of the board, the blackboard and the player.
+  return withWaiting(sport, { players: g.players, canvas, sound, watching, root: view.stage.scene, size: 0.42, wall: true, land: (u, v) => [-1.75 + u * 0.6, 1.3 + v * 1.3, 0.03], from: () => [-2.7, 0.9, 4.4] });
 }
 
 /** A turn of a hundred or more, or the dart that ends the game, once more from beside the board. */

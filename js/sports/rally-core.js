@@ -118,8 +118,12 @@ export const shotPos = (shot, t) => pathAt(shot.segs, Math.max(0, shotU(shot, t)
 const sideOf = (team) => (team === 0 ? 1 : -1);
 const isLeft = (p) => p?.handed === 'left' || p?.leftHanded === true || p?.avatar?.handed === 'left';
 
-export function createMatch({ sportId, mode = 'normal', players = [], random = Math.random }) {
-  const c = SPORT[sportId], humans = players.slice(0, 4);
+/** The short matches of a cup: no win by two, and after `limit` seconds whoever is ahead wins. */
+export const cupRules = (sportId, n) => ({ golden: true, limit: n > 6 ? 50 : n > 4 ? 60 : 100, ...(sportId === 'tennis' ? { games: 1 } : { target: n > 4 ? 5 : 7 }) });
+
+/** rules: values that replace those of SPORT, see cupRules. */
+export function createMatch({ sportId, mode = 'normal', players = [], random = Math.random, rules = null }) {
+  const c = rules ? { ...SPORT[sportId], ...rules } : SPORT[sportId], humans = players.slice(0, 4);
   // One player against the computer is singles; more players make it a doubles game.
   const doubles = mode === 'doubles' || humans.length > 2 || (mode !== 'versus' && humans.length > 1);
   const together = mode in LEVEL && humans.length > 1;
@@ -128,7 +132,7 @@ export function createMatch({ sportId, mode = 'normal', players = [], random = M
   humans.forEach((p, i) => { seats[order[i]] = p; });
   let bot = 0;
   const m = {
-    sportId, mode, doubles, c, random, width: doubles ? c.W2 : c.W, level: LEVEL[mode] || LEVEL.normal,
+    sportId, mode, doubles, c, rules, random, width: doubles ? c.W2 : c.W, level: LEVEL[mode] || LEVEL.normal,
     window: LEVEL[mode]?.window || 0.22, run: LEVEL[mode]?.run || 0.92, warm: LEVEL[mode]?.warm || 1.15,
     players: seats.map((p, seat) => {
       const b = p ? null : BOTS[bot++];
@@ -136,7 +140,7 @@ export function createMatch({ sportId, mode = 'normal', players = [], random = M
         human: !!p, bot: !p || p.connected === false, left: isLeft(p), lag: 0.12, x: 0, z: 0, vx: 0, vz: 0, tx: 0, tz: 0, lock: 0, swing: null };
     }),
     time: 0, phase: 'serve', phaseAt: 0, until: 0,
-    score: [0, 0], games: [0, 0], server: 0, receiver: 1, serveSide: 1, serveNo: 1, gameServer: 0,
+    score: [0, 0], games: [0, 0], total: [0, 0], startedAt: 0, server: 0, receiver: 1, serveSide: 1, serveNo: 1, gameServer: 0,
     right: [0, 0],           // which place stands in the right-hand service court (rally scoring doubles)
     tableOrder: null, shot: null, shots: 0, contact: null, pending: null, winner: null, message: '', events: [], eventId: 0,
     stats: { rallies: [], reasons: {} },
@@ -145,6 +149,16 @@ export function createMatch({ sportId, mode = 'normal', players = [], random = M
   for (const p of m.players) { p.x = p.tx; p.z = p.tz; }
   return m;
 }
+
+/** Two other people on the same court: the next match of a cup. The clock and the events go on, for watching screens. */
+export function restart(m, players) {
+  const { time, eventId, events, shotId } = m, next = createMatch({ sportId: m.sportId, mode: m.mode, players, random: m.random, rules: m.rules });
+  for (const key of ['idle', 'lastHit', 'redo', 'acc', 'pointTo']) delete m[key];
+  Object.assign(m, next, { time, eventId, events, shotId, startedAt: time });
+  setServe(m);
+}
+/** The bracket is on the screen: the clock runs, the match does not. */
+export function hold(m, dt) { for (const key of ['time', 'phaseAt', 'startedAt', 'botServeAt', 'rallyStart']) m[key] += dt; }
 
 const emit = (m, type, data = {}) => { m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
 const seatOf = (team, place) => team + 2 * place;
@@ -562,28 +576,29 @@ export function awardPoint(m, team, reason = '') {
   const { c } = m;
   m.stats.rallies.push(m.shots); m.stats.reasons[reason] = (m.stats.reasons[reason] || 0) + 1;
   const served = m.server % 2;
-  m.score[team]++; m.serveNo = 1;
+  m.score[team]++; m.total[team]++; m.serveNo = 1;
   let text = '';
   const [a, b] = [m.score[team], m.score[other(team)]];
   if (c.scoring === 'tennis') {
-    if (a >= 4 && a - b >= 2) {
+    if (a >= 4 && (a - b >= 2 || c.golden)) {
       m.games[team]++; m.score = [0, 0];
       m.gameServer = (m.gameServer + 1) % m.players.length;
       text = `Game ${teamName(m, team)}`;
       if (m.games[team] >= c.games) m.winner = team;
-    } else if (a >= 3 && b >= 3) text = a === b ? 'Deuce' : `Advantage ${teamName(m, team)}`;
+    } else if (a >= 3 && b >= 3) text = a === b ? (c.golden ? 'Next point wins!' : 'Deuce') : `Advantage ${teamName(m, team)}`;
     else { const [x, y] = [tennisPoints(m.score, served), tennisPoints(m.score, other(served))]; text = x === y ? `${x} all` : `${x} – ${y}`; }
   } else {
     if (c.scoring === 'rally') {
       if (team === served) m.right[team] = 1 - m.right[team];     // server and partner change courts
       else m.server = team;                                       // side out; setServe picks the partner
     }
-    if ((a >= c.target && a - b >= 2) || (c.cap && a >= c.cap) || (m.idle > 5 && a >= c.target && a > b)) m.winner = team;
+    if ((a >= c.target && (a - b >= 2 || c.golden)) || (c.cap && a >= c.cap) || (m.idle > 5 && a >= c.target && a > b)) m.winner = team;
     text = `${m.score[0]} – ${m.score[1]}`;
   }
+  if (c.limit && m.winner === null && m.time - m.startedAt > c.limit && m.total[0] !== m.total[1]) { m.winner = m.total[0] > m.total[1] ? 0 : 1; text = 'Time is up'; }
   m.phase = 'point'; m.phaseAt = m.time; m.until = m.time + (m.winner === null ? 2 : 2.6);
   m.contact = null; m.pending = null; m.pointTo = team;
-  m.message = m.winner !== null ? `${teamName(m, team)} ${m.players.some((p) => p.team === team && p.seat > 1) ? 'win' : 'wins'}!` : text;
+  m.message = m.winner !== null ? `${teamName(m, m.winner)} ${m.players.some((p) => p.team === m.winner && p.seat > 1) ? 'win' : 'wins'}!` : text;
   emit(m, 'point', { team, reason, text: m.message, shots: m.shots, over: m.winner !== null });
 }
 function fault(m, reason) {

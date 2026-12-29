@@ -37,7 +37,8 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), venue = buildVenue(id, scene, { doubles: match.doubles });
   renderer.setClearColor(venue.clear);
-  const people = match.players.map((p) => { const a = new RacketPlayer(id, p.avatar ? p : { ...p, avatar: randomAvatar(rng(p.seat * 31 + 12)) }); scene.add(a.group); return a; });
+  const cast = () => match.players.map((p) => { const a = new RacketPlayer(id, p.avatar ? p : { ...p, avatar: randomAvatar(rng(p.seat * 31 + 12)) }); scene.add(a.group); return a; });
+  let people = cast();
 
   const ball = makeBall(id); ball.castShadow = true; scene.add(ball);
   const flat = (geo, color, opacity, order = 3) => { const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.renderOrder = order; m.visible = false; scene.add(m); return m; };
@@ -176,6 +177,9 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
       if (e.type === 'bounce') { dust.position.set(e.x, e.y - c.r + 0.03, e.z); dust.userData.age = 0; dust.visible = true; }
       if (e.type === 'point') joy = e.over ? 1.6 : clamp(0.45 + e.shots * 0.05, 0, 1);
     },
+    root: scene,
+    /** Other people have come on (a cup). */
+    recast() { for (const a of people) { a.group.removeFromParent(); a.dispose(); } people = cast(); for (const k of cams) k.snap = true; },
     setView(v) { side = v; for (const k of cams) k.snap = true; },
     render(dt) {
       if (dead) return;

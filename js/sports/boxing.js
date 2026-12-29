@@ -2,14 +2,15 @@
 import { createBoxing, MODES, RIVALS } from './boxing-core.js';
 import { createBoxingScene } from './boxing-scene.js';
 import { createShell } from './shell.js';
+import { withCup } from '../cup-stage.js';
 
-export const SPORTS = [{ id: 'boxing', name: 'Boxing', controller: 'box', minPlayers: 1, maxPlayers: 4, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'boxing', name: 'Boxing', controller: 'box', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createBoxing({ mode, players, random }), view = createBoxingScene(canvas, { players: g.players, mode: g.mode });
+  const g = createBoxing({ mode, players, random }), view = createBoxingScene(canvas, { players: g.players, mode: g.mode, cup: Boolean(g.cup) });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), versus = g.mode === 'versus';
-  const total = g.bouts.length;
-  return createShell({
+  const { cup } = g;
+  const sport = createShell({
     id: 'boxing', g, view, watching, send, toast, sound, plain: ['t', 'left'], rows: {}, lists: ['box'],
     great: (kind) => kind === 'down',
     react(kind) {
@@ -26,13 +27,13 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     hud: (f) => {
       const [a, b] = f.box, foe = b[0] < 0;
       return {
-        title: versus && total > 3 || versus && g.players.length > 2 ? `Bout ${f.bout + 1} of ${total}` : `Round ${(g.bouts[f.bout]?.[2] ?? 0) + 1} of 3`, info: f.ph === 'fight' ? `${Math.ceil(f.left)} s` : '',
-        scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: a[0] === i || b[0] === i, off: !f.on[i] })),
+        title: cup ? cup.match().name : g.players.length > 4 ? 'One round each' : `Round ${(g.bouts[f.bout]?.[2] ?? 0) + 1} of 3`, info: f.ph === 'fight' ? `${Math.ceil(f.left)} s` : '',
+        scores: cup ? f.box.map((q) => ({ name: g.players[q[0]].name, color: g.players[q[0]].color, text: String(q[12]), active: false, off: !f.on[q[0]] })) : g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: a[0] === i || b[0] === i, off: !f.on[i] })),
         prompt: f.ph === 'intro' ? `${foe ? (RIVALS[b[1]] ?? RIVALS[0]).name : 'Fists up'}: still is your guard` : f.ph === 'fight' && foe && b[8] && b[9] < 0.55 ? 'Guard, or hit first!' : f.ph === 'fight' && foe && b[4] ? 'An uppercut opens a guard' : f.ph === 'break' ? f.note : '',
       };
     },
     phoneState(p) {
-      const slot = g.slotOf(p.id), status = `${p.score} points`;
+      const slot = g.slotOf(p.id), status = `${cup && slot >= 0 ? g.box[slot].points : p.score} points`;
       if (slot < 0) return { prompt: `${g.name(0)} v ${g.name(1)}`, status };
       const me = g.box[slot];
       if (g.phase === 'intro') return { detect: 'box', prompt: 'Hold tight, clear some space', status };
@@ -40,6 +41,10 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       return { yourTurn: true, detect: 'box', status, prompt: me.down ? 'Getting up…' : me.guard ? 'Guard up' : 'Punch! Keep still to guard' };
     },
   });
+  if (!cup) return sport;
+  // Thrown from the stands behind the ring; it lands at the ropes on the far side or in the corners, never between the boxers and the camera.
+  const land = (u, v) => (u < 0.6 ? [-2.35 + (u / 0.6) * 1.1, 0.02, (v - 0.5) * 4.4] : [-1.4 + (u - 0.6) * 2.5, 0.02, (v < 0.5 ? -1 : 1) * (1.75 + (v * 2 % 1) * 0.6)]);
+  return withCup(sport, { cup, players: g.players, canvas, root: view.stage.scene, size: 0.6, land, from: (u, v) => [-6.5, 1.6, (v - 0.5) * 7], detect: 'box', rule: `One round of ${g.length} seconds`, sound, send, watching });
 }
 
 /** The punch that knocked somebody down, slowly and from close by. */
