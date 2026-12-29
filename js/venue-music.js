@@ -165,7 +165,7 @@ export function intensityOf(sport, s, mode) {
 
 // ---------- how loud ----------
 /** Loud and front and center; louder as it gets dramatic. */
-export const LEVELS = [0.62, 0.76, 0.92];
+export const LEVELS = [0.62, 0.70, 0.78];
 export const DUCK = 0.3; // during a replay
 /**
  * Target volumes for the lobby tune and the venue music.

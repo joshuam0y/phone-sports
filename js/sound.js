@@ -52,6 +52,27 @@ export function setMuted(on) {
 }
 
 // ---------- building blocks (also used by the sports) ----------
+// Keep the music loud, but dip it for a moment so hits, punches and cheers come through.
+let duckTimer = null, duckUntil = 0, duckDepth = 1;
+function makeRoom(length, depth = 0.7) {
+  if (!venue || !venueBus || venueWant.lobby || muted) return;
+  const now = ctx.currentTime;
+  const active = now < duckUntil;
+  const next = active ? Math.min(depth, duckDepth) : depth;
+  duckUntil = Math.max(active ? duckUntil : now, now + Math.min(3.5, Math.max(0.16, length)));
+  if (!active || next < duckDepth) venueBus.gain.setTargetAtTime(next, now, 0.008);
+  duckDepth = next;
+  if (!duckTimer) restoreMusic();
+}
+function restoreMusic() {
+  const remaining = duckUntil - ctx.currentTime;
+  duckTimer = setTimeout(() => {
+    duckTimer = null;
+    if (ctx.currentTime < duckUntil - 0.01) { restoreMusic(); return; }
+    duckDepth = 1;
+    venueBus.gain.setTargetAtTime(1, ctx.currentTime, 0.2);
+  }, Math.max(0, remaining) * 1000 + 10);
+}
 export function tone(freq, length, { type = 'sine', gain = 0.2, to = freq, delay = 0 } = {}) {
   if (!ready() || muted) return;
   const t = ctx.currentTime + delay;
@@ -63,6 +84,7 @@ export function tone(freq, length, { type = 'sine', gain = 0.2, to = freq, delay
   amp.gain.setValueAtTime(0.0001, t);
   amp.gain.linearRampToValueAtTime(gain, t + 0.003);
   amp.gain.exponentialRampToValueAtTime(0.0005, t + length);
+  if (gain >= 0.1) makeRoom(delay + Math.min(length, 0.8), 0.7);
   osc.connect(amp).connect(fx);
   osc.start(t);
   osc.stop(t + length + 0.02);
@@ -77,6 +99,7 @@ function puff(length, freq, gain, { q = 1, attack = 0.002, delay = 0, to = freq,
   amp.gain.setValueAtTime(0.0001, t);
   amp.gain.linearRampToValueAtTime(gain, t + attack);
   amp.gain.exponentialRampToValueAtTime(0.0005, t + length);
+  if (gain >= 0.1) makeRoom(delay + Math.min(length, 1), 0.7);
   src.connect(filter).connect(amp).connect(fx);
   src.start(t, Math.random() * 1.5);
   src.stop(t + length + 0.02);
@@ -95,6 +118,7 @@ export function cheer(level = 1, length = 1.4 + level) {
   if (!ready() || muted || ctx.currentTime - cheeredAt < 0.25) return;
   cheeredAt = ctx.currentTime;
   const long = Math.min(4, length * 1.4);
+  if (level >= 0.3) makeRoom(Math.min(long, 2.5), 0.5);
   puff(long, 700, 0.22 * level, { q: 0.6, attack: 0.16 });
   puff(long * 0.85, 1900, 0.13 * level, { q: 0.8, attack: 0.22 });
   for (let i = 0; i < 6 + 5 * level; i++) { // voices: a buzzing throat through a mouth-shaped filter
