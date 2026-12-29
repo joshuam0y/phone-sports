@@ -140,7 +140,7 @@ export function createMatch({ sportId, mode = 'normal', players = [], random = M
         human: !!p, bot: !p || p.connected === false, left: isLeft(p), lag: 0.12, x: 0, z: 0, vx: 0, vz: 0, tx: 0, tz: 0, lock: 0, swing: null };
     }),
     time: 0, phase: 'serve', phaseAt: 0, until: 0,
-    score: [0, 0], games: [0, 0], total: [0, 0], startedAt: 0, server: 0, receiver: 1, serveSide: 1, serveNo: 1, gameServer: 0,
+    score: [0, 0], games: [0, 0], total: [0, 0], startedAt: 0, server: 0, receiver: 1, serveSide: 1, serveNo: 1, gameServer: 0, nextServer: 0, previousServer: -1,
     right: [0, 0],           // which place stands in the right-hand service court (rally scoring doubles)
     tableOrder: null, shot: null, shots: 0, contact: null, pending: null, winner: null, message: '', events: [], eventId: 0,
     stats: { rallies: [], reasons: {} },
@@ -576,6 +576,7 @@ export function awardPoint(m, team, reason = '') {
   const { c } = m;
   m.stats.rallies.push(m.shots); m.stats.reasons[reason] = (m.stats.reasons[reason] || 0) + 1;
   const served = m.server % 2;
+  m.previousServer = m.server;
   m.score[team]++; m.total[team]++; m.serveNo = 1;
   let text = '';
   const [a, b] = [m.score[team], m.score[other(team)]];
@@ -598,17 +599,22 @@ export function awardPoint(m, team, reason = '') {
   if (c.limit && m.winner === null && m.time - m.startedAt > c.limit && m.total[0] !== m.total[1]) { m.winner = m.total[0] > m.total[1] ? 0 : 1; text = 'Time is up'; }
   m.phase = 'point'; m.phaseAt = m.time; m.until = m.time + (m.winner === null ? 2 : 2.6);
   m.contact = null; m.pending = null; m.pointTo = team;
+  const preview = { ...m, players: m.players.map((p) => ({ ...p })), random: () => 0 };
+  setServe(preview);
+  m.nextServer = preview.server;
   m.message = m.winner !== null ? `${teamName(m, m.winner)} ${m.players.some((p) => p.team === m.winner && p.seat > 1) ? 'win' : 'wins'}!` : text;
   emit(m, 'point', { team, reason, text: m.message, shots: m.shots, over: m.winner !== null });
 }
 function fault(m, reason) {
   if (m.serveNo < m.c.serves) {
     m.serveNo++; m.phase = 'point'; m.phaseAt = m.time; m.until = m.time + 1.2; m.contact = null; m.pointTo = null; m.redo = true;
+    m.nextServer = m.server;
     m.message = 'Fault. Second serve'; emit(m, 'fault', { reason, text: 'Second serve' });
   } else awardPoint(m, other(m.server % 2), m.c.serves > 1 ? 'Double fault' : 'Service fault');
 }
 function let_(m) {
   m.phase = 'point'; m.phaseAt = m.time; m.until = m.time + 1.2; m.contact = null; m.pointTo = null; m.redo = true;
+  m.nextServer = m.server;
   m.message = 'Let. Serve again'; emit(m, 'let', { text: 'Let' });
 }
 
@@ -709,10 +715,39 @@ export function ballPos(m, t = m.time) {
 }
 export function serverText(m) { return m.players[m.server].name; }
 
+/** Who serves next and why, for the big screen or one player's phone. */
+export function serveWords(m, seat = null) {
+  const between = m.phase === 'point', index = between && Number.isInteger(m.nextServer) ? m.nextServer : m.server;
+  const p = m.players[index], you = seat !== null && seat === index;
+  let title = you ? (between ? 'You serve next' : 'Your serve') : p.name + (between ? ' serves next' : ' to serve');
+  let why;
+  if (m.redo || (m.sportId === 'tennis' && m.serveNo > 1)) {
+    why = m.sportId === 'tennis' && m.serveNo > 1 ? 'Second serve. Same player serves the whole game.' : 'Play it again. Same player serves.';
+  } else if (m.sportId === 'tennis') {
+    if (you) title = 'Your serve: this whole game';
+    why = m.score[0] + m.score[1] === 0 && m.games[0] + m.games[1] > 0
+      ? 'New game. The serve changes after every game.'
+      : 'Same player serves the whole game. Serve changes after every game.';
+  } else if (m.sportId === 'badminton') {
+    why = 'Whoever wins the rally serves next.';
+  } else if (m.sportId === 'pickleball') {
+    const before = m.players[m.previousServer];
+    why = !before ? 'Win the rally to keep serving.'
+      : before.team !== p.team ? 'The serving side lost the rally. The other side now serves.'
+      : 'The serving side won. Win the rally to keep serving.';
+  } else {
+    const deuce = m.c.target - 1;
+    why = m.score[0] >= deuce && m.score[1] >= deuce
+      ? 'Close game: from ' + deuce + '-' + deuce + ', the serve changes every point.'
+      : 'Serve changes every 2 points. Every point from ' + deuce + '-' + deuce + '.';
+  }
+  return { title, why };
+}
+
 // ---- watching screens -------------------------------------------------------
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const SEG = ['u', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'k', 'ax'];
-const KEEP = ['phase', 'phaseAt', 'score', 'games', 'server', 'receiver', 'serveSide', 'serveNo', 'winner', 'message', 'shots', 'pointTo'];
+const KEEP = ['nextServer', 'previousServer', 'redo', 'phase', 'phaseAt', 'score', 'games', 'server', 'receiver', 'serveSide', 'serveNo', 'winner', 'message', 'shots', 'pointTo'];
 /** Everything a watching screen needs, as compact plain JSON. */
 export function pack(m) {
   const { shot: h, contact: k } = m, s = { t: r3(m.time) };

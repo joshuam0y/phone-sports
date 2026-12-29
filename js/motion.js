@@ -270,6 +270,8 @@ export class MotionDetector {
 
     const step = now.dt / 1000;
     m.turned = plus(m.turned, swing, step);
+    // An upright phone turning left or right also turns around its own length.
+    if (this.kind === 'shoot') m.yaw = (m.yaw ?? 0) + (swing[1] + now.long[1] * now.loose * Math.abs(now.long[1])) * step;
     m.tipped = plus(m.tipped, now.pure, step);
     m.lowest = Math.min(m.lowest ?? 1, now.long[1]);
     m.arc += v * step;
@@ -365,7 +367,7 @@ export class MotionDetector {
     const lift = clamp(path[1] / Math.max(1, size(path), 0.6 * top.v), -1, 1);
     if (this.kind === 'bat') return { t: 'bat', power, lift };
     // How far the flick went round instead of straight up and over: -1 left, 1 right.
-    if (this.kind === 'shoot') return { t: 'shoot', power, aim: clamp(-m.turned[1] / Math.max(1, size(m.turned)), -1, 1) };
+    if (this.kind === 'shoot') { const yaw = m.yaw ?? m.turned[1]; return { t: 'shoot', power, aim: clamp(-yaw / Math.max(1, size([m.turned[0], yaw, m.turned[2]])), -1, 1) }; }
 
     const high = m.height / m.arc; // average height of the far end, -1..1
     if (this.kind === 'throw') {

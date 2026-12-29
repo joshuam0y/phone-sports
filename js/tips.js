@@ -18,10 +18,10 @@ export const TIPS = {
   tabletennis: ['Small swings. This is all in the wrist.', 'Get back to ready right after every hit.', 'Swing across the ball from the side it comes to.'],
   baseball: ['Swing when the ring closes on the ball.', 'Swing a little upward for a home run.', 'Not every pitch is worth a swing.'],
   bowling: ['Let go at the bottom of your swing.', 'Turn your wrist as you let go to curve the ball.', 'Smooth beats hard. Watch where the first ball goes.'],
-  basketball: ['Three in a row: double points. Six in a row: triple!', 'Any normal flick is strong enough. Timing matters more.', 'Flick when the dotted line turns green.', 'Gold balls count double. Take your time with those.', 'The last five seconds count double.'],
+  basketball: ['Three in a row: double points. Six in a row: triple!', 'A harder flick goes farther. A softer one falls short.', 'Flick when the dotted line turns green.', 'Gold balls count double. Take your time with those.', 'The last five seconds count double.'],
   darts: ['Get the ring on it first. Then any flick will do.', 'Hit with all three darts for 30 extra points.', 'Golden balloons are small, but worth 50.', 'On the real board, the triple ring beats the bullseye.'],
   boxing: ['Hold the phone up by your chin to block.', 'Wait for the wind-up, block it, then hit back.', 'Mix straight punches, hooks and uppercuts.'],
-  sword: ['Flat blade stops a chop. Upright stops a side cut.', 'A clean block makes them dizzy. Hit back!', 'Wild swinging gets weaker. Pick your moment.', 'Their guard is up? Slash along their blade.'],
+  sword: ['Flat blade stops a chop. Upright stops a side cut.', 'A clean block makes them dizzy. Hit back!', 'Mix your directions for a combo!', 'Their guard is up? Slash along their blade.'],
   karts: ['Tap Drift in a bend, then steer straight for a boost.', 'Tap Drift just before Go! for a rocket start.', 'Tap Drift in the air off a ramp for a boost.', 'Leading? Keep a bubble shield for later.', 'Aim for the glowing arrows on the road.'],
   archery: ['Hold until the bow is fully drawn.', 'Aim a little against the wind.', 'Let go gently. A jerk moves the arrow.'],
 };

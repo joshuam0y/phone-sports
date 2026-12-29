@@ -54,11 +54,9 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
   }
   /** What goes on in the playground, in words at the top of the picture. */
   function paintNote(list) {
-    const box = $('parkNote'), name = (id) => list.find((p) => p.id === id)?.name ?? '', g = look?.round, r = look?.result, run = look?.runs?.[0];
+    const box = $('parkNote'), name = (id) => list.find((p) => p.id === id)?.name ?? '', r = look?.result, run = look?.runs?.[0];
     let head = '', words = '';
-    if (g?.kind === 'coins') { head = `Coin hunt · ${g.left}`; words = [...g.score].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => `${name(id)} ${n}`).join('   '); }
-    else if (g) { head = `Tag · ${g.left}`; words = `${name(g.it)} is it. Run!`; }
-    else if (r) { words = r.by ? (r.words === 'GOAL!' ? `GOAL! ${name(r.by)} scores` : `${name(r.by)} ${r.words}`) : r.words; if (r.words === 'GOAL!') head = `${look.score[1]} : ${look.score[0]}`; }
+    if (r) { words = r.by ? (r.words === 'GOAL!' ? `GOAL! ${name(r.by)} scores` : `${name(r.by)} ${r.words}`) : r.words; if (r.words === 'GOAL!') head = `${look.score[1]} : ${look.score[0]}`; }
     else if (run) { head = `${run[1].toFixed(1)} s`; words = `${name(run[0])} climbs to the bell${look.best ? ` · best ${look.best.t.toFixed(1)} s` : ''}`; }
     box.hidden = !words;
     if (box.firstElementChild.textContent !== head) box.firstElementChild.textContent = head;
@@ -81,7 +79,7 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
     sync() { if (!watching) plaza.setMembers(players().map((p) => p.id)); },
     /** Winners dance when they are back. */
     celebrate(ids) { const now = performance.now(); for (const id of ids) plaza.emote(id, 'dance', now); burst = 1; },
-    get calm() { return !burst && (watching ? !Object.values(told).some((p) => p.emote || p.speed > 0.05 || p.air) && !look?.round && !look?.result : plaza.calm); },
+    get calm() { return !burst && (watching ? !Object.values(told).some((p) => p.emote || p.speed > 0.05 || p.air) && !look?.result : plaza.calm); },
     /** ceremony: null or [{id, name, color, avatar, place}] from first to last. */
     frame(dt, { selected, ceremony = null, relaxed }) {
       if (!scene) { scene = createPlazaScene(view, plaza.spots); insets = null; }

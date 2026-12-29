@@ -82,9 +82,9 @@ const lobby = createLobby({
   view, watching, players: () => game.players,
   jumped: () => sound.event('jump'),
   happened(e) {
-    const name = { goal: 'goal', coin: 'coin', bell: 'bell', bounce: 'boing', kick: 'kick', step: 'step', tagged: 'tagged', round: 'whistle', over: 'win' }[e.t];
+    const name = { goal: 'goal', bell: 'bell', bounce: 'boing', kick: 'kick', step: 'step' }[e.t];
     if (name) sound.event(name);
-    if (['coin', 'tagged', 'goal', 'bell'].includes(e.t)) phones.get(e.who ?? e.by)?.link.send({ t: 'bump' });
+    if (['goal', 'bell'].includes(e.t)) phones.get(e.who ?? e.by)?.link.send({ t: 'bump' });
   },
   bumped(pair) { sound.event('bump'); for (const id of pair) phones.get(id)?.link.send({ t: 'bump' }); },
 });

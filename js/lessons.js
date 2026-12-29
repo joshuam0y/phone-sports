@@ -59,7 +59,7 @@ export const LESSONS = {
   },
   shoot: {
     title: 'Shooting', view: 'back', tv: true,
-    steps: ['Hold the bottom edge at your chest, screen toward you.', 'Wait for the ring to close.', 'Flick up and forward. Keep hold of the phone!'],
+    steps: ['Hold the bottom edge at your chest, screen toward you.', 'Wait for the ring to close.', 'Snap your wrist forward toward the hoop. Keep hold of the phone!'],
     frames: [
       F(0, 0, [-0.2, 1.1, 0.42], [0, 1, 0.05], [0, 0, -1]), F(2.6, 1, [-0.2, 1.1, 0.42], [0, 1, 0.05], [0, 0, -1]), F(3.8, 2, [-0.2, 1.04, 0.4], [0, 1, -0.05], [0, 0, -1]),
       F(4.1, 2, [-0.28, 1.62, 0.42], [0, 1, 0.1], [0, 0.1, -1]), F(4.35, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]), F(5.5, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]),

@@ -61,7 +61,7 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #players { list-style:none; display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; padding:0; }
 #players li { padding:4px 13px; border-radius:99px; font-size:clamp(14px,1.2vw,20px); color:#fff; text-shadow:0 1px 2px #0008; background:var(--c); } #players li.off { opacity:.5; }
 #how { font-size:clamp(13px,1.05vw,18px); line-height:1.3; } #how p { display:inline; } #how .small { opacity:.75; font-size:1em; }
-.ticket { right:18px; top:16px; width:clamp(170px,13.5vw,250px); padding:14px; border-radius:20px; text-align:center; font-size:clamp(13px,1vw,16px); background:var(--paper); }
+.ticket { right:18px; top:16px; width:min(clamp(240px,25vw,440px), calc(100vh - 280px), 40vw); padding:14px; border-radius:20px; text-align:center; font-size:clamp(13px,1vw,16px); background:var(--paper); }
 #qr { aspect-ratio:1; display:grid; place-items:center; } #qr svg { display:block; width:100%; height:100%; }
 .ticket strong { display:block; margin-right:-.06em; font-size:clamp(25px,2.1vw,38px); line-height:1.15; letter-spacing:.06em; }
 .ticket a { display:block; margin:2px 0 8px; font-size:12px; color:var(--green); overflow-wrap:anywhere; }
@@ -95,13 +95,13 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 .dock:has(#tourPanel:not([hidden])) .row { justify-content:center; }
 @media (min-aspect-ratio:11/10) { .dock:has(#tourPanel:not([hidden])) { grid-template-columns:1fr auto; align-items:center; padding-right:26px; } .dock:has(#tourPanel:not([hidden])) .buttons { flex-direction:column-reverse; align-items:stretch; } #tourPanel h2 { font-size:clamp(20px,2vw,36px); } }
 @media (max-aspect-ratio:11/10) {
-  .brand { max-width:none; right:calc(min(46vw,360px) + 32px); } .brand h1 { font-size:clamp(28px,5vw,52px); } #how { font-size:clamp(13px,1.75vw,17px); }
-  .ticket { width:min(46vw,360px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:center; } .ticket strong { font-size:clamp(20px,3.6vw,32px); letter-spacing:.04em; }
+  .brand { max-width:none; right:calc(min(62vw,560px) + 32px); } .brand h1 { font-size:clamp(28px,5vw,52px); } #how { font-size:clamp(13px,1.75vw,17px); }
+  .ticket { width:min(62vw,560px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:center; } .ticket strong { font-size:clamp(20px,3.6vw,32px); letter-spacing:.04em; }
   #sportTiles { grid-template-columns:repeat(4,minmax(0,1fr)); } .sport-tile { font-size:clamp(13px,1.9vw,18px); min-height:76px; } .sport-tile svg { width:40px; }
   .dock .row { flex-direction:column; align-items:stretch; }
 }
 @media (max-height:560px) {
-  .brand { left:10px; top:8px; } #lobby #how .small, #roomMore { display:none; } #sportPicked { flex:1; } #sportPicked #sportModes { gap:3px; } #how { font-size:11.5px; } #sportNow { font-size:15px; padding:4px 12px 4px 6px; } #sportNow small { font-size:11px; } #players { margin:5px 0; } .ticket { right:10px; top:8px; width:min(150px,24vw); padding:8px; } .ticket strong { font-size:22px; } .ticket button { padding:4px 8px; font-size:12px; }
+  .brand { left:10px; top:8px; } #lobby #how .small, #roomMore { display:none; } #sportPicked { flex:1; } #sportPicked #sportModes { gap:3px; } #how { font-size:11.5px; } #sportNow { font-size:15px; padding:4px 12px 4px 6px; } #sportNow small { font-size:11px; } #players { margin:5px 0; } .ticket { right:10px; top:8px; width:min(320px,40vw); padding:8px; display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:8px; align-items:center; } .ticket strong { font-size:22px; } .ticket button { padding:4px 8px; font-size:12px; }
   .dock { left:10px; right:10px; bottom:22px; gap:6px; padding:8px 10px; } .sport-tile { min-height:52px; font-size:11px; } .sport-tile svg { width:26px; } .buttons #start { padding:7px 16px; font-size:16px; } .buttons .side, .buttons .sound-button { padding:6px 10px; font-size:13px; } #sportPicked { font-size:12px; } #sportModes button { font-size:10px; padding:3px 6px; } #tourPanel table { font-size:13px; } #tourPanel h2 { font-size:18px; }
 }
 #card[data-final] { left:max(16px,calc(29% - 320px)); transform:translate(0,-50%); } @media (max-aspect-ratio:11/10) { #card[data-final] { left:50%; top:74%; transform:translate(-50%,-50%); } }

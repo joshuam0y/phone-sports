@@ -6,7 +6,7 @@ const SEND_MS = 45, STILL_MS = 400; // steering is told when it changes, and now
 export function createKartPad({ make, button, steer, sound, leave }) {
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
     <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a bend</small></span></button>
-    <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>End</button></div></div>
+    <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
     <button type="button" data-id="item"><span><b>Item</b><small></small></span></button></section>`);
   document.body.append(pad);
   const [drift, , item] = pad.children, mid = pad.children[1], wheel = pad.querySelector('#kartWheel'), place = pad.querySelector('#kartPlace'), tip = pad.querySelector('#kartTip');

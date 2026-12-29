@@ -1,5 +1,5 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
-import { SPORT, RALLY_MODES, createMatch, step, swing, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
+import { SPORT, RALLY_MODES, serveWords, createMatch, step, swing, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
 import { createRallyScene } from './rally-scene.js';
 import { createCup } from '../bracket.js';
 import { withCup } from '../cup-stage.js';
@@ -111,12 +111,12 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     setHanded(playerId, handed) { for (const q of roster) if (q.id === playerId) q.handed = handed; const p = me(playerId); if (p) p.left = handed === 'left'; },
     setView: scene.setView,
     hud() {
-      const s = m.players[m.server];
+      const serving = serveWords(m);
       const info = sportId === 'tennis' ? `First to 2 games · ${m.serveNo > 1 ? 'second serve' : `game ${m.games[0] + m.games[1] + 1}`}` : `First to 7, win by 2${m.phase === 'rally' && m.shots > 6 ? ` · ${m.shots} hits` : ''}`;
       return {
         title: cup ? cup.match().name : `${SPORT[sportId].name}${m.doubles ? ' doubles' : ''}`, info: cup ? RULE : info,
         scores: [0, 1].map((t) => ({ name: teamName(m, t), color: color(t), text: cup && sportId === 'tennis' ? tennisPoints(m.score, t) : points(t), active: m.server % 2 === t, off: m.players.filter((p) => p.team === t).every((p) => p.human && p.bot) })),
-        prompt: m.phase === 'serve' ? `${s.name} to serve` : m.phase === 'rally' ? call() : m.winner !== null ? endWords(m, !watching) : m.message,
+        prompt: m.winner !== null ? endWords(m, !watching) : m.phase === 'rally' ? call() : m.phase === 'serve' ? serving.title + '. ' + serving.why : m.phase === 'point' ? m.message + '. ' + serving.title + '. ' + serving.why : m.message,
       };
     },
     phoneState(playerId) {
@@ -134,6 +134,12 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       out.side = hit && !m.contact.high ? (m.contact.fore ? 'fore' : 'back') : null;
       out.prompt = serve ? (sportId === 'tennis' ? 'Your serve: swing overhead when the ball is at the top' : under ? 'Your serve: swing up from below' : 'Your serve: a short swing')
         : hit ? (m.contact.high ? 'Overhead!' : m.contact.fore ? 'Forehand!' : 'Backhand!') : 'Get ready';
+      if (m.winner === null && (m.phase === 'serve' || m.phase === 'point')) {
+        const serving = serveWords(m, p.seat);
+        if (!serve) out.prompt = serving.title;
+        else if (sportId === 'tennis') out.prompt = 'Your serve: this whole game. Swing overhead at the top';
+        out.status = out.status + ' · ' + serving.why;
+      }
       return out;
     },
     result() {

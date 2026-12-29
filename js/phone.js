@@ -621,6 +621,7 @@ function refresh() {
   const endKey = phase === 'sport' ? 'sport' + state.sport?.n : 'golf';
   $('endGame').hidden = screen !== 'play' || !state?.leading || lobby || finished;
   $('kartEnd').hidden = $('endGame').hidden;
+  $('kartLeave').hidden = !$('endGame').hidden;
   if ($('endGame').hidden || endFor !== endKey) $('endConfirm').hidden = true;
   $('newCode').hidden = !state?.leading || !lobby;
   setText($('roomNote'), state && !state.leading ? `${text(state.leader) || 'The leader'} leads this room.` : '');
@@ -1129,10 +1130,12 @@ $('endGame').onclick = $('kartEnd').onclick = () => {
   endFor = state.phase === 'sport' ? 'sport' + state.sport?.n : 'golf';
   const pad = $('kartPad');
   $('endConfirm').dataset.side = pad && !pad.hidden ? (pad.dataset.side ?? 'flat') : 'flat';
+  $('endMore').hidden = !$('kartPad') || $('kartPad').hidden;
   $('endConfirm').hidden = false;
   refresh();
   $('endNo').focus({ preventScroll: true });
 };
+$('endMore').onclick = () => { $('endConfirm').hidden = true; $('kartLeave').click(); refresh(); };
 $('endNo').onclick = () => { $('endConfirm').hidden = true; refresh(); };
 $('endYes').onclick = () => {
   if ($('endConfirm').hidden) return;

@@ -147,3 +147,49 @@ test('sword: the picture for the scene: blade angles go there and back, frames f
   }
   assert.ok(TIMES.INTRO >= 2.5);
 });
+
+
+test('sword: side cuts from left and right both land, and an upright block still stops them', () => {
+  for (const dir of [0, Math.PI, -Math.PI]) {
+    const g = make('duel', 2); fight(g);
+    const [a, b] = g.men; b.x = a.x + 2.0 * Math.sin(a.face + 1.35); b.z = a.z - 2.0 * Math.cos(a.face + 1.35);
+    assert.ok(slash(g, 'p0', dir));
+    a.at = SLASH.hit - 0.001;
+    g.update(0.002);
+    assert.equal(b.hits, 1, 'side cut ' + dir);
+
+    const h = make('duel', 2); fight(h); blade(h, 'p1', Q); h.update(DT);
+    assert.ok(slash(h, 'p0', dir)); for (let i = 0; i < 5; i++) h.update(DT);
+    assert.equal(h.men[1].hits, 0); assert.ok(h.events.some((e) => e[1] === 'clang'));
+  }
+});
+
+for (const [name, dirs, label] of [
+  ['double side cut', [0, Math.PI], 'Double side cut!'],
+  ['cross cut', [Math.PI, -Q], 'Cross cut!'],
+  ['triple combo', [0, Math.PI, Q], 'Triple combo!'],
+]) test('sword combo: ' + name + ' adds a small bonus, and blocking ends the chain', () => {
+  const g = make('duel', 2); fight(g); const [a, b] = g.men;
+  const hit = (dir, guard = false) => {
+    a.x = 0; a.z = 0.9; b.x = 0; b.z = -0.9; a.face = 0; b.face = Math.PI;
+    a.stun = 0; a.at = -1; b.safe = 0; b.stun = 0; b.at = -1;
+    blade(g, 'p1', guard ? (Math.abs(Math.cos(dir)) > 0.7 ? Q : 0) : null); g.update(0.001);
+    assert.ok(slash(g, 'p0', dir));
+    a.face = 0; b.x = 0; b.z = -0.9;
+    g.update(0.11);
+    for (let i = 0; i < 10; i++) g.update(0.04);
+  };
+  for (const d of dirs) hit(d);
+  assert.ok(g.events.some((e) => e[1] === 'hit' && e[2] === label), JSON.stringify(g.events));
+  assert.ok(a.points > dirs.length);
+  hit(dirs[0], true);
+  assert.deepEqual(a.chain, []);
+
+  const plain = make('duel', 2); fight(plain);
+  for (let i = 0; i < 3; i++) {
+    const [x, y] = plain.men; x.x = 0; x.z = .9; y.x = 0; y.z = -.9; x.face = 0; y.face = Math.PI; y.safe = 0; x.stun = 0; x.at = -1;
+    slash(plain, 'p0', 0); plain.update(.11);
+    for (let j = 0; j < 10; j++) plain.update(.04);
+  }
+  assert.equal(plain.men[0].points, plain.men[1].hits);
+});

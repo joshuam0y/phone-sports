@@ -11,12 +11,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /** Moves people by their sticks, with jumps and bouncy bumps. `list` holds [id, person]; returns the pairs that just bumped.
- * groundOf(p): how high the ground under somebody is; speedOf(id): how much faster they run. */
-export function stepPeople(list, dt, now, speed, groundOf = () => 0, speedOf = () => 1) {
+ * groundOf(p): how high the ground under somebody is. */
+export function stepPeople(list, dt, now, speed, groundOf = () => 0) {
   const bumps = [];
   for (const [id, p] of list) {
     const [sx, sy] = now - p.stickAt < INPUT_MS ? p.stick : [0, 0];
-    const ground0 = groundOf(p), air = p.h > ground0 + 1e-6, run = speed * speedOf(id), k = 1 - Math.exp(-dt * (air ? 3 : 9));
+    const ground0 = groundOf(p), air = p.h > ground0 + 1e-6, run = speed, k = 1 - Math.exp(-dt * (air ? 3 : 9));
     p.vr += (sx * run - p.vr) * k;
     p.vf += (sy * run - p.vf) * k;
     p.r += p.vr * dt;

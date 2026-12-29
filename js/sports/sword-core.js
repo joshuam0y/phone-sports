@@ -72,7 +72,7 @@ export function createSword(options) {
     const people = g.men.filter((m) => !m.kind);
     people.forEach((m, i) => {
       const a = i * TAU / people.length, r = duel ? 0.95 : 2.6;
-      Object.assign(m, { vx: 0, vz: 0, h: 0, at: -1, wind: 1, stun: 0, hurt: 0, guard: false, shield: 1, tell: 0, cover: 0, fall: -1, wet: false, down: 0, pushed: 0, cheer: false, wait: between(1, 2), target: null, safe: 0, by: null, hits: 0, clash: 0 });
+      Object.assign(m, { vx: 0, vz: 0, h: 0, at: -1, wind: 1, stun: 0, hurt: 0, guard: false, shield: 1, tell: 0, cover: 0, fall: -1, wet: false, down: 0, pushed: 0, cheer: false, wait: between(1, 2), target: null, safe: 0, by: null, hits: 0, clash: 0, chain: [] });
       if (duel || melee) { m.x = Math.sin(a) * r; m.z = Math.cos(a) * r; m.face = -a; }
       else { m.x = (i - (people.length - 1) / 2) * (crowd ? LANE : 2.8); m.z = crowd ? 0 : 1.5; m.face = 0; }
     });
@@ -102,7 +102,7 @@ export function createSword(options) {
   const busy = (m) => m.stun > 0.15 || (m.at >= 0 && m.at < SLASH.end - 0.16);
   function strike(m, dir, power, lag = 0) {
     if (!able(m) || busy(m)) return false;
-    m.next = null;
+    m.next = null; m.counted = false;
     m.at = lag; m.landed = false; m.dir = dir; m.power = power; m.guard = false; m.tell = 0; m.cover = 0;
     m.wind = Math.max(0.3, m.wind - 0.16); // swinging without a rest gets weaker
     g.event('slash', '', m.slot);
@@ -113,6 +113,7 @@ export function createSword(options) {
     m.vx += (m.x - from.x) * k; m.vz += (m.z - from.z) * k; m.pushed = 0.75;
   }
   function parried(m, by) {
+    m.chain = [];
     by.shield -= 0.3; m.again = false;
     if (by.shield <= 0 && by.kind !== 2) { // worn down: the push gets through
       by.guard = false; by.cover = 0; by.stun = 0.9; by.tell = 0; shove(by, m, 0.6); by.by = m;
@@ -124,9 +125,27 @@ export function createSword(options) {
     g.event('clang', human(by) && !human(m) ? 'Blocked! Hit back!' : '', by.slot); g.event('stun', '', m.slot); feel(by, 'good'); feel(m, 'miss');
   }
   function wound(m, t) {
-    const weak = t.stun > 0.3, share = (0.75 + 0.4 * m.power) * (0.45 + 0.55 * m.wind) * (weak ? 1.35 : 1) * (t.guard ? 0.7 : 1);
+    // Only hits count. Two or three different directions, with time to breathe between them.
+    let combo = '', bonus = 0;
+    if (human(m) && !m.counted) {
+      m.counted = true;
+      let chain = m.chain && born - m.chainAt <= 2.5 ? m.chain : [];
+      if (chain.length && Math.abs(wrap(m.dir - chain[chain.length - 1])) < QUARTER * 0.5) chain = [];
+      chain = [...chain, m.dir];
+      const side = (a) => Math.abs(Math.cos(a)) >= Math.SQRT1_2;
+      if (chain.length === 3) { combo = 'Triple combo!'; bonus = 2; chain = []; }
+      else if (chain.length === 2) {
+        if (side(chain[0]) && side(chain[1])) { combo = 'Double side cut!'; bonus = 1; }
+        else if (side(chain[0]) !== side(chain[1])) { combo = 'Cross cut!'; bonus = 1; }
+      }
+      m.chain = chain; m.chainAt = born;
+    }
+    t.chain = [];
+    const weak = t.stun > 0.3, share = (0.75 + 0.4 * m.power) * (0.45 + 0.55 * m.wind) * (weak ? 1.35 : 1) * (t.guard ? 0.7 : 1) * (1 + bonus * 0.12);
     Object.assign(t, { at: -1, tell: 0, cover: 0, guard: false, again: false, clash: 0, hurt: HURT, stun: 0.38, safe: 0.3, by: m, wait: Math.max(t.wait, 0.5) }); t.hits++;
-    g.event('hit', '', t.slot); feel(m, 'hit'); feel(t, 'bad');
+    g.event('hit', combo, t.slot);
+    if (combo) { earn(m, bonus); g.event('feel', 'good|' + combo, players[m.who].id); } else feel(m, 'hit');
+    feel(t, 'bad');
     if (!crowd) {
       const late = 1 + 4 * clamp(1 - g.left / g.length, 0, 1) ** 2; // the longer it takes, the further they fly
       shove(t, m, 0.85 * share * late * (human(m) ? 1 : skill(m).push)); earn(m, 1);
@@ -134,14 +153,15 @@ export function createSword(options) {
       t.hp = Math.max(0, t.hp - skill(m).hurt); shove(t, m, 0.35);
       if (!t.hp) { t.down = DOWN; t.stun = 0; }
     } else {
-      t.life -= weak ? 2 : 1; t.hp = clamp(t.life / t.most, 0, 1);
+      t.life -= weak || bonus === 2 ? 2 : 1; t.hp = clamp(t.life / t.most, 0, 1);
       shove(t, m, t.kind === 4 ? 0.3 : t.kind === 3 ? 0.7 : 1.9);
       if (t.life > 0) earn(m, 1); else { t.gone = 0.001; earn(m, skill(t).pts); }
     }
   }
   function land(m) {
-    const reach = m.kind === 4 ? 2.9 : 2.5;
-    const all = rivals(m).filter((o) => !o.safe && apart(m, o) < reach && Math.abs(wrap(toward(m, o.x, o.z) - m.face)) < 1.25).sort((a, b) => apart(m, a) - apart(m, b));
+    const sweeping = human(m) && Math.abs(Math.cos(m.dir)) > 0.7;
+    const reach = m.kind === 4 ? 2.9 : sweeping ? 2.8 : 2.5;
+    const all = rivals(m).filter((o) => !o.safe && apart(m, o) < reach && Math.abs(wrap(toward(m, o.x, o.z) - m.face)) < (sweeping ? 1.5 : 1.25)).sort((a, b) => apart(m, a) - apart(m, b));
     for (const t of all.slice(0, m.kind || duel ? 1 : 3)) {
       if (t.guard && stops(t.held, m.dir)) { parried(m, t); return; }
       if (t.at >= 0 && !t.landed && t.target === m) { // both at once

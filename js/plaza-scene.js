@@ -309,9 +309,7 @@ export function createPlazaScene(view, plazaSpots) {
   function event(e) {
     const c = people.get(e.by), p = c?.group.position;
     if (e.t === 'goal') for (const z of [16.8, 21]) fx.emit(45, { x: e.side ? -4.4 : -17.6, y: 0.4, z }, { colors: CONFETTI, speed: 3, up: 9, size: 0.14, life: 2.4, gravity: 5, drag: 1.1, flat: 0.25 });
-    else if (e.t === 'coin' && p) fx.emit(9, { x: p.x, y: p.y + 0.9, z: p.z }, { colors: ['#ffd23f', '#fff2a8'], speed: 1.6, up: 3, size: 0.09, life: 0.6 });
     else if (e.t === 'bell') { yard.ring(); fx.emit(70, { x: 9.3, y: 5, z: 16.4 }, { colors: CONFETTI, speed: 3, up: 7, size: 0.13, life: 2.6, gravity: 5, drag: 1.1, flat: 0.25 }); } else if (e.t === 'bounce' && p) yard.dip(p.x, p.z);
-    else if (e.t === 'tagged' && people.get(e.who)) fx.ring(people.get(e.who).group.position, 2, '#ff2d1a', 0.6);
     else if (e.t === 'over') burst(0.8);
   }
   return { update, above, burst, event, dispose, debug: { scene, camera, people } };

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlaza } from '../js/plaza.js';
-import { BLOCKS, PADS, START, TRAMPOLINES, YARD, PITCH, cleanLook, COINS, APART } from '../js/playground.js';
+import { BLOCKS, START, TRAMPOLINES, YARD, PITCH, cleanLook } from '../js/playground.js';
 
 const seeded = () => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 function world(ids = ['a']) {
@@ -66,31 +66,10 @@ test('running into the ball kicks it, and a goal counts for the last one to touc
   w.plaza.move('a', 0, 0, w.now()); w.tick(180); assert.ok(y.ball.wait <= 0 && y.ball.x > PITCH.x0);
 });
 
-test('standing on a pad starts a coin hunt that ends with a winner', () => {
-  const w = world(['a', 'b']); w.go('b', 6, 0); const pad = PADS.find((p) => p.id === 'coins');
-  w.go('a', pad.x, pad.z); w.tick(80);
-  assert.equal(w.plaza.yard.round?.kind, 'coins'); assert.equal(w.plaza.yard.round.coins.length, COINS);
-  for (const [i, a] of w.plaza.yard.round.coins.entries()) for (const b of w.plaza.yard.round.coins.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= APART, 'coins in a bunch');
-  for (let i = 0; i < 60 * 45 && w.plaza.yard.round; i++) w.tick(1, (now) => {
-    const p = w.at(), c = w.plaza.yard.round.coins.filter((q) => q.y < 1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (!c) return;
-    const d = Math.hypot(c.x - p.x, c.z - p.z) || 1; w.plaza.move('a', (c.x - p.x) / d, -(c.z - p.z) / d, now);
-  });
-  assert.equal(w.plaza.yard.round, null); assert.equal(w.events.find((e) => e.t === 'over').by, 'a'); assert.match(w.plaza.yard.look().result.words, /wins the coin hunt/);
-});
-
-test('tag needs two people, passes on by touch and ends', () => {
-  const one = world(); assert.equal(one.plaza.yard.start('tag', ['a']), false);
-  const w = world(['a', 'b']); assert.ok(w.plaza.yard.start('tag', ['a', 'b'])); const it = w.plaza.yard.round.it, other = it === 'a' ? 'b' : 'a';
-  w.tick(130); for (let i = 0; i < 400 && w.plaza.yard.round.it === it; i++) w.tick(1, (now) => { const p = w.at(it), q = w.at(other), d = Math.hypot(q.x - p.x, q.z - p.z) || 1; w.plaza.move(it, (q.x - p.x) / d, -(q.z - p.z) / d, now); });
-  assert.equal(w.plaza.yard.round.it, other);
-  w.plaza.setMembers([it]); w.tick(5); assert.equal(w.plaza.yard.round.it, it);
-  w.tick(60 * 50); assert.equal(w.plaza.yard.round, null);
-});
-
 test('only clean playground news gets through from another computer', () => {
-  const w = world(['a']); w.plaza.yard.start('coins', ['a']); const look = JSON.parse(JSON.stringify(w.plaza.yard.look(() => 'p0')));
+  const w = world(['a']); const look = JSON.parse(JSON.stringify(w.plaza.yard.look(() => 'p0')));
   assert.deepEqual(cleanLook(look), look);
   assert.equal(cleanLook(null), null);
-  const bad = cleanLook({ ball: ['x', 1e9], round: { kind: '<b>', it: 'real-id', coins: Array(500).fill([1, 1, 1]), score: [['evil', 3]] }, result: { words: 'x'.repeat(999), by: 'q' } });
-  assert.ok(bad.round.coins.length <= COINS && bad.round.it === null && !bad.round.score.length && bad.result.words.length === 70);
+  const bad = cleanLook({ ball: ['x', 1e9], runs: [['evil', 3]], result: { words: 'x'.repeat(999), by: 'q' } });
+  assert.ok(Number.isFinite(bad.ball[0]) && bad.ball[0] >= -25 && bad.ball[0] <= 25 && bad.ball[1] <= 12 && bad.ball[2] <= 32 && !bad.runs.length && bad.result.words.length === 70 && bad.result.by === null);
 });

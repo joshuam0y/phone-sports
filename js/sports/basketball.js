@@ -34,11 +34,11 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       title: timed ? `Round ${Math.min(COUNT, f.round + 1)} of ${COUNT}` : `Rack ${Math.min(g.racks, (f.rack[f.turn] ?? 0) + 1)} of ${g.racks}`,
       info: f.ph === 'play' ? `${Math.ceil(f.left)} s` : '',
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: timed ? f.ph === 'play' : i === f.turn, off: !f.on[i] })),
-      prompt: f.ph === 'intro' ? timed && f.round ? ROUNDS[f.kind]?.name ?? '' : 'Flick up when the ring meets the circle' : f.ph === 'play' && solo && f.aim[0] ? coach(f.aim[0]) : '',
+      prompt: f.ph === 'intro' ? timed && f.round ? ROUNDS[f.kind]?.name ?? '' : 'Flick forward when the ring meets the circle' : f.ph === 'play' && solo && f.aim[0] ? coach(f.aim[0]) : '',
     }),
     phoneState(p) {
       const i = g.players.indexOf(p), mine = g.active(i), status = `${p.score} points${p.last && mine ? ` · ${coach(p.last)}` : ''}`;
-      if (mine) return { yourTurn: true, detect: 'shoot', prompt: 'Flick up when the ring closes', status };
+      if (mine) return { yourTurn: true, detect: 'shoot', prompt: 'Flick forward when the ring closes', status };
       if (g.phase === 'intro' && (timed || i === g.turn)) return { detect: 'shoot', prompt: 'Get ready to shoot', status };
       return { prompt: timed || i === g.turn ? 'Take a breather' : `${g.current.name} is shooting`, status };
     },

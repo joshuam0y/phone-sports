@@ -88,7 +88,7 @@ export function createPlaza(sportIds, options) {
   /** Returns the pairs that just bumped into each other. What happens in the playground is added to `events`. */
   function update(dt, now, events = []) {
     dt = Math.max(0, Math.min(0.05, dt));
-    const bumps = stepPeople([...people], dt, now, SPEED, (p) => groundAt(p.r, -p.f, p.h), yard.speedOf);
+    const bumps = stepPeople([...people], dt, now, SPEED, (p) => groundAt(p.r, -p.f, p.h));
     yard.update(people, dt, events);
     for (const p of people.values()) {
       push(p, 0, 0, FOUNTAIN + RADIUS);

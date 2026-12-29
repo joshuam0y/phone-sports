@@ -22,7 +22,7 @@ const ROUND_TIME = 15, SPOT_TIME = 5, FIRE = 3, BLAZE = 6, HOP = 3, RUSH = 5, RA
 const ANGLES = [-58, -29, 0, 29, 58];
 export const BEAT = 1.15, FIRST = 0.75;    // the ring closes this often, and first this long after the ball is in hand
 export const PERFECT = 0.17;               // seconds either side of the beat that cost nothing
-export const FEEL = { close: 0.52, far: 0.64, slack: 0.24, learn: 0.5, straight: 0.13 };
+export const FEEL = { close: 0.52, far: 0.64, slack: 0.20, learn: 0.5, straight: 0.13 };
 const RAD = Math.PI / 180, GRAVITY = 9.81;
 
 export const spotAt = (i, r) => { const a = ANGLES[clamp(i, 0, 4)] * RAD; return [Math.sin(a) * r, Math.cos(a) * r]; };
@@ -113,9 +113,10 @@ export function createBasketball(options) {
     const over = (v, free) => Math.sign(v) * Math.max(0, Math.abs(v) - free);
     const we = aim - p.sway, usual = (k) => { const a = p.flicks.map((q) => q[k]).sort((x, y) => x - y); return a[a.length >> 1]; };
     if (p.flicks.length > 2) { p.shift = clamp(usual(0), -FEEL.learn, FEEL.learn); p.sway = usual(1); }
-    const side = clamp(over(te, PERFECT) * 0.6 + over(we, FEEL.straight) * 1.9, -1.1, 1.1) + gauss(random) * 0.02, much = over(pe, FEEL.slack);
-    // Too hard slams off the back of the rim, far too hard sails over the board. In between it would drop in off the board, a gift for a bad shot.
-    const long = (much > 0.15 ? Math.min(2.3, 1.75 + (much - 0.15) * 2) : 0.06 + clamp(much * 3, -1.5, 0.3)) + gauss(random) * 0.02;
+    const side = clamp(over(te, PERFECT) * 0.6 + Math.sign(we) * (Math.min(Math.abs(we), FEEL.straight) * 0.6 + over(Math.abs(we), FEEL.straight) * 2.2), -1.1, 1.1) + gauss(random) * 0.012, much = over(pe, FEEL.slack);
+    // Too hard goes past the rim.
+    // Every change in power moves the ball a little; a normal flick still drops in.
+    const long = (much < 0 ? -0.08 + much * 3.2 : much > 0.10 ? Math.min(2.3, 1.75 + (much - 0.10) * 2) : much > 0 ? 0.14 + much * 3 : 0.03 + pe / FEEL.slack * 0.11) + gauss(random) * 0.012;
     const base = g.clock, from = [p.x + (p.left ? -0.15 : 0.15), 2.35, p.z - 0.25];
     const f = flight(from, { side, long, hoop: (t) => slide(base + t), rim: rule().rim, g: rule().g });
     const gold = money(p), worth = (timed ? rule().points * times(p) * (rush() ? 2 : 1) : 1) * (gold ? 2 : 1);

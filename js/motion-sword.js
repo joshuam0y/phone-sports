@@ -22,7 +22,14 @@ export class SwordDetector extends MotionDetector {
   }
 
   handle(now) {
-    const { limits: k } = this, { t, v, long } = now, step = now.dt / 1000;
+    const { limits: k } = this, { t, long } = now, step = now.dt / 1000;
+    // Held high, a side cut turns the sword around its own length. Count that turn without needing a strong pull.
+    const upright = clamp((Math.abs(long[1]) - 0.45) / 0.4, 0, 1), extra = Math.max(0, upright - this.carried);
+    if (extra > 0) {
+      const swing = plus(now.swing, long, now.twist * extra);
+      now = { ...now, swing, v: size(swing) };
+    }
+    const { v } = now;
     this.long = long;
     const calm = v < k.still && Math.abs(now.twist) < 160;
     if (calm) this.stillAt ??= t; else if (v > k.still * 1.6) this.stillAt = null;
@@ -48,7 +55,7 @@ export class SwordDetector extends MotionDetector {
     // wherever the blade points, so a slash that starts beside or behind the head is not taken for something else.
     const front = this.front ?? ahead ?? [0, 0, -1], right = cross(front, [0, 1, 0]), w = now.swing;
     const nod = dot(w, right), tip = dot(w, front); // tip: turning clockwise, as the player sees it
-    const x = -w[1] * Math.max(Math.hypot(b.x, b.f), this.carried) + tip * b.y, y = nod * Math.hypot(b.y, b.f) - tip * b.x;
+    const x = -w[1] * Math.max(Math.hypot(b.x, b.f), this.carried, upright) + tip * b.y, y = nod * Math.hypot(b.y, b.f) - tip * b.x;
     const fade = Math.exp(-step / 0.035);
     m.way = [m.way[0] * fade + x * step, m.way[1] * fade + y * step];
 
@@ -57,7 +64,10 @@ export class SwordDetector extends MotionDetector {
     let least = k.min, { sure, early } = k;
     if (near && t - near.t < k.backMs && !near.home && dot(m.turned, near.axis) < 0) { // the way back, unless it is just as fast
       least = Math.max(least, near.peak * k.back); sure = Math.max(sure, least); early = Infinity;
-    } else if (!(this.wound && t - this.wound.t < 500 && dot(m.turned, this.wound.axis) < 0)) { least = k.solo; sure = k.soloSure; early = Infinity; } // from rest it is most likely the wind-up
+    } else if (!(this.wound && t - this.wound.t < 500 && dot(m.turned, this.wound.axis) < 0)) {
+      least = k.solo; sure = k.soloSure; early = Infinity;
+      if (Math.abs(m.way[0]) > 1.3 * Math.abs(m.way[1]) && m.arc >= 25) { least = 450; sure = 680; } // an easy side cut from rest
+    } // from rest it is most likely the wind-up
     const peaked = v < m.peak * 0.93 && m.peak >= least;
     if (!(v >= sure || (v >= early && gain >= k.gain) || peaked)) return null;
     m.fired = true; this.wound = null; this.on = false; this.stillAt = null;

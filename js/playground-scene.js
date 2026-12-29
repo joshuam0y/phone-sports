@@ -2,11 +2,10 @@
 import * as THREE from '../vendor/three.module.js';
 import { ball as sphere } from './scene-outfit.js';
 import { mergeColored, roundedBox } from './scene-util.js';
-import { BALL, BLOCKS, COINS, GATE, PADS, PITCH, SLIDE, START, TRAMPOLINES, YARD } from './playground.js';
+import { BALL, BLOCKS, GATE, PITCH, SLIDE, START, TRAMPOLINES, YARD } from './playground.js';
 
 const FONT = '"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const COLORS = ['#ff5a36', '#ff9a2e', '#ffd23f', '#52c95a', '#35b6e8', '#7a6af0', '#ff6fb5'];
-const PAD_LOOK = { tag: ['#e8432e', 'TAG'], coins: ['#f0a81c', 'COINS'] };
 const MID = (PITCH.z0 + PITCH.z1) / 2;
 
 /** On the painted ground. c: a 2D context in metres. */
@@ -29,7 +28,6 @@ export function paintYard(c) {
     c.fillStyle = '#fffdf3'; c.beginPath(); c.arc(x, z, r + 0.16, 0, 7); c.fill(); c.fillStyle = color; c.beginPath(); c.arc(x, z, r, 0, 7); c.fill();
     c.save(); c.translate(x, z); c.scale(0.01, 0.01); c.fillStyle = '#fff'; c.font = `800 ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word, 0, 4); c.restore();
   };
-  for (const p of PADS) disc(p.x, p.z, p.r, ...PAD_LOOK[p.id], 56);
   disc(START.x, START.z, START.r, '#2f9a4e', 'START', 48);
 }
 
@@ -88,12 +86,8 @@ export function buildYard(scene, solid) {
   for (let i = 0; i < ico.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(ico, i), k = v.toArray().map((q) => q.toFixed(2)).join(); if (seen.has(k)) continue; seen.add(k); const g = new THREE.CircleGeometry(BALL * 0.36, 5); g.lookAt(v); patches.push([g.translate(v.x * BALL * 0.955, v.y * BALL * 0.955, v.z * BALL * 0.955), '#23262f']); }
   const ball = new THREE.Mesh(mergeColored(patches, false), new THREE.MeshLambertMaterial({ vertexColors: true })); ball.castShadow = true; scene.add(ball);
 
-  const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.09, 20).rotateX(Math.PI / 2), new THREE.MeshPhongMaterial({ color: '#ffc928', emissive: 0x7a4a00, specular: 0xffffff, shininess: 60 }), COINS);
-  coins.count = 0; coins.frustumCulled = false; coins.castShadow = true; scene.add(coins);
-  const itMark = new THREE.Group(); itMark.visible = false; scene.add(itMark);
-  { const m = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.6, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ff2d1a' })); m.name = 'tip'; itMark.add(m, new THREE.Mesh(new THREE.RingGeometry(0.62, 0.86, 30).rotateX(-Math.PI / 2).translate(0, 0.06, 0), new THREE.MeshBasicMaterial({ color: '#ff2d1a', transparent: true, opacity: 0.85, depthWrite: false }))); }
 
-  const o = new THREE.Object3D(), was = new THREE.Vector3(-11, BALL, MID), axis = new THREE.Vector3(); let ring = 0;
+  const was = new THREE.Vector3(-11, BALL, MID), axis = new THREE.Vector3(); let ring = 0;
   return {
     ring() { ring = 2.2; },
     dip(x, z) { const m = mats.find((q) => Math.hypot(q.position.x - x, q.position.z - z) < 2); if (m) m.userData.dip = 1; },
@@ -107,11 +101,6 @@ export function buildYard(scene, solid) {
       const [x, y, z] = look.ball, dx = x - was.x, dz = z - was.z, d = Math.hypot(dx, dz);
       if (d > 1e-4 && d < 3) { axis.set(dz / d, 0, -dx / d); ball.rotateOnWorldAxis(axis, d / BALL); }
       was.set(x, y, z); ball.position.copy(was);
-      const list = look.round?.coins ?? []; coins.count = Math.min(COINS, list.length);
-      for (let i = 0; i < coins.count; i++) { o.position.set(list[i][0], list[i][1] + Math.sin(time * 3 + i) * 0.08, list[i][2]); o.rotation.y = time * 2.6 + i; o.updateMatrix(); coins.setMatrixAt(i, o.matrix); }
-      if (coins.count) coins.instanceMatrix.needsUpdate = true;
-      const it = look.round?.it && people.find((p) => p.id === look.round.it); itMark.visible = Boolean(it);
-      if (it) { itMark.position.set(it.x, it.h, it.z); const tip = itMark.getObjectByName('tip'); tip.position.y = 3.1 + Math.abs(Math.sin(time * 5)) * 0.25; tip.rotation.y = time * 3; }
     },
   };
 }

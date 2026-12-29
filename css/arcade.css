@@ -146,10 +146,10 @@
 #kartPad[data-side=left] :is(button span,#kartMid > div) { transform:rotate(90deg); } #kartPad[data-side=right] :is(button span,#kartMid > div) { transform:rotate(-90deg); }
 @media (max-height:340px) and (orientation:landscape) { #kartWheel { width:70px; height:70px; } #kartMid > div { gap:4px; } }
 
-/* The leader can always end a game, with one clear question. */
+/* The leader opens the menu to end a game for everyone. */
 #play #bar:has(#endGame:not([hidden])) { flex-wrap:wrap; row-gap:8px; }
-#play #bar #endGame { flex:0 0 100%; width:100%; min-height:54px; padding:4px 16px; font-size:22px; color:#fff; background:#b52d16; box-shadow:0 4px 0 #7c1d0d; }
-#kartMid #kartEnd { width:100%; min-height:56px; padding:4px 20px; font-size:24px; border-radius:14px; color:#fff; background:#b52d16; border:0; box-shadow:0 4px 0 #7c1d0d; }
+#play #bar #endGame { flex:0 0 100%; width:100%; min-height:54px; padding:4px 16px; font-size:22px; color:#fff; background:var(--deep); box-shadow:0 4px 0 #06180d; }
+#kartMid #kartEnd { width:100%; min-height:56px; padding:4px 20px; font-size:24px; border-radius:14px; color:#fff; background:var(--deep); border:0; box-shadow:0 4px 0 #06180d; }
 #kartMid:has(#kartEnd:not([hidden])) #kartWheel { width:64px; height:64px; }
 @media (max-height:340px) and (orientation:landscape) { #kartMid:has(#kartEnd:not([hidden])) #kartWheel { display:none; } }
 #endConfirm { align-items:center; justify-content:center; z-index:8; }
