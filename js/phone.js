@@ -530,6 +530,8 @@ function refresh() {
   else stopAim();
   $('start').hidden = !lobby || !state?.leading;
   $('endGame').hidden = !state?.leading || lobby;
+  $('invite').hidden = !lobby;
+  $('invite').textContent = $('settingsInvite').textContent = `Invite friends · Room ${room}`;
   $('ledBy').textContent = state && !state.leading && (lobby || over) && state.leader ? `${text(state.leader)} leads the group and ${lobby ? 'starts the game' : 'moves on'}.` : '';
   paintSeats();
   $('next').hidden = !over || !(state?.leading || phase === 'result');
@@ -906,6 +908,15 @@ watchForUpdates(() => screen === 'home' && !document.activeElement?.matches('inp
 $('start').onclick = () => send({ t: 'start' });
 $('next').onclick = () => send({ t: 'next' });
 $('openSettings').onclick = () => { $('settings').hidden = false; $('closeSettings').focus({ preventScroll: true }); };
+async function invite() {
+  const url = new URL(`./?room=${room}`, location.href).href;
+  try {
+    if (navigator.share) await navigator.share({ title: document.title, text: `Play with me! Room code ${room}`, url });
+    else { await navigator.clipboard.writeText(url); $('heard').textContent = 'Invite link copied'; }
+  } catch { /* closed the share sheet */ }
+}
+$('invite').onclick = $('settingsInvite').onclick = invite;
+
 // The first tap asks, the second does it.
 for (const [id, label, act] of [
   ['endGame', 'End game for everyone', () => send({ t: 'end' })],

@@ -18,7 +18,8 @@ const RESULT_SECONDS = 3.2;
 const PRACTICE_SECONDS = 2.4; // how long a practice ball stays on camera after it stops
 const SAVE_KEY = 'phone-golf-session';
 
-const watchCode = cleanCode(new URLSearchParams(location.search).get('watch'));
+const query = new URLSearchParams(location.search);
+const watchCode = cleanCode(query.get('room') || query.get('watch'));
 const watching = Boolean(watchCode);
 
 const view = createScene($('view'));
@@ -601,12 +602,19 @@ $('end').onclick = () => {
   $('end').blur();
 };
 $('next').onclick = () => { next(); $('next').blur(); };
-$('copyWatch').onclick = async () => {
-  const url = new URL(`index.html?watch=${code}`, location.href).href;
+async function copyInvite() {
+  const url = new URL(`./?room=${code}`, location.href).href;
   try {
     await navigator.clipboard.writeText(url);
-    toast('Link copied', 1400);
-  } catch { prompt('Send this link to your friend:', url); }
+    toast('Invite link copied', 1600);
+  } catch { prompt('Send this link to your friends:', url); }
+}
+$('copyWatch').onclick = copyInvite;
+$('roomTag').onclick = () => { copyInvite(); $('roomTag').blur(); };
+$('joinRoom').onsubmit = (e) => {
+  e.preventDefault();
+  const wanted = cleanCode($('roomInput').value);
+  if (wanted && wanted !== code) location.assign(`./?room=${wanted}`);
 };
 
 $('version').textContent = `Version ${VERSION}`;
@@ -618,7 +626,7 @@ async function showRoom(roomCode) {
   code = roomCode;
   const url = new URL(`phone.html?room=${code}`, location.href).href;
   $('code').textContent = code;
-  $('roomTag').textContent = `Room ${code}`;
+  $('roomTag').textContent = `Room ${code} · Invite`;
   $('joinLink').href = url;
   $('joinLink').textContent = url.replace(/^https?:\/\//, '');
   // The library builds this SVG from our own URL, so it is safe to insert.
@@ -627,7 +635,6 @@ async function showRoom(roomCode) {
 
 function watch() {
   $('start').hidden = true;
-  $('copyWatch').hidden = true;
   $('help').textContent = 'Connecting to your friend’s game…';
   showRoom(watchCode);
   joinAsWatcher(watchCode, {

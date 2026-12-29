@@ -3,14 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+  // One invite link for everybody: an iPhone becomes a controller, a computer shows the game.
+  if (/iPhone|iPod/.test(navigator.userAgent)) {
+    const code = new URLSearchParams(location.search);
+    const room = (code.get('room') || code.get('watch') || '').replace(/[^A-Za-z0-9]/g, '');
+    location.replace('phone.html' + (room ? '?room=' + room : ''));
+  }
+</script>
 <!-- release -->
-<meta name="version" content="1.6.1">
-<script type="importmap">{"imports":{"./js/avatar.js":"./js/avatar.js?v=1.6.1","./js/chat.js":"./js/chat.js?v=1.6.1","./js/course.js":"./js/course.js?v=1.6.1","./js/crowd.js":"./js/crowd.js?v=1.6.1","./js/main.js":"./js/main.js?v=1.6.1","./js/motion.js":"./js/motion.js?v=1.6.1","./js/net.js":"./js/net.js?v=1.6.1","./js/phone.js":"./js/phone.js?v=1.6.1","./js/physics.js":"./js/physics.js?v=1.6.1","./js/rules.js":"./js/rules.js?v=1.6.1","./js/scene-character.js":"./js/scene-character.js?v=1.6.1","./js/scene-fx.js":"./js/scene-fx.js?v=1.6.1","./js/scene-util.js":"./js/scene-util.js?v=1.6.1","./js/scene-world.js":"./js/scene-world.js?v=1.6.1","./js/scene.js":"./js/scene.js?v=1.6.1","./js/sound.js":"./js/sound.js?v=1.6.1","./js/swing.js":"./js/swing.js?v=1.6.1","./js/update.js":"./js/update.js?v=1.6.1","./js/sports/baseball-core.js":"./js/sports/baseball-core.js?v=1.6.1","./js/sports/baseball-kit.js":"./js/sports/baseball-kit.js?v=1.6.1","./js/sports/baseball-scene.js":"./js/sports/baseball-scene.js?v=1.6.1","./js/sports/baseball.js":"./js/sports/baseball.js?v=1.6.1","./js/sports/bowling-core.js":"./js/sports/bowling-core.js?v=1.6.1","./js/sports/bowling-physics.js":"./js/sports/bowling-physics.js?v=1.6.1","./js/sports/bowling-scene.js":"./js/sports/bowling-scene.js?v=1.6.1","./js/sports/bowling.js":"./js/sports/bowling.js?v=1.6.1","./js/sports/rally-core.js":"./js/sports/rally-core.js?v=1.6.1","./js/sports/rally-players.js":"./js/sports/rally-players.js?v=1.6.1","./js/sports/rally-scene.js":"./js/sports/rally-scene.js?v=1.6.1","./js/sports/rally-venues.js":"./js/sports/rally-venues.js?v=1.6.1","./js/sports/rally.js":"./js/sports/rally.js?v=1.6.1","./vendor/peerjs.min.js":"./vendor/peerjs.min.js?v=1.6.1","./vendor/qrcode.js":"./vendor/qrcode.js?v=1.6.1","./vendor/three.core.js":"./vendor/three.core.js?v=1.6.1","./vendor/three.module.js":"./vendor/three.module.js?v=1.6.1"}}</script>
+<meta name="version" content="1.7">
+<script type="importmap">{"imports":{"./js/avatar.js":"./js/avatar.js?v=1.7","./js/chat.js":"./js/chat.js?v=1.7","./js/course.js":"./js/course.js?v=1.7","./js/crowd.js":"./js/crowd.js?v=1.7","./js/main.js":"./js/main.js?v=1.7","./js/motion.js":"./js/motion.js?v=1.7","./js/net.js":"./js/net.js?v=1.7","./js/phone.js":"./js/phone.js?v=1.7","./js/physics.js":"./js/physics.js?v=1.7","./js/rules.js":"./js/rules.js?v=1.7","./js/scene-character.js":"./js/scene-character.js?v=1.7","./js/scene-fx.js":"./js/scene-fx.js?v=1.7","./js/scene-util.js":"./js/scene-util.js?v=1.7","./js/scene-world.js":"./js/scene-world.js?v=1.7","./js/scene.js":"./js/scene.js?v=1.7","./js/sound.js":"./js/sound.js?v=1.7","./js/swing.js":"./js/swing.js?v=1.7","./js/update.js":"./js/update.js?v=1.7","./js/sports/baseball-core.js":"./js/sports/baseball-core.js?v=1.7","./js/sports/baseball-kit.js":"./js/sports/baseball-kit.js?v=1.7","./js/sports/baseball-scene.js":"./js/sports/baseball-scene.js?v=1.7","./js/sports/baseball.js":"./js/sports/baseball.js?v=1.7","./js/sports/bowling-core.js":"./js/sports/bowling-core.js?v=1.7","./js/sports/bowling-physics.js":"./js/sports/bowling-physics.js?v=1.7","./js/sports/bowling-scene.js":"./js/sports/bowling-scene.js?v=1.7","./js/sports/bowling.js":"./js/sports/bowling.js?v=1.7","./js/sports/rally-core.js":"./js/sports/rally-core.js?v=1.7","./js/sports/rally-players.js":"./js/sports/rally-players.js?v=1.7","./js/sports/rally-scene.js":"./js/sports/rally-scene.js?v=1.7","./js/sports/rally-venues.js":"./js/sports/rally-venues.js?v=1.7","./js/sports/rally.js":"./js/sports/rally.js?v=1.7","./vendor/peerjs.min.js":"./vendor/peerjs.min.js?v=1.7","./vendor/qrcode.js":"./vendor/qrcode.js?v=1.7","./vendor/three.core.js":"./vendor/three.core.js?v=1.7","./vendor/three.module.js":"./vendor/three.module.js?v=1.7"}}</script>
 <!-- /release -->
 <meta name="description" content="Golf on your big screen. Your iPhone is the club.">
 <title>Phone Golf</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2323833f'/><path d='M12 26V5l13 6-13 6' fill='%23ff5a36' stroke='white' stroke-width='2'/></svg>">
-<link rel="stylesheet" href="css/screen.css?v=1.6.1">
+<link rel="stylesheet" href="css/screen.css?v=1.7">
 </head>
 <body>
 <canvas id="view" aria-label="Golf course"></canvas>
@@ -20,7 +28,7 @@
     <div id="wind"><i id="windArrow" aria-hidden="true">↑</i><span id="windSpeed"></span></div></div>
   <ol id="scores"></ol>
   <div id="turn"><b id="turnName"></b><span id="turnInfo"></span><div id="power" aria-hidden="true"><i></i></div></div>
-  <div id="corner"><span id="roomTag"></span><button id="end">End game</button></div>
+  <div id="corner"><button id="roomTag" title="Copy invite link"></button><button id="end">End game</button></div>
 </section>
 <div id="version"></div>
 <div id="rangeNote" hidden></div>
@@ -44,7 +52,8 @@
     <p>Room code</p>
     <strong id="code">······</strong>
     <a id="joinLink" target="_blank" rel="noopener"></a>
-    <button id="copyWatch" class="quiet">Copy link for a friend's screen</button>
+    <button id="copyWatch" class="quiet">Copy invite link</button>
+    <form id="joinRoom"><input id="roomInput" aria-label="Friend's room code" placeholder="Friend's code" maxlength="12" autocomplete="off" spellcheck="false"><button class="quiet">Open</button></form>
   </div>
 </section>
 
@@ -54,7 +63,7 @@
   <button id="next">Next hole</button>
 </section>
 
-<script src="vendor/peerjs.min.js?v=1.6.1"></script>
-<script type="module" src="js/main.js?v=1.6.1"></script>
+<script src="vendor/peerjs.min.js?v=1.7"></script>
+<script type="module" src="js/main.js?v=1.7"></script>
 </body>
 </html>

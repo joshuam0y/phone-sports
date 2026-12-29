@@ -10,7 +10,7 @@ Golf on your big screen, with your iPhone as the club. **Play: https://joshuam0y
 Hold tight, use a case or strap, and check the space around you.
 
 - **Party:** up to 4 players, one iPhone each, on one screen.
-- **Online:** press **Copy link for a friend's screen**. Friends see the same game on their own screen and can join with their own phones.
+- **Online:** share the invite link or room code from either screen. It opens the controller on an iPhone and the game on a computer.
 - **Waiting for your turn?** Walk your character around the roped-off area, jump and bump into friends.
 
 ## How it works
