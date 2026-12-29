@@ -226,14 +226,14 @@ function buildTerrain(hole, ground, material) {
 // ---- trees -------------------------------------------------------------
 
 // Unit trees: 1 m tall, scaled by height.
-function pineGeometry() {
+export function pineGeometry() {
   const cone = (r, h, y) => new THREE.ConeGeometry(r, h, 7).rotateY(y * 9).translate(0, y, 0);
   return mergeColored([
     [new THREE.CylinderGeometry(0.03, 0.045, 0.26, 6).translate(0, 0.12, 0), 0x8a5a34],
     [cone(0.25, 0.38, 0.36), 0x2a8443], [cone(0.2, 0.34, 0.57), 0x33974c], [cone(0.14, 0.32, 0.84), 0x40ab58],
   ]);
 }
-function roundGeometry() {
+export function roundGeometry() {
   const blob = (r, x, y, z) => new THREE.IcosahedronGeometry(r, 1).rotateY(x * 7 + y).translate(x, y, z);
   return mergeColored([
     [new THREE.CylinderGeometry(0.035, 0.055, 0.45, 6).translate(0, 0.21, 0), 0x94623a],

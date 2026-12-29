@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as hoops from '../js/sports/basketball-core.js';
 import * as darts from '../js/sports/darts-core.js';
 import * as bow from '../js/sports/archery-core.js';
+import { placesFrom } from '../js/tournament.js';
 import * as box from '../js/sports/boxing-core.js';
 
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -117,3 +118,13 @@ for (const [name, [create, modes]] of Object.entries(ALL)) for (const { id: mode
     for (const p of g.players) assert.ok(Number.isFinite(p.score));
   });
 }
+
+test('the tournament reads who came where from every result', () => {
+  for (const [name, [create, modes]] of Object.entries(ALL)) for (const { id: mode } of modes) {
+    const r = random(12), g = create({ mode, players: people(3), random: r }); play(g, BOTS[name], r);
+    const seats = g.players.map((p) => ({ id: `real-${p.id}`, name: p.name })), result = g.result(), groups = placesFrom(result, seats);
+    assert.equal(groups.flat().length, 3, `${name} ${mode}`);
+    assert.deepEqual(groups[0].slice().sort(), result.rows.filter((x) => x.winner).map((x) => `real-${g.players.find((p) => p.name === x.name).id}`).sort());
+    assert.equal(result.lowWins === true, mode === '301');
+  }
+});

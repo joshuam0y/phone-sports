@@ -2,6 +2,7 @@
 // watching screens and the best solo score of this session. See docs/SPORTS.md.
 import { Mirror } from './baseball-kit.js';
 
+const CHEERS = { gold: 0.6, perfect: 1, down: 0.9, ton: 0.9, big: 0.5, over: 1 };
 const best = new Map(); // 'darts/301' -> score; lives as long as the page
 
 /** Data from another computer: plain values only, finite numbers, nothing huge. */
@@ -29,7 +30,7 @@ export function fits(raw, own, loose = {}, rows = {}) {
  * g: the match (update, input, frame, result, setConnected, players). view: the scene. react(kind, text, who): sounds.
  * plain, lists: what a watching screen glides between (see Mirror). loose, rows: see fits.
  */
-export function createShell({ id, g, view, watching, send, toast, react, plain, lists = [], loose = {}, rows = {}, hud, phoneState }) {
+export function createShell({ id, g, view, watching, send, toast, sound, react, plain, lists = [], loose = {}, rows = {}, hud, phoneState }) {
   const mirror = watching ? new Mirror(plain, lists) : null, key = `${id}/${g.mode}`, solo = g.players.length === 1;
   let frame = null, seen = 0, final = null, started = false, record = null;
   const now = () => {
@@ -46,7 +47,7 @@ export function createShell({ id, g, view, watching, send, toast, react, plain, 
   const result = () => {
     const r = g.result();
     if (!r || !solo) return r;
-    return { title: record?.fresh ? `New best: ${r.title}` : r.title, rows: [...r.rows, { name: 'Best this session', text: g.show(best.get(key) ?? g.soloScore()), winner: false }] };
+    return { ...r, title: record?.fresh ? `New best: ${r.title}` : r.title, rows: [...r.rows, { name: 'Best this session', text: g.show(best.get(key) ?? g.soloScore()), winner: false }] };
   };
   const words = (list) => list.map((b) => ({ ...b }));
   return {
@@ -56,7 +57,7 @@ export function createShell({ id, g, view, watching, send, toast, react, plain, 
       for (const [n, kind, text, who] of frame.ev) if (n > seen) {
         seen = n;
         if (kind === 'feel') { if (!watching && find(who)) send(who, { t: 'feel', kind: text }); continue; }
-        view.event(kind, text, who, frame); react(kind, text, who);
+        view.event(kind, text, who, frame); react(kind, text, who); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
         if (text) toast(text, kind === 'big' || kind === 'over' ? 2300 : 1500);
       }
       view.render(frame, dt);
@@ -82,7 +83,7 @@ export function createShell({ id, g, view, watching, send, toast, react, plain, 
       if ('turn' in own) s.turn = Math.max(0, Math.min(g.players.length - 1, Math.round(s.turn)));
       const last = s.ev.at(-1)?.[0] || 0;
       if (!started || last < seen) { seen = last; started = true; } // joined late, or the host started again
-      final = s.res && Array.isArray(s.res.rows) ? { title: String(s.res.title), rows: s.res.rows.filter((r) => r && typeof r === 'object').slice(0, 6).map((r) => ({ name: String(r.name), text: String(r.text), winner: Boolean(r.winner) })) } : null;
+      final = s.res && Array.isArray(s.res.rows) ? { title: String(s.res.title), ...(s.res.lowWins === true && { lowWins: true }), rows: s.res.rows.filter((r) => r && typeof r === 'object').slice(0, 6).map((r) => ({ name: String(r.name), text: String(r.text), winner: Boolean(r.winner) })) } : null;
       mirror.push(s);
     },
     resize: () => view.resize(), dispose: () => view.dispose(), debug: g, view,

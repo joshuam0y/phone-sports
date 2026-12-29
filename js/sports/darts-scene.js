@@ -120,7 +120,7 @@ export function createDartsScene(canvas, { players, mode }) {
   function event(kind, words, who, f) {
     const s = f.stuck.at(-1), p = s && { x: MID[0] + s[1] * R, y: MID[1] + s[2] * R, z: 0.15 }, color = players.find((q) => q.id === who)?.color ?? GOLD;
     if (kind === 'stick' && p) st.fx.emit(7, p, { colors: [color, CREAM], speed: 0.5, up: 0.6, size: 0.03, life: 0.4 });
-    if (kind === 'big' && p) { st.shake = 0.25; st.fx.emit(45, p, { colors: [GOLD, '#ffffff', color, RED], speed: 1.3, up: 1.8, size: 0.05, life: 0.9, gravity: 3 }); }
+    if ((kind === 'big' || kind === 'out' || kind === 'ton') && p) { st.shake = 0.25; st.fx.emit(45, p, { colors: [GOLD, '#ffffff', color, RED], speed: 1.3, up: 1.8, size: 0.05, life: 0.9, gravity: 3 }); }
     if (kind === 'over') for (const x of [-1, 0, 1]) st.fx.emit(45, { x, y: 2.6, z: 1.6 }, { colors: [GOLD, RED, GREEN, CREAM, '#7fc4d6'], speed: 1.4, up: 2, size: 0.06, life: 2.6, gravity: 1.6, drag: 1.4, flat: 0.25, delay: 0.7 });
   }
   return { render, event, stage: st, resize: () => st.resize(), dispose() { cast.dispose(); sky(); st.dispose(); } };

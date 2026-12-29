@@ -10,7 +10,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   const g = createArchery({ mode, players, random }), view = createArcheryScene(canvas, { players: g.players });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   return createShell({
-    id: 'archery', g, view, watching, send, toast, plain: ['t', 'aim', 'arrow'], rows: { stuck: 4 }, loose: { aim: 4, arrow: 3, last: 3 },
+    id: 'archery', g, view, watching, send, toast, sound, plain: ['t', 'aim', 'arrow'], rows: { stuck: 4 }, loose: { aim: 4, arrow: 3, last: 3 },
     react(kind) {
       if (kind === 'draw') tone(140, 0.5, { type: 'triangle', to: 210, gain: 0.1 });
       if (kind === 'loose') { tone(330, 0.18, { type: 'triangle', to: 140, gain: 0.3 }); noise(0.35, 1500, 0.35); }
@@ -31,3 +31,9 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     },
   });
 }
+
+/** A ten: the arrow comes in, seen from beside the target. */
+export const replay = {
+  on: (kind, words, who, f) => kind === 'big' && f.last?.[2] === 10, from: (kind) => kind === 'loose', lead: 0.3, tail: 1.6, speed: (s) => (s < 0 ? 0.5 : 0.45),
+  camera: (f, s) => (s < 0.25 ? { eye: [1.5, 1.6, -2.2], look: [0, 1.4, 0], fov: 42 } : { eye: [1.7, 1.55, -f.far + 2.3], look: [0, 1.32, -f.far + 0.3], fov: 46, cut: s < 0.32 }),
+};

@@ -9,13 +9,13 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   const g = createDarts({ mode, players, random }), view = createDartsScene(canvas, { players: g.players, mode: g.mode });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), down = g.mode === '301';
   return createShell({
-    id: 'darts', g, view, watching, send, toast, plain: ['t', 'aim'], rows: { stuck: 3 }, loose: { aim: 2, dart: 2 },
+    id: 'darts', g, view, watching, send, toast, sound, plain: ['t', 'aim'], rows: { stuck: 3 }, loose: { aim: 2, dart: 2 },
     react(kind) {
       if (kind === 'throw') noise(0.14, 1700, 0.25);
-      if (kind === 'stick' || kind === 'big' || kind === 'bust') { tone(190, 0.08, { type: 'triangle', to: 90, gain: 0.4 }); noise(0.05, 2400, 0.5); }
+      if (kind === 'stick' || kind === 'big' || kind === 'out' || kind === 'bust') { tone(190, 0.08, { type: 'triangle', to: 90, gain: 0.4 }); noise(0.05, 2400, 0.5); }
       if (kind === 'off') { tone(150, 0.12, { type: 'triangle', to: 80, gain: 0.3 }); tone(900, 0.05, { gain: 0.08, delay: 0.12 }); }
       if (kind === 'bust') tone(240, 0.4, { type: 'triangle', to: 130, gain: 0.2, delay: 0.1 });
-      if (kind === 'big' || kind === 'over') [659, 784, 988, 1319].slice(0, kind === 'big' ? 3 : 4).forEach((f, i) => tone(f, 0.26, { type: 'triangle', gain: 0.18, delay: 0.08 + i * 0.09 }));
+      if (['big', 'out', 'ton', 'over'].includes(kind)) [659, 784, 988, 1319].slice(0, kind === 'big' ? 3 : 4).forEach((f, i) => tone(f, 0.26, { type: 'triangle', gain: 0.18, delay: 0.08 + i * 0.09 }));
     },
     hud: (f) => ({
       title: `Round ${f.round} of ${g.rounds}`, info: f.stuck.length ? `This turn ${f.taken}` : '',
@@ -30,3 +30,9 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     },
   });
 }
+
+/** A turn of a hundred or more, or the dart that ends the game, once more from beside the board. */
+export const replay = {
+  on: (kind) => kind === 'ton' || kind === 'out', from: (kind) => kind === 'throw', lead: 0.25, tail: 0.95, speed: (s) => (s < 0.36 ? 0.22 : 0.6),
+  camera: (f, s) => ({ eye: [1.15 - (s + 0.25) * 0.25, 2.2, 1.05], look: [0, 1.95, 0.12], fov: 50 }),
+};

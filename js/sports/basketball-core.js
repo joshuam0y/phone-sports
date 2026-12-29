@@ -52,7 +52,7 @@ export function flight(from, { side = 0, long = 0, hoop = () => 0 }) {
 
 export function createBasketball(options) {
   const g = createMatch({ ...options, mode: options.mode === 'racks' ? 'racks' : 'timed' }, () => ({
-    score: 0, made: 0, shots: 0, streak: 0, long: 0, spot: 0, x: 0, z: 9, state: 'run', since: 0, ball: 0, shift: 0, last: null, racks: 0,
+    score: 0, made: 0, shots: 0, streak: 0, long: 0, spot: 0, x: 0, z: 9, state: 'run', since: 0, ball: 0, shift: 0, clean: 0, last: null, racks: 0,
   }));
   const { random, players } = g, n = players.length, timed = g.mode === 'timed';
   g.round = 0; g.balls = []; g.ballId = 0; g.left = ROUND_TIME;
@@ -92,9 +92,10 @@ export function createBasketball(options) {
     const p = players[b.who];
     b.done = true;
     if (b.f.scored) {
-      p.made++; p.streak++; p.long = Math.max(p.long, p.streak); p.score += b.worth;
+      p.made++; p.streak++; if (!timed) p.clean++; p.long = Math.max(p.long, p.streak); p.score += b.worth;
       g.event(b.gold ? 'gold' : b.f.clean ? 'swish' : 'in', b.gold ? `Money ball! +${b.worth}` : p.streak === 3 ? `${p.name} is on fire!` : '', p.id);
       g.event('feel', b.f.clean || b.gold ? 'good' : 'hit', p.id);
+      if (b.gold && p.clean === RACK) g.event('perfect', 'Perfect rack!', p.id);
     } else { p.streak = 0; g.event('miss', '', p.id); g.event('feel', 'miss', p.id); }
   }
 
@@ -145,7 +146,7 @@ export function createBasketball(options) {
         if (g.left <= 0 && !air) { g.event('horn'); g.go('break'); }
       } else {
         const p = g.current;
-        if ((p.ball >= RACK || g.left <= 0 || (!g.here(p) && players.some(g.here))) && !air) { p.racks++; p.ball = 0; g.go('break'); }
+        if ((p.ball >= RACK || g.left <= 0 || (!g.here(p) && players.some(g.here))) && !air) { p.racks++; p.ball = 0; p.clean = 0; g.go('break'); }
       }
     } else if (g.phase === 'break' && g.time > (timed ? 3.2 : 1.4)) {
       if (!timed) return next();

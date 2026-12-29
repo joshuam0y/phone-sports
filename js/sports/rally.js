@@ -108,5 +108,6 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     resize: scene.resize,
     dispose: scene.dispose,
     debug: m,
+    view: scene, // replays (js/replay.js) draw through it
   };
 }

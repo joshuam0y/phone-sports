@@ -1,0 +1,85 @@
+// The plaza on this screen: builds the 3D park when the lobby opens, takes it down when a game starts,
+// moves the people and keeps their names above their heads. plaza.js has the walking, plaza-scene.js the drawing.
+import { CATALOG } from './catalog.js';
+import { createLimiter } from './chat.js';
+import { createPlaza, cleanPeople } from './plaza.js';
+import { createPlazaScene } from './plaza-scene.js';
+
+/** players(): everyone in the room, with public or real ids. bumped(pair), jumped(): for sounds. */
+export function createLobby({ view, watching, players, bumped, jumped }) {
+  const $ = (id) => document.getElementById(id);
+  const plaza = createPlaza(CATALOG.map((s) => s.id));
+  const limits = new Map();  // id -> limiter for emotes
+  const tags = new Map();    // id -> element
+  let scene = null, told = {}, eased = {}, insets = null, insetsFor = 0, burst = 0;
+
+  function measure() {
+    const W = innerWidth, H = innerHeight, box = (q) => document.querySelector(q)?.getBoundingClientRect() ?? { left: W, top: H, bottom: 0 };
+    const dock = H - box('#lobby .dock').top, ticket = box('#lobby .ticket');
+    document.body.style.setProperty('--dock', `${Math.round(dock)}px`);
+    insets = W / H > 1.1 ? { left: 0, right: W - ticket.left, top: Math.min(48, H * 0.07), bottom: dock } : { left: 0, right: 0, top: Math.max(ticket.bottom, box('#lobby .brand').bottom), bottom: dock };
+  }
+
+  function ease(dt) {
+    const k = 1 - Math.exp(-dt * 14), next = {};
+    for (const [id, t] of Object.entries(told)) {
+      const p = eased[id];
+      next[id] = p && Math.hypot(p.x - t.x, p.z - t.z) < 3 ? { ...t, x: p.x + (t.x - p.x) * k, z: p.z + (t.z - p.z) * k, h: p.h + (t.h - p.h) * k } : { ...t };
+    }
+    eased = next;
+  }
+
+  function paintTags(list) {
+    const seen = new Set();
+    for (const p of list) {
+      const spot = scene.above(p.id);
+      if (!spot) continue;
+      seen.add(p.id);
+      let tag = tags.get(p.id);
+      if (!tag) { tag = document.createElement('div'); tag.className = 'name-tag'; $('tags').append(tag); tags.set(p.id, tag); }
+      if (tag.textContent !== p.name) tag.textContent = p.name;
+      tag.style.background = p.color;
+      tag.style.transform = `translate(${(spot.x * innerWidth).toFixed(1)}px, ${(spot.y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    for (const [id, tag] of tags) if (!seen.has(id)) { tag.remove(); tags.delete(id); }
+  }
+  const hideTags = () => { for (const tag of tags.values()) tag.remove(); tags.clear(); };
+
+  return {
+    plaza,
+    /** True when the message was about walking around. */
+    input(id, msg, now) {
+      if (msg.t === 'move') plaza.move(id, msg.x, msg.y, now);
+      else if (msg.t === 'jump') { if (plaza.person(id)?.h === 0) jumped(); plaza.jump(id); } else if (msg.t === 'emote') {
+        if (!limits.has(id)) limits.set(id, createLimiter({ burst: 6, every: 500 }));
+        if (limits.get(id)(now)) plaza.emote(id, msg.name, now);
+      } else return false;
+      return true;
+    },
+    /** People keep their places between games. */
+    sync() { if (!watching) plaza.setMembers(players().map((p) => p.id)); },
+    /** Winners dance when they are back. */
+    celebrate(ids) { const now = performance.now(); for (const id of ids) plaza.emote(id, 'dance', now); burst = 1; },
+    get calm() { return !burst && (watching ? !Object.values(told).some((p) => p.emote || p.speed > 0.05 || p.h > 0) : plaza.calm); },
+    /** ceremony: null or [{id, name, color, avatar, place}] from first to last. */
+    frame(dt, { selected, ceremony = null, relaxed }) {
+      if (!scene) { scene = createPlazaScene(view, plaza.spots); insets = null; }
+      if (!insets || (insetsFor -= dt) <= 0) { measure(); insetsFor = 0.3; }
+      if (watching) ease(dt);
+      else for (const pair of plaza.update(dt, performance.now())) bumped(pair);
+      const list = players().map((p) => ({ ...(watching ? eased[p.id] : plaza.person(p.id)), id: p.id, name: p.name, color: p.color, avatar: p.avatar })).filter((p) => Number.isFinite(p.x));
+      // Somebody who has already left still gets their place on the podium.
+      for (const c of ceremony ?? []) if (!list.some((p) => p.id === c.id)) list.push({ ...c, x: 0, z: 5, h: 0, face: null, speed: 0, emote: null });
+      if (burst) { scene.burst(1); burst = 0; }
+      const roomForNames = ceremony ? { ...insets, top: Math.max(insets.top, Math.min(110, innerHeight * 0.15)) } : insets;
+      scene.update({ people: list, selected, insets: roomForNames, ceremony, dt, relaxed });
+      paintTags(list);
+    },
+    hideTags,
+    close() { hideTags(); scene?.dispose(); scene = null; },
+    get open() { return Boolean(scene); },
+    snapshot: (aliasOf) => plaza.snapshot(aliasOf),
+    apply(raw) { told = cleanPeople(raw); },
+    debug: () => ({ scene, plaza, eased }),
+  };
+}

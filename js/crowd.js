@@ -10,6 +10,38 @@ const AREAS = { shot: { near: 3.1, far: 8.2, front: 0.4, back: 6.2 }, putt: { ne
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
+/** Moves people by their sticks, with jumps and bouncy bumps. `list` holds [id, person]; returns the pairs that just bumped. */
+export function stepPeople(list, dt, now, speed) {
+  const bumps = [];
+  for (const [, p] of list) {
+    const [sx, sy] = now - p.stickAt < INPUT_MS ? p.stick : [0, 0];
+    const k = 1 - Math.exp(-dt * (p.h > 0 ? 3 : 9));
+    p.vr += (sx * speed - p.vr) * k;
+    p.vf += (sy * speed - p.vf) * k;
+    p.r += p.vr * dt;
+    p.f += p.vf * dt;
+    p.vh -= GRAVITY * dt;
+    p.h = Math.max(0, p.h + p.vh * dt);
+    if (p.h === 0) p.vh = 0;
+    if (Math.hypot(sx, sy) > 0.15) { p.face = Math.atan2(sx, sy); p.still = 0; } else p.still += dt;
+  }
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const [ia, a] = list[i], [ib, c] = list[j];
+    let dr = c.r - a.r, df = c.f - a.f, d = Math.hypot(dr, df);
+    if (d >= RADIUS * 2 || Math.abs(a.h - c.h) > 1.3) continue;
+    if (d < 1e-3) { dr = 1; df = 0; d = 1; }
+    const nr = dr / d, nf = df / d, push = (RADIUS * 2 - Math.min(d, RADIUS * 2)) / 2;
+    a.r -= nr * push; a.f -= nf * push; c.r += nr * push; c.f += nf * push;
+    const closing = (a.vr - c.vr) * nr + (a.vf - c.vf) * nf;
+    if (closing > 0) {
+      const kick = closing * 1.1 + 0.6; // bouncier than life
+      a.vr -= nr * kick; a.vf -= nf * kick; c.vr += nr * kick; c.vf += nf * kick;
+      if (closing > 0.9) bumps.push([ia, ib]);
+    }
+  }
+  return bumps;
+}
+
 export function createCrowd() {
   const people = new Map(); // id -> {r, f, vr, vf, h, vh, face, still, stick, stickAt}
   let frame = null; // {x, z, aim, side, area}
@@ -78,36 +110,9 @@ export function createCrowd() {
 
   /** Returns the pairs that just bumped into each other. */
   function update(dt, now) {
-    const bumps = [];
-    if (!frame) return bumps;
+    if (!frame) return [];
     dt = clamp(dt, 0, 0.05);
-    const b = bounds(), list = [...people];
-    for (const [, p] of list) {
-      const [sx, sy] = now - p.stickAt < INPUT_MS ? p.stick : [0, 0];
-      const k = 1 - Math.exp(-dt * (p.h > 0 ? 3 : 9));
-      p.vr += (sx * SPEED - p.vr) * k;
-      p.vf += (sy * SPEED - p.vf) * k;
-      p.r += p.vr * dt;
-      p.f += p.vf * dt;
-      p.vh -= GRAVITY * dt;
-      p.h = Math.max(0, p.h + p.vh * dt);
-      if (p.h === 0) p.vh = 0;
-      if (Math.hypot(sx, sy) > 0.15) { p.face = Math.atan2(sx, sy); p.still = 0; } else p.still += dt;
-    }
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const [ia, a] = list[i], [ib, c] = list[j];
-      let dr = c.r - a.r, df = c.f - a.f, d = Math.hypot(dr, df);
-      if (d >= RADIUS * 2 || Math.abs(a.h - c.h) > 1.3) continue;
-      if (d < 1e-3) { dr = 1; df = 0; d = 1; }
-      const nr = dr / d, nf = df / d, push = (RADIUS * 2 - Math.min(d, RADIUS * 2)) / 2;
-      a.r -= nr * push; a.f -= nf * push; c.r += nr * push; c.f += nf * push;
-      const closing = (a.vr - c.vr) * nr + (a.vf - c.vf) * nf;
-      if (closing > 0) {
-        const kick = closing * 1.1 + 0.6; // bouncier than life
-        a.vr -= nr * kick; a.vf -= nf * kick; c.vr += nr * kick; c.vf += nf * kick;
-        if (closing > 0.9) bumps.push([ia, ib]);
-      }
-    }
+    const b = bounds(), list = [...people], bumps = stepPeople(list, dt, now, SPEED);
     for (const [, p] of list) {
       if (p.r < b.r0 + RADIUS || p.r > b.r1 - RADIUS) p.vr *= -0.3;
       if (p.f < b.f0 + RADIUS || p.f > b.f1 - RADIUS) p.vf *= -0.3;

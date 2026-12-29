@@ -287,7 +287,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     thin();
   }
 
-  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, dt = 1 / 60, relaxed = false }) {
+  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, winners = null, shot = null, dt = 1 / 60, relaxed = false }) {
     dt = clamp(dt || 0, 0, 0.1); time += dt; env.time.value = time;
     if (!world) return;
     const w = env.wind.value, k = damp(1.5, dt);
@@ -296,17 +296,17 @@ export function createScene(canvas, { adaptive = true } = {}) {
     for (const c of people.values()) c.used = false;
 
     let focus = null, shade = 26;
-    if (phase === 'lobby') {
+    if (phase === 'lobby' || phase === 'gameOver') { // the final scores have everybody in one row again, winners dancing
       drawPen(null);
       act = null; aimLine.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
       for (const s of spare) s.visible = s.userData.disc.visible = false;
       focus = lobbyView();
       const t = world.hole.tee;
       everyone.forEach((p, i) => {
-        const c = person(p), x = t.x + 1.1 + (i - (everyone.length - 1) / 2) * 0.9, z = t.z - 2.6;
+        const c = person(p), x = t.x + (winners ? 2.1 : 1.1) + (i - (everyone.length - 1) / 2) * 0.9, z = t.z - 2.6;
         if (c.greet === undefined) c.greet = 1.8;
         c.group.visible = true; c.group.position.set(x, world.ground(x, z), z); c.faceTo(camera.position.x, camera.position.z);
-        c.greet -= dt; c.animate(c.greet > 0 ? 'wave' : 'idle', time, dt);
+        c.greet -= dt; c.animate(winners?.includes(p.id) ? 'dance' : c.greet > 0 ? 'wave' : 'idle', time, dt);
       });
     } else if (!player && !act) {
       focus = lobbyView();
@@ -384,6 +384,10 @@ export function createScene(canvas, { adaptive = true } = {}) {
       });
 
       moveCamera(dt);
+      if (shot) { // a replay looks from its own side
+        camera.position.set(shot.eye.x, Math.max(shot.eye.y, world.ground(shot.eye.x, shot.eye.z) + 0.35), shot.eye.z); camera.lookAt(shot.look.x, shot.look.y, shot.look.z);
+        cam.snap = true;
+      }
 
       // draw the ball larger than life, growing with distance
       const d = camera.position.distanceTo(pos), gone = act.mode === 'holed' || act.mode === 'water';
@@ -425,8 +429,13 @@ export function createScene(canvas, { adaptive = true } = {}) {
     camera.getWorldDirection(tmp); tmp.multiplyScalar(11).add(camera.position);
     petals.update(dt, w, tmp, world.ground(tmp.x, tmp.z), camera.position);
     particles.update(dt, w);
+    draw(scene, camera, relaxed);
+  }
+
+  /** Also used by the plaza, which shares this canvas. */
+  function draw(what, from, relaxed = false) {
     if (frames++ % (quality < 0.8 ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
+    renderer.render(what, from);
     if (adaptive && !relaxed) tune(); else last = performance.now();
   }
 
@@ -466,5 +475,5 @@ export function createScene(canvas, { adaptive = true } = {}) {
     return tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.95 ? { x: (tmp.x + 1) / 2, y: (1 - tmp.y) / 2 } : null;
   }
 
-  return { setHole, update, resize, above, debug: { renderer, camera, scene } };
+  return { setHole, update, resize, above, draw, canvas, debug: { renderer, camera, scene } };
 }

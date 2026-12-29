@@ -53,11 +53,11 @@ export function createDarts(options) {
     if (down) {
       const rest = p.score - s.points;
       if (rest < 0) { p.score = g.start; g.taken = 0; g.done = true; kind = 'bust'; text = 'Bust! Too many'; }
-      else { p.score = rest; g.taken += s.points; if (rest === 0) { g.won = true; g.done = true; kind = 'big'; text = `${p.name} is out!`; } }
+      else { p.score = rest; g.taken += s.points; if (rest === 0) { g.won = true; g.done = true; kind = 'out'; text = `${p.name} is out!`; } }
     } else { p.score += s.points; g.taken += s.points; }
     if (g.stuck.length >= 3) g.done = true;
     g.note = text;
-    g.event(kind, text, p.id); g.event('feel', kind === 'big' ? 'good' : s.points && kind !== 'bust' ? 'hit' : 'bad', p.id);
+    g.event(kind, text, p.id); g.event('feel', kind === 'big' || kind === 'out' ? 'good' : s.points && kind !== 'bust' ? 'hit' : 'bad', p.id);
     g.go('stick');
   }
 
@@ -65,7 +65,7 @@ export function createDarts(options) {
     if (!g.done) return g.go('ready');
     g.done = false;
     const p = g.current; p.turns++; p.best = Math.max(p.best, g.taken);
-    if (g.taken >= 100) g.event('big', `${g.taken}! What a turn`, p.id);
+    if (g.taken >= 100 && !g.won) g.event('ton', `${g.taken}! What a turn`, p.id);
     g.go('collect');
   }
   function next() {

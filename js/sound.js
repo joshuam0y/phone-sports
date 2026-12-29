@@ -1,57 +1,175 @@
-// All sounds are synthesised, so there are no audio files to load.
-let ctx;
+// All sounds are synthesised, so there are no audio files to load. Browsers stay silent until the first click
+// or tap: everything here does nothing until unlock() has worked, and says so through onChange.
+import { renderSong } from './music.js';
 
+const KEY = 'pocket-sports-muted';
+let ctx, master, fx, songBus, room, hiss;
+let muted = false;
+try { muted = localStorage.getItem(KEY) === '1'; } catch { /* private browsing */ }
+const listeners = new Set();
+const tellAll = () => { for (const fn of listeners) fn(); };
+
+function build() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const limit = ctx.createDynamicsCompressor(); // a cheer, a crash and a jingle at once must not crackle
+  limit.threshold.value = -14; limit.ratio.value = 5;
+  master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
+  master.connect(limit).connect(ctx.destination);
+  fx = ctx.createGain(); fx.connect(master);
+  songBus = ctx.createGain(); songBus.gain.value = 0; songBus.connect(master);
+  // A little open-air echo on everything that happens in a game.
+  const length = Math.ceil(ctx.sampleRate * 0.9), tail = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 4; }
+  room = ctx.createConvolver(); room.buffer = tail;
+  const wet = ctx.createGain(); wet.gain.value = 0.16;
+  fx.connect(room).connect(wet).connect(master);
+  hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  ctx.onstatechange = () => { tellAll(); if (ready()) { playMusic(); playAmbience(); } };
+}
+const ready = () => ctx?.state === 'running';
+
+/** Call from a click, tap or key. */
 export function unlock() {
-  ctx ??= new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === 'suspended') ctx.resume();
+  try {
+    if (!ctx) build();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    else { playMusic(); playAmbience(); }
+  } catch { /* no sound on this computer */ }
+}
+export const isMuted = () => muted;
+/** Muted, or still waiting for the first click? */
+export const state = () => (muted ? 'muted' : ready() ? 'on' : 'waiting');
+export const onChange = (fn) => listeners.add(fn);
+export function setMuted(on) {
+  muted = on === true;
+  try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch { /* not remembered */ }
+  master?.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.03);
+  tellAll();
 }
 
+// ---------- building blocks (also used by the sports) ----------
 export function tone(freq, length, { type = 'sine', gain = 0.2, to = freq, delay = 0 } = {}) {
-  if (ctx?.state !== 'running') return;
+  if (!ready() || muted) return;
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const amp = ctx.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t);
   osc.frequency.exponentialRampToValueAtTime(to, t + length);
-  amp.gain.setValueAtTime(gain, t);
-  amp.gain.exponentialRampToValueAtTime(0.001, t + length);
-  osc.connect(amp).connect(ctx.destination);
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 0.003);
+  amp.gain.exponentialRampToValueAtTime(0.0005, t + length);
+  osc.connect(amp).connect(fx);
   osc.start(t);
-  osc.stop(t + length);
+  osc.stop(t + length + 0.02);
 }
 
+/** A slice of hiss through a filter; attack and delay in seconds. */
+function puff(length, freq, gain, { q = 1, attack = 0.002, delay = 0, to = freq, type = 'bandpass' } = {}) {
+  const t = ctx.currentTime + delay, src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), amp = ctx.createGain();
+  src.buffer = hiss; src.loop = true;
+  filter.type = type; filter.Q.value = q; filter.frequency.setValueAtTime(freq, t);
+  if (to !== freq) filter.frequency.exponentialRampToValueAtTime(to, t + length);
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + attack);
+  amp.gain.exponentialRampToValueAtTime(0.0005, t + length);
+  src.connect(filter).connect(amp).connect(fx);
+  src.start(t, Math.random() * 1.5);
+  src.stop(t + length + 0.02);
+}
+
+/** A long, bright noise has always meant applause in the sports, so it becomes a real crowd here. */
 export function noise(length, freq, gain) {
-  if (ctx?.state !== 'running') return;
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
-  const src = ctx.createBufferSource();
-  const filter = ctx.createBiquadFilter();
-  const amp = ctx.createGain();
-  src.buffer = buffer;
-  filter.type = 'bandpass';
-  filter.frequency.value = freq;
-  amp.gain.value = gain;
-  src.connect(filter).connect(amp).connect(ctx.destination);
-  src.start();
+  if (!ready() || muted) return;
+  if (length >= 1 && freq > 1000) cheer(Math.min(1, gain * 3.2), length);
+  else puff(length, freq, gain);
+}
+
+let cheeredAt = -9;
+/** People clapping and whooping; level 0..1. */
+export function cheer(level = 1, length = 1.4 + level) {
+  if (!ready() || muted || ctx.currentTime - cheeredAt < 0.25) return;
+  cheeredAt = ctx.currentTime;
+  const long = Math.min(4, length * 1.4);
+  puff(long, 700, 0.22 * level, { q: 0.6, attack: 0.16 });
+  puff(long * 0.85, 1900, 0.13 * level, { q: 0.8, attack: 0.22 });
+  for (let i = 0; i < 6 + 5 * level; i++) { // voices: a buzzing throat through a mouth-shaped filter
+    const t = ctx.currentTime + Math.random() * 0.45, len = 0.5 + Math.random() * long * 0.45, base = 170 + Math.random() * 260;
+    const osc = ctx.createOscillator(), mouth = ctx.createBiquadFilter(), amp = ctx.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(base, t); osc.frequency.linearRampToValueAtTime(base * (1.25 + Math.random() * 0.4), t + len * 0.35); osc.frequency.linearRampToValueAtTime(base * 0.95, t + len);
+    mouth.type = 'bandpass'; mouth.Q.value = 3; mouth.frequency.value = 650 + Math.random() * 900;
+    amp.gain.setValueAtTime(0.0001, t); amp.gain.linearRampToValueAtTime(0.05 * level, t + 0.09); amp.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    osc.connect(mouth).connect(amp).connect(fx); osc.start(t); osc.stop(t + len + 0.02);
+  }
+  const claps = Math.round(16 * level * long);
+  for (let i = 0; i < claps; i++) puff(0.035, 1100 + Math.random() * 1300, (0.1 + Math.random() * 0.16) * level, { q: 1.4, delay: 0.1 + Math.random() * long * (0.5 + Math.random() * 0.5) });
 }
 
 export function hit(club, power) {
-  if (club === 'putter') return tone(900, 0.07, { type: 'triangle', to: 500, gain: 0.25 });
-  noise(0.35, 900, 0.3 * power); // whoosh
-  noise(0.08, 2600, 0.9);
-  tone(club === 'driver' ? 1500 : 1000, 0.12, { type: 'triangle', to: 300, gain: 0.4 });
+  if (!ready() || muted) return;
+  if (club === 'putter') { tone(1150, 0.05, { type: 'triangle', to: 620, gain: 0.28 }); puff(0.025, 2400, 0.35); return; }
+  puff(0.3, 500, 0.3 * power, { q: 0.8, attack: 0.1, to: 1700 });          // the swish
+  puff(0.03, 3600, 1.1, { q: 0.7, delay: 0.09 });                          // the click of the face
+  tone(club === 'driver' ? 1750 : 1150, 0.16, { type: 'triangle', to: club === 'driver' ? 900 : 420, gain: 0.34, delay: 0.09 });
+  tone(210, 0.09, { to: 80, gain: 0.4, delay: 0.09 });                     // and its weight
 }
 
+const fanfare = (notes, step, gain = 0.2) => notes.forEach((f, i) => { tone(f, 0.4, { type: 'triangle', gain, delay: i * step }); tone(f * 2, 0.25, { gain: gain * 0.3, delay: i * step }); });
 export function event(name) {
-  if (name === 'wall') tone(420, 0.07, { to: 210, gain: 0.25 });
-  if (name === 'bounce') tone(170, 0.09, { to: 80, gain: 0.25 });
-  if (name === 'bump') tone(240, 0.14, { type: 'square', to: 120, gain: 0.08 });
-  if (name === 'tree') noise(0.3, 1800, 0.6);
-  if (name === 'splash') noise(0.8, 700, 1);
-  if (name === 'holed') {
-    tone(300, 0.12, { type: 'triangle', to: 180, gain: 0.3 });
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, { type: 'triangle', gain: 0.2, delay: 0.2 + i * 0.12 }));
+  if (!ready() || muted) return;
+  switch (name) {
+    case 'bounce': tone(150, 0.09, { to: 62, gain: 0.3 }); puff(0.05, 900, 0.16); break;
+    case 'wall': tone(420, 0.07, { type: 'triangle', to: 210, gain: 0.25 }); puff(0.03, 1200, 0.2); break;
+    case 'bump': tone(260, 0.13, { type: 'triangle', to: 130, gain: 0.22 }); puff(0.05, 700, 0.2); break;
+    case 'tree': for (let i = 0; i < 5; i++) puff(0.09, 1500 + Math.random() * 1800, 0.4, { delay: i * 0.05 }); tone(240, 0.08, { type: 'triangle', to: 150, gain: 0.2 }); break;
+    case 'splash': puff(0.16, 1400, 0.9, { q: 0.6 }); puff(0.8, 800, 0.6, { attack: 0.05, to: 260, delay: 0.05 }); for (let i = 0; i < 5; i++) tone(500 + Math.random() * 700, 0.07, { to: 1300, gain: 0.07, delay: 0.25 + Math.random() * 0.5 }); break;
+    case 'holed': for (let i = 0; i < 4; i++) tone(420 - i * 40, 0.05, { type: 'triangle', to: 260, gain: 0.3, delay: i * 0.07 }); setTimeout(() => cheer(0.8), 250); fanfare([523, 659, 784, 1047], 0.12); break;
+    case 'jump': tone(300, 0.14, { to: 620, gain: 0.1 }); break;
+    case 'pick': fanfare([659, 880], 0.07, 0.12); break;
+    case 'replay': puff(0.45, 300, 0.4, { attack: 0.2, to: 2400 }); break;
+    case 'slow hit': tone(120, 0.5, { to: 45, gain: 0.5 }); puff(0.4, 420, 0.5, { to: 160 }); break;
+    case 'win': fanfare([523, 523, 523, 698, 880, 1047], 0.13, 0.22); cheer(1, 2.4); break;
+    case 'trophy': fanfare([392, 523, 659, 784, 659, 784, 1047], 0.16, 0.24); setTimeout(() => cheer(1, 3), 300); break;
   }
+}
+
+// ---------- music: only where the players wait ----------
+let song = null, songSource = null, wantMusic = false, rendering = false;
+export function music(on) { if (wantMusic !== on) { wantMusic = on; playMusic(); } }
+async function playMusic() {
+  if (!ready()) return;
+  if (wantMusic && !song && !rendering) {
+    rendering = true;
+    try { song = await renderSong(); } catch { song = null; } finally { rendering = false; }
+    if (!song) { wantMusic = false; return; }
+  }
+  if (wantMusic && song && !songSource) {
+    songSource = ctx.createBufferSource(); songSource.buffer = song; songSource.loop = true; songSource.connect(songBus); songSource.start();
+  }
+  songBus.gain.setTargetAtTime(wantMusic ? 0.36 : 0, ctx.currentTime, wantMusic ? 0.5 : 0.25);
+  if (!wantMusic && songSource) { const old = songSource; songSource = null; old.stop(ctx.currentTime + 1.5); }
+}
+
+// ---------- the murmur of a stadium, or birds on the golf course ----------
+let place = null, murmur = null, birds;
+/** 'crowd', 'park' or null. */
+export function ambience(name) { if (place !== name) { place = name; playAmbience(); } }
+function playAmbience() {
+  if (!ready() || murmur?.place === place) return;
+  if (murmur) { const { amp, stop } = murmur; amp.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(stop, 1500); murmur = null; }
+  clearInterval(birds);
+  if (!place) return;
+  const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), amp = ctx.createGain(), slow = ctx.createOscillator(), depth = ctx.createGain(), park = place === 'park';
+  src.buffer = hiss; src.loop = true; src.playbackRate.value = 0.7;
+  filter.type = 'bandpass'; filter.frequency.value = park ? 420 : 560; filter.Q.value = park ? 0.4 : 1.1;
+  amp.gain.setValueAtTime(0, ctx.currentTime); amp.gain.setTargetAtTime(park ? 0.018 : 0.04, ctx.currentTime, 0.8);
+  slow.frequency.value = park ? 0.13 : 0.31; depth.gain.value = park ? 0.008 : 0.012;
+  slow.connect(depth).connect(amp.gain); src.connect(filter).connect(amp).connect(master); src.start(); slow.start();
+  murmur = { place, amp, stop() { src.stop(); slow.stop(); amp.disconnect(); } };
+  if (park) birds = setInterval(() => {
+    if (Math.random() < 0.55 || document.hidden) return;
+    const f = 2300 + Math.random() * 1600, n = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) tone(f * (1 + (i % 2) * 0.12), 0.07, { to: f * 1.25, gain: 0.018, delay: i * 0.11 });
+  }, 1700);
 }

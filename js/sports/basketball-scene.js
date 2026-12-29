@@ -102,7 +102,7 @@ export function createBasketballScene(canvas, { players, mode }) {
       const c = players[i] && cast.keep(i); if (!c) return;
       const u = ui[i], active = f.ph === 'play' && (mode === 'timed' || i === f.turn), face = Math.atan2(f.hoop - x, -z), lefty = f.lefty[i], put2 = (p) => pose(c, lefty ? flip(p) : p);
       c.group.position.set(x, 0, z); let hands = null;
-      if (f.ph === 'over' || (f.ph === 'break' && mode === 'timed')) { c.group.rotation.y = lerp(face, 0, f.ph === 'over' ? 1 : 0.7); c.animate(f.score[i] === Math.max(...f.score) ? 'cheer' : 'idle', t, dt); }
+      if (f.ph === 'over' || (f.ph === 'break' && mode === 'timed')) { c.group.rotation.y = Math.PI; c.animate(f.score[i] === Math.max(...f.score) ? 'cheer' : 'idle', t, dt); }
       else if (state === 0) { c.group.rotation.y = Math.atan2(c.group.position.x - (c.px ?? x), c.group.position.z - (c.pz ?? z) - 1e-4); runPose(c, t); }
       else if (!active && f.ph !== 'intro') { c.group.rotation.y = 2.4; c.animate('idle', t, dt); }
       else {

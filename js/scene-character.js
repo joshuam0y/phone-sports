@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { cleanAvatar } from './avatar.js';
 import { clamp, lerp, smooth, damp, roundedBox, mergeColored } from './scene-util.js';
+import { armParts, at, headParts, legParts, torsoParts } from './scene-outfit.js';
 
 const ARM = 0.56;            // chest pivot to hands
 const SEG = 0.36;            // upper arm and forearm length
@@ -20,133 +21,6 @@ const materials = () => {
   paint ||= new THREE.MeshLambertMaterial({ vertexColors: true });
   shine ||= new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x999999, shininess: 50 });
 };
-const tint = (c, k) => new THREE.Color(c).multiplyScalar(k);
-const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);
-const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => {
-  if (rx) geo.rotateX(rx); if (ry) geo.rotateY(ry); if (rz) geo.rotateZ(rz);
-  return geo.translate(x, y, z);
-};
-const ball = (r, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz);
-
-// ---- head ---------------------------------------------------------------
-// The head box spans y 0..0.46; hats start at y 0.33.
-function headParts(av, color) {
-  const parts = [], add = (g, c) => parts.push([g, c]);
-  const { skin, hat, face, glasses } = av;
-  const blush = mix(skin, '#ff5d5d', 0.32), ink = '#1b1d24';
-  add(at(roundedBox(0.48, 0.46, 0.44, 0.11, 4), 0, 0.23, 0), skin);
-  for (const s of [-1, 1]) add(at(ball(0.065, 0.6, 1, 0.8), s * 0.25, 0.21, -0.01), tint(skin, 0.93));
-  add(at(ball(0.036, 1, 0.9, 1), 0, 0.185, 0.23), tint(skin, 0.88));
-
-  // face
-  const F = 0.222;
-  const eye = (s, r, sy, y = 0.245) => { add(at(ball(r, 0.8, sy, 0.45), s * 0.095, y, F), ink); add(at(ball(r * 0.33), s * 0.095 - 0.012, y + r * sy * 0.42, F + r * 0.4), '#ffffff'); };
-  const brow = (s, y, tilt, h = 0.026) => add(at(roundedBox(0.12, h, 0.035, 0.01), s * 0.098, y, F + 0.008, 0, 0, s * tilt), av.hair === 'none' ? '#3a2a22' : tint(av.hairColor, 0.8));
-  if (face === 'smile') {
-    for (const s of [-1, 1]) { eye(s, 0.044, 1.3); brow(s, 0.333, 0.06, 0.022); add(at(ball(0.04, 1, 0.65, 0.3), s * 0.16, 0.155, F - 0.012), blush); }
-    add(at(new THREE.CylinderGeometry(0.09, 0.09, 0.024, 18, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), 0, 0.135, F + 0.002), '#8c1f2b');
-    add(at(roundedBox(0.155, 0.026, 0.03, 0.008), 0, 0.123, F + 0.004), '#ffffff');
-  } else if (face === 'cool') {
-    for (const s of [-1, 1]) {
-      eye(s, 0.042, 1);
-      add(at(roundedBox(0.105, 0.045, 0.05, 0.012), s * 0.095, 0.272, F + 0.004), tint(skin, 0.9)); // heavy lids
-    }
-    brow(-1, 0.312, 0.04); brow(1, 0.338, 0.22);
-    add(at(roundedBox(0.13, 0.026, 0.03, 0.012), 0.03, 0.105, F + 0.002, 0, 0, 0.28), '#7a2430');
-  } else if (face === 'determined') {
-    for (const s of [-1, 1]) { eye(s, 0.04, 1, 0.232); brow(s, 0.292, 0.42, 0.042); }
-    add(at(roundedBox(0.17, 0.062, 0.028, 0.015), 0, 0.098, F), ink);
-    for (let i = -1; i <= 1; i++) add(at(roundedBox(0.043, 0.038, 0.03, 0.006), i * 0.048, 0.098, F + 0.004), '#ffffff');
-  } else {
-    for (const s of [-1, 1]) {
-      add(at(ball(0.068, 1, 1.08, 0.4), s * 0.098, 0.24, F), '#ffffff');
-      add(at(ball(0.032, 1, 1, 0.5), s * 0.098, 0.24, F + 0.02), ink);
-      brow(s, 0.348, -0.22, 0.022);
-    }
-    add(at(ball(0.052, 0.85, 1.2, 0.4), 0, 0.083, F), '#7a1c28');
-  }
-
-  if (glasses !== 'none') {
-    const y = face === 'determined' ? 0.235 : 0.242, z = F + 0.045;
-    for (const s of [-1, 1]) {
-      if (glasses === 'round') add(at(new THREE.TorusGeometry(0.083, 0.014, 8, 22), s * 0.1, y, z), '#c8322b');
-      else { add(at(roundedBox(0.185, 0.12, 0.035, 0.03), s * 0.1, y, z), '#14161d'); add(at(roundedBox(0.07, 0.016, 0.01, 0.004), s * 0.1 - 0.025, y + 0.028, z + 0.018, 0, 0, 0.5), '#9fc4ea'); }
-      add(at(roundedBox(0.09, 0.024, 0.024, 0.008), s * 0.218, y + 0.01, z), glasses === 'round' ? '#c8322b' : '#14161d');
-      add(at(roundedBox(0.02, 0.026, 0.27, 0.008), s * 0.253, y + 0.01, z - 0.13), glasses === 'round' ? '#c8322b' : '#14161d');
-    }
-    add(at(roundedBox(0.05, 0.02, 0.022, 0.008), 0, y + 0.012, z), glasses === 'round' ? '#c8322b' : '#14161d');
-  }
-
-  // hair: pieces above the hat line are only added when the hat leaves room for them
-  const H = av.hairColor, H2 = tint(H, 0.86), closed = hat === 'cap' || hat === 'bucket', open = hat === 'none' || hat === 'visor';
-  if (av.hair !== 'none') {
-    if (!closed) add(at(roundedBox(0.53, 0.2, 0.5, 0.095, 4), 0, 0.41, -0.012), H);
-    const deep = av.hair === 'long';
-    add(at(roundedBox(0.52, deep ? 0.66 : 0.3, 0.15, 0.06), 0, deep ? 0.02 : 0.21, -0.2), H);
-    for (const s of [-1, 1]) add(at(roundedBox(0.075, deep ? 0.52 : 0.2, deep ? 0.24 : 0.2, 0.034), s * 0.255, deep ? 0.09 : 0.27, deep ? -0.02 : -0.05), H);
-    if (av.hair === 'short' && open) {
-      add(at(roundedBox(0.34, 0.1, 0.14, 0.045), 0.06, 0.43, 0.19, 0.25, 0, -0.16), H2);
-      if (hat === 'none') add(at(roundedBox(0.4, 0.09, 0.34, 0.044), 0.03, 0.51, 0.02, 0.1, 0, -0.08), H);
-    }
-    if (deep && open) for (const s of [-1, 1]) add(at(roundedBox(0.2, 0.09, 0.09, 0.04), s * 0.14, 0.395, 0.215, 0, 0, s * -0.45), H2);
-    if (av.hair === 'spiky') {
-      const spike = (x, y, z, rx, rz, l = 0.24, r = 0.085) => add(at(new THREE.ConeGeometry(r, l, 6).translate(0, l / 2, 0), x, y, z, rx, 0, rz), l > 0.2 ? H : H2);
-      if (open) {
-        for (const [x, z, h] of [[0, 0.1, 0.3], [-0.15, 0.06, 0.27], [0.15, 0.06, 0.27], [-0.09, -0.1, 0.29], [0.1, -0.1, 0.29], [0, -0.01, 0.34]]) spike(x, 0.45, z, z * 2.2, -x * 3, h, 0.1);
-        for (const s of [-1, 1]) spike(s * 0.2, 0.4, -0.08, -0.2, s * -1.15, 0.24, 0.09);
-      }
-      for (const s of [-1, 1]) spike(s * 0.23, 0.22, -0.16, -0.6, s * -1.5, 0.19, 0.075);
-      for (const x of [-0.13, 0, 0.13]) spike(x, 0.17, -0.22, -1.9, 0, 0.19, 0.08);
-    }
-    if (av.hair === 'bun') {
-      const [y, z] = open ? [0.61, -0.08] : [0.17, -0.36];
-      add(at(ball(0.145, 1, 0.92, 1), 0, y, z), H);
-      add(at(new THREE.TorusGeometry(0.085, 0.028, 8, 16).rotateX(open ? Math.PI / 2 : 0), 0, open ? y - 0.105 : y, open ? z : z + 0.09), color);
-    }
-    if (av.hair === 'afro') {
-      const puff = (r, x, y, z) => add(at(new THREE.IcosahedronGeometry(r, 2), x, y, z), H);
-      if (hat === 'none') { puff(0.37, 0, 0.47, -0.09); for (const s of [-1, 1]) puff(0.2, s * 0.27, 0.32, -0.1); puff(0.24, 0, 0.2, -0.24); }
-      else {
-        for (const s of [-1, 1]) { puff(0.15, s * 0.29, 0.165, -0.08); puff(0.145, s * 0.2, 0.12, -0.24); }
-        puff(0.17, 0, 0.14, -0.26);
-        if (hat === 'visor') { puff(0.25, 0, 0.55, -0.04); for (const s of [-1, 1]) puff(0.17, s * 0.15, 0.51, -0.03); }
-      }
-    }
-  }
-
-  // hats, in the player's colour
-  const dark = tint(color, 0.72);
-  if (hat === 'cap') {
-    add(at(new THREE.SphereGeometry(0.335, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.78, 0.97), 0, 0.325, -0.015), color);
-    add(at(new THREE.CylinderGeometry(0.338, 0.338, 0.05, 22).scale(1, 1, 0.97), 0, 0.335, -0.015), dark);
-    add(at(roundedBox(0.42, 0.04, 0.32, 0.019), 0, 0.33, 0.4, 0.16), dark);
-    add(at(ball(0.04, 1, 0.6, 1), 0, 0.592, -0.015), '#ffffff');
-    add(at(roundedBox(0.15, 0.11, 0.03, 0.014), 0, 0.45, 0.283, -0.38), '#ffffff');
-  } else if (hat === 'visor') {
-    add(at(roundedBox(0.565, 0.1, 0.54, 0.048, 4), 0, 0.365, -0.012), color);
-    add(at(roundedBox(0.5, 0.036, 0.3, 0.017), 0, 0.345, 0.38, 0.2), dark);
-    add(at(roundedBox(0.2, 0.05, 0.02, 0.008), 0, 0.37, 0.263), '#ffffff');
-  } else if (hat === 'bucket') {
-    add(at(new THREE.CylinderGeometry(0.29, 0.345, 0.26, 22), 0, 0.485, -0.02), color);
-    add(at(ball(0.29, 1, 0.16, 1), 0, 0.613, -0.02), color);
-    add(at(new THREE.CylinderGeometry(0.352, 0.354, 0.055, 22), 0, 0.39, -0.02), '#fff6df');
-    const brim = new THREE.CylinderGeometry(0.345, 0.47, 0.075, 24, 1, true);
-    add(at(brim, 0, 0.345, -0.02), dark);
-    const under = new THREE.CylinderGeometry(0.335, 0.46, 0.075, 24, 1, true); under.index.array.reverse(); under.computeVertexNormals();
-    add(at(under, 0, 0.334, -0.02), tint(color, 0.5));
-  } else if (hat === 'crown') {
-    const gold = '#ffc928', y = av.hair === 'none' ? 0.44 : 0.49;
-    add(at(new THREE.CylinderGeometry(0.275, 0.255, 0.13, 24), 0, y + 0.03, 0), gold);
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2 + Math.PI / 6, sx = Math.sin(a), cz = Math.cos(a);
-      add(at(new THREE.ConeGeometry(0.13, 0.2, 4).scale(1, 1, 0.45), sx * 0.24, y + 0.18, cz * 0.24, 0, a), gold);
-      add(at(ball(0.04), sx * 0.242, y + 0.285, cz * 0.242), '#fff3b0');
-      if (i !== 5 && i !== 0) add(at(ball(0.045, 1, 1, 0.6), sx * 0.265, y + 0.035, cz * 0.265, 0, 0), i % 2 ? '#ffffff' : color);
-    }
-    add(at(ball(0.06, 1, 1, 0.6), 0, y + 0.035, 0.268), color);
-  }
-  return parts;
-}
 
 // ---- clubs --------------------------------------------------------------
 /** Clubs hang along -y from the grip; the face looks along +x and the toe along +z. */
@@ -176,6 +50,27 @@ const X = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 const D = new THREE.Vector3(), basis = new THREE.Matrix4(), hands = new THREE.Vector3(), grip = new THREE.Vector3();
 
+// Emotes: t -> pose. Arms and legs are listed as [left on screen (-x), right]; hands are in body space.
+const EMOTE = {
+  dance(t) {
+    const b = t * 7.4, s = Math.sin(b), hop = Math.abs(Math.sin(b)), long = Math.sin(b / 4) > 0;
+    const hand = (side) => (long ? [side * 0.52, 1.35 + side * s * 0.45, 0.2] : [side * 0.3 + s * 0.28, 1.12 + 0.12 * hop, 0.38]);
+    return { y: hop * 0.12, up: [0.06, s * 0.32, s * 0.16], head: [0, -s * 0.2, -s * 0.12], legs: [[Math.max(0, s) * -0.75, -0.12], [Math.max(0, -s) * -0.75, 0.12]], hands: [hand(-1), hand(1)] };
+  },
+  laugh(t) {
+    const s = Math.sin(t * 19), sway = Math.sin(t * 2.6);
+    return { y: Math.abs(s) * 0.035, up: [-0.16 + 0.34 * Math.max(0, sway) + s * 0.03, 0, s * 0.02], head: [-0.32 + 0.2 * Math.max(0, sway) + s * 0.05, 0, 0.08 * sway], legs: [[0, -0.08], [0, 0.08]], hands: [[-0.15, 1.02 + s * 0.02, 0.32], [0.15, 0.98 - s * 0.02, 0.34]] };
+  },
+  flex(t) {
+    const p = Math.sin(t * 5) * 0.5 + 0.5, one = Math.sin(t * 1.25) > 0;
+    return { y: 0, up: [-0.05, one ? 0.35 : -0.35, 0], head: [0.05, one ? 0.35 : -0.35, 0], legs: [[0, -0.14], [0, 0.14]], hands: [[-0.5, 1.56 + p * 0.07, 0.1], [0.5, 1.56 + p * 0.07, 0.1]], bend: [1, -0.75, 0.1] };
+  },
+  sit(t) {
+    const b = Math.sin(t * 1.7) * 0.02;
+    return { y: -0.6, up: [-0.12 + b, 0, 0], head: [0.05, Math.sin(t * 0.6) * 0.35, 0], legs: [[-1.5, -0.16], [-1.5, 0.16]], hands: [[-0.5, 0.74, -0.22], [0.5, 0.74, -0.22]], bend: [0.4, 0, -1] };
+  },
+};
+
 export class Character {
   constructor(avatar, color = '#ff5a36') {
     materials();
@@ -192,7 +87,7 @@ export class Character {
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
     this.ring.position.y = 0.05; this.ring.visible = false; this.ring.renderOrder = 3; this.group.add(this.ring);
     this.clubs = {}; this.club = null; this.clubId = null;
-    this.angle = 0; this.vel = 0; this.phase = Math.random() * 6; this.cheer = 0;
+    this.angle = 0; this.vel = 0; this.phase = Math.random() * 6; this.cheer = 0; this.cheerFor = 0; this.mood = 0; this.emoteName = null;
     this.color = color; this.setAvatar(avatar); this.setClub('iron');
     this.animate('idle', 0, 0);
   }
@@ -203,30 +98,15 @@ export class Character {
     const av = cleanAvatar(raw), key = JSON.stringify(av);
     if (key === this.key) return;
     this.key = key; this.avatar = av;
-    const { shirt, pants, skin } = av, c = this.color;
+    const c = this.color;
     [this.size, this.wide, this.headSize] = BUILDS[av.build];
     const w = this.wide;
     this.body.scale.setScalar(this.size); this.head.scale.setScalar(this.headSize);
     const set = (m, parts) => { m.geometry?.dispose(); m.geometry = mergeColored(parts, false); };
     set(this.m.head, headParts(av, c));
-    set(this.m.torso, [
-      [at(roundedBox(0.6 * w, 0.6, 0.34 * w, 0.075), 0, 0.35, 0), shirt],
-      [at(roundedBox(0.575 * w, 0.1, 0.325 * w, 0.03), 0, 0.03, 0), tint(pants, 0.6)],
-      [at(roundedBox(0.09, 0.075, 0.03, 0.01), 0, 0.03, 0.165 * w), '#ffd23c'],
-      [at(roundedBox(0.3, 0.075, 0.29, 0.03), 0, 0.655, 0.01), c],
-      [at(roundedBox(0.1, 0.2, 0.02, 0.009), 0, 0.55, 0.168 * w), c],
-      [at(roundedBox(0.2, 0.12, 0.2, 0.05), 0, 0.68, 0), tint(skin, 0.9)],
-    ]);
-    this.m.legs.forEach((l) => set(l, [
-      [at(roundedBox(0.26 * w, 0.7, 0.29 * w, 0.06), 0, -0.33, 0), pants],
-      [at(roundedBox(0.27 * w, 0.1, 0.41, 0.045), 0, -0.665, 0.05), c],
-      [at(roundedBox(0.275 * w, 0.045, 0.42, 0.02), 0, -0.716, 0.05), '#ffffff'],
-    ]));
-    for (const a of this.arms) {
-      set(a.up, [[roundedBox(0.185, SEG + 0.13, 0.185, 0.06), shirt]]);
-      set(a.low, [[roundedBox(0.145, SEG + 0.08, 0.145, 0.055), skin]]);
-      set(a.hand, [[roundedBox(0.18, 0.18, 0.18, 0.07), a.s > 0 ? c : skin]]);
-    }
+    set(this.m.torso, torsoParts(av, c, w));
+    this.m.legs.forEach((l) => set(l, legParts(av, c, w)));
+    for (const a of this.arms) { const [up, low, hand] = armParts(av, c, a.s, SEG); set(a.up, up); set(a.low, low); set(a.hand, hand); }
     this.ring.material.color.set(c);
     this.solve();
   }
@@ -300,6 +180,7 @@ export class Character {
   }
 
   golfPose() {
+    this.mood = 0;
     this.club.visible = true; this.body.position.y = 0;
     const putt = this.clubId === 'putter';
     const deg = clamp(this.angle, -200, 200), th = deg * Math.PI / 180;
@@ -327,8 +208,13 @@ export class Character {
     for (const a of this.arms) { a.pos.copy(hands).addScaledVector(grip, a.s); this.limb(a, a.s * 0.5, -1, -0.25); }
   }
 
-  /** mode: 'golf' | 'idle' | 'wave' | 'cheer' */
+  /** mode: 'golf' | 'idle' | 'wave' | 'cheer' | 'dance' | 'laugh' | 'flex' | 'sit' */
   animate(mode, time, dt) {
+    this.cheerFor = mode === 'cheer' ? this.cheerFor + dt : 0;
+    if (this.cheerFor > 2.6) mode = 'dance'; // whoever has won for a while starts to dance
+    const acting = Object.hasOwn(EMOTE, mode);
+    if (acting) this.emoteName = mode;
+    this.mood += ((acting ? 1 : 0) - this.mood) * damp(10, dt);
     this.cheer += ((mode === 'cheer' ? 1 : 0) - this.cheer) * damp(9, dt);
     if (mode === 'golf') return this.golfPose();
     const t = time + this.phase, k = this.cheer, breathe = Math.sin(t * 1.9) * 0.014;
@@ -345,6 +231,16 @@ export class Character {
       else a.pos.set(a.s * lerp(0.36 * this.wide + 0.07, 0.52 + sway, k), lerp(0.58 + breathe, 1.9, k), lerp(0.08, 0.1, k));
       this.limb(a, a.s, wave ? -1 : 0, -0.4);
     }
+    if (this.mood > 0.01 && this.emoteName) this.act(EMOTE[this.emoteName](t), this.mood);
+  }
+
+  /** Blend from the idle pose into an emote. */
+  act({ y = 0, up = [0, 0, 0], head = [0, 0, 0], legs = [[0, 0], [0, 0]], hands: to, bend = [1, 0, -0.4] }, k) {
+    this.body.position.y = lerp(this.body.position.y, y * this.size, k);
+    const turn = (o, [x, yy, z]) => o.rotation.set(lerp(o.rotation.x, x, k), lerp(o.rotation.y, yy, k), lerp(o.rotation.z, z, k));
+    turn(this.upper, up); turn(this.head, head);
+    this.m.legs.forEach((l, i) => turn(l, [legs[i][0], 0, legs[i][1]]));
+    this.arms.forEach((a, i) => { v4.set(...to[i]); a.pos.lerp(v4, k); this.limb(a, a.s * bend[0], bend[1], bend[2]); });
   }
 
   /** On top of animate('idle'): walking, at 0..1 of full speed. */
