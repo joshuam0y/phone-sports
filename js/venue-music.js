@@ -304,16 +304,18 @@ export async function renderTrack(id) {
     for (let i = 0; i < a.length; i++) normal[(from + i) % n] += a[i];
     for (let i = 0; i < b.length; i++) hype[(from + i) % n] += b[i];
   }
-  const make = (data) => {
-    let peak = 0;
-    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(data[i]));
-    const k = peak > 0 ? 0.85 / peak : 1; // every venue equally loud, and never clipping
-    for (let i = 0; i < n; i++) data[i] *= k;
+  // Every venue equally loud, and never clipping. The dramatic loop is scaled like the normal one (not to its own
+  // peak), so its extra drums really do make it louder and fuller.
+  let peak = 0;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(normal[i]));
+  const k = peak > 0 ? 0.8 / peak : 1;
+  const make = (data, limit) => {
+    for (let i = 0; i < n; i++) { const v = data[i] * k; data[i] = limit ? Math.tanh(v / 0.95) * 0.95 : v; }
     const buf = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: RATE });
     buf.copyToChannel(data, 0);
     return buf;
   };
-  return { normal: make(normal), hype: make(hype), length: n / RATE };
+  return { normal: make(normal, false), hype: make(hype, true), length: n / RATE };
 }
 
 function renderBars(t, first, end, beat) {
