@@ -1,6 +1,6 @@
 // The playground in front of the sports park: a ball with two goals, trampolines, and a climbing course with a slide. Pure: no DOM, no Three.js. Metres; x = right, z = toward the camera.
 // People are the ones from js/plaza.js: {r: x, f: -z, h: height of the feet, vr, vf, vh, on}.
-import { PARK } from './plaza-size.js';
+import { PARK, WINGS } from './plaza-size.js';
 
 export const YARD = { x0: -19, x1: 19, z0: 11.4, z1: 27.4 };
 export const GATE = { half: 2.5, z0: 6, z1: 14 };       // the way from the park into the yard
@@ -28,13 +28,12 @@ export function groundAt(x, z, h) {
 }
 const slideAt = (x) => { const t = clamp((x - SLIDE.x0) / (SLIDE.x1 - SLIDE.x0), 0, 1); return SLIDE.h * t * t * (1.6 - 0.6 * t); };
 
-/** Keeps a person inside the park, the gate or the yard, whichever is nearest. */
+/** Keeps a person inside the park (the middle and its four neighbourhoods), the gate or the yard, whichever is nearest. */
 export function keepInside(p) {
-  const x = p.r, z = -p.f, rx = PARK.rx - RADIUS, rz = PARK.rz - RADIUS, spots = [];
-  const o = Math.hypot(x / rx, z / rz);
-  if (o <= 1) return false;
-  spots.push([x / o, z / o]);
-  for (const b of [{ x0: YARD.x0 + RADIUS, x1: YARD.x1 - RADIUS, z0: YARD.z0 + RADIUS, z1: YARD.z1 - RADIUS }, { x0: -GATE.half, x1: GATE.half, z0: GATE.z0, z1: GATE.z1 }]) {
+  const x = p.r, z = -p.f, spots = [];
+  const boxes = [...WINGS.map(([x0, x1, z0, z1]) => ({ x0: x0 + RADIUS, x1: x1 - RADIUS, z0: z0 + RADIUS, z1: z1 - RADIUS })),
+    { x0: YARD.x0 + RADIUS, x1: YARD.x1 - RADIUS, z0: YARD.z0 + RADIUS, z1: YARD.z1 - RADIUS }, { x0: -GATE.half, x1: GATE.half, z0: GATE.z0, z1: GATE.z1 }];
+  for (const b of boxes) {
     if (within(b, x, z)) return false;
     spots.push([clamp(x, b.x0, b.x1), clamp(z, b.z0, b.z1)]);
   }

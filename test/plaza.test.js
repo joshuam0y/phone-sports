@@ -90,7 +90,7 @@ test('bad input changes nothing; places are kept between games', () => {
 });
 
 test('people from another screen are cleaned', () => {
-  assert.deepEqual(cleanPeople({ p0: { x: 1e9, z: NaN, h: -4, face: 'x', speed: 7, emote: '<b>' } }), { p0: { x: 19, z: 0, h: 0, air: false, face: null, speed: 1, emote: null } });
+  assert.deepEqual(cleanPeople({ p0: { x: 1e9, z: NaN, h: -4, face: 'x', speed: 7, emote: '<b>' } }), { p0: { x: PARK.rx, z: 0, h: 0, air: false, face: null, speed: 1, emote: null } });
   assert.deepEqual(cleanPeople({ evil: { x: 1 }, p9: {}, p1: null }), {});
   for (const bad of [null, 'x', 7, undefined]) assert.deepEqual(cleanPeople(bad), {});
   const p = createPlaza(ids); p.setMembers(['real-id']); p.emote('real-id', 'dance', 0);

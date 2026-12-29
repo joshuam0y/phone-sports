@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlaza } from '../js/plaza.js';
+import { createPlaza, PARK } from '../js/plaza.js';
 import { BLOCKS, START, TRAMPOLINES, YARD, PITCH, cleanLook } from '../js/playground.js';
 
 const seeded = () => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
@@ -26,7 +26,7 @@ function world(ids = ['a']) {
 test('people walk through the gate into the playground and back, and never get out', () => {
   const w = world();
   assert.ok(w.go('a', 0, 21)); assert.ok(w.at().z > 20);
-  for (const [x, y] of [[1, 0], [0.5, -1], [-1, -0.4], [-1, 1], [0, 1], [1, 1], [0, -1]]) for (let i = 0; i < 300; i++) { w.tick(1, (now) => w.plaza.move('a', x, y, now)); const p = w.at(); assert.ok(p.x >= YARD.x0 && p.x <= YARD.x1 && p.z <= YARD.z1 && p.z >= -10); }
+  for (const [x, y] of [[1, 0], [0.5, -1], [-1, -0.4], [-1, 1], [0, 1], [1, 1], [0, -1]]) for (let i = 0; i < 300; i++) { w.tick(1, (now) => w.plaza.move('a', x, y, now)); const p = w.at(); assert.ok(p.x >= -PARK.rx && p.x <= PARK.rx && p.z <= YARD.z1 && p.z >= -PARK.rz);  } // the bigger park reaches past the yard
 });
 
 test('the climb can be done with the joystick and Jump, and is timed', () => {
