@@ -260,7 +260,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     send(msg);
     if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;
-    say(PARTY[event.t] ?? (event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : event.t === 'sword' ? 'Slash!' : `${Math.round(power * 100)}% power`));
+    say(event.t === 'track' ? (event.kind === 'pump' ? '' : 'Nice!') : PARTY[event.t] ?? (event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : event.t === 'sword' ? 'Slash!' : `${Math.round(power * 100)}% power`));
     sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, power));
     clearInterval(resendTimer);
     // A late stroke or bat swing is a miss, so only shots that wait for the player are repeated.
