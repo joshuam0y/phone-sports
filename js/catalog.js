@@ -43,6 +43,12 @@ export const CATALOG = [
   { id: 'karts', name: 'Karts', blurb: 'Tilt to steer, grab a box, cause a little chaos. Eight karts, four tracks.', color: '#b3246b', file: 'karts', inputs: ['steer'],
     modes: [{ id: 'park', name: 'Sunny Park' }, { id: 'city', name: 'Neon City' }, { id: 'volcano', name: 'Lava Beach' }, { id: 'candy', name: 'Candy Cosmos' }],
     icon: '<path d="M8 40q2-10 14-11l6-9h11l4 10 13 3q5 2 4 9v3H8z" fill="#ffd23f"/><path d="M29 29l3-6h5l2 6z" fill="#7a1548"/><path d="M4 26h13" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/><path d="M3 34h8" stroke="#fffdf3" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="47" r="10" fill="#26324a"/><circle cx="19" cy="47" r="4" fill="#fffdf3"/><circle cx="48" cy="47" r="10" fill="#26324a"/><circle cx="48" cy="47" r="4" fill="#fffdf3"/>' },
+  { id: 'donkey', name: 'Pin the Tail', blurb: 'Look, blindfold, tilt your pin to the tail. Everybody at once, three rounds.', color: '#7a4bb3', file: 'donkey', inputs: ['point'],
+    modes: [{ id: 'classic', name: 'Three rounds' }],
+    icon: '<ellipse cx="30" cy="36" rx="20" ry="12" fill="#a6a29d"/><circle cx="47" cy="24" r="9" fill="#a6a29d"/><path d="M44 16l-2-9 6 6M51 15l3-9 1 8" fill="#a6a29d"/><path d="M11 32q-8 4-4 14" stroke="#4a4540" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M22 46v12M38 46v12" stroke="#8d8a86" stroke-width="5" stroke-linecap="round"/><circle cx="14" cy="50" r="5" fill="#ff5a36"/><path d="M14 55v6" stroke="#6b4a2a" stroke-width="3"/>' },
+  { id: 'outdoors', name: 'Lake & Woods', blurb: 'Fish from the pier, or pop cartoon animals in the woods. Everybody at once.', color: '#1f7f8c', file: 'outdoors', inputs: ['rod', 'hunt'],
+    modes: [{ id: 'fish', name: 'Fishing' }, { id: 'hunt', name: 'Hunting' }, { id: 'both', name: 'Both' }],
+    icon: '<path d="M6 44q13-8 26 0t26 0v14H6z" fill="#3f8fc4"/><path d="M12 50L44 12" stroke="#8a5a2c" stroke-width="4" stroke-linecap="round"/><path d="M44 12q10 10 4 24" stroke="#fffdf3" stroke-width="2" fill="none"/><ellipse cx="46" cy="42" rx="9" ry="5" fill="#ffd23f"/><path d="M37 42l-6-5v10z" fill="#f2a33d"/>' },
 ];
 
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
@@ -79,6 +85,9 @@ export const HOLD = {
   bow: 'Hold it like a TV remote, top pointing at the target. Hold the button to draw the bow, tilt to aim, keep still, then lift your thumb.',
   sword: 'Hold the bottom edge like a sword, top toward the screen. Clear two big steps of space and keep hold of it!',
   steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
+  point: 'Hold it like a TV remote, top pointing at the screen. Tilt it to move your pin. Nothing to press.',
+  rod: 'Hold it by the bottom edge, top pointing up, like a fishing rod. Flick forward to cast. Nothing to press.',
+  hunt: 'Hold it like a TV remote, top pointing at the screen. Tilt to aim, then tap anywhere to shoot.',
   box: 'Hold tight! Use a strap or a grippy case and clear two big steps of space all round. Stand the phone up in your fist, like a torch, in front of your chest. Still is your guard; punch forward, swing round or drive up.',
 };
 export const holdFor = (sport) => HOLD[sport?.inputs[0] ?? 'golf'];

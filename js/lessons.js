@@ -113,6 +113,33 @@ export const LESSONS = {
       F(6, 2, [-0.24, 0.98, 0.36], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36], lean: 0.15 }), F(6.25, 2, [-0.18, 1.62, 0.5], [0, 1, -0.1], [0, 0, -1], { o: [0.24, 1.26, 0.36] }), F(7, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
     ],
   },
+  point: {
+    title: 'Pin the Tail', view: 'back', tv: true,
+    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Tilt it to move your pin. Your phone says warmer or colder.', 'Hold it still to stick the pin. Nothing to press.'],
+    frames: [
+      F(0, 0, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(2.4, 1, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
+      F(3.2, 1, [-0.3, 1.18, 0.46], [-0.35, 0.1, 0.93], [0, 1, 0]), F(4.2, 1, [-0.14, 1.2, 0.46], [0.35, 0.1, 0.93], [0, 1, 0]),
+      F(5.2, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(7, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
+    ],
+  },
+  rod: {
+    title: 'Fishing', view: 'back', tv: true,
+    steps: ['Hold the bottom edge, top pointing up, like a fishing rod.', 'Flick forward to cast, then wait. Pull up when your phone says PULL UP!', 'Circle your hand to reel. Stop when it says Stop!'],
+    frames: [
+      F(0, 0, [-0.24, 1.05, 0.42], [0, 1, 0], [0, 0, -1]), F(2.4, 1, [-0.24, 1.05, 0.42], [0, 1, 0], [0, 0, -1]),
+      F(3, 1, [-0.3, 1.3, 0.2], [0, 0.8, -0.6], [0, 0.6, 0.8]), F(3.35, 1, [-0.2, 1.1, 0.6], [0, 0.55, 0.84], [0, 0.84, -0.55]), F(4.2, 1, [-0.24, 1.05, 0.42], [0, 1, 0], [0, 0, -1]),
+      F(4.8, 2, [-0.2, 1.2, 0.46], [0, 1, 0], [0, 0, -1]), F(5.3, 2, [-0.3, 1.1, 0.46], [0, 1, 0], [0, 0, -1]), F(5.8, 2, [-0.24, 1.0, 0.46], [0, 1, 0], [0, 0, -1]), F(6.3, 2, [-0.18, 1.1, 0.46], [0, 1, 0], [0, 0, -1]), F(7.6, 2, [-0.24, 1.05, 0.42], [0, 1, 0], [0, 0, -1]),
+    ],
+  },
+  hunt: {
+    title: 'Hunting', view: 'back', tv: true,
+    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Tilt it to aim your sight.', 'Tap anywhere to shoot. Leave animals with a ribbon alone.'],
+    frames: [
+      F(0, 0, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(2.4, 1, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
+      F(3.2, 1, [-0.24, 1.22, 0.46], [0, 0.4, 0.92], [0, 0.92, -0.4]), F(4.2, 1, [-0.16, 1.15, 0.46], [0.3, 0.1, 0.95], [0, 1, 0]),
+      F(5, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(7, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
+    ],
+  },
 };
 
 /** Which lessons a sport needs, in order. The home run derby has no pitching. */
@@ -120,6 +147,7 @@ export function lessonsFor(sportId, mode) {
   const sport = sportById(sportId);
   if (!sport) return [];
   if (sportId === 'baseball') return mode === 'derby' ? ['bat'] : ['bat', 'throw'];
+  if (sportId === 'outdoors') return ['rod', 'hunt'];
   return [sport.inputs[0] ?? 'golf'];
 }
 

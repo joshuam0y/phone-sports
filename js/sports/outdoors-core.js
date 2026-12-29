@@ -1,0 +1,159 @@
+// Lake & Woods: fishing, hunting, or both, everybody at once (pure, no DOM).
+// Fishing: cast with a flick, wait for the float to go under, jerk up, reel by circling the hand, ease off when the line is red.
+// Hunting: aim with the tilt, tap to shoot. Cartoon animals puff into feathers or leaves; ones with a ribbon are friends and cost points.
+import { clamp, createMatch, num, round } from './match.js';
+
+export const MODES = [{ id: 'fish', name: 'Fishing' }, { id: 'hunt', name: 'Hunting' }, { id: 'both', name: 'Both' }];
+export const TIME = { fish: 90, hunt: 75, both: 120 };
+const PART = 60; // in Both, seconds of fishing before the hunt
+const STATES = ['cast', 'fly', 'wait', 'nibble', 'bite', 'reel', 'show'];
+
+// ---------- fishing ----------
+// [name, kg, how hard it pulls, how common]
+export const FISH = [
+  ['Bluegill', 0.4, 0.5, 30], ['Perch', 0.8, 0.6, 26], ['Trout', 1.6, 0.75, 20], ['Bass', 2.8, 0.9, 12], ['Pike', 4.5, 1, 6],
+  ['Old boot', 0.3, 0.4, 4], ['Giant catfish', 9.5, 1.15, 2],
+];
+const FISHING = { fly: 0.9, bite: 2.4, show: 2.2, snap: 1.3, slack: 5 };
+
+function pickFish(power, random) {
+  const far = clamp(power, 0, 1.1);
+  const weights = FISH.map((f, i) => f[3] * (i >= 3 ? 0.35 + far * 1.3 : 1.25 - far * 0.5));
+  let r = random() * weights.reduce((a, b) => a + b, 0), i = 0;
+  while (i < weights.length - 1 && r > weights[i]) r -= weights[i++];
+  return i;
+}
+const caughtWords = (name) => (name === 'Old boot' ? 'an old boot' : `a ${name.toLowerCase()}`);
+
+// ---------- hunting ----------
+export const PREY = [
+  { name: 'Duck', points: 10, r: 0.13 }, { name: 'Rabbit', points: 15, r: 0.11 }, { name: 'Deer', points: 25, r: 0.17 }, { name: 'Golden goose', points: 50, r: 0.12 },
+];
+export const RIBBON = -15;
+const SHOT_GAP = 0.28, NEAR = 0.035;
+const wrap = (x) => ((((x + 1.25) % 2.5) + 2.5) % 2.5) - 1.25;
+
+/** Where an animal is at time t: [x, y]. x -1..1 across, y -1..1 up. a: [id, kind, ribbon, dir, born, x0, vx, y0, hitAt]. */
+export function preyAt(a, t) {
+  const age = t - a[4];
+  if (a[1] === 1) return [wrap(a[5] + a[6] * age), -0.62 + Math.abs(Math.sin(age * 5 + a[0])) * 0.09]; // rabbit: hops along the ground
+  if (a[1] === 2) return [wrap(a[5] + a[6] * age), -0.34 + Math.sin(age * 2 + a[0]) * 0.02]; // deer: strolls
+  return [wrap(a[5] + a[6] * age), a[7] + Math.sin(age * 2.2 + a[0]) * 0.08]; // ducks and the goose fly, bobbing
+}
+
+export function createOutdoors(options) {
+  const mode = MODES.some((m) => m.id === options.mode) ? options.mode : 'fish';
+  const g = createMatch({ ...options, mode }, () => ({
+    kg: 0, caught: 0, huntPts: 0, hits: 0, oops: 0,
+    fs: 'cast', ft: 0, power: 0, fish: -1, biteAt: 0, nibbleAt: 0, reel: 0, reelAt: -9, prog: 0, tension: 0, red: 0, slackFor: 0, said: '', beat: 0, tune: '', lastKg: 0,
+    sx: 0, sy: 0, shotAt: -9, shots: 0,
+  }));
+  const { players, random } = g;
+  g.limit = TIME[mode]; g.start = 0; g.prey = []; g.preyId = 0; g.nextPrey = 0; g.puffs = [];
+  g.part = () => (g.phase === 'intro' ? (mode === 'hunt' ? 'hunt' : 'fish') : mode === 'both' ? (g.clock - g.start < PART ? 'fish' : 'hunt') : mode);
+  const say = (p, word, tune) => { p.said = word; p.beat++; p.tune = tune ?? ''; };
+  function toCast(p, word, tune) { p.fs = 'cast'; p.ft = 0; p.reel = 0; p.prog = 0; p.tension = 0; p.red = 0; p.slackFor = 0; if (word) say(p, word, tune); }
+
+  function fishInput(p, msg) {
+    if (msg.t === 'cast' && p.fs === 'cast') {
+      p.power = clamp(num(msg.power, 0.6), 0.15, 1.1); p.fs = 'fly'; p.ft = 0; g.event('cast', '', p.id);
+    } else if (msg.t === 'jerk') {
+      if (p.fs === 'bite') {
+        p.fish = pickFish(p.power, random); p.fs = 'reel'; p.ft = 0; p.prog = 0; p.tension = 0.2; p.red = 0; p.slackFor = 0;
+        say(p, 'Hooked! Reel!', 'go'); g.event('hook', `${p.name} hooked a fish!`, p.id);
+      } else if (p.fs === 'wait' || p.fs === 'nibble') { toCast(p, 'Too early! Cast again', 'no'); g.event('early', '', p.id); }
+    } else if (msg.t === 'reel') { p.reel = clamp(num(msg.v, 0), 0, 1); p.reelAt = g.clock; }
+  }
+
+  function fishStep(p, dt) {
+    p.ft += dt;
+    if (!g.here(p) && p.fs !== 'cast') { toCast(p); return; }
+    if (p.fs === 'fly' && p.ft >= FISHING.fly) {
+      p.fs = 'wait'; p.ft = 0; p.biteAt = 1.8 + random() * 3.2; p.nibbleAt = 0.7 + random() * 0.8; say(p, 'Wait for it...', '');
+    } else if (p.fs === 'wait' || p.fs === 'nibble') {
+      if (p.fs === 'wait' && p.ft >= p.nibbleAt && p.ft < p.biteAt) { p.fs = 'nibble'; say(p, 'A nibble... wait', 'nibble'); }
+      else if (p.fs === 'nibble' && p.ft >= p.nibbleAt + 0.45) { p.fs = 'wait'; p.nibbleAt = p.ft + 0.6 + random() * 0.9; }
+      if (p.ft >= p.biteAt) { p.fs = 'bite'; p.ft = 0; say(p, 'PULL UP!', 'bite'); g.event('bite', '', p.id); }
+    } else if (p.fs === 'bite' && p.ft >= FISHING.bite) { toCast(p, 'It got away! Cast again', 'no'); g.event('away', '', p.id); }
+    else if (p.fs === 'reel') {
+      const f = FISH[p.fish], reel = g.clock - p.reelAt < 0.7 ? p.reel : 0;
+      // Reeling pulls the fish in and tightens the line; resting lets the line slacken.
+      p.prog += reel * dt * (0.42 / f[2]);
+      p.tension = clamp(p.tension + dt * (reel * 0.62 * f[2] - (1 - reel) * 0.55), 0, 1.15);
+      if (p.tension > 0.82) { if (!p.red) say(p, 'RED! Stop reeling', 'red'); p.red += dt; } else { if (p.red && reel > 0.1) say(p, 'Good, keep reeling', ''); p.red = 0; }
+      if (p.red > FISHING.snap) { toCast(p, 'Snap! The line broke', 'no'); g.event('snap', `${p.name} broke the line`, p.id); return; }
+      p.slackFor = reel < 0.05 ? p.slackFor + dt : 0;
+      if (p.slackFor > FISHING.slack) { toCast(p, 'It swam off! Cast again', 'no'); return; }
+      if (p.prog >= 1) {
+        const kg = Math.round(f[1] * (0.8 + random() * 0.4) * 10) / 10;
+        p.fs = 'show'; p.ft = 0; p.kg += kg; p.caught++; p.lastKg = kg;
+        say(p, `${f[0]}! ${kg} kg`, 'win'); g.event(p.fish === 6 ? 'giant' : 'catch', `${p.name} caught ${caughtWords(f[0])}, ${kg} kg`, p.id);
+      }
+    } else if (p.fs === 'show' && p.ft >= FISHING.show) toCast(p, 'Cast again!', 'go');
+  }
+
+  function spawn() {
+    const r = random(), kind = r < 0.42 ? 0 : r < 0.74 ? 1 : r < 0.95 ? 2 : 3;
+    const dir = random() < 0.5 ? 1 : -1, speed = (kind === 3 ? 0.42 : kind === 0 ? 0.3 : kind === 1 ? 0.26 : 0.14) * (0.8 + random() * 0.5);
+    const ribbon = kind !== 3 && random() < 0.22 ? 1 : 0;
+    g.prey.push([g.preyId++, kind, ribbon, dir, g.clock, -dir * 1.2, dir * speed, 0.15 + random() * (kind === 3 ? 0.65 : 0.6), 0]);
+    g.nextPrey = g.clock + (players.length > 3 ? 0.7 : 1.05) + random() * 0.6;
+  }
+  const live = () => g.prey.filter((a) => !a[8] && Math.abs(preyAt(a, g.clock)[0]) < 1.2);
+
+  function shoot(p, msg, lag) {
+    if (g.part() !== 'hunt' || g.clock - p.shotAt < SHOT_GAP) return;
+    p.shotAt = g.clock; p.shots++;
+    const when = g.clock - lag, x = clamp(num(msg.x, p.sx), -1, 1), y = clamp(num(msg.y, p.sy), -1, 1);
+    let best = null, bestOff = NEAR;
+    for (const a of live()) { const [ax, ay] = preyAt(a, when), off = Math.hypot(ax - x, ay - y) - PREY[a[1]].r; if (off < bestOff) { bestOff = off; best = a; } }
+    if (!best) { g.event('miss', '', p.id); return; }
+    best[8] = g.clock;
+    const who = players.indexOf(p), [bx, by] = preyAt(best, g.clock);
+    if (best[2]) { p.huntPts += RIBBON; p.oops++; g.puffs.push([who, round(bx), round(by), -1, g.clock]); g.event('oops', `${p.name} hit a friend with a ribbon! ${RIBBON}`, p.id); }
+    else { p.huntPts += PREY[best[1]].points; p.hits++; g.puffs.push([who, round(bx), round(by), best[1], g.clock]); g.event(best[1] === 3 ? 'goose' : 'hit', best[1] === 3 ? `${p.name} got the golden goose! +50` : '', p.id); }
+  }
+
+  g.input = (id, msg, lag = 0) => {
+    const p = players.find((q) => q.id === id);
+    if (!p || !msg || g.phase !== 'play') return;
+    if (msg.t === 'aim') { if (msg.on !== false) { p.sx = clamp(num(msg.x, p.sx), -1, 1); p.sy = clamp(num(msg.y, p.sy), -1, 1); } return; }
+    if (msg.t === 'hunt') { shoot(p, msg, clamp(num(lag, 0), 0, 0.3)); return; }
+    if (g.part() !== 'hunt') fishInput(p, msg);
+  };
+
+  g.update = (dt) => {
+    dt = g.tick(dt);
+    if (g.phase === 'intro') { if (g.time >= 2.6) { g.start = g.clock; g.event('go', mode === 'hunt' ? 'Tap to shoot!' : 'Cast your line!'); g.go('play'); } return; }
+    if (g.phase !== 'play') return;
+    const t = g.clock - g.start;
+    if (mode === 'both' && !g.switched && t >= PART) { g.switched = true; for (const p of players) toCast(p); g.event('switch', 'Now hunting! Aim and tap'); }
+    if (g.part() === 'hunt') {
+      if (g.clock >= g.nextPrey && live().length < 7) spawn();
+      g.prey = g.prey.filter((a) => (a[8] ? g.clock - a[8] < 0.6 : Math.abs(preyAt(a, g.clock)[0]) < 1.24));
+      g.puffs = g.puffs.filter((q) => g.clock - q[4] < 1.4);
+    } else for (const p of players) fishStep(p, dt);
+    if (t >= g.limit) { g.event('over', "Time's up!"); g.go('over'); }
+  };
+
+  const total = (p) => Math.round((p.kg + p.huntPts) * 10) / 10;
+  const kgText = (p) => `${(Math.round(p.kg * 10) / 10).toFixed(1)} kg`;
+  g.soloScore = () => total(players[0]);
+  g.show = (s) => (mode === 'fish' ? `${s.toFixed(1)} kg` : String(s));
+  g.result = () => {
+    if (g.phase !== 'over') return null;
+    if (mode === 'fish') return g.table(total, (p) => `${kgText(p)}, ${p.caught} caught`, (s) => `${s.toFixed(1)} kg`);
+    if (mode === 'hunt') return g.table(total, (p) => `${p.huntPts} points, ${p.hits} hit`, (s) => `${s} points`);
+    return g.table(total, (p) => `${kgText(p)} + ${p.huntPts} points`, (s) => `${s} points`);
+  };
+  g.left = () => (g.phase === 'intro' ? g.limit : Math.max(0, g.limit - (g.clock - g.start)));
+  g.frame = () => ({
+    ...g.common(), part: g.part(), left: round(g.left()),
+    kg: players.map((p) => round(p.kg)), huntPts: players.map((p) => p.huntPts),
+    fish: players.map((p) => [STATES.indexOf(p.fs), round(p.ft), p.fish, round(p.prog), round(p.tension), round(p.power), round(p.lastKg)]),
+    sights: players.map((p) => [round(p.sx), round(p.sy)]),
+    prey: g.prey.map((a) => a.map((v, i) => (i >= 4 ? round(v) : v))),
+    puffs: g.puffs.map((q) => [q[0], q[1], q[2], q[3], round(q[4])]),
+  });
+  return g;
+}

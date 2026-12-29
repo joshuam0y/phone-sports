@@ -23,6 +23,8 @@ export const TIPS = {
   boxing: ['Hold the phone up by your chin to block.', 'Wait for the wind-up, block it, then hit back.', 'Mix straight punches, hooks and uppercuts.'],
   sword: ['Flat blade stops a chop. Upright stops a side cut.', 'A clean block makes them dizzy. Hit back!', 'Mix your directions for a combo!', 'Their guard is up? Slash along their blade.'],
   karts: ['Tap Drift in a bend, then steer straight for a boost.', 'Tap Drift just before Go! for a rocket start.', 'Tap Drift in the air off a ramp for a boost.', 'Leading? Keep a bubble shield for later.', 'Aim for the glowing arrows on the road.'],
+  donkey: ['Listen to your phone: warmer means you are getting closer.', 'Small tilts are enough. Go slowly near the tail.', 'Hold still for a moment to stick your pin.'],
+  outdoors: ['Cast farther to find bigger fish.', 'Wait for PULL UP! A nibble is not the bite.', 'Reel by circling your hand, and stop when the line is red.', 'Hunting: animals with a pink ribbon are friends. Leave them!'],
   archery: ['Hold until the bow is fully drawn.', 'Aim a little against the wind.', 'Let go gently. A jerk moves the arrow.'],
 };
 /** A different tip every time: n is any number that goes up. */
