@@ -167,7 +167,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     setText($('setGame'), `${s.name}: ${mode?.name ?? ''}`);
     if ($('setModes').dataset.sport !== s.id) { $('setModes').dataset.sport = s.id; $('setModes').replaceChildren(...[...$('pickModes').children].map((b) => b.cloneNode(true))); }
     for (const b of $('setModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
-    $('setModes').hidden = $('setSport').hidden = !free;
+    $('setModes').hidden = $('setSport').hidden = !free || s.id === 'karts'; // karts pick the track on their own screen before the race
     setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the sports.' : `${text(state?.leader) || 'The leader'} picks the sport.`);
     $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
     $('practice').hidden = lobby && (s.id !== 'golf' || Boolean(tour)); // the driving range is golf's
@@ -280,10 +280,19 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   }
 
   // ---------- the wheel of a kart ----------
-  const pad = createKartPad({ make, sound, steer: (x) => send({ t: 'steer', x }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
+  const pad = createKartPad({ make, sound, steer: (x, p) => send({ t: 'steer', x, p }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
   const driving = () => Boolean(sport && !sport.over && play?.detect === 'steer' && play.yourTurn && open());
   $('acButtons').after(make('<button type="button" id="acDrive" class="big" hidden>Back to the wheel</button>'));
   $('acDrive').onclick = () => { pad.back(); paint(); };
+  // ---------- karts: pick a track before the race ----------
+  const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
+  const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:linear-gradient(160deg, ${b}, ${a})"></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
+  document.body.append(trackPick);
+  trackPick.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !state?.leading) return;
+    if (b.id === 'kartTracksNext') send({ t: 'start' });
+    else if (b.dataset.mode) send({ t: 'pick', sport: 'karts', mode: b.dataset.mode });
+  });
 
   // ---------- one big picture for the party games ----------
   const party = createPartyPad({ make, sound, leave: () => paint() });
@@ -358,7 +367,15 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
-    $('acDrive').hidden = !driving() || pad.open;
+    const choosing = Boolean(sport?.choosing);
+    trackPick.hidden = !choosing;
+    if (choosing) {
+      const mode = menu.mode;
+      for (const b of trackPick.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !state?.leading; }
+      trackPick.querySelector('#kartTracksNext').hidden = !state?.leading;
+      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? 'Tap a track, then Next' : (state?.leader || 'The leader') + ' is picking the track';
+    }
+    $('acDrive').hidden = !driving() || pad.open || pad.shopping;
     const partying = Boolean(sport && !sport.over && play?.pad && open());
     party.paint(partying ? play.pad : null, Boolean(sport && !sport.over));
     $('acParty').hidden = !partying || party.open;

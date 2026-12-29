@@ -9,12 +9,13 @@ const RAD = 180 / Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num
  * Gravity gives the angle, the gyro makes it quick and keeps bumps of the hand out of it.
  */
 export class SteerDetector {
-  constructor(limits = TUNING.steer) { this.kind = 'steer'; this.limits = limits; this.reset(); }
-  reset() { this.angle = null; this.side = 1; this.sideways = true; this.last = null; this.upright = 0; }
+  constructor(limits = TUNING.steer) { this.kind = 'steer'; this.limits = limits; this.tilt = new TiltDetector(); this.reset(); }
+  reset() { this.angle = null; this.side = 1; this.sideways = true; this.last = null; this.upright = 0; this.tilt.reset(); }
   expect() {}
   push({ t, rz, gx, gy, gz } = {}) {
     if (![t, gx, gy, gz].every(num)) return null;
     const n = Math.hypot(gx, gy, gz); if (n < 2) return null; // falling, or no reading
+    this.tilt.push({ t, gx, gy, gz });
     // Which way is up, in the plane of the screen: x to its right, y to its top.
     const ux = gx * IOS_GRAVITY_SIGN / n, uy = gy * IOS_GRAVITY_SIGN / n, dt = this.last === null ? 0 : clamp((t - this.last) / 1000, 0, 0.1);
     this.last = t;
@@ -30,8 +31,49 @@ export class SteerDetector {
     this.angle = clamp(this.angle, -100, 100);
     return null;
   }
+  /** Forward positive, -1..1, 0 in the dead zone. Upright it does nothing. */
+  get lean() { return this.sideways ? this.tilt.lean : 0; }
+  /** True once after a quick pull up. */
+  pulled() { const p = this.tilt.pull(); return p && this.sideways; }
   get steer() {
     const { full, dead } = this.limits, a = this.angle ?? 0, u = clamp((Math.abs(a) - dead) / (full - dead), 0, 1);
     return this.sideways ? Math.sign(a) * u ** 1.2 || 0 : 0;
   }
+}
+
+/**
+ * Tilting the phone up and down while it is held sideways as a wheel. Pure.
+ * Neutral is however the person holds it: set in the first moments, and slowly again while held near it.
+ *   pitch: degrees from neutral, back (toward you) positive.
+ *   lean: -1 (leaning back) .. 1 (leaning forward), 0 inside a wide dead zone.
+ *   pull(): true once after a quick pull up (the top pulled toward you), which means hop or trick.
+ */
+export class TiltDetector {
+  constructor({ dead = 12, full = 30, pull = 16, window = 0.26 } = {}) { this.limits = { dead, full, pull, window }; this.reset(); }
+  reset() { this.neutral = null; this.pitch = 0; this.calm = 0; this.hist = []; this.pulled = false; this.cool = 0; this.last = null; }
+  push({ t, gx, gy, gz } = {}) {
+    if (![t, gx, gy, gz].every(num)) return;
+    const n = Math.hypot(gx, gy, gz); if (n < 2) return;
+    const dt = this.last === null ? 0 : clamp((t - this.last) / 1000, 0, 0.1); this.last = t;
+    // Leaning back tips the screen up: on an iPhone gz grows toward zero and above as the top comes toward you? See the tests for the sign.
+    const back = Math.atan2(-gz, Math.hypot(gx, gy)) * RAD;
+    if (this.neutral === null) { this.neutral = back; this.since = 0; }
+    this.since = (this.since ?? 0) + dt;
+    if (this.since < 0.6) this.neutral += (back - this.neutral) * (1 - Math.exp(-dt / 0.15)); // settling into the grip
+    const pitch = back - this.neutral;
+    this.pitch += (pitch - this.pitch) * (1 - Math.exp(-dt / 0.06));
+    // Held near neutral and still: let neutral follow very slowly, so a new way of sitting becomes the new middle.
+    this.calm = Math.abs(this.pitch) < this.limits.dead * 0.5 ? this.calm + dt : 0;
+    if (this.calm > 1.5) this.neutral += (back - this.neutral) * (1 - Math.exp(-dt / 4));
+    // A quick pull up: the back angle jumps within a short window.
+    const now = t / 1000; this.hist.push([now, back]); while (this.hist.length && now - this.hist[0][0] > this.limits.window) this.hist.shift();
+    this.cool = Math.max(0, this.cool - dt);
+    const low = Math.min(...this.hist.map((h) => h[1]));
+    if (this.cool <= 0 && this.since > 0.6 && back - low >= this.limits.pull && back - this.neutral > this.limits.dead * 0.5) { this.pulled = true; this.cool = 0.7; this.hist = [[now, back]]; }
+  }
+  get lean() {
+    const { dead, full } = this.limits, a = this.pitch, u = clamp((Math.abs(a) - dead) / (full - dead), 0, 1);
+    return a > 0 ? -u : u; // forward positive
+  }
+  pull() { const p = this.pulled; this.pulled = false; return p; }
 }

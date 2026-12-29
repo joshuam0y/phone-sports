@@ -85,7 +85,7 @@ function build(id) {
   };
   const spot = (s, off) => { const c = at(s); return { x: c.x + Math.cos(c.dir) * off, z: c.z + Math.sin(c.dir) * off, y: ground(s, off, c), dir: c.dir }; };
   // The grid: pairs behind the start line, index 0 in front.
-  const grid = Array.from({ length: 8 }, (_, i) => ({ s: mod(-6 - i * 3.4), off: i % 2 ? 3.2 : -3.2 }));
+  const grid = Array.from({ length: 12 }, (_, i) => ({ s: mod(-6 - Math.floor(i / 3) * 3.6), off: (i % 3 - 1) * 3.4 }));
   return { id, name: t.name, laps: t.laps, verge: t.verge, w: t.w, length, points: r.map(([x, z, y, w]) => ({ x, z, y, w })), ramps, pads, boxes, grid, decor: t.decor, at, near, ground, spot, mod,
     boxCount: boxes.reduce((m, b) => m + b.offs.length, 0) };
 }

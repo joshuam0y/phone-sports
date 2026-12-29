@@ -1,5 +1,5 @@
 // Kart racing: eight karts, four tracks, silly items. See docs/SPORTS.md.
-import { createKarts, ITEMS, MODES, nth, TIMES } from './kart-core.js';
+import { createKarts, ITEMS, MODES, nth, TIMES, garageButtons } from './kart-core.js';
 import { createKartScene } from './kart-scene.js';
 import { createShell } from './shell.js';
 
@@ -41,12 +41,16 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
         title: track.name, info: solo ? (f.ph === 'grid' ? `${track.laps} laps` : f.ph === 'race' && !me[16] ? g.show(f.t) : '') : `${track.laps} laps`,
         // Everybody's own pane shows lap, place and item already.
         scores: solo ? [] : g.players.map((p, i) => ({ name: p.name, color: p.color, text: nth(f.k[i]?.[15] ?? 1), active: false, off: !f.on[i] })),
-        prompt: f.ph === 'grid' ? 'Hold it sideways, like a steering wheel' : ended && f.left <= TIMES.LAST - 2 ? `Race ends in ${Math.ceil(f.left)}` : '',
+        prompt: f.ph === 'garage' ? 'Make your kart on your phone' : f.ph === 'grid' ? 'Hold it sideways, like a steering wheel' : ended && f.left <= TIMES.LAST - 2 ? `Race ends in ${Math.ceil(f.left)}` : '',
       };
     },
-    phoneState(p) {
-      const k = g.karts[g.slotOf(p.id)], ready = g.charged(k), jump = k.air && !k.hop && !k.trick, drift = { id: 'drift', label: ready ? 'Boost!' : jump ? 'Trick!' : 'Drift' };
+    phoneState(p0) {
+      const k = g.karts[g.slotOf(p0.id)], ready = g.charged(k), jump = k.air && !k.hop && !k.trick, drift = { id: 'drift', label: ready ? 'Boost!' : jump ? 'Trick!' : 'Drift' };
       if (k.done) return { detect: 'steer', prompt: `You came ${nth(k.place)}!`, status: nth(k.place) };
+      if (g.phase === 'garage') {
+        const p = g.players[g.slotOf(p0.id)], left = Math.max(0, Math.ceil(25 - g.time)), waiting = g.players.filter((q) => !q.ready && q.connected !== false).length;
+        return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, auto: p.auto, driftAuto: p.driftAuto, ready: p.ready, left }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
+      }
       if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', prompt: 'Tilt to steer. Ready…', status: `${track.laps} laps`, buttons: [drift] };
       return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: ready ? 'Now steer straight!' : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };
     },

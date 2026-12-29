@@ -85,7 +85,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       if ('turn' in own) s.turn = Math.max(0, Math.min(g.players.length - 1, Math.round(s.turn)));
       const last = s.ev.at(-1)?.[0] || 0;
       if (!started || last < seen) { seen = last; started = true; } // joined late, or the host started again
-      final = s.res && Array.isArray(s.res.rows) ? { title: String(s.res.title), ...(s.res.lowWins === true && { lowWins: true }), rows: s.res.rows.filter((r) => r && typeof r === 'object').slice(0, 9).map((r) => ({ name: String(r.name), text: String(r.text), winner: Boolean(r.winner) })) } : null;
+      final = s.res && Array.isArray(s.res.rows) ? { title: String(s.res.title), ...(s.res.lowWins === true && { lowWins: true }), rows: s.res.rows.filter((r) => r && typeof r === 'object').slice(0, 13).map((r) => ({ name: String(r.name), text: String(r.text), winner: Boolean(r.winner), ...(typeof r.cpu === "boolean" && { cpu: r.cpu }), ...(typeof r.color === "string" && { color: r.color.slice(0, 24) }) })) } : null;
       mirror.push(s);
     },
     resize: () => view.resize(), dispose: () => view.dispose(), debug: g, view,

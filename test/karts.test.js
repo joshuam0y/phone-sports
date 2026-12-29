@@ -41,6 +41,8 @@ function steady(g, slot, random, late = []) {
 }
 function race(mode, n, seed, driver = steady, watch = () => {}) {
   const random = seeded(seed), g = createKarts({ mode, players: people(n), random }), late = g.players.map(() => []);
+  // These races are about driving by hand: everybody taps Done in the garage and picks Manual steering and Manual drift.
+  for (const p of g.players) for (const id of ['steer:manual', 'driftmode:manual', 'done']) g.input(p.id, { t: 'button', id });
   let t = 0;
   while (g.phase !== 'over' && t < 260) { if (g.phase === 'race') g.players.forEach((_, i) => driver(g, i, random, late[i])); g.update(1 / 30); t += 1 / 30; watch(g, t); }
   for (let i = 0; i < 40; i++) g.update(1 / 30);
@@ -50,7 +52,7 @@ function race(mode, n, seed, driver = steady, watch = () => {}) {
 const wins = [];
 for (const { id } of MODES) test(`races on ${id}: right length, nobody stuck, a steady person has a fair chance`, () => {
   for (let seed = 1; seed <= (Number(process.env.RACES) || 1); seed++) {
-    const slow = Array(8).fill(0);
+    const slow = Array(12).fill(0); // twelve karts
     const g = race(id, 1, seed * 977, steady, (g) => {
       if (g.phase === 'race' && g.clock > 5) g.karts.forEach((k, i) => { slow[i] = k.v < 4 ? slow[i] + 1 : 0; assert.ok(slow[i] < 60, `${id}: kart ${i} is stuck`); });
       for (const k of g.karts) assert.ok(Number.isFinite(k.x + k.y + k.z) && k.y > g.track.at(k.s).y - 2.5 && k.y < g.track.at(k.s).y + 8);
@@ -58,7 +60,7 @@ for (const { id } of MODES) test(`races on ${id}: right length, nobody stuck, a 
     const times = g.karts.map((k) => k.final).sort((a, b) => a - b);
     assert.ok(times[0] > 85 && times[0] < 118, `${id}: won in ${clockText(times[0])}`);
     assert.ok(times[7] - times[0] < 22, `${id}: the last is ${(times[7] - times[0]).toFixed(1)} s behind`);
-    assert.equal(g.result().rows.length, 8);
+    assert.equal(g.result().rows.length, 12); // twelve karts
     wins.push(g.karts[0].place); if (process.env.SHOW) console.log(id, seed, 'place', g.karts[0].place, times.map((x) => x.toFixed(1)).join(' '));
   }
 });
@@ -69,7 +71,7 @@ const poor = (g, slot, random, q) => {
   q.push(Math.max(-1, Math.min(1, wrapAngle(Math.atan2(c.x - k.x, k.z - c.z) - k.dir) * 1.3 + noise))); if (q.length > 14) g.input(`p${slot}`, { t: 'steer', x: q.shift() });
   if (k.item && random() < 0.01) g.input(`p${slot}`, { t: 'button', id: 'item' });
 };
-const watched = (mode, driver, seed) => { let n = 0, off = 0, company = 0; const g = race(mode, 1, seed, driver, (g) => { if (g.phase === 'race' && !g.karts[0].done) { const k = g.karts[0]; n++; off += Math.abs(k.off) > g.track.at(k.s).w; company += k.place < 8; } }); if (process.env.SHOW) console.log(mode, 'off', (off / n).toFixed(2), 'not last', (company / n).toFixed(2), 'place', g.karts[0].place, 'behind', (g.karts[0].final - Math.min(...g.karts.map((k) => k.final))).toFixed(1)); return { g, off: off / n, company: company / n }; };
+const watched = (mode, driver, seed) => { let n = 0, off = 0, company = 0; const g = race(mode, 1, seed, driver, (g) => { if (g.phase === 'race' && !g.karts[0].done) { const k = g.karts[0]; n++; off += Math.abs(k.off) > g.track.at(k.s).w; company += k.place < 12; } } /* not last of twelve */); if (process.env.SHOW) console.log(mode, 'off', (off / n).toFixed(2), 'not last', (company / n).toFixed(2), 'place', g.karts[0].place, 'behind', (g.karts[0].final - Math.min(...g.karts.map((k) => k.final))).toFixed(1)); return { g, off: off / n, company: company / n }; };
 test('a poor driver stays on the road and has company', () => { for (const mode of ['park', 'volcano']) { const r = watched(mode, poor, 11); assert.ok(r.off < 0.08, `${mode} off the road ${r.off}`); assert.ok(r.company > 0.5, `${mode} not last ${r.company}`); } });
 test('not steering never beats poor steering, and scraping the fence costs speed', () => {
   const a = watched('city', poor, 5).g.karts[0].final, r = watched('city', () => {}, 5), b = r.g.karts[0].final; assert.ok(r.off < 0.45, 'mostly on the road all the same'); assert.ok(a + 2 < b, `poor ${a} none ${b}`);
@@ -79,6 +81,7 @@ test('not steering never beats poor steering, and scraping the fence costs speed
 
 test('items: storms never fall on the one in last place, a shield saves you once, a big kart is not stopped', () => {
   const g = createKarts({ mode: 'park', players: people(2), random: seeded(3) });
+  for (const p of g.players) g.input(p.id, { t: 'button', id: 'done' }); // straight through the garage
   for (let i = 0; i < 300; i++) g.update(1 / 30);
   assert.equal(g.phase, 'race');
   const [a, b] = g.karts, top = g.karts.find((k) => k.place === 1), last = g.karts.find((k) => k.place === 8);
@@ -97,6 +100,7 @@ test('items: storms never fall on the one in last place, a shield saves you once
 });
 test('drift: a hop while steering slides, and letting go gives a boost', () => {
   const g = createKarts({ mode: 'park', players: people(1), random: seeded(9) }), k = g.karts[0];
+  for (const id of ['steer:manual', 'driftmode:manual', 'done']) g.input('p0', { t: 'button', id }); // this is the Manual drift
   while (g.phase !== 'race' || g.clock < 5) g.update(1 / 30);
   g.input('p0', { t: 'steer', x: 0.8 }); g.input('p0', { t: 'button', id: 'drift' });
   for (let i = 0; i < 40; i++) g.update(1 / 60);
@@ -108,7 +112,7 @@ test('eight people, and phones that go away: the race still ends, frames hold pl
   const said = new Set(), g = race('city', 8, 21, (g, i, r, late) => { if (i === 3 && g.clock > 20) g.setConnected('p3', false); else steady(g, i, r, late); }, (g) => { for (const e of g.events) if (e[1] !== 'feel' && e[2]) said.add(e[2]); });
   assert.deepEqual([...said].map((s) => s.replace(/^.* wins!$/, 'X wins!')), ['X wins!'], 'big letters only for what concerns everybody');
   assert.equal(g.phase, 'over'); const f = g.frame();
-  assert.deepEqual(JSON.parse(JSON.stringify(f)), f); assert.equal(f.k.length, 8); assert.ok(f.k.every((k) => k.length === 17 && k.every(Number.isFinite)));
+  assert.deepEqual(JSON.parse(JSON.stringify(f)), f); assert.equal(f.k.length, 12); // twelve karts assert.ok(f.k.every((k) => k.length === 17 && k.every(Number.isFinite)));
   assert.ok(g.result().rows.some((r) => r.name === 'Player 4'));
 });
 
@@ -131,7 +135,7 @@ test('the phone as a wheel: right is right whichever way round it is held', () =
 test('the headline says the place when a computer wins, and the winner when a person does', () => {
   for (const [n, best, want] of [[1, 2, /^You came 2nd!$/], [2, 3, /^.+ wins! Best of you: Player 1, 3rd$/], [2, 1, /^Player 1 wins!$/]]) {
     const g = createKarts({ mode: 'park', players: people(n), random: seeded(4) }); while (g.phase !== 'race') g.update(1 / 30);
-    let c = 0; g.karts.forEach((k) => { k.done = k.who === 0 ? best : k.who > 0 ? 9 : [1, 2, 3, 4, 5, 6, 7, 8].filter((x) => x !== best)[c++]; });
+    let c = 0; g.karts.forEach((k) => { k.done = k.who === 0 ? best : k.who > 0 ? 9 : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((x) => x !== best)[c++]; });
     for (let i = 0; i < 120; i++) g.update(1 / 30);
     assert.match(g.result().title, want); assert.equal(g.result().headline, true);
   }

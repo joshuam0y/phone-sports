@@ -20,7 +20,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   }
   // Where the phone points and whether it guards, told many times a second.
   if (msg?.t === 'aim') return inputs.some((k) => ['dart', 'bow', 'point', 'hunt'].includes(k)) ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
-  if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1) } : null;
+  if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }) } : null;
   if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1) } : null;
   if (msg?.t === 'hunt') return inputs.includes('hunt') ? { t: 'hunt', x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null;
   if (msg?.t === 'cast' || msg?.t === 'jerk') return inputs.includes('rod') && Number.isFinite(msg.power) ? { t: msg.t, power: between(msg.power, 0, 1.1) } : null;
@@ -115,7 +115,11 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   corner.append(roomTag, soundButton, endButton);
   cardButtons.append(leave, again);
   card.append(cardTitle, table, cardButtons);
-  ui.append(veil, replayTag, titleCard, scores, prompt, corner, card);
+  const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
+  const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
+  trackPick.innerHTML = `<h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}"><i style="background:linear-gradient(160deg, ${b}, ${a})"></i><b>${name}</b></div>`).join('')}</div><p>The leader picks on their phone</p>`;
+  function paintTrackPick() { for (const d of trackPick.querySelectorAll('.tp')) d.classList.toggle('on', d.dataset.mode === match.mode); }
+  ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, corner, card);
   $('hud').before(ui);
   endButton.hidden = cardButtons.hidden = watching;
   replayTag.disabled = watching;
@@ -216,7 +220,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     leave.textContent = party().running ? 'Standings' : 'Back to the park';
     table.replaceChildren(...result.rows.map((r) => {
       const row = el('tr', r.winner ? 'win' : '');
-      row.append(el('td', '', r.name), el('td', '', r.text));
+      if (r.cpu === true) row.classList.add('cpu');
+      else if (r.cpu === false) { row.classList.add('real'); if (typeof r.color === 'string') row.style.setProperty('--c', r.color); }
+      const name = el('td', '', r.name); if (r.cpu === true) name.append(el('small', 'cpu-tag', 'CPU'));
+      row.append(name, el('td', '', r.text));
       return row;
     }));
   }
@@ -224,7 +231,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   function paint() {
     paintMenu();
     ui.hidden = !match;
-    veil.hidden = !match || Boolean(match.sport);
+    veil.hidden = !match || Boolean(match.sport) || Boolean(match.choosing);
+    if (trackPick) { trackPick.hidden = !match?.choosing; if (match?.choosing) paintTrackPick(); }
+    if (!veil.hidden && match) { const karts = match.def.id === 'karts', want = karts ? 'kart' : 'other'; if (veil.dataset.kind !== want) { veil.dataset.kind = want; veil.replaceChildren(...(karts ? [el('b', '', 'Getting the karts ready'), el('span', 'ac-load-bar'), el('small', '', 'Next: make your kart on your phone')] : [el('b', '', 'Getting ready…'), el('span', 'ac-load-bar')])); } }
     titleCard.hidden = scores.hidden = !match?.sport;
     if (!match?.sport) prompt.hidden = true;
     roomTag.textContent = `Room ${room()}`;
@@ -251,6 +260,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   async function open(mine) {
     try {
       const module = await import(`./sports/${mine.def.file}.js`);
+      if (match !== mine) return;
+      // Let the loading screen be painted before the game is built, so it is never a blank wait.
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
       if (match !== mine) return;
       // Behind every panel, in the place of the golf course.
       mine.canvas = el('canvas', 'ac-view');
@@ -314,6 +326,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     close();
     const seats = roster.map((p, i) => ({ pid: `p${i}`, id: p.id, info: publicOf(p, `p${i}`), on: true, told: '' }));
     match = { n: Date.now(), def, mode: menu.mode, seats, sport: null, canvas: null, over: false, wait: RESULT_WAIT, tell: 0, ping: 0 };
+    // Karts: first the leader picks the track on a screen of its own, then the garage, then the race.
+    if (def.id === 'karts' && !party().running) { match.choosing = true; match.mode = lastMode.karts ?? 'park'; menu = { sport: 'karts', mode: match.mode }; changed(); return true; }
     changed();
     open(match);
     return true;
@@ -363,7 +377,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   /** True when the message was for the menu or a sport, and golf must not see it. */
   function input(id, msg, leading) {
-    if (msg.t === 'pick') { if (leading) pick(msg.sport, msg.mode); return true; }
+    if (msg.t === 'pick') { if (leading && match?.choosing && msg.sport === 'karts') { const next = cleanChoice('karts', msg.mode); if (next) { menu = next; match.mode = next.mode; changed(); } return true; } if (leading) pick(msg.sport, msg.mode); return true; }
     if (msg.t === 'hand') {
       const player = players().find((p) => p.id === id);
       if (player && ['left', 'right'].includes(msg.handed)) { player.handed = msg.handed; changed(); }
@@ -373,6 +387,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     // The driving range belongs to golf.
     if (!match && menu.sport !== 'golf' && canPick() && ['practice', 'range'].includes(msg.t)) return true;
     if (!match) return false;
+    if (msg.t === 'start' && leading && match?.choosing) { match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; open(match); changed(); return true; }
     if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
     if (msg.t === 'next') { if (leading && match.over && !party().running) begin(); else if (leading && match.over) end(); return true; }
     if (msg.t === 'skip') { if (match.seats.some((s) => s.id === id)) match.replays?.stop(); return true; }
@@ -429,13 +444,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (seat && play) seat.told = JSON.stringify(play);
     return {
       menu, phase: 'sport', yourTurn: false,
-      sport: { id: match.def.id, n: match.n, loading: !match.sport, playing: Boolean(seat), over: match.over, title: match.over ? match.sport?.result()?.title : '', play },
+      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), over: match.over, title: match.over ? match.sport?.result()?.title : '', play },
     };
   }
 
   const snapshot = () => ({
     menu,
-    arcade: match && { n: match.n, id: match.def.id, mode: match.mode, over: match.over, players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), snap: match.sport?.snapshot() ?? null },
+    arcade: match && { choosing: Boolean(match.choosing), n: match.n, id: match.def.id, mode: match.mode, over: match.over, players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), snap: match.sport?.snapshot() ?? null },
   });
 
   /** On a watching screen. Everything comes from another computer, so nothing is taken on trust. */
@@ -477,7 +492,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     play(id, mode) { const next = cleanChoice(id, mode); if (!next || match) return false; menu = next; return sportById(id).file ? begin() : true; },
     lastMode: (id) => lastMode[id] ?? null,
     pick,
-    start() { if (menu.sport === 'golf') return false; if (!match) begin(); return true; },
+    start() { if (menu.sport === 'golf') return false; if (match?.choosing) { match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; open(match); changed(); return true; } if (!match) begin(); return true; },
     end: () => end(match?.over ? '' : 'Game ended'),
     input, sync, frame, paint, stateFor, snapshot, applySnapshot,
     debug: () => match?.sport?.debug, // for the end-to-end tests
