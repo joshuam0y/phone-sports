@@ -57,7 +57,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       if (watching) { mirror.tick(dt); frame = mirror.now() || frame; } else { g.update(dt); frame = now(); }
       for (const [n, kind, text, who] of frame.ev) if (n > seen) {
         seen = n;
-        if (kind === 'feel') { if (!watching && find(who)) send(who, { t: 'feel', kind: text }); continue; }
+        if (kind === 'feel') { const [how, say] = text.split('|'); if (!watching && find(who)) send(who, { t: 'feel', kind: how, ...(say && { say }) }); continue; }
         view.event(kind, text, who, frame); if (great(kind, text, who, frame)) encore = 0.6; react(kind, text, who); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
         if (text) toast(text, kind === 'big' || kind === 'over' ? 2300 : 1500);
       }

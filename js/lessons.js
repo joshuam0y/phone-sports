@@ -67,7 +67,7 @@ export const LESSONS = {
   },
   dart: {
     title: 'Throwing a dart', view: 'back', tv: true, palm: true,
-    steps: ['Hold it like a TV remote, top at the screen, thumb on the button.', 'Keep holding and tilt to aim.', 'Flick forward and lift your thumb. Keep hold of the phone!'],
+    steps: ['Hold it like a TV remote, top at the screen, thumb on the button.', 'Keep holding and tilt until the ring is on your target.', 'Flick forward and lift your thumb. Keep hold of the phone!'],
     frames: [
       F(0, 0, [-0.32, 1.25, 0.42], [0, 0.05, 1], [0, 1, 0], { thumb: true }), F(2.6, 1, [-0.32, 1.25, 0.42], [0, 0.05, 1], [0, 1, 0], { thumb: true }),
       F(3.1, 1, [-0.32, 1.27, 0.42], [-0.22, 0.2, 1], [0, 1, 0], { thumb: true }), F(3.7, 1, [-0.32, 1.25, 0.42], [0.22, -0.05, 1], [0, 1, 0], { thumb: true }), F(4.2, 2, [-0.32, 1.26, 0.42], [0, 0.1, 1], [0, 1, 0], { thumb: true }),

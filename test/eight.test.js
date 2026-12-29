@@ -187,7 +187,7 @@ test('who is next on the scoreboard', () => {
 
 test('a tournament with eight uses the short versions and lists everybody', () => {
   const mode = (id, n) => tourMode(CATALOG.find((s) => s.id === id), n);
-  assert.deepEqual(['golf', 'bowling', 'darts', 'boxing'].map((id) => mode(id, 8)), ['one', 'short', 'high', 'versus']);
+  assert.deepEqual(['golf', 'bowling', 'darts', 'boxing'].map((id) => mode(id, 8)), ['one', 'short', 'party', 'versus']);
   assert.deepEqual(['golf', 'bowling'].map((id) => mode(id, 4)), ['lake', 'quick']);
   assert.deepEqual([1, 2, 3, 4, 5, 8].map((n) => usualMode('bowling', n)), ['full', 'full', 'quick', 'quick', 'short', 'short']);
   const tour = createTour({ sports: ['golf', 'bowling', 'darts'], players: people(8) });

@@ -58,7 +58,7 @@ export const TUNING = {
   // windowMs: a thumb lifts late, so the release is looked for this far back. loose: deg/s of twist every arm has
   bowl: { fullRate: 500, min: 90, windowMs: 260, aimMs: 90, angle: 25, spin: 135, loose: 15 },
   // reach: deg from the middle to the edge of the aim; moving: deg/s from which the hand is throwing, not aiming
-  dart: { fullRate: 620, min: 150, reach: 13, moving: 95, settled: 50, windowMs: 450, autoMs: 320 },
+  dart: { fullRate: 620, min: 150, reach: 16, moving: 95, settled: 50, windowMs: 450, autoMs: 320 },
   // drawMs: how long the button is held until the string is fully back
   bow: { fullRate: 1, reach: 11, drawMs: 850, least: 0.35, backMs: 90 },
   // speeds of the fist in m/s; push: m/s^2. up: share of the speed that makes an uppercut; turn, back: deg turned

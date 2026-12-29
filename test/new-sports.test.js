@@ -50,8 +50,22 @@ test('basketball: a wrist flick and a big throw both work, once the hoop knows t
 test('basketball: three in a row doubles the points, and so do the last five seconds', () => {
   const r = random(5), g = hoops.createBasketball({ mode: 'timed', players: people(1), random: r }), p = g.players[0], bot = pick.hoops({ time: 0.02, power: 0.02 });
   let fire = 0, rush = 0, seen = 0;
-  play(g, (x) => { bot(x, r); const b = x.balls.at(-1); if (b && b.id > seen) { seen = b.id; const plain = x.rule().points * (b.gold ? 2 : 1); if (x.round < 2 && b.worth === plain * 2) fire++; if (x.round === 2 && x.left < 4.5 && b.worth >= plain * 2) rush++; } }, r);
+  play(g, (x) => { bot(x, r); const b = x.balls.at(-1); if (b && b.id > seen) { seen = b.id; const plain = x.rule().points * (b.gold ? 2 : 1); if (x.round < 3 && b.worth >= plain * 2) fire++; if (x.round === hoops.COUNT - 1 && x.left < 4.5 && b.worth >= plain * 2) rush++; } }, r);
   assert.ok(fire > 3 && rush > 1, `${fire} ${rush}`); assert.ok(p.score > 60);
+});
+test('basketball: every kind of round lets a good shot in, and each game has its own mix', () => {
+  for (const [kind, rule] of hoops.ROUNDS.entries()) {
+    const r = random(kind + 3), g = hoops.createBasketball({ mode: 'timed', players: people(1), random: r }), p = g.players[0], bot = pick.hoops({ time: 0.12, power: 0.2 });
+    g.plan = [0, kind, 0, 6]; let made = 0, shots = 0;
+    while (g.phase !== 'over' && g.round < 2) { bot(g, r); g.update(DT); if (g.round === 0) { made = p.made; shots = p.shots; } else if (g.round === 1) g.tally = [p.made - made, p.shots - shots]; }
+    assert.ok(g.tally[1] >= 6 && g.tally[0] / g.tally[1] > 0.7, `${rule.name}: ${g.tally}`);
+  }
+  const plans = new Set(Array.from({ length: 30 }, (_, i) => { const { plan } = hoops.createBasketball({ mode: 'timed', players: people(1), random: random(i) }); assert.equal(new Set(plan).size, 4); assert.equal(plan[0], 0); assert.equal(plan[3], hoops.ROUNDS.length - 1); return plan.join(); }));
+  assert.ok(plans.size > 8, `${plans.size}`);
+});
+test('basketball: after a miss the phone hears one useful tip', () => {
+  const heard = (power, late) => { const r = random(3), g = hoops.createBasketball({ mode: 'timed', players: people(1), random: r }), p = g.players[0]; p.shots = 1; while (p.state !== 'ready' || g.phase !== 'play') g.update(DT); while (g.clock < p.since + g.first() + late) g.update(DT); g.input('p0', { t: 'shoot', power }); for (let i = 0; i < 200; i++) g.update(DT); return g.events.filter((e) => e[1] === 'feel').at(-1)?.[2]; };
+  assert.match(heard(0.05, 0), /miss.*harder/); assert.match(heard(1.1, 0), /miss.*softer/); assert.match(heard(0.55, 0.5), /miss.*late/); assert.match(heard(0.55, 0.05), /good|hit/);
 });
 test('basketball: the last ball of a rack counts double, and only a player with a ball can shoot', () => {
   const r = random(3), g = hoops.createBasketball({ mode: 'racks', players: people(2), random: r });
@@ -81,6 +95,24 @@ for (const mode of ['301', 'high']) for (const n of [1, 2, 4]) test(`darts ${mod
   console.log('darts', mode, n, Math.round(t), 's', g.result().title); assert.ok(t > 25 && t < 330, `${t}`);
 });
 
+for (const n of [1, 2, 4]) test(`darts party with ${n}: under two minutes, and aiming pays`, () => {
+  const run = (off) => { const r = random(n + 41), g = darts.createDarts({ mode: 'party', players: people(n), random: r }), t = play(g, (x) => { if (x.phase !== 'ready' || x.time < 2.6) return; const [, , a, b] = x.goals()[Math.floor(r() * x.goals().length)]; x.input(x.current.id, { t: 'dart', power: 0.35 + r() * 0.6, x: (a + (r() - 0.5) * off) / darts.LOOK, y: (b + (r() - 0.5) * off) / darts.LOOK }); }, r); return [t, g.players.reduce((s, p) => s + p.hits, 0) / g.players.reduce((s, p) => s + p.thrown, 0), g]; };
+  const [t, good, g] = run(0.25), [, poor] = run(1.4); console.log('party', n, Math.round(t), 's', Math.round(good * 100), '% poor', Math.round(poor * 100), '%', g.result().rows[0].text);
+  assert.ok(t > 50 && t < 125, `${t}`); assert.ok(good > 0.85, `${good}`); assert.ok(poor < good - 0.2, `${poor}`); assert.equal(new Set(g.players.map((p) => p.thrown)).size, 1);
+});
+test('darts party: what is under the ring at the flick is what is hit, even if it moves on', () => {
+  for (const stage of [1, 2, 3]) {
+    const g = darts.createDarts({ mode: 'party', players: people(1), random: random(stage) }); g.plan = [stage]; while (g.phase !== 'ready') g.update(DT);
+    const when = g.clock - 0.2, q = g.goals(when).find((a) => Math.abs(a[2]) < 0.9 && Math.abs(a[3]) < 0.9);
+    assert.ok(g.input('p0', { t: 'dart', power: 0.6, x: q[2] / darts.LOOK, y: q[3] / darts.LOOK }, 0.2)); while (g.phase !== 'stick') g.update(DT);
+    assert.equal(g.players[0].hits, 1, `stage ${stage}`);
+  }
+  assert.equal(darts.strike([[0, 5, 0, 0, 0.46, 50]], 0, 0.3).points, 10 + 20 * (0.3 / 0.46 < 0.62)); assert.equal(darts.strike([], 0, 0), null);
+});
+test('darts high score: the lucky number counts double', () => {
+  const g = darts.createDarts({ mode: 'high', players: people(1), random: random(2) }); g.lucky = 20; while (g.phase !== 'ready') g.update(DT);
+  g.input('p0', { t: 'dart', power: 0.6, x: 0, y: 0.78 / darts.LOOK }); while (g.phase !== 'stick') g.update(DT); assert.equal(g.players[0].score, 40);
+});
 test('archery: rings, wind and a weak draw', () => {
   assert.equal(bow.ringAt(0, 0), 10); assert.equal(bow.ringAt(0.79, 0), 1); assert.equal(bow.ringAt(0.9, 0), 0);
   const shoot = (draw) => { const g = bow.createArchery({ mode: 'six', players: people(1), random: () => 0.5 }); while (g.phase !== 'ready') g.update(DT); g.input('p0', { t: 'bow', x: 0, y: 0, draw, steady: 1 }); while (g.phase !== 'land') g.update(DT); return g.last; };

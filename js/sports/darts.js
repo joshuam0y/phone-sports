@@ -1,5 +1,5 @@
-// Darts: 301 or a quick high score. See docs/SPORTS.md.
-import { createDarts, MODES } from './darts-core.js';
+// Darts: party targets, a quick high score, or 301. See docs/SPORTS.md.
+import { createDarts, MODES, PARTY, scoreAt, strike } from './darts-core.js';
 import { createDartsScene } from './darts-scene.js';
 import { createShell } from './shell.js';
 import { withWaiting } from '../cup-stage.js';
@@ -8,21 +8,24 @@ export const SPORTS = [{ id: 'darts', name: 'Darts', controller: 'dart', minPlay
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
   const g = createDarts({ mode, players, random }), view = createDartsScene(canvas, { players: g.players, mode: g.mode, from: g.from });
-  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), down = g.mode === '301';
+  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), down = g.mode === '301', party = g.mode === 'party';
+  /** What a flick would hit now. */
+  const under = (f) => { if (!f.aim) return ''; if (party) { const s = strike(f.goal, ...f.aim); return s ? `${s.points} points` : ''; } const s = scoreAt(...f.aim); return s.points ? `${s.text}${s.n === f.lucky ? ', double' : ''}` : ''; };
   const sport = createShell({
-    id: 'darts', g, view, watching, send, toast, sound, plain: ['t', 'aim'], rows: { stuck: 3 }, loose: { aim: 2, dart: 2 },
-    great: (kind) => kind === 'ton' || kind === 'out',
+    id: 'darts', g, view, watching, send, toast, sound, plain: ['t', 'aim'], lists: ['goal'], rows: { stuck: 4, goal: 6 }, loose: { aim: 2, dart: 2 },
+    great: (kind) => !party && (kind === 'ton' || kind === 'out'),
     react(kind) {
       if (kind === 'throw') noise(0.14, 1700, 0.25);
       if (kind === 'stick' || kind === 'big' || kind === 'out' || kind === 'bust') { tone(190, 0.08, { type: 'triangle', to: 90, gain: 0.4 }); noise(0.05, 2400, 0.5); }
+      if (party && (kind === 'stick' || kind === 'big')) { noise(0.06, 3200, 0.8); tone(720, 0.09, { type: 'triangle', to: 1180, gain: 0.25, delay: 0.03 }); }
       if (kind === 'off') { tone(150, 0.12, { type: 'triangle', to: 80, gain: 0.3 }); tone(900, 0.05, { gain: 0.08, delay: 0.12 }); }
       if (kind === 'bust') tone(240, 0.4, { type: 'triangle', to: 130, gain: 0.2, delay: 0.1 });
       if (['big', 'out', 'ton', 'over'].includes(kind)) [659, 784, 988, 1319].slice(0, kind === 'big' ? 3 : 4).forEach((f, i) => tone(f, 0.26, { type: 'triangle', gain: 0.18, delay: 0.08 + i * 0.09 }));
     },
     hud: (f) => ({
-      title: `${down ? `${g.from} · ` : ''}Round ${f.round} of ${g.rounds}`, info: f.stuck.length ? `This turn ${f.taken}` : '',
+      title: `${down ? `${g.from} · ` : ''}Round ${f.round} of ${g.rounds}`, info: [party ? PARTY[f.stage]?.name ?? '' : f.lucky ? `Lucky ${f.lucky}: double` : '', f.stuck.length ? `this turn ${f.taken}` : ''].filter(Boolean).join(' · '),
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i] })),
-      prompt: f.ph === 'ready' ? (f.aim ? 'Flick forward and let go' : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
+      prompt: f.ph === 'ready' ? (f.aim ? (under(f) ? `On ${under(f)}. Flick and let go!` : party ? 'Tilt the ring onto a target' : 'Tilt the ring onto the board') : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
     }),
     phoneState(p) {
       const mine = p === g.current, status = down ? `${p.score} left` : `${p.score} points`;

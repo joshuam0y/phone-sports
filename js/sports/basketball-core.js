@@ -6,14 +6,24 @@ export const MODES = [{ id: 'timed', name: 'Quick shootout' }, { id: 'racks', na
 export const RIM = { y: 3.05, r: 0.27 }, BALL = 0.12, BOARD = { z: -0.45, w: 0.92, low: 2.88, high: 3.98 };
 export const ARC = 6.75;
 // beat, first: how often the ring closes, and how soon after the catch. Every round is quicker than the one before.
-const ROUNDS = [{ name: 'Close range', r: 4.7, points: 2, beat: 1.15, first: 0.75 }, { name: 'From the arc', r: ARC, points: 3, beat: 1, first: 0.66 },
-  { name: 'The hoop moves! Last 5 seconds count double', r: 5.6, points: 3, slide: 1.1, beat: 0.9, first: 0.58 }];
-const ROUND_TIME = 20, SPOT_TIME = 5, FIRE = 3, RUSH = 5, RACK_TIME = 26, RACK = 5;
+// A game opens close by, ends with the sliding hoop, and has two surprises in between.
+// slide: how far the hoop wanders. hop: it jumps between three places instead. rim: a wider hoop. g: gravity. gold: every n-th ball is a money ball.
+export const ROUNDS = [
+  { name: 'Close range', r: 4.7, points: 2, beat: 1.2, first: 0.8 },
+  { name: 'From the arc', r: ARC, points: 3, beat: 1.1, first: 0.72 },
+  { name: 'Giant hoop! Shoot fast', r: 5.2, points: 2, beat: 0.8, first: 0.5, rim: 1.7 },
+  { name: 'Moon balls! They float', r: 5.6, points: 3, beat: 1.1, first: 0.7, g: 0.42 },
+  { name: 'Gold rush! Every other ball is gold', r: 5.2, points: 2, beat: 1.05, first: 0.68, gold: 2 },
+  { name: 'Jumping hoop', r: 5.2, points: 3, beat: 1.1, first: 0.72, hop: 1.5 },
+  { name: 'The hoop moves! Last 5 seconds count double', r: 5.6, points: 3, slide: 1.1, beat: 1, first: 0.65 },
+];
+export const COUNT = 4;                    // rounds in a quick shootout
+const ROUND_TIME = 15, SPOT_TIME = 5, FIRE = 3, BLAZE = 6, HOP = 3, RUSH = 5, RACK_TIME = 26, RACK = 5;
 const ANGLES = [-58, -29, 0, 29, 58];
 export const BEAT = 1.15, FIRST = 0.75;    // the ring closes this often, and first this long after the ball is in hand
-export const PERFECT = 0.13;               // seconds either side of the beat that cost nothing
-export const FEEL = { close: 0.52, far: 0.64, slack: 0.17, learn: 0.5 };
-const RAD = Math.PI / 180, G = 9.81;
+export const PERFECT = 0.17;               // seconds either side of the beat that cost nothing
+export const FEEL = { close: 0.52, far: 0.64, slack: 0.24, learn: 0.5 };
+const RAD = Math.PI / 180, GRAVITY = 9.81;
 
 export const spotAt = (i, r) => { const a = ANGLES[clamp(i, 0, 4)] * RAD; return [Math.sin(a) * r, Math.cos(a) * r]; };
 /** The flick a distance asks for. */
@@ -23,18 +33,19 @@ export const needFor = (d) => lerp(FEEL.close, FEEL.far, clamp((d - 4.7) / (ARC 
  * One shot, worked out in advance: a point every 1/60 s. side and long are metres past the middle of the rim.
  * hoop(t) is where the rim is, t seconds after the ball leaves the hand.
  */
-export function flight(from, { side = 0, long = 0, hoop = () => 0 }) {
+export function flight(from, { side = 0, long = 0, hoop = () => 0, rim = 1, g: pull = 1 }) {
+  const G = GRAVITY * pull, R = RIM.r * rim;
   const apex = RIM.y + 1 + Math.hypot(from[0], from[2]) * 0.1, up = Math.sqrt(2 * G * (apex - from[1])), T = up / G + Math.sqrt(2 * (apex - RIM.y) / G);
   const x0 = hoop(T), dx = x0 - from[0], dz = -from[2], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   let [x, y, z] = from, vx = (dx + ux * long - uz * side) / T, vz = (dz + uz * long + ux * side) / T, vy = up;
-  const path = [[x, y, z]], h = 1 / 240, near = RIM.r - 0.05;
+  const path = [[x, y, z]], h = 1 / 240, near = R - 0.05;
   let scored = 0, touched = 0, floor = 0, hit = [];
-  for (let i = 1; i < 240 * 5; i++) {
+  for (let i = 1; i < 240 * 7; i++) {
     const t = i * h, cx = hoop(t), py = y;
     vy -= G * h; x += vx * h; y += vy * h; z += vz * h;
     const rx = x - cx, rh = Math.hypot(rx, z);
     if (!scored) {
-      const px = cx + (rh ? rx / rh : 1) * RIM.r, pz = (rh ? z / rh : 0) * RIM.r, nx = x - px, ny = y - RIM.y, nz = z - pz, n = Math.hypot(nx, ny, nz);
+      const px = cx + (rh ? rx / rh : 1) * R, pz = (rh ? z / rh : 0) * R, nx = x - px, ny = y - RIM.y, nz = z - pz, n = Math.hypot(nx, ny, nz);
       if (n < BALL + 0.012 && n > 0) { // the iron
         const v = (vx * nx + vy * ny + vz * nz) / n;
         if (v < 0) { const k = 1.5 * v / n; vx = (vx - k * nx) * 0.86; vy -= k * ny; vz = (vz - k * nz) * 0.86; if (t - touched > 0.06) hit.push([t, 'rim']); touched = t; }
@@ -52,19 +63,34 @@ export function flight(from, { side = 0, long = 0, hoop = () => 0 }) {
   return { path, scored, clean: scored > 0 && !hit.some(([t]) => t < scored), hit: hit.slice(0, 6), end: path.length / 60 };
 }
 
+/** One useful thing after a miss, by number (see p.last). */
+export const TIPS = ['', 'A bit harder', 'A bit softer', 'Too early: wait for the ring', 'Too late: go as it closes'];
 export function createBasketball(options) {
   const g = createMatch({ ...options, mode: options.mode === 'racks' ? 'racks' : 'timed' }, () => ({
-    score: 0, made: 0, shots: 0, streak: 0, long: 0, spot: 0, x: 0, z: 9, state: 'run', since: 0, ball: 0, shift: 0, clean: 0, last: null, racks: 0,
+    score: 0, made: 0, shots: 0, streak: 0, long: 0, spot: 0, x: 0, z: 9, state: 'run', since: 0, ball: 0, shift: 0, clean: 0, last: null, tip: 0, racks: 0,
   }));
   const { random, players } = g, n = players.length, timed = g.mode === 'timed';
+  // Two different surprises, in any order.
+  const pool = [1, 2, 3, 4, 5], draw = () => pool.splice(Math.min(pool.length - 1, Math.floor(random() * pool.length)), 1)[0];
+  g.plan = timed ? [0, draw(), draw(), ROUNDS.length - 1] : [0]; g.kind = () => g.plan[g.round] ?? 0;
   g.round = 0; g.balls = []; g.ballId = 0; g.left = ROUND_TIME;
   g.racks = n > 6 ? 3 : n > 4 ? 4 : 5; // for everybody
-  const rule = () => ROUNDS[g.round] ?? ROUNDS[0];
-  const slide = (t) => (timed && rule().slide ? Math.sin(t * 0.9) * rule().slide * clamp(g.phase === 'play' ? g.time / 3 : 1, 0, 1) : 0);
+  const rule = () => ROUNDS[g.kind()];
+  // Where the hoop is t seconds into the round. During the introduction and the break it waits in the middle.
+  const slide = (t) => {
+    if (!timed || g.phase !== 'play') return 0;
+    const u = Math.max(0, t - g.began), { slide: wide, hop } = rule(), stop = (k) => [0, 1, 0, -1][k % 4] * hop;
+    if (wide) return Math.sin(u * 0.85) * wide;
+    if (hop) { const k = Math.floor(u / HOP), v = clamp((u - k * HOP) / 0.45, 0, 1); return k ? lerp(stop(k - 1), stop(k), v * v * (3 - 2 * v)) : 0; }
+    return 0;
+  };
+  g.began = 0;
   g.active = (i) => g.phase === 'play' && (timed || i === g.turn);
   g.first = () => (timed ? rule().first : FIRST); g.beat = () => (timed ? rule().beat : BEAT);
-  const rush = () => timed && g.round === ROUNDS.length - 1 && g.phase === 'play' && g.left <= RUSH;
-  const money = (p) => (p.ball % RACK) === RACK - 1;
+  const rush = () => timed && g.round === COUNT - 1 && g.phase === 'play' && g.left <= RUSH;
+  // The last rack of the long game is all gold.
+  const money = (p) => (timed && rule().gold ? p.ball % rule().gold === rule().gold - 1 : (p.ball % RACK) === RACK - 1 || (!timed && p.racks === g.racks - 1));
+  const times = (p) => (!timed || p.streak < FIRE ? 1 : p.streak < BLAZE ? 2 : 3);
 
   function place(p, i) { // where a player should stand now
     if (timed && n > 4) { const a = lerp(-62, 62, ((i + g.moves) % n) / (n - 1)) * RAD, r = rule().r; return [Math.sin(a) * r, Math.cos(a) * r]; } // a place for everybody, side by side
@@ -73,7 +99,7 @@ export function createBasketball(options) {
     return g.phase === 'over' ? [(i - (n - 1) / 2) * 1.2, 6] : [-5.6 + i * 0.9, 8.6];
   }
   g.moves = 0;
-  const intro = () => { g.event('round', timed ? `Round ${g.round + 1}: ${rule().name}` : `${g.current.name}: rack ${g.current.racks + 1} of ${g.racks}`); g.go('intro'); };
+  const intro = () => { g.event('round', timed ? `Round ${g.round + 1}: ${rule().name}` : `${g.current.name}: ${g.current.racks === g.racks - 1 ? 'the golden rack' : `rack ${g.current.racks + 1} of ${g.racks}`}`); g.go('intro'); };
 
   function shoot(p, i, power, when) {
     const d = Math.hypot(p.x, p.z), need = needFor(d);
@@ -83,13 +109,16 @@ export function createBasketball(options) {
     // How far from the moment the ring closed, on the beat before or after.
     const beat = g.beat(), u = when - p.since - g.first(), te = u < -0.55 ? -0.55 : u - Math.round(Math.max(0, u) / beat) * beat, pe = flick - need;
     const over = (v, free) => Math.sign(v) * Math.max(0, Math.abs(v) - free);
-    p.shift = clamp(p.shift - pe * 0.3, -FEEL.learn, FEEL.learn);
-    const side = clamp(over(te, PERFECT) * 1.05, -0.6, 0.6) + gauss(random) * 0.025, long = 0.06 + clamp(over(pe, FEEL.slack) * 1.9, -0.9, 0.8) + gauss(random) * 0.03;
+    p.shift = clamp(p.shift - pe * 0.45, -FEEL.learn, FEEL.learn);
+    const side = clamp(over(te, PERFECT) * 0.95, -0.6, 0.6) + gauss(random) * 0.02, long = 0.06 + clamp(over(pe, FEEL.slack) * 1.7, -0.9, 0.8) + gauss(random) * 0.02;
     const base = g.clock, from = [p.x + (p.left ? -0.15 : 0.15), 2.35, p.z - 0.25];
-    const f = flight(from, { side, long, hoop: (t) => slide(base + t) });
-    const gold = money(p), worth = (timed ? rule().points * (p.streak >= FIRE ? 2 : 1) * (rush() ? 2 : 1) : 1) * (gold ? 2 : 1);
+    const f = flight(from, { side, long, hoop: (t) => slide(base + t), rim: rule().rim, g: rule().g });
+    const gold = money(p), worth = (timed ? rule().points * times(p) * (rush() ? 2 : 1) : 1) * (gold ? 2 : 1);
     g.balls.push({ id: ++g.ballId, at: base, f, who: i, gold, worth, told: 0, done: false });
-    p.shots++; p.ball++; p.state = 'shot'; p.since = g.clock; p.last = [round(flick), round(need), Math.abs(te) <= PERFECT ? 0 : te < 0 ? -1 : 1];
+    p.shots++; p.ball++; p.state = 'shot'; p.since = g.clock; // What spoiled it most, for one tip: 0 nothing, 1 too soft, 2 too hard, 3 early, 4 late.
+    const bad = Math.abs(over(pe, FEEL.slack)) * 1.7, late = Math.abs(over(te, PERFECT)) * 0.95;
+    p.last = [round(flick), round(need), bad + late < 0.06 ? 0 : bad > late ? (pe < 0 ? 1 : 2) : te < 0 ? 3 : 4];
+    p.tip = p.last[2];
     g.event('shot', '', p.id);
   }
 
@@ -98,10 +127,10 @@ export function createBasketball(options) {
     b.done = true;
     if (b.f.scored) {
       p.made++; p.streak++; if (!timed) p.clean++; p.long = Math.max(p.long, p.streak); p.score += b.worth;
-      g.event(b.gold ? 'gold' : b.f.clean ? 'swish' : 'in', b.gold ? `Money ball! +${b.worth}` : p.streak === FIRE ? `${p.name} is on fire!${timed ? ' Double points' : ''}` : '', p.id);
+      g.event(b.gold ? 'gold' : b.f.clean ? 'swish' : 'in', b.gold ? `Money ball! +${b.worth}` : timed && p.streak === BLAZE ? `${p.name} is unstoppable! Triple points` : p.streak === FIRE ? `${p.name} is on fire!${timed ? ' Double points' : ''}` : '', p.id);
       g.event('feel', b.f.clean || b.gold ? 'good' : 'hit', p.id);
       if (b.gold && p.clean === RACK) g.event('perfect', 'Perfect rack!', p.id);
-    } else { p.streak = 0; g.event('miss', '', p.id); g.event('feel', 'miss', p.id); }
+    } else { p.streak = 0; g.event('miss', '', p.id); g.event('feel', `miss|${TIPS[p.tip] || 'So close! Same again'}`, p.id); }
   }
 
   function next() { // racks: somebody else, or the end
@@ -140,7 +169,7 @@ export function createBasketball(options) {
     }
     g.balls = g.balls.filter((b) => g.clock - b.at < b.f.end);
     const air = g.balls.some((b) => !b.done);
-    if (g.phase === 'intro') { if (g.time > 2.3 && players.every((p, i) => (timed || i === g.turn ? p.state !== 'run' : true))) { g.left = timed ? ROUND_TIME : RACK_TIME; g.go('play'); g.event('go'); } }
+    if (g.phase === 'intro') { if (g.time > 2.3 && players.every((p, i) => (timed || i === g.turn ? p.state !== 'run' : true))) { g.left = timed ? ROUND_TIME : RACK_TIME; g.began = g.clock; g.go('play'); g.event('go'); } }
     else if (g.phase === 'play') {
       const before = Math.ceil(g.left);
       g.left = Math.max(0, g.left - dt);
@@ -154,10 +183,10 @@ export function createBasketball(options) {
         const p = g.current;
         if ((p.ball >= RACK || g.left <= 0 || (!g.here(p) && players.some(g.here))) && !air) { p.racks++; p.ball = 0; p.clean = 0; g.go('break'); }
       }
-    } else if (g.phase === 'break' && g.time > (timed ? 2.4 : 1.4)) {
+    } else if (g.phase === 'break' && g.time > (timed ? 1.9 : 1.4)) {
       if (!timed) return next();
       for (const p of players) { p.ball = 0; p.streak = 0; }
-      if (++g.round >= ROUNDS.length) { g.round = ROUNDS.length - 1; g.event('over'); g.go('over'); } else { g.moves = g.round * 4; intro(); }
+      if (++g.round >= COUNT) { g.round = COUNT - 1; g.event('over'); g.go('over'); } else { g.moves = g.round * 4; intro(); }
     }
   };
 
@@ -165,7 +194,7 @@ export function createBasketball(options) {
   g.show = (s) => `${s}`;
   g.result = () => (g.phase === 'over' ? g.table((p) => p.score, (p) => `${p.score} points, ${p.made} of ${p.shots} in`, (s) => `${s} points`) : null);
   g.frame = () => ({
-    ...g.common(), round: g.round, left: round(g.left), hoop: round(slide(g.clock)),
+    ...g.common(), round: g.round, kind: g.kind(), left: round(g.left), hoop: round(slide(g.clock)),
     // index, x, z, state (0 run, 1 waiting, 2 ball in hand, 3 shooting), its age, money ball, streak, seconds to the beat
     p: players.map((p, i) => [i, round(p.x), round(p.z), ['run', 'catch', 'ready', 'shot'].indexOf(p.state), round(g.clock - p.since), money(p) ? 1 : 0, p.streak, p.state === 'ready' ? round(toBeat(g.clock - p.since, g.first(), g.beat())) : 9]),
     score: players.map((p) => p.score), ball: players.map((p) => p.ball), rack: players.map((p) => p.racks), aim: players.map((p) => p.last ?? [-1, 0, 0]),

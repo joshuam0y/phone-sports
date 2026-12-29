@@ -27,7 +27,7 @@ export function createArcheryScene(canvas, { players }) {
   st.solid(petals, { cast: false, receive: false });
   // clouds
   const cloud = new THREE.Group(), puffs = []; for (let i = 0; i < 9; i++) { const x = -130 + i * 33, y = 38 + r() * 24; for (let k = 0; k < 4; k++) puffs.push([at(new THREE.SphereGeometry(5 + r() * 4, 12, 8).scale(1.5, 0.75, 1), x + k * 6 - 9, y + r() * 3, -190 + r() * 12), '#ffffff']); }
-  scene.add(cloud); st.solid(puffs, { cast: false, receive: false, flat: false, parent: cloud, material: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }) });
+  scene.add(cloud); st.solid(puffs, { cast: false, receive: false, flat: false, parent: cloud, material: new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: '#7f8a9c' }) });
   // windmill: its sails turn with the wind
   const mill = new THREE.Group(); mill.position.set(15, 3.3, -70); mill.scale.setScalar(1.5); scene.add(mill);
   st.solid([[at(new THREE.CylinderGeometry(1.5, 2.3, 7, 10), 0, 3.5, 0), CREAM], [at(new THREE.ConeGeometry(1.9, 2, 10), 0, 8, 0), RED], [box(0.9, 1.5, 0.2, 0, 1, 2.1), WOOD], [box(0.7, 0.7, 0.2, 0, 4.8, 1.72), '#6fb6dc'], [box(9, 3, 8, 0, -1.5, 0), '#6cb04a']], { parent: mill, cast: false });
@@ -36,7 +36,7 @@ export function createArcheryScene(canvas, { players }) {
   // ---- target
   const paper = painted(512, 512, (g) => { const k = 256; ['#fdf8ea', '#fdf8ea', '#2f3440', '#2f3440', BLUE, BLUE, RED, RED, GOLD, GOLD].forEach((c, i) => { const q = (10 - i) / 10; g.fillStyle = c; g.beginPath(); g.arc(k, k, q * k, 0, 7); g.fill(); g.strokeStyle = i === 2 || i === 3 ? '#ffffff90' : '#1b1b1b90'; g.lineWidth = 2; g.stroke(); }); g.fillStyle = '#1b1b1b'; g.fillRect(k - 7, k - 1.5, 14, 3); g.fillRect(k - 1.5, k - 7, 3, 14); });
   const target = new THREE.Group(); scene.add(target);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(FACE, 60), withMap(new THREE.MeshLambertMaterial({ emissive: '#2a2620' }), paper)); face.position.set(0, HIGH, 0); target.add(face);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(FACE, 60), withMap(new THREE.MeshLambertMaterial({ emissive: '#5c574c' }), paper)); face.position.set(0, HIGH, 0); target.add(face);
   st.solid([[at(new THREE.CylinderGeometry(FACE * 1.17, FACE * 1.17, 0.3, 40).rotateX(Math.PI / 2), 0, HIGH, -0.16), '#e3b95c'], [at(new THREE.TorusGeometry(FACE * 1.1, 0.06, 8, 40), 0, HIGH, -0.02), '#c4923a'], ...[-1, 1].map((s) => [at(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 8), s * 0.68, 1.15, -0.32, -0.1, 0, s * 0.18), WOOD]), [at(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 8), 0, 1.1, -0.85, 0.4), WOOD]], { parent: target });
   // streamers show the wind
   const poles = [[-1.75, 0, 2.9, 1], [1.75, 0, 2.9, 1], [-2.3, -12, 2.6, 0], [2.3, -12, 2.6, 0]], flags = poles.map(([x, , y, near], i) => { const g = new THREE.Group(); (near ? target : scene).add(g); g.position.set(x, 0, near ? 0 : poles[i][1]); st.solid([[cyl(0.03, 0.04, y, 0, y / 2, 0, 8), CREAM], [at(new THREE.SphereGeometry(0.07, 10, 8), 0, y, 0), GOLD]], { parent: g }); const cloth = Array.from({ length: 5 }, (_, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.3 - k * 0.03).translate(0.12, 0, 0), new THREE.MeshLambertMaterial({ color: k % 2 ? CREAM : [RED, BLUE][i % 2], side: THREE.DoubleSide })); return m; }); cloth.forEach((m, k) => { m.position.set(k ? 0.24 : 0, k ? 0 : y - 0.18, 0); (k ? cloth[k - 1] : g).add(m); }); return cloth; });
