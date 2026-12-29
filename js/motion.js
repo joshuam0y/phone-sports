@@ -364,7 +364,8 @@ export class MotionDetector {
     const path = cross(top.pure, top.long); // where the phone's far end is going
     const lift = clamp(path[1] / Math.max(1, size(path), 0.6 * top.v), -1, 1);
     if (this.kind === 'bat') return { t: 'bat', power, lift };
-    if (this.kind === 'shoot') return { t: 'shoot', power };
+    // How far the flick went round instead of straight up and over: -1 left, 1 right.
+    if (this.kind === 'shoot') return { t: 'shoot', power, aim: clamp(-m.turned[1] / Math.max(1, size(m.turned)), -1, 1) };
 
     const high = m.height / m.arc; // average height of the far end, -1..1
     if (this.kind === 'throw') {

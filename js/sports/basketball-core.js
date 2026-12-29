@@ -22,7 +22,7 @@ const ROUND_TIME = 15, SPOT_TIME = 5, FIRE = 3, BLAZE = 6, HOP = 3, RUSH = 5, RA
 const ANGLES = [-58, -29, 0, 29, 58];
 export const BEAT = 1.15, FIRST = 0.75;    // the ring closes this often, and first this long after the ball is in hand
 export const PERFECT = 0.17;               // seconds either side of the beat that cost nothing
-export const FEEL = { close: 0.52, far: 0.64, slack: 0.24, learn: 0.5 };
+export const FEEL = { close: 0.52, far: 0.64, slack: 0.09, learn: 0.5, straight: 0.13 };
 const RAD = Math.PI / 180, GRAVITY = 9.81;
 
 export const spotAt = (i, r) => { const a = ANGLES[clamp(i, 0, 4)] * RAD; return [Math.sin(a) * r, Math.cos(a) * r]; };
@@ -64,10 +64,10 @@ export function flight(from, { side = 0, long = 0, hoop = () => 0, rim = 1, g: p
 }
 
 /** One useful thing after a miss, by number (see p.last). */
-export const TIPS = ['', 'A bit harder', 'A bit softer', 'Too early: wait for the ring', 'Too late: go as it closes'];
+export const TIPS = ['', 'Too soft: flick a bit harder', 'Too hard: a bit softer', 'Too early: wait for the ring', 'Too late: go as it closes', 'Too far left: flick straight', 'Too far right: flick straight'];
 export function createBasketball(options) {
   const g = createMatch({ ...options, mode: options.mode === 'racks' ? 'racks' : 'timed' }, () => ({
-    score: 0, made: 0, shots: 0, streak: 0, long: 0, spot: 0, x: 0, z: 9, state: 'run', since: 0, ball: 0, shift: 0, clean: 0, last: null, tip: 0, racks: 0,
+    score: 0, made: 0, shots: 0, streak: 0, long: 0, spot: 0, x: 0, z: 9, state: 'run', since: 0, ball: 0, shift: 0, sway: 0, flicks: [], clean: 0, last: null, tip: 0, racks: 0,
   }));
   const { random, players } = g, n = players.length, timed = g.mode === 'timed';
   // Two different surprises, in any order.
@@ -101,23 +101,28 @@ export function createBasketball(options) {
   g.moves = 0;
   const intro = () => { g.event('round', timed ? `Round ${g.round + 1}: ${rule().name}` : `${g.current.name}: ${g.current.racks === g.racks - 1 ? 'the golden rack' : `rack ${g.current.racks + 1} of ${g.racks}`}`); g.go('intro'); };
 
-  function shoot(p, i, power, when) {
+  function shoot(p, i, power, when, aim) {
     const d = Math.hypot(p.x, p.z), need = needFor(d);
     // Some flick from the wrist and some with the whole arm. The first shot tells what is normal for this player.
-    if (!p.shots) p.shift = clamp(need - num(power, need), -FEEL.learn, FEEL.learn);
+    // The middle of the last five flicks is what is normal, so a single wild one stays wild.
+    if (!p.flicks.length) { p.shift = clamp(need - num(power, need), -FEEL.learn, FEEL.learn); p.sway = aim; }
+    p.flicks = [...p.flicks.slice(-4), [need - num(power, need), aim]];
     const flick = num(power, need) + p.shift;
     // How far from the moment the ring closed, on the beat before or after.
     const beat = g.beat(), u = when - p.since - g.first(), te = u < -0.55 ? -0.55 : u - Math.round(Math.max(0, u) / beat) * beat, pe = flick - need;
     const over = (v, free) => Math.sign(v) * Math.max(0, Math.abs(v) - free);
-    p.shift = clamp(p.shift - pe * 0.45, -FEEL.learn, FEEL.learn);
-    const side = clamp(over(te, PERFECT) * 0.95, -0.6, 0.6) + gauss(random) * 0.02, long = 0.06 + clamp(over(pe, FEEL.slack) * 1.7, -0.9, 0.8) + gauss(random) * 0.02;
+    const we = aim - p.sway, usual = (k) => { const a = p.flicks.map((q) => q[k]).sort((x, y) => x - y); return a[a.length >> 1]; };
+    if (p.flicks.length > 2) { p.shift = clamp(usual(0), -FEEL.learn, FEEL.learn); p.sway = usual(1); }
+    const side = clamp(over(te, PERFECT) * 0.6 + over(we, FEEL.straight) * 1.9, -1.1, 1.1) + gauss(random) * 0.02, much = over(pe, FEEL.slack);
+    // Too hard slams off the back of the rim, far too hard sails over the board. In between it would drop in off the board, a gift for a bad shot.
+    const long = (much > 0.15 ? Math.min(2.3, 1.75 + (much - 0.15) * 2) : 0.06 + clamp(much * 3, -1.5, 0.3)) + gauss(random) * 0.02;
     const base = g.clock, from = [p.x + (p.left ? -0.15 : 0.15), 2.35, p.z - 0.25];
     const f = flight(from, { side, long, hoop: (t) => slide(base + t), rim: rule().rim, g: rule().g });
     const gold = money(p), worth = (timed ? rule().points * times(p) * (rush() ? 2 : 1) : 1) * (gold ? 2 : 1);
     g.balls.push({ id: ++g.ballId, at: base, f, who: i, gold, worth, told: 0, done: false });
-    p.shots++; p.ball++; p.state = 'shot'; p.since = g.clock; // What spoiled it most, for one tip: 0 nothing, 1 too soft, 2 too hard, 3 early, 4 late.
-    const bad = Math.abs(over(pe, FEEL.slack)) * 1.7, late = Math.abs(over(te, PERFECT)) * 0.95;
-    p.last = [round(flick), round(need), bad + late < 0.06 ? 0 : bad > late ? (pe < 0 ? 1 : 2) : te < 0 ? 3 : 4];
+    p.shots++; p.ball++; p.state = 'shot'; p.since = g.clock; // What spoiled it most, for one tip: 0 nothing, 1 too soft, 2 too hard, 3 early, 4 late, 5 left, 6 right.
+    const bad = Math.abs(over(pe, FEEL.slack)) * 2.6, late = Math.abs(over(te, PERFECT)) * 0.6, wide = Math.abs(over(we, FEEL.straight)) * 1.9;
+    p.last = [round(flick), round(need), bad + late + wide < 0.06 ? 0 : wide > bad && wide > late ? (we < 0 ? 5 : 6) : bad > late ? (pe < 0 ? 1 : 2) : te < 0 ? 3 : 4];
     p.tip = p.last[2];
     g.event('shot', '', p.id);
   }
@@ -148,7 +153,7 @@ export function createBasketball(options) {
     if (!p || msg?.t !== 'shoot' || !g.active(i) || p.state !== 'ready' || (timed && g.left <= 0)) return false;
     const when = g.clock - clamp(num(lag, 0), 0, 0.3);
     if (when - p.since < 0.15) return false; // still catching it
-    shoot(p, i, clamp(num(msg.power, 0.5), 0, 1.1), when);
+    shoot(p, i, clamp(num(msg.power, 0.5), 0, 1.1), when, clamp(num(msg.aim, 0), -1, 1));
     return true;
   };
 

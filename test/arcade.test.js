@@ -58,7 +58,7 @@ test('aiming, guarding and the newer shots are cleaned too', () => {
   assert.equal(cleanInput({ t: 'steer', x: 1 }, ['box']), null);
   assert.equal(cleanInput({ t: 'bow', x: 0 }, ['dart']), null);
   assert.deepEqual(cleanInput({ t: 'dart', power: 4, x: -3, y: 0.1 }, ['dart']), { t: 'dart', power: 1.1, x: -1, y: 0.1 });
-  assert.deepEqual(cleanInput({ t: 'shoot', power: 0.4, x: 1 }, ['shoot']), { t: 'shoot', power: 0.4 });
+  assert.deepEqual(cleanInput({ t: 'shoot', power: 0.4, x: 1 }, ['shoot']), { t: 'shoot', power: 0.4, aim: 0 });
   assert.equal(cleanInput({ t: 'box', power: 1, punch: 'kick' }, ['box']), null);
   assert.deepEqual(cleanInput({ t: 'sword', power: 3, dir: 9, evil: 1 }, ['sword']), { t: 'sword', power: 1.1, dir: Math.PI });
   assert.equal(cleanInput({ t: 'sword', power: 1, dir: 'up' }, ['sword']), null);

@@ -8,8 +8,8 @@ export const GATE = { half: 2.5, z0: 6, z1: 14 };       // the way from the park
 export const PITCH = { x0: -17.6, x1: -4.4, z0: 13.2, z1: 24.6, goal: 2.3, depth: 1.1 }; // goal: half the width of the mouth
 const box = (x, z, w, d, h) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
 /** The climb, in order; the last one is the tower with the bell. */
-export const BLOCKS = [box(7.6, 24.6, 2.1, 2.1, 0.7), box(10.6, 24.6, 1.9, 1.9, 1.4), box(13.6, 24.4, 1.9, 1.9, 2.1), box(16.7, 21.6, 1.2, 5.4, 2.5), box(16.4, 16.4, 1.9, 1.9, 3.1), box(13.1, 16.2, 1.8, 1.8, 3.75), box(9.3, 16.4, 3, 3, 4.4)];
-export const SLIDE = { x0: 3.4, x1: 7.8, z0: 15.6, z1: 17.2, h: 4.4 }; // high at x1, down to the grass at x0
+export const BLOCKS = [box(7.6, 24.6, 2.1, 2.1, 0.55), box(10.6, 24.6, 1.9, 1.9, 1.1), box(13.6, 24.4, 1.9, 1.9, 1.6), box(16.7, 21.6, 1.2, 5.4, 1.95), box(16.4, 16.4, 1.9, 1.9, 2.4), box(13.1, 16.2, 1.8, 1.8, 2.85), box(9.3, 16.4, 3, 3, 3.3)];
+export const SLIDE = { x0: 3.4, x1: 7.8, z0: 15.6, z1: 17.2, h: 3.3 }; // high at x1, down to the grass at x0
 export const TRAMPOLINES = [{ x: 9.6, z: 20.6, r: 1.55, h: 0.3 }, { x: 13.2, z: 20.4, r: 1.35, h: 0.3 }];
 export const START = { x: 5, z: 24.6, r: 1.05 };
 export const PADS = [{ id: 'tag', x: 0, z: 18.6, r: 1.15 }, { id: 'coins', x: 0, z: 23.6, r: 1.15 }];

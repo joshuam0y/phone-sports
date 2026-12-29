@@ -52,7 +52,8 @@ export function buildYard(scene, solid) {
     for (let i = 1; i <= 4; i++) add(new THREE.BoxGeometry(0.025, 0.025, g * 2).translate(back, i * 0.3, MID), '#eef4f8');
     for (let i = 0; i <= 8; i++) add(new THREE.BoxGeometry(1.36, 0.025, 0.025).rotateZ(-s * 0.63).translate((x + back) / 2, 1.6, MID - g + i * g / 4), '#eef4f8');
   }
-  // the climb: blocks with a bright top, and the tower
+  // the climb: blocks with a bright top, and the tower. A mesh of its own, so that it can fade when it stands in front of somebody.
+  const ground = parts.splice(0); solid(ground);
   BLOCKS.forEach((b, i) => {
     const w = b.x1 - b.x0, d = b.z1 - b.z0, x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, last = i === BLOCKS.length - 1;
     if (last || i === 3) for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(new THREE.BoxGeometry(0.24, b.h, 0.24).translate(x + a * (w / 2 - 0.16), b.h / 2, z + c * (d / 2 - 0.16)), '#a86a38');
@@ -60,9 +61,9 @@ export function buildYard(scene, solid) {
     add(roundedBox(w, 0.3, d, 0.12, 2).translate(x, b.h - 0.15, z), COLORS[i]);
   });
   const t = BLOCKS.at(-1), tx = (t.x0 + t.x1) / 2, tz = (t.z0 + t.z1) / 2;
-  for (const k of [-1, 1]) add(post(tx + k * 1.3, t.z0 + 0.2, 2.6, 0.08).translate(0, t.h, 0), '#a86a38');
-  add(new THREE.ConeGeometry(2.3, 1.2, 4).rotateY(Math.PI / 4).translate(tx, t.h + 3.1, tz - 0.4), '#e8432e');
-  for (const [a, c] of [[-1, 1], [1, 1]]) add(post(tx + a * 1.3, t.z1 - 0.9, 2.6, 0.06).translate(0, t.h, 0), '#a86a38');
+  for (const k of [-1, 1]) add(post(tx + k * 1.3, t.z0 + 0.2, 2.1, 0.08).translate(0, t.h, 0), '#a86a38');
+  add(new THREE.ConeGeometry(2.3, 0.9, 4).rotateY(Math.PI / 4).translate(tx, t.h + 2.5, tz - 0.4), '#e8432e');
+  for (const [a, c] of [[-1, 1], [1, 1]]) add(post(tx + a * 1.3, t.z1 - 0.9, 2.1, 0.06).translate(0, t.h, 0), '#a86a38');
   // the slide
   const n = 14, curve = (x) => { const k = (x - SLIDE.x0) / (SLIDE.x1 - SLIDE.x0); return SLIDE.h * k * k * (1.6 - 0.6 * k); };
   for (let i = 0; i < n; i++) {
@@ -71,6 +72,7 @@ export function buildYard(scene, solid) {
     for (const s of [SLIDE.z0, SLIDE.z1]) add(new THREE.BoxGeometry(len, 0.3, 0.1).rotateZ(tilt).translate((a + b) / 2, (ya + yb) / 2 + 0.12, s), '#ffd23f');
   }
   add(post(6.2, 16.4, curve(6.2) - 0.1), '#8893a5');
+  const climb = solid(parts.splice(0)), solidPaint = climb.material, ghost = solidPaint.clone(); ghost.transparent = true; let fade = 1;
   for (const q of TRAMPOLINES) {
     add(new THREE.TorusGeometry(q.r, 0.17, 8, 30).rotateX(Math.PI / 2).translate(q.x, q.h - 0.04, q.z), '#ff6fb5');
     for (let i = 0; i < 8; i++) add(post(q.x + Math.cos(i * 0.785) * q.r, q.z + Math.sin(i * 0.785) * q.r, q.h, 0.05), '#5b6577');
@@ -78,7 +80,7 @@ export function buildYard(scene, solid) {
   solid(parts);
   const mats = TRAMPOLINES.map((q) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q.r - 0.1, 30).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#3a3f66' })); m.position.set(q.x, q.h - 0.02, q.z); m.receiveShadow = true; scene.add(m); m.userData.dip = 0; return m; });
 
-  const bell = new THREE.Group(); bell.position.set(tx, t.h + 2.45, tz - 0.4);
+  const bell = new THREE.Group(); bell.position.set(tx, t.h + 1.98, tz - 0.4);
   { const m = new THREE.Mesh(mergeColored([[new THREE.CylinderGeometry(0.12, 0.34, 0.5, 16).translate(0, -0.3, 0), '#ffc928'], [new THREE.CylinderGeometry(0.38, 0.4, 0.08, 16).translate(0, -0.56, 0), '#ffb000'], [sphere(0.09).translate(0, -0.64, 0), '#8a5a1c']], false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x332200 })); m.castShadow = true; bell.add(m); scene.add(bell); }
 
   // the ball: white with dark patches
@@ -98,6 +100,9 @@ export function buildYard(scene, solid) {
     update(look, people, time, dt) {
       ring = Math.max(0, ring - dt); bell.rotation.z = Math.sin(time * 16) * 0.5 * Math.min(1, ring);
       for (const m of mats) { m.userData.dip *= Math.exp(-dt * 7); m.position.y = 0.28 - m.userData.dip * 0.2; }
+      // Somebody in the corner of the park behind the tower: see through it. Nobody near the playground: it stays out of the way too.
+      const hides = people.some((p) => p.z < YARD.z0 && p.z > -5 && p.x > 1), used = people.some((p) => p.z > YARD.z0 && p.x > 2), want = hides ? (used ? 0.4 : 0.14) : 1;
+      fade += (want - fade) * (1 - Math.exp(-dt * 7)); const clear = fade > 0.98; climb.material = clear ? solidPaint : ghost; ghost.opacity = fade; climb.castShadow = clear || used; bell.visible = clear || used;
       if (!look) return;
       const [x, y, z] = look.ball, dx = x - was.x, dz = z - was.z, d = Math.hypot(dx, dz);
       if (d > 1e-4 && d < 3) { axis.set(dz / d, 0, -dx / d); ball.rotateOnWorldAxis(axis, d / BALL); }
