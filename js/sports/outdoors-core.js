@@ -1,6 +1,6 @@
 // Lake & Woods: fishing, hunting, or both, everybody at once (pure, no DOM).
 // Fishing: cast with a flick, wait for the float to go under, jerk up, reel by circling the hand, ease off when the line is red.
-// Hunting: aim with the tilt, tap to shoot. Cartoon animals puff into feathers or leaves; ones with a ribbon are friends and cost points.
+// Hunting: aim with the tilt, flick up to shoot. Cartoon animals puff into feathers or leaves; ones with a ribbon are friends and cost points.
 import { clamp, createMatch, num, round } from './match.js';
 
 export const MODES = [{ id: 'fish', name: 'Fishing' }, { id: 'hunt', name: 'Hunting' }, { id: 'both', name: 'Both' }];
@@ -124,10 +124,10 @@ export function createOutdoors(options) {
 
   g.update = (dt) => {
     dt = g.tick(dt);
-    if (g.phase === 'intro') { if (g.time >= 2.6) { g.start = g.clock; g.event('go', mode === 'hunt' ? 'Tap to shoot!' : 'Cast your line!'); g.go('play'); } return; }
+    if (g.phase === 'intro') { if (g.time >= 2.6) { g.start = g.clock; g.event('go', mode === 'hunt' ? 'Flick up to shoot!' : 'Cast your line!'); g.go('play'); } return; }
     if (g.phase !== 'play') return;
     const t = g.clock - g.start;
-    if (mode === 'both' && !g.switched && t >= PART) { g.switched = true; for (const p of players) toCast(p); g.event('switch', 'Now hunting! Aim and tap'); }
+    if (mode === 'both' && !g.switched && t >= PART) { g.switched = true; for (const p of players) toCast(p); g.event('switch', 'Now hunting! Aim and flick up'); }
     if (g.part() === 'hunt') {
       if (g.clock >= g.nextPrey && live().length < 7) spawn();
       g.prey = g.prey.filter((a) => (a[8] ? g.clock - a[8] < 0.6 : Math.abs(preyAt(a, g.clock)[0]) < 1.24));

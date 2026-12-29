@@ -10,19 +10,20 @@ const { clamp, cross, dot, plus, size } = maths, RAD = 180 / Math.PI;
  * expect('centre1'): any new word that starts with centre puts the middle where the phone points now.
  */
 export class PointDetector extends MotionDetector {
-  reset() { super.reset(); this.x = this.y = this.sx = this.sy = 0; this.pitch = this.roll = null; this.path = []; }
+  reset() { super.reset(); this.x = this.y = this.sx = this.sy = 0; this.pitch = this.roll = null; this.path = []; this.travelY = 0; this.riseY = 0; }
   expect(word) {
     if (typeof word !== 'string' || !word.startsWith('centre') || word === this.word) return;
     this.word = word; this.x = this.y = this.sx = this.sy = 0; this.path = [];
   }
   handle(now) {
     const { reachX, reachY, tip } = this.limits, u = this.up, step = now.dt / 1000;
+    this.riseY = 0;
     const roll = -Math.asin(clamp(u[0], -1, 1)) * RAD, pitch = Math.hypot(u[1], u[2]) > 0.35 ? Math.atan2(u[1], u[2]) * RAD : this.pitch;
     if (step && this.pitch !== null && pitch !== null) {
       const yaw = plus(now.pure, now.long, now.twist)[1]; // round the upright axis, left is positive
       let up = pitch - this.pitch; if (up > 180) up -= 360; if (up < -180) up += 360;
       this.x = clamp(this.x - (Math.abs(yaw) < 0.4 ? 0 : yaw * step) + (roll - this.roll) * tip, -reachX, reachX);
-      this.y = clamp(this.y + up, -reachY, reachY);
+      this.y = clamp(this.y + up, -reachY, reachY); this.travelY += up; this.riseY = up / step;
     }
     this.roll = roll; this.pitch = pitch;
     // A calm hand is smoothed more than a quick one, so that a tremble does not show.
@@ -32,11 +33,78 @@ export class PointDetector extends MotionDetector {
     return null;
   }
   get point() { return { x: this.sx / this.limits.reachX, y: this.sy / this.limits.reachY }; }
-  /** A tap on the screen shoots at where it pointed just before: the tap itself moves the phone. */
-  shoot() {
-    const end = this.path.at(-1)?.t, p = this.path.findLast((q) => q.t <= end - this.limits.backMs) ?? this.path[0] ?? { x: 0, y: 0 };
-    return { t: 'hunt', x: p.x, y: p.y };
+}
+
+/** Hunting: tip the phone up, or lift the hand, with a quick small flick. Fires where the sight was just before the flick. */
+export class HuntDetector extends PointDetector {
+  reset() {
+    super.reset();
+    this.history = []; this.flick = null; this.shotAt = -Infinity; this.loaded = true; this.frozen = null;
   }
+  expect(word) {
+    const was = this.word;
+    super.expect(word);
+    if (this.word !== was) { this.history = []; this.flick = null; this.frozen = null; }
+  }
+  handle(now) {
+    super.handle(now);
+    const { t } = now, step = now.dt / 1000;
+    if (!step) { this.history = []; this.flick = null; this.frozen = null; }
+        const rise = this.riseY, lift = now.pull[1];
+    const scale = clamp(Math.sqrt(this.fullRate || 1), 0.8, 1.2);
+    const point = { x: this.sx / this.limits.reachX, y: this.sy / this.limits.reachY };
+
+    if (rise < 45 && lift < 2) {
+      // Ready for another shot once this flick has ended and the hand has settled.
+      if (t - this.shotAt >= 300) this.loaded = true;
+    }
+    if (this.frozen) {
+      const f = this.frozen, age = t - f.t, moved = this.travelY - f.travelY;
+      // Keep the whole recoil, even when the tip went past the top edge, so coming back does not lower the sight.
+      this.y = clamp(f.rawY + moved, -this.limits.reachY, this.limits.reachY);
+      if (age > 650 || (age > 120 && moved <= 2.5)) { this.sy = this.y; this.frozen = null; }
+    }
+
+    let event = null;
+    if (step && this.loaded && t - this.shotAt >= 300) {
+      const upward = rise > 40;
+      const lifting = lift > 2.2 && lift > 0.65 * size(now.pull) && rise > -30;
+      // A quick little dip just before the flick is remembered, so the aim comes from before it.
+      if (!this.flick && (upward || lifting)) this.flick = { t, arc: 0, lifts: 0, aim: this.before(t) };
+      if (this.flick) {
+        const f = this.flick;
+        if (!upward && !lifting) this.flick = null;
+        else {
+          f.arc += Math.max(0, rise) * step;
+          f.lifts = lift > 3.8 * scale && lifting ? f.lifts + 1 : 0;
+          const tipped = rise > 90 * scale && f.arc >= 2.5 && rise > 0.45 * Math.max(1, size(now.pure));
+          if (tipped || f.lifts >= 2) {
+            event = { t: 'hunt', x: f.aim.x, y: f.aim.y };
+            this.shotAt = t; this.loaded = false; this.flick = null;
+            this.frozen = { t, x: f.aim.x, y: f.aim.y, rawY: f.aim.rawY, travelY: f.aim.travelY };
+          } else if (t - f.t > 280) {
+            // Steady aiming upwards: begin again from here, so a later flick uses a recent aim.
+            this.flick = { t, arc: 0, lifts: 0, aim: this.before(t) };
+          }
+        }
+      }
+    } else this.flick = null;
+
+    this.history.push({ t, ...point, rawY: this.y, travelY: this.travelY, rise, lift });
+    while (this.history.length && this.history[0].t < t - 700) this.history.shift();
+    return event;
+  }
+  /** The aim from just before the movement began, including a short wind-down. */
+  before(t) {
+    const h = this.history;
+    if (!h.length) return { x: this.sx / this.limits.reachX, y: this.sy / this.limits.reachY, rawY: this.y, travelY: this.travelY };
+    let i = h.length - 1;
+    while (i > 0 && t - h[i - 1].t <= 220 && (Math.abs(h[i].rise) > 40 || h[i].lift > 2.2)) i--;
+    const start = h[i].t;
+    return h.findLast((q) => q.t <= start - 60) ?? h[0];
+  }
+  /** While the hand flicks and comes back, the sight stays where it aimed. */
+  get point() { return this.frozen ? { x: this.frozen.x, y: this.frozen.y } : super.point; }
 }
 
 /**

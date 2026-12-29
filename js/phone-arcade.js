@@ -286,7 +286,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   $('acDrive').onclick = () => { pad.back(); paint(); };
 
   // ---------- one big picture for the party games ----------
-  const party = createPartyPad({ make, sound, fire: () => { const d = ready(); if (d?.shoot) swung(d.shoot()); }, leave: () => paint() });
+  const party = createPartyPad({ make, sound, leave: () => paint() });
   $('acButtons').after(make('<button type="button" id="acParty" class="big" hidden>Back to the game</button>'));
   $('acParty').onclick = () => { party.back(); paint(); };
 

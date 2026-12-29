@@ -133,11 +133,11 @@ export const LESSONS = {
   },
   hunt: {
     title: 'Hunting', view: 'back', tv: true,
-    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Tilt it to aim your sight.', 'Tap anywhere to shoot. Leave animals with a ribbon alone.'],
+    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Tilt it to aim your sight.', 'Flick up quickly to shoot. Leave animals with a ribbon alone.'],
     frames: [
       F(0, 0, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(2.4, 1, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
       F(3.2, 1, [-0.24, 1.22, 0.46], [0, 0.4, 0.92], [0, 0.92, -0.4]), F(4.2, 1, [-0.16, 1.15, 0.46], [0.3, 0.1, 0.95], [0, 1, 0]),
-      F(5, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(7, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
+      F(5, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(5.6, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(5.8, 2, [-0.22, 1.18, 0.46], [0, 0.35, 0.94], [0, 0.94, -0.35]), F(6.1, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(7, 2, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
     ],
   },
 };

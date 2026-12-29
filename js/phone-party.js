@@ -1,5 +1,4 @@
 // The phone during a party game: one picture, one very big word, one colour. Nothing else to look at.
-// In a game where a tap shoots, the whole screen is the trigger.
 const S = (inner) => `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 const ICONS = {
   eye: S('<path d="M8 50q42-54 84 0q-42 54-84 0z"/><circle cx="50" cy="50" r="13" fill="currentColor"/>'),
@@ -18,39 +17,35 @@ const ICONS = {
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhones have none */ } };
 const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 150; };
 
-export function createPartyPad({ make, sound, fire, leave }) {
+export function createPartyPad({ make, sound, leave }) {
   const pad = make(`<section id="partyPad" hidden aria-label="Game controls"><button type="button" id="ppLeave">Menu</button>
     <div id="ppRing"><i aria-hidden="true"></i></div><b id="ppBig" role="status"></b><p id="ppSmall"></p><div id="ppTap"></div></section>`);
   document.body.append(pad);
   const q = (id) => pad.querySelector(id), ring = q('#ppRing'), icon = ring.firstElementChild, big = q('#ppBig'), small = q('#ppSmall'), tapLine = q('#ppTap');
   const set = (n, v) => { if (n.textContent !== v) n.textContent = v; }, say = (v, n) => String(v ?? '').slice(0, n);
-  let away = false, beat = 0, tap = false;
+  let away = false, beat = 0;
   const TUNES = {
     up: () => { sound.tone(520, 780, 0.14, 0.3); buzz(30); }, down: () => { sound.tone(330, 210, 0.18, 0.22); }, hot: () => { sound.tone(880, 1320, 0.12, 0.34); sound.tone(1320, 1320, 0.12, 0.26, 0.13); buzz([30, 40, 30]); },
     nibble: () => { sound.tone(300, 260, 0.06, 0.22); buzz(25); }, bite: () => { for (let i = 0; i < 4; i++) sound.tone(700, 1400, 0.09, 0.5, i * 0.12); buzz([120, 40, 120, 40, 120]); },
     red: () => { sound.tone(240, 200, 0.2, 0.34); buzz(180); }, go: () => { sound.tone(600, 900, 0.12, 0.28); buzz(40); }, win: () => { [660, 880, 1175].forEach((f, i) => sound.tone(f, f, 0.16, 0.3, i * 0.1)); buzz([60, 40, 90]); }, no: () => { sound.tone(280, 150, 0.3, 0.26); buzz(120); },
   };
-  pad.addEventListener('pointerdown', (e) => {
-    if (!tap || e.target.closest('#ppLeave')) return;
-    e.preventDefault(); fire(); buzz(20); pad.dataset.down = 'true'; setTimeout(() => { pad.dataset.down = 'false'; }, 90);
-  });
   pad.addEventListener('touchstart', (e) => { if (!e.target.closest('#ppLeave')) e.preventDefault(); }, { passive: false });
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
   q('#ppLeave').onclick = () => { away = true; pad.hidden = true; leave(); };
   return {
     get open() { return !pad.hidden; },
-    /** p: {icon, big, small, color, fill 0..1, tap, spin, beat: [n, tune]} from the big screen, or null. playing: the match still runs. */
+    /** p: {icon, big, small, color, fill 0..1, hint, spin, beat: [n, tune]} from the big screen, or null. playing: the match still runs. */
     paint(p, playing) {
       if (!playing) away = false;
-      if (!p || away) { pad.hidden = true; tap = false; return; }
-      pad.hidden = false; tap = p.tap === true; pad.dataset.tap = String(tap);
+      if (!p || away) { pad.hidden = true; return; }
+      pad.hidden = false;
       const color = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#3a2f7d', name = Object.hasOwn(ICONS, p.icon ?? '') ? p.icon : 'star';
       pad.style.setProperty('--c', color); pad.style.setProperty('--on', dark(color) ? '#fffdf3' : '#1b1330');
       if (icon.dataset.name !== name) { icon.dataset.name = name; icon.innerHTML = ICONS[name]; } // our own drawings
       icon.dataset.move = p.spin === true ? 'spin' : name === 'up' ? 'jump' : '';
       const fill = Number.isFinite(p.fill) ? Math.max(0, Math.min(1, p.fill)) : -1;
       ring.dataset.on = String(fill >= 0); ring.style.setProperty('--f', `${Math.round(Math.max(0, fill) * 360)}deg`);
-      set(big, say(p.big, 40)); big.dataset.long = String(big.textContent.length > 12); set(small, say(p.small, 90)); set(tapLine, tap ? 'Tap anywhere to shoot' : '');
+      set(big, say(p.big, 40)); big.dataset.long = String(big.textContent.length > 12); set(small, say(p.small, 90)); set(tapLine, say(p.hint, 70));
       const [n, tune] = Array.isArray(p.beat) ? p.beat : [0, ''];
       if (n !== beat) { beat = n; if (n && Object.hasOwn(TUNES, tune)) TUNES[tune](); }
     },

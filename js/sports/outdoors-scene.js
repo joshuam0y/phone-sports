@@ -137,7 +137,7 @@ export function createOutdoorsScene(canvas, { players }) {
 
   function render(f, dt) {
     if (f.part === 'hunt') renderHunt(f, dt); else renderFish(f, dt);
-    const words = f.ph === 'intro' ? (f.part === 'hunt' ? 'Hunting! Aim and tap' : 'Fishing! Flick to cast') : f.ph === 'over' ? "Time's up!" : `${Math.ceil(f.left ?? 0)} s`;
+    const words = f.ph === 'intro' ? (f.part === 'hunt' ? 'Hunting! Aim and flick up' : 'Fishing! Flick to cast') : f.ph === 'over' ? "Time's up!" : `${Math.ceil(f.left ?? 0)} s`;
     if (banner.userData.words !== words) { banner.userData.words = words; banner.userData.set(words); }
     banner.visible = f.ph !== 'play' || Math.ceil(f.left ?? 0) <= 10;
     st.render(dt);

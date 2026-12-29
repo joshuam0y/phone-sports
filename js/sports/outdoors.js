@@ -27,7 +27,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       return {
         title: `${hunt ? 'Hunting' : 'Fishing'}${g.mode === 'both' ? ' · Both' : ''} · ${Math.ceil(f.left)} s`, info: hunt ? 'Leave the ones with a ribbon alone' : 'Most weight wins',
         scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: g.mode === 'fish' ? `${f.kg[i].toFixed(1)} kg` : g.mode === 'hunt' ? `${f.huntPts[i]}` : `${f.kg[i].toFixed(1)} kg + ${f.huntPts[i]}`, active: false, off: !f.on[i] })),
-        prompt: f.ph !== 'play' ? '' : hunt ? 'Tilt to aim, tap to shoot' : 'Flick to cast, pull up when the float goes under, circle to reel',
+        prompt: f.ph !== 'play' ? '' : hunt ? 'Tilt to aim, flick up to shoot' : 'Flick to cast, pull up when the float goes under, circle to reel',
       };
     },
     phoneState(p) {
@@ -35,8 +35,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const kg = (Math.round(p.kg * 10) / 10).toFixed(1);
       const status = g.mode === 'fish' ? `${kg} kg` : g.mode === 'hunt' ? `${p.huntPts} points` : `${kg} kg + ${p.huntPts}`;
       if (g.phase === 'over') return { prompt: 'Game over', status };
-      if (g.phase === 'intro') return { detect: hunt ? 'hunt' : 'rod', status, prompt: 'Get ready', pad: { icon: hunt ? 'sight' : 'cast', big: 'Get ready', small: hunt ? 'Aim and tap' : 'Flick to cast', color } };
-      if (hunt) return { yourTurn: true, detect: 'hunt', status, prompt: 'Aim and tap', pad: { icon: 'sight', big: 'Aim & tap', small: 'Leave the ribbons alone', color, tap: true } };
+      if (g.phase === 'intro') return { detect: hunt ? 'hunt' : 'rod', status, prompt: 'Get ready', pad: { icon: hunt ? 'sight' : 'cast', big: 'Get ready', small: hunt ? 'Tilt to aim, flick up to shoot' : 'Flick to cast', color } };
+      if (hunt) return { yourTurn: true, detect: 'hunt', status, prompt: 'Tilt to aim, flick up to shoot', pad: { icon: 'sight', big: 'Aim!', small: 'Leave the ribbons alone', color, hint: 'Tilt to aim, flick up to shoot' } };
       const st = p.fs;
       const pads = {
         cast: { icon: 'cast', big: 'Cast!', small: p.said && p.said !== 'Cast again!' ? p.said : 'Flick forward over your shoulder', color },
