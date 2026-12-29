@@ -182,6 +182,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
         return b;
       }));
     }
+    $('sportModes').hidden = players().filter((p) => p.connected !== false).length >= 2 && sport.id !== 'karts'; // friends play the standard mode
     const action = party().action(menu.sport);
     $('start').textContent = action.label;
     $('start').disabled = !players().length || !action.ready;
