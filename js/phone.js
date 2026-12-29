@@ -148,7 +148,10 @@ let wasDetecting = false;
 function handleSample(sample) {
   if (Number.isFinite(sample?.rx) && Number.isFinite(sample.ry) && Number.isFinite(sample.rz)) {
     sensorAt = performance.now();
-    if (Math.hypot(sample.rx, sample.rz) > BUSY_RATE) busyUntil = sensorAt + 300;
+    if (Math.hypot(sample.rx, sample.rz) > BUSY_RATE) busyUntil = Math.max(busyUntil, sensorAt + 700);
+    // Pointing at the floor means it is being held as a club: any touch is the grip. (Down is +y on an iPhone.)
+    const { gx, gy, gz } = sample;
+    if (gy > 0.45 * Math.hypot(gx, gy, gz)) busyUntil = Math.max(busyUntil, sensorAt + 350);
     if (problemKind === 'silent' || problemKind === 'nogyro') clearProblem();
   }
   const on = detecting();
