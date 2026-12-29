@@ -269,8 +269,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   function end(words) {
     if (!match) return;
-    const winners = match.over && match.sport ? placesFrom(match.sport.result(), match.seats.map((s) => ({ id: s.id, name: s.info.name })))[0] ?? [] : [];
     const decidedAlready = match.over;
+    let winners = [];
+    try { if (decidedAlready) winners = placesFrom(match.sport?.result(), match.seats.map((s) => ({ id: s.id, name: s.info.name })))[0] ?? []; } catch (err) { console.error(err); }
     close();
     if (words) toast(words, 1600);
     if (!decidedAlready) party().stop();
@@ -407,7 +408,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     restore(raw) { menu = cleanChoice(raw?.sport, raw?.mode) ?? menu; lastMode[menu.sport] = menu.mode; },
     /** False when golf is chosen: main.js starts that itself. */
     /** Starts one particular sport, for a tournament. */
-    play(id, mode) { const next = cleanChoice(id, mode); if (!next || match) return false; menu = next; return begin(); },
+    play(id, mode) { const next = cleanChoice(id, mode); if (!next || match) return false; menu = next; return sportById(id).file ? begin() : true; },
+    lastMode: (id) => lastMode[id] ?? null,
     pick,
     start() { if (menu.sport === 'golf') return false; if (!match) begin(); return true; },
     end: () => end(match?.over ? '' : 'Game ended'),

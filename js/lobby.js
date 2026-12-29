@@ -16,6 +16,7 @@ export function createLobby({ view, watching, players, bumped, jumped }) {
   function measure() {
     const W = innerWidth, H = innerHeight, box = (q) => document.querySelector(q)?.getBoundingClientRect() ?? { left: W, top: H, bottom: 0 };
     const dock = H - box('#lobby .dock').top, ticket = box('#lobby .ticket');
+    document.body.style.setProperty('--dock', `${Math.round(dock)}px`);
     insets = W / H > 1.1 ? { left: 0, right: W - ticket.left, top: Math.min(48, H * 0.07), bottom: dock } : { left: 0, right: 0, top: Math.max(ticket.bottom, box('#lobby .brand').bottom), bottom: dock };
   }
 

@@ -74,8 +74,10 @@
     <button type="button" id="invite" class="quiet"></button>
     <button type="button" id="start" class="big" hidden>Start game</button>
     <button type="button" id="next" class="big" hidden>Next</button>
+    <button type="button" id="park" class="quiet" hidden>Back to the park</button>
     <div id="extras">
-      <button type="button" id="editCharacter" class="character quiet" hidden><span class="thumb" aria-hidden="true"></span>Edit character</button>
+      <button type="button" id="tourButton" class="quiet" hidden>Tournament</button>
+      <button type="button" id="editCharacter" class="character quiet" aria-label="Edit character" hidden><span class="thumb" aria-hidden="true"></span>Outfit</button>
       <button type="button" id="practice" class="quiet" aria-pressed="false"><i aria-hidden="true"></i>Practice</button>
     </div>
     <div id="social"><div id="reactions" role="group" aria-label="Reactions"></div><button type="button" id="openChat" class="quiet">Chat<i id="unread" hidden></i></button></div>
@@ -85,6 +87,7 @@
     <p id="status" role="status"></p>
     <p id="hint"></p>
     <p class="version"></p>
+    <div id="emotes" role="group" aria-label="Moves" hidden></div>
     <div id="walk" hidden><div id="stick" role="application" aria-label="Walk around"><i></i></div><button type="button" id="jump">Jump</button></div>
     <div id="last" hidden><span id="lastPower"></span><div id="meter"><i></i></div><span id="lastFace"></span></div>
   </section>
@@ -102,6 +105,7 @@
     <p class="safety ios">An “Undo Typing” pop-up when you swing? In the iPhone’s Settings app, open Accessibility, Touch, and turn off Shake to Undo.</p>
     <p class="safety ios">No sound? Take your iPhone off silent and turn the volume up.</p>
     <p class="safety android">No sound? Turn up the media volume.</p>
+    <div id="sounds" role="group" aria-label="Sound"><button type="button" id="phoneSound"></button><button type="button" id="screenSound"></button></div>
     <button type="button" id="settingsInvite" class="quiet"></button>
     <div id="group" hidden><h2>Your group</h2><ul id="seats"></ul></div>
     <div id="exits"><button type="button" id="endGame">End game for everyone</button><button type="button" id="leave">Leave game</button></div>

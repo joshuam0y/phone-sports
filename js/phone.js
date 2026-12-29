@@ -5,6 +5,7 @@ import { SwingDetector } from './swing.js';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
 import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
+import { EMOTES } from './plaza.js';
 
 const $ = (id) => document.getElementById(id);
 const AIM_STEP = 0.012;      // radians per tick while an aim button is held
@@ -63,6 +64,7 @@ function show(name) {
 
 // ---------- sound (the silent switch mutes it; the help text says so) ----------
 let audio;
+let quiet = store.get('quiet') === '1';
 function unlockAudio() {
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -79,7 +81,7 @@ function envelope(peak, seconds, delay = 0) {
   return g;
 }
 function tone(from, to, seconds, peak, delay = 0) {
-  if (audio?.state !== 'running') return;
+  if (quiet || audio?.state !== 'running') return;
   const t = audio.currentTime + delay;
   const o = audio.createOscillator();
   o.frequency.setValueAtTime(from, t);
@@ -92,7 +94,7 @@ function whack(power) {
   navigator.vibrate?.(40 + 60 * Math.min(1, power)); // Android only
   const loud = 0.25 + 0.6 * Math.min(1, power);
   tone(240, 70, 0.14, loud);
-  if (audio?.state !== 'running') return;
+  if (quiet || audio?.state !== 'running') return;
   const noise = audio.createBuffer(1, audio.sampleRate * 0.06, audio.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -572,14 +574,24 @@ function refresh() {
   $('clubs').hidden = $('aim').hidden = !clubsOn;
   if (clubsOn) paintClubs();
   else stopAim();
+  const strolling = lobby && !practice; // walking around the plaza
+  $('play').toggleAttribute('data-lobby', strolling);
+  $('emotes').hidden = !strolling;
   $('start').hidden = !lobby || !state?.leading;
+  $('start').disabled = state?.action?.ready === false;
   $('endGame').hidden = !state?.leading || lobby;
   $('invite').hidden = !lobby;
-  $('invite').textContent = $('settingsInvite').textContent = `Invite friends · Room ${room}`;
-  $('ledBy').textContent = state && !state.leading && (lobby || over) && state.leader ? `${text(state.leader)} leads the group and ${lobby ? 'starts the game' : 'moves on'}.` : '';
+  $('settingsInvite').textContent = `Invite friends · Room ${room}`;
+  $('invite').textContent = strolling ? `Invite · ${room}` : $('settingsInvite').textContent;
+  $('phoneSound').textContent = `This phone: sound ${quiet ? 'off' : 'on'}`;
+  $('screenSound').hidden = !state?.leading;
+  $('screenSound').textContent = `Big screen: sound ${state?.sound === 'muted' ? 'off' : 'on'}`;
+  $('ledBy').textContent = state && !state.leading && (lobby || over) && state.leader ? `${text(state.leader)} leads the group and ${lobby ? 'picks the sport' : 'moves on'}.` : '';
+  if (state?.sound === 'waiting' && lobby && state.leading) $('ledBy').textContent = 'No music? Click once on the big screen.';
+  $('park').hidden = phase !== 'gameOver' || !state?.leading || Boolean(state.tour);
   paintSeats();
   $('next').hidden = !over || !(state?.leading || phase === 'result');
-  $('next').textContent = phase === 'gameOver' ? 'Play again' : phase === 'holeOver' ? 'Next hole' : 'Next';
+  $('next').textContent = phase === 'gameOver' ? (state.tour ? 'Standings' : 'Play again') : phase === 'holeOver' ? 'Next hole' : 'Next';
   $('editCharacter').hidden = mine || !state || phase === 'flight';
   $('social').hidden = !state || (mine && !practice); // keep the shot screen simple
   $('walk').hidden = !canWalk();
@@ -877,7 +889,7 @@ $('problemRetry').onclick = async () => {
 // Capture phase: while the club is moving, no button on this screen reacts.
 for (const type of ['pointerdown', 'click']) {
   $('play').addEventListener(type, (e) => {
-    if (arcade.on ? arcade.blocks(e) : performance.now() < busyUntil) { e.stopPropagation(); e.preventDefault(); }
+    if (arcade.on ? arcade.blocks(e) : !$('play').hasAttribute('data-lobby') && performance.now() < busyUntil) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 }
 document.addEventListener('pointerdown', () => { if (audio) unlockAudio(); }); // iOS may only resume sound in a tap
@@ -937,7 +949,7 @@ setInterval(() => {
 }, 1000);
 
 // ---------- walking around between turns ----------
-const canWalk = () => !practice && ((state?.phase === 'ready' && !state.yourTurn) || state?.phase === 'flight' || state?.phase === 'result') && state.players > 1;
+const canWalk = () => !practice && state?.phase === 'lobby' || !practice && ((state?.phase === 'ready' && !state.yourTurn) || state?.phase === 'flight' || state?.phase === 'result') && state.players > 1;
 let stick = null; // {id, x, y}
 let stickTimer;
 function moveStick(e) {
@@ -968,6 +980,13 @@ $('stick').addEventListener('pointermove', (e) => { if (stick?.id === e.pointerI
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('stick').addEventListener(type, (e) => { if (stick?.id === e.pointerId) dropStick(); });
 addEventListener('blur', dropStick);
 $('jump').addEventListener('pointerdown', () => send({ t: 'jump' }));
+
+$('emotes').append(...EMOTES.map((m) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.icon, onclick: () => { send({ t: 'emote', name: m.id }); tone(620, 760, 0.06, 0.12); } });
+  b.dataset.emote = m.id;
+  b.append(Object.assign(document.createElement('small'), { textContent: m.name }));
+  return b;
+}));
 
 // ---------- chat ----------
 function hear({ t, name, color, text: raw }) {
@@ -1006,6 +1025,9 @@ watchForUpdates(() => screen === 'home' && !document.activeElement?.matches('inp
 
 $('start').onclick = () => send({ t: 'start' });
 $('next').onclick = () => send({ t: 'next' });
+$('park').onclick = () => send({ t: 'end' });
+$('phoneSound').onclick = () => { quiet = !quiet; store.set('quiet', quiet ? '1' : '0'); tone(660, 990, 0.12, 0.25); refresh(); };
+$('screenSound').onclick = () => send({ t: 'mute', on: state?.sound !== 'muted' });
 $('openSettings').onclick = () => { $('settings').hidden = false; refresh(); $('closeSettings').focus({ preventScroll: true }); };
 async function invite() {
   const url = new URL(`./?room=${room}`, location.href).href;

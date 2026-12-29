@@ -2,6 +2,7 @@
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
 import { CATALOG, HOLD, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
 import { MotionDetector, TUNING } from './motion.js';
+import { cleanView } from './tournament.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
@@ -41,7 +42,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   const panel = make(`<section id="arcade" hidden>
     <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p></div>
     <div id="acButtons" role="group" aria-label="Choices"></div>
-    <div id="acOver" hidden><button type="button" id="acAgain" class="big">Play again</button><button type="button" id="acMenu" class="quiet">Choose a sport</button><p id="acWait"></p></div>
+    <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p></div>
     <button type="button" id="acHold" hidden><b>Hold</b><small>swing, then let go</small></button>
     <div id="acGrip"><p id="acLast"></p><p id="acHow"></p></div></section>`);
   $('board').after(panel);
@@ -49,6 +50,12 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     <h2 id="sportsTitle">Pick a sport</h2><div id="pickTiles" role="group" aria-label="Sport"></div>
     <div id="pickModes" role="group" aria-label="Mode"></div><button type="button" id="pickDone" class="big">Done</button></div></section>`);
   $('settings').before(sheet);
+  const tourSheet = make(`<section id="tourSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden><div>
+    <h2 id="tourTitle">Tournament night</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Sports"></div>
+    <div class="pair"><button type="button" id="tourSurprise">Surprise me</button><button type="button" id="tourCancel">Cancel</button></div><button type="button" id="tourStart" class="big"></button></div></section>`);
+  $('settings').before(tourSheet);
+  const tourBox = make('<div id="tourBox" hidden><b></b><ol></ol></div>');
+  card.before(tourBox);
   const hands = make(`<div id="hands"><h2 id="handsTitle">Swinging hand</h2><div role="group" aria-labelledby="handsTitle">
     <button type="button" data-hand="left">Left</button><button type="button" data-hand="right">Right</button></div></div>`);
   $('strength').after(hands);
@@ -61,6 +68,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     b.style.setProperty('--c', s.color);
     b.lastElementChild.textContent = s.name;
     $('pickTiles').append(b);
+    $('tourTiles').append(b.cloneNode(true));
   }
 
   // ---------- choosing ----------
@@ -72,12 +80,45 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   $('pickTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.sport); });
   $('pickModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
   card.onclick = () => { if (state?.leading) { sheet.hidden = false; refresh(); } };
+  const plan = (act, sport) => send({ t: 'tour', act, sport });
+  $('tourButton').onclick = () => plan('plan');
+  $('tourTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) plan('toggle', b.dataset.sport); });
+  $('tourSurprise').onclick = () => plan('surprise');
+  $('tourCancel').onclick = () => plan('stop');
+  $('tourStart').onclick = () => send({ t: 'start' });
+
+  function paintTour(lobby) {
+    const tour = cleanView(state?.tour), planning = lobby && tour?.stage === 'plan', action = state?.action;
+    tourSheet.hidden = !planning || !state.leading;
+    $('tourButton').hidden = !lobby || !state.leading || Boolean(tour);
+    tourBox.hidden = !lobby || !tour || planning;
+    if (planning) {
+      setText($('tourWords'), 'Pick 3 to 5 sports. Points for every finish: 3, 2, 1. On your own it is a tour of best scores.');
+      for (const b of $('tourTiles').children) {
+        b.setAttribute('aria-pressed', String(tour.sports.includes(b.dataset.sport)));
+        b.dataset.order = tour.sports.includes(b.dataset.sport) ? tour.sports.indexOf(b.dataset.sport) + 1 : '';
+      }
+      setText($('tourStart'), text(action?.label));
+      $('tourStart').disabled = !action?.ready;
+    }
+    if (!tourBox.hidden) {
+      setText(tourBox.firstElementChild, tour.stage === 'trophy' ? (tour.solo ? 'Tour complete!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.sports.length} done`);
+      tourBox.lastElementChild.replaceChildren(...(tour.solo ? [] : tour.list.slice(0, 5)).map((p) => {
+        const li = document.createElement('li');
+        li.style.setProperty('--c', p.color);
+        li.append(Object.assign(document.createElement('span'), { textContent: `${p.place}. ${p.name}` }), Object.assign(document.createElement('b'), { textContent: String(p.total) }));
+        return li;
+      }));
+    }
+    return tour;
+  }
   $('pickDone').onclick = () => { sheet.hidden = true; refresh(); };
 
   function paintMenu() {
     const s = sportById(menu.sport), mode = s.modes.find((m) => m.id === menu.mode);
     const lobby = state?.phase === 'lobby';
-    card.hidden = !lobby;
+    const tour = paintTour(lobby);
+    card.hidden = !lobby || Boolean(tour);
     if (!lobby || !state.leading) sheet.hidden = true;
     if (card.dataset.sport !== s.id) {
       card.dataset.sport = s.id;
@@ -98,8 +139,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       }));
     }
     for (const b of $('pickModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
-    $('start').textContent = `Start ${s.name.toLowerCase()}`;
-    $('practice').hidden = lobby && s.id !== 'golf'; // the driving range is golf's
+    $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
+    $('practice').hidden = lobby && (s.id !== 'golf' || Boolean(tour)); // the driving range is golf's
   }
 
   // ---------- hands ----------
@@ -236,7 +277,9 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     panel.dataset.turn = String(Boolean(play?.yourTurn && !sport.over));
     paintButtons();
     $('acOver').hidden = !sport.over;
-    $('acAgain').hidden = $('acMenu').hidden = !state?.leading;
+    $('acMenu').hidden = !state?.leading;
+    $('acAgain').hidden = !state?.leading || Boolean(state.tour);
+    setText($('acMenu'), state?.tour ? 'Standings' : 'Back to the park');
     $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The leader'} picks what is next.`;
     const bowl = !sport.over && play?.detect === 'bowl';
     if ($('acHold').hidden === bowl) paintHold();
@@ -263,7 +306,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
 
   return {
     get on() { return Boolean(sport); },
-    get menuOpen() { return !sheet.hidden; },
+    get menuOpen() { return !sheet.hidden || !tourSheet.hidden; },
     get handed() { return hand; },
     /** Before golf reads a state message. */
     state(msg) {

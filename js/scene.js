@@ -287,7 +287,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     thin();
   }
 
-  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, dt = 1 / 60, relaxed = false }) {
+  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, winners = null, dt = 1 / 60, relaxed = false }) {
     dt = clamp(dt || 0, 0, 0.1); time += dt; env.time.value = time;
     if (!world) return;
     const w = env.wind.value, k = damp(1.5, dt);
@@ -296,7 +296,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     for (const c of people.values()) c.used = false;
 
     let focus = null, shade = 26;
-    if (phase === 'lobby') {
+    if (phase === 'lobby' || phase === 'gameOver') { // the final scores have everybody in one row again, winners dancing
       drawPen(null);
       act = null; aimLine.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
       for (const s of spare) s.visible = s.userData.disc.visible = false;
@@ -306,7 +306,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
         const c = person(p), x = t.x + 1.1 + (i - (everyone.length - 1) / 2) * 0.9, z = t.z - 2.6;
         if (c.greet === undefined) c.greet = 1.8;
         c.group.visible = true; c.group.position.set(x, world.ground(x, z), z); c.faceTo(camera.position.x, camera.position.z);
-        c.greet -= dt; c.animate(c.greet > 0 ? 'wave' : 'idle', time, dt);
+        c.greet -= dt; c.animate(winners?.includes(p.id) ? 'dance' : c.greet > 0 ? 'wave' : 'idle', time, dt);
       });
     } else if (!player && !act) {
       focus = lobbyView();

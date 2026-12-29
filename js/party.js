@@ -12,7 +12,7 @@ function el(tag, className, text) {
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 /** players(): everyone in the room. canPlan(): the lobby is open. play(sport, mode): starts it, false when it cannot. */
-export function createParty({ watching, players, aliasOf, canPlan, play, changed, toast, sound, onTrophy }) {
+export function createParty({ watching, players, aliasOf, canPlan, play, liked, changed, toast, sound, onTrophy }) {
   const $ = (id) => document.getElementById(id);
   let tour = null, draft = null, seen = null; // seen: what a watching screen was told
   let bests = {};
@@ -39,7 +39,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, changed
   function start() {
     joinTour(tour, players());
     const id = tour.sports[tour.index], sport = sportById(id);
-    if (!play(id, tourMode(sport, players().length))) toast('Somebody has to join first', 1800);
+    if (!play(id, tourMode(sport, players().length, liked(id)))) toast('Somebody has to join first', 1800);
   }
 
   /** The leader's big button. False when there is no tournament to act on. */
@@ -129,7 +129,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, changed
   }
 
   return {
-    input, go, stop, score, toggle, surprise, paint, paintButtons, view,
+    alias: aliasOf, input, go, stop, score, toggle, surprise, paint, paintButtons, view,
     plan() { if (canPlan() && !tour) { draft = []; changed(); } },
     get planning() { return view()?.stage === 'plan'; },
     get running() { return running(); },

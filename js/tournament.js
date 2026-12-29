@@ -14,11 +14,12 @@ export function cleanTour(raw) {
 }
 export const isReady = (list) => Array.isArray(list) && list.length >= MIN_SPORTS && list.length <= MAX_SPORTS;
 
-/** The mode that lets everybody compete. A sport may say so itself with `tour` in the catalog: an id, or {players: id}. */
-export function tourMode(sport, players) {
+/** The mode that lets everybody compete. A sport may say so itself with `tour` in the catalog: an id, or {players: id}.
+ * liked: what the leader chose last, for sports where every mode is open to all (the golf courses). */
+export function tourMode(sport, players, liked = null) {
   const has = (id) => sport.modes.some((m) => m.id === id), wish = typeof sport.tour === 'object' ? sport.tour?.[players] : sport.tour;
   const order = players > 2 ? ['doubles', 'derby', 'quick', 'versus'] : players === 2 ? ['versus', 'derby', 'quick'] : ['normal', 'derby', 'quick'];
-  return [wish, ...order].find((id) => typeof id === 'string' && has(id)) ?? sport.modes[0]?.id ?? null;
+  return [wish, ...order, liked].find((id) => typeof id === 'string' && has(id)) ?? sport.modes[0]?.id ?? null;
 }
 
 const number = (text) => { const n = parseFloat(String(text).replace(/^[^\d-]*/, '')); return Number.isFinite(n) ? n : -Infinity; };
