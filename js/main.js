@@ -1,5 +1,5 @@
 import { HOLES } from './course.js';
-import { CLUBS, stepBall } from './physics.js';
+import { CLUBS, launch, stepBall } from './physics.js';
 import * as rules from './rules.js';
 import { createScene } from './scene.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
@@ -12,6 +12,7 @@ const COLORS = ['#e8432e', '#2878e0', '#e39a00', '#8a44cf'];
 const STEP = 1 / 120;
 const FLIGHT_SPEED = 1.25; // slightly faster than life keeps turns moving
 const RESULT_SECONDS = 3.2;
+const PRACTICE_SECONDS = 2.4; // how long a practice ball stays on camera after it stops
 const SAVE_KEY = 'phone-golf-session';
 const KEYBOARD = 'keyboard';
 
@@ -34,6 +35,7 @@ let charge = null;
 let pendingEvents = [];
 let sendTimer = 0;
 let toastTimer;
+let practice = null; // a practice shot on screen: {from, left}; never touches the score
 let shooter = null; // stays on camera until their result has been shown
 
 // ---------- saving, so a refresh of the big screen does not end the round ----------
@@ -110,6 +112,9 @@ function handleInput(id, msg, link) {
       swing(id, Number(msg.power), Number(msg.faceDeg));
       break;
     }
+    case 'practice':
+      practiceSwing(id, Number(msg.power), Number(msg.faceDeg));
+      break;
     case 'pose':
       if (mine && game.phase === 'ready' && Number.isFinite(msg.angle)) swingAngle = Math.max(-270, Math.min(270, msg.angle));
       break;
@@ -129,8 +134,40 @@ function handleInput(id, msg, link) {
   }
 }
 
+// Shown before the game starts and on the player's own turn, when nobody else's shot is on screen.
+function practiceSwing(id, power, faceDeg) {
+  if (!Number.isFinite(power) || !Number.isFinite(faceDeg)) return;
+  const player = game.players.find((p) => p.id === id);
+  const mine = game.phase === 'ready' && rules.currentPlayer(game)?.id === id;
+  if (!player?.pos || !(game.phase === 'lobby' || mine)) return;
+  power = Math.max(0, Math.min(1.1, power));
+  const { club, aim } = player;
+  const pos = { ...player.pos };
+  ball = launch({ hole: HOLES[game.holeIndex], pos, club, power, faceDeg, aim, wind: game.wind });
+  shooter = { ...player, pos };
+  practice = { from: pos, left: PRACTICE_SECONDS };
+  accumulator = 0;
+  followThrough = 0.9;
+  showPower(power);
+  sound.hit(club, power);
+  toast('Practice shot', 1100);
+  paint();
+  sendSnapshot();
+}
+
+function endPractice() {
+  if (!practice) return;
+  practice = null;
+  ball = null;
+  shooter = null;
+  followThrough = 0;
+  swingAngle = 0;
+  showPower(0);
+}
+
 function start() {
   if (game.phase !== 'lobby' || !game.players.length) return;
+  endPractice();
   rules.startGame(game);
   changed();
 }
@@ -157,6 +194,7 @@ function swing(id, power, faceDeg) {
   if (before?.id !== id || !before.pos) return;
   const { club, aim } = before;
   const pos = { ...before.pos };
+  endPractice();
   const launched = rules.applySwing(game, id, { power, faceDeg });
   if (!launched) return;
   ball = launched;
@@ -206,7 +244,7 @@ function changed() {
 function sendSnapshot() {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', game, ball: ball && { ...ball, events: pendingEvents }, shooter, swingAngle };
+  const snap = { t: 'snap', game, ball: ball && { ...ball, events: pendingEvents }, shooter, swingAngle, practice };
   pendingEvents = [];
   for (const w of watchers) w.send(snap);
 }
@@ -244,7 +282,7 @@ function paint() {
     view.setHole(hole);
   }
 
-  $('lobby').hidden = !inLobby;
+  $('lobby').hidden = !inLobby || Boolean(practice);
   $('hud').hidden = inLobby;
   $('players').replaceChildren(...game.players.map((p) => {
     const li = el('li', p.name, { className: p.connected ? '' : 'off' });
@@ -316,7 +354,7 @@ function frame(now) {
   if (!watching) advanceSimulation(dt);
   else if (ball) glide(dt);
 
-  const onCamera = ['flight', 'result', 'holeOver'].includes(game.phase) && shooter;
+  const onCamera = (practice || ['flight', 'result', 'holeOver'].includes(game.phase)) && shooter;
   const active = onCamera || (rules.currentPlayer(game) ?? game.players[0]);
   const events = ball?.events ?? [];
   for (const e of events) sound.event(typeof e === 'string' ? e : e.type);
@@ -324,7 +362,7 @@ function frame(now) {
     ball,
     player: active?.pos ? { id: active.id, avatar: active.avatar, pos: active.pos, color: active.color, club: active.club, aim: active.aim } : null,
     others: game.players.filter((p) => p.id !== active?.id && !p.done && p.pos).map(({ id, avatar, pos, color }) => ({ id, avatar, pos, color })),
-    phase: game.phase,
+    phase: practice ? (rolling(ball) ? 'flight' : 'result') : game.phase,
     wind: game.wind,
     swingAngle,
     dt,
@@ -337,6 +375,23 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+const rolling = (b) => b?.mode === 'fly' || b?.mode === 'roll';
+
+function moveBall(dt) {
+  accumulator += dt * FLIGHT_SPEED;
+  while (accumulator >= STEP && rolling(ball)) {
+    stepBall(HOLES[game.holeIndex], ball, STEP);
+    accumulator -= STEP;
+  }
+}
+
+function practiceResult() {
+  if (ball.mode === 'holed') return 'In the hole! (practice)';
+  if (ball.mode === 'water') return 'Splash! (practice)';
+  if (ball.mode === 'out') return 'Out of bounds (practice)';
+  return `Practice: ${metres(Math.hypot(ball.x - practice.from.x, ball.z - practice.from.z))}`;
+}
+
 function advanceSimulation(dt) {
   if (charge) {
     charge.value = Math.min(1.1, charge.value + dt / 1.3);
@@ -347,13 +402,17 @@ function advanceSimulation(dt) {
     followThrough -= dt;
     swingAngle = -150 * Math.min(1, (0.9 - followThrough) / 0.25);
   }
-  if (game.phase === 'flight' && ball) {
-    accumulator += dt * FLIGHT_SPEED;
-    while (accumulator >= STEP && (ball.mode === 'fly' || ball.mode === 'roll')) {
-      stepBall(HOLES[game.holeIndex], ball, STEP);
-      accumulator -= STEP;
+  if (practice && ball) {
+    const moving = rolling(ball);
+    moveBall(dt);
+    if (moving && !rolling(ball)) toast(practiceResult(), 2200);
+    else if (!moving && (practice.left -= dt) <= 0) {
+      endPractice();
+      changed();
     }
-    if (ball.mode !== 'fly' && ball.mode !== 'roll') {
+  } else if (game.phase === 'flight' && ball) {
+    moveBall(dt);
+    if (!rolling(ball)) {
       rules.finishShot(game, ball);
       resultTimer = RESULT_SECONDS;
       changed();
@@ -432,6 +491,8 @@ function watch() {
       game = msg.game;
       swingAngle = msg.swingAngle;
       shooter = msg.shooter;
+      const practiceChanged = Boolean(practice) !== Boolean(msg.practice);
+      practice = msg.practice;
       target = msg.ball;
       if (!msg.ball) ball = null;
       else if (!ball) ball = { ...msg.ball };
@@ -440,7 +501,7 @@ function watch() {
         const events = [...(ball.events ?? []), ...(msg.ball.events ?? [])];
         ball = { ...msg.ball, x, y, z, events };
       }
-      if (JSON.stringify(game) !== before) paint();
+      if (practiceChanged || JSON.stringify(game) !== before) paint();
     },
     onClose(reason) {
       $('help').textContent = reason === 'not-found' ? 'That room isn’t open. Ask your friend for a new link. Retrying…' : 'Connection lost. Reconnecting…';

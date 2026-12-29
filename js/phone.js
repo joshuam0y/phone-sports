@@ -346,7 +346,11 @@ function onSwing({ power, rate, faceDeg }) {
   outcome = { power, quality: '', practice };
   whack(power);
   paintLast();
-  if (practice) return;
+  if (practice) {
+    // Only for show: the big screen flies the ball without counting it.
+    send({ t: 'practice', power, faceDeg });
+    return;
+  }
   // Always higher than before, even after this page reloads.
   seq = Math.max(seq + 1, Date.now());
   const round = (v) => Math.round(v * 1000) / 1000;
@@ -400,7 +404,7 @@ function paintLast() {
 function grip() {
   if (outcome?.failed) return ['idle', 'Swing again', 'That one didn’t reach the big screen.'];
   if (outcome && (detector.state === 'waiting' || !detecting())) {
-    return ['hit', outcome.quality || (outcome.practice ? 'Practice' : 'Whack!'), outcome.practice ? 'That one didn’t count. Hold still to go again.' : ''];
+    return ['hit', outcome.quality || (outcome.practice ? 'Practice' : 'Whack!'), outcome.practice ? 'Watch the big screen. That one didn’t count.' : ''];
   }
   if (detecting()) {
     const note = practice ? 'Practice: this won’t count' : '';
@@ -409,7 +413,7 @@ function grip() {
     return ['idle', 'Hold still', `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
   }
   if (!state) return ['idle', 'Connecting', 'You can practice while you wait.'];
-  if (state.phase === 'lobby') return ['idle', 'You’re in', 'Turn on Practice to try a swing.'];
+  if (state.phase === 'lobby') return ['idle', 'You’re in', 'Turn on Practice to hit a ball before the game starts.'];
   if (state.phase === 'flight') return ['idle', 'Watch it fly', 'Look at the big screen.'];
   if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging.`];
   return ['idle', 'Nice golf', 'Look at the big screen.'];
