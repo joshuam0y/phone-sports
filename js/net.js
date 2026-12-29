@@ -149,11 +149,11 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
   };
 }
 
-export function joinAsPhone(code, { name, id, avatar, ...callbacks }) {
+export function joinAsPhone(code, { name, id, avatar, handed, ...callbacks }) {
   const session = join(code, { role: 'phone', id }, {
     ...callbacks,
     onOpen() { // always async, so `session` is assigned by now
-      session.send({ t: 'hello', name, id, avatar });
+      session.send({ t: 'hello', name, id, avatar, handed });
       callbacks.onOpen?.();
     },
   });

@@ -1,4 +1,4 @@
-# Phone Golf: design and module contract
+# Phone Sports: design and module contract
 
 Static site on GitHub Pages at `/phone-sports/`. **All URLs must be relative.** Plain ES modules, no build step, no CDN.
 `index.html` = big screen. `phone.html` = controller. Phones and screens connect by WebRTC (PeerJS).

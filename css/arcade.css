@@ -1,0 +1,67 @@
+/* The sport menu and every sport except golf. Used by both pages; ids and .ac- names belong to js/arcade.js and js/phone-arcade.js. */
+
+/* ---------- big screen: menu ---------- */
+#lobby { padding-top:4vh; padding-bottom:4vh; } #lobby h1 { font-size:clamp(38px,5vw,92px); margin-bottom:.1em; } #lobby .intro p { margin:.5em 0; } #lobby .intro > p:not(.small) { font-size:clamp(16px,1.35vw,24px); }
+#sportTiles { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:14px 0 0; }
+.sport-tile { display:grid; justify-items:center; align-content:center; gap:6px; min-height:clamp(88px,12.5vh,150px); padding:8px 6px; font-size:clamp(14px,1.25vw,19px); line-height:1.1; color:#fff; background:var(--c); border-radius:18px; box-shadow:0 5px 0 #0006; }
+.sport-tile:first-child { grid-column:span 2; }
+.sport-tile svg { width:clamp(44px,4.6vw,72px); aspect-ratio:1; }
+.sport-tile:active { box-shadow:0 1px 0 #0006; }
+.sport-tile:disabled { background:var(--c); box-shadow:0 5px 0 #0006; }
+.sport-tile[aria-pressed=true] { outline:5px solid var(--sun); outline-offset:3px; }
+#sportPicked { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; min-height:42px; margin-top:14px; }
+#sportModes { display:flex; flex-wrap:wrap; gap:8px; }
+#sportModes button { padding:6px 11px; font-size:14px; border-radius:99px; color:var(--paper); background:#ffffff26; box-shadow:none; }
+#sportModes button[aria-pressed=true] { background:var(--sun); color:var(--ink); }
+#lobby #players { margin:12px 0; } #lobby .buttons button { padding:11px 26px; }
+
+/* ---------- big screen: a match ---------- */
+#arcadeHud > * { position:fixed; }
+.ac-title, .ac-scores, .ac-prompt, .ac-corner { background:rgba(255,253,243,.93); border-radius:16px; padding:12px 18px; }
+.ac-title { top:22px; left:22px; max-width:38vw; } .ac-title b { display:block; font-size:26px; line-height:1.1; }
+.ac-scores { top:22px; right:22px; margin:0; list-style:none; min-width:200px; max-width:42vw; }
+.ac-scores li { display:flex; gap:12px; align-items:center; } .ac-scores li::before { content:""; flex:none; width:14px; height:14px; border-radius:4px; background:var(--c); }
+.ac-scores li span { margin-left:auto; padding-left:18px; white-space:nowrap; font-variant-numeric:tabular-nums; } .ac-scores li.off { opacity:.45; } .ac-scores li.now { color:#c23a1b; }
+.ac-prompt { bottom:26px; left:22px; max-width:56vw; font-size:26px; line-height:1.15; }
+.ac-corner { bottom:26px; right:22px; font-size:15px; display:flex; gap:14px; align-items:center; }
+.ac-corner button { font-size:15px; padding:8px 14px; border-radius:10px; background:#e9e4cb; color:var(--ink); box-shadow:none; }
+.ac-card { left:50%; top:50%; transform:translate(-50%,-50%); background:var(--paper); border-radius:26px; padding:30px 38px; text-align:center; max-width:94vw; }
+.ac-card h2 { font-size:42px; margin:0 0 14px; line-height:1.1; }
+.ac-buttons { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; }
+.ac-loading { inset:0; display:grid; place-items:center; font-size:clamp(28px,4vw,56px); color:var(--paper); background:var(--ink); }
+@media (max-width:820px) { .ac-title b, .ac-prompt { font-size:20px; } .ac-corner span, .ac-corner:has(button[hidden]) { display:none; } .ac-scores { min-width:150px; font-size:16px; } #sportTiles { gap:9px; } }
+
+/* ---------- phone: menu ---------- */
+#sportCard { display:flex; align-items:center; gap:14px; width:100%; min-height:76px; padding:8px 16px 8px 10px; text-align:left; color:#fff; background:var(--c); }
+#sportCard:disabled { opacity:1; } #sportCard svg { display:block; width:56px; height:56px; }
+#sportCard span { flex:1; min-width:0; } #sportCard b { display:block; font-size:23px; line-height:1.1; } #sportCard small { display:block; font-size:15px; }
+#sportCard em { font-style:normal; font-size:16px; padding:8px 14px; border-radius:99px; background:#ffffff2e; }
+#pickTiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+#pickTiles button { display:flex; align-items:center; gap:10px; min-height:78px; padding:8px 10px; text-align:left; font-size:17px; line-height:1.1; color:#fff; background:var(--c); }
+#pickTiles button:first-child { grid-column:1/-1; }
+#pickTiles svg { width:46px; height:46px; flex:none; }
+#pickTiles [aria-pressed=true] { box-shadow:0 0 0 4px var(--paper),0 0 0 8px var(--ink); }
+#pickModes { display:flex; flex-wrap:wrap; gap:8px; } #pickModes:empty { display:none; }
+#pickModes button { flex:1 1 30%; min-height:56px; padding:4px 10px; font-size:16px; background:#e9e4cb; box-shadow:none; }
+#pickModes [aria-pressed=true], #hands [aria-pressed=true] { background:var(--green); color:#fff; }
+#hands { display:grid; gap:10px; } #hands > div { display:grid; grid-template-columns:1fr 1fr; gap:8px; } #hands button { background:#e9e4cb; min-height:60px; }
+
+/* ---------- phone: a match. Buttons are up top; the bottom edge is the grip. ---------- */
+#play[data-sport] #board, #play[data-sport] #grip, #play[data-sport] #extras { display:none; }
+#play[data-sport] #controls { order:1; }
+#arcade { order:2; flex:1 1 0; min-height:0; display:flex; flex-direction:column; gap:12px; }
+#acWords { min-height:112px; } #acPrompt { font-size:clamp(28px,8.6vw,40px); line-height:1.05; overflow-wrap:anywhere; } #acStatus { font-size:18px; margin-top:6px; }
+#acButtons { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } #acButtons button { min-height:62px; padding:4px 8px; font-size:17px; }
+#acButtons[data-count="1"] { grid-template-columns:1fr; }
+#acButtons:not([data-count="1"]):not([data-count="2"]):not([data-count="4"]) { grid-template-columns:repeat(4,1fr); gap:8px; }
+#acButtons:not([data-count="1"]):not([data-count="2"]):not([data-count="4"]) button { font-size:15px; padding:4px 2px; }
+#acOver { display:grid; gap:12px; } #acWait:empty { display:none; }
+#acHold { flex:2 1 0; min-height:150px; touch-action:none; color:#fff; background:#cf3514; border-radius:26px; box-shadow:0 6px 0 #8f210a; }
+#acHold b { display:block; font-size:44px; line-height:1.05; } #acHold small { font-size:18px; } #acHold[data-on=true] { background:var(--green); box-shadow:none; }
+#acGrip { flex:1 1 0; min-height:120px; margin:0 -16px; padding:16px 22px max(18px,env(safe-area-inset-bottom)); border-radius:30px 30px 0 0; text-align:center; color:var(--paper);
+  display:flex; flex-direction:column; justify-content:center; gap:8px; background:repeating-linear-gradient(-24deg,#0000 0 15px,#ffffff0d 15px 19px),var(--deep); }
+#acLast { font-size:clamp(32px,10vw,50px); line-height:1; } #acLast:empty { display:none; } #acHow { font-size:17px; }
+#acFlash { position:fixed; inset:0; z-index:4; pointer-events:none; opacity:0; background:var(--c); } #acFlash.on { animation:ac-flash .45s ease-out; }
+@keyframes ac-flash { from { opacity:.85; } to { opacity:0; } }
+@media (orientation:landscape) and (max-height:560px) { #play[data-sport] > * { grid-column:1; } #play[data-sport] #arcade { grid-column:2; grid-row:1/span 5; min-height:calc(100dvh - 28px); } }
+@media (max-height:600px) and (orientation:portrait) { #acWords { min-height:84px; } #acHold { min-height:110px; } #acGrip { min-height:96px; } #acButtons button { min-height:54px; } }

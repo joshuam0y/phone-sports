@@ -67,6 +67,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     },
     input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, msg, lagSec); },
     setConnected(playerId, on) { setConnected(m, playerId, on); },
+    setHanded(playerId, handed) { const p = me(playerId); if (p) p.left = handed === 'left'; },
     setView: scene.setView,
     hud() {
       const s = m.players[m.server];

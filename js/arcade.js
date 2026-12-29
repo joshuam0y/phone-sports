@@ -1,0 +1,400 @@
+// Runs every sport except golf on the big screen: the menu, the match, its panels and its messages.
+// main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
+// A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
+import { CATALOG, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
+
+const MAX_LAG = 0.25;        // seconds
+const ECHOES = 7;            // round trips remembered per phone
+const RESULT_WAIT = 2.6;     // seconds of celebration before the results cover it
+const LOAD = {
+  rally: () => import('./sports/rally.js'),
+  baseball: () => import('./sports/baseball.js'),
+  bowling: () => import('./sports/bowling.js'),
+};
+
+// ---------- pure helpers (tested in test/arcade.test.js) ----------
+const between = (v, low, high, otherwise = 0) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : otherwise);
+
+/** A phone's message with only the fields its kind has, all in range; null when it makes no sense. */
+export function cleanInput(msg, inputs, buttons = []) {
+  if (msg?.t === 'button') {
+    return typeof msg.id === 'string' && buttons.some((b) => b.id === msg.id) ? { t: 'button', id: msg.id } : null;
+  }
+  if (!inputs.includes(msg?.t) || !Number.isFinite(msg.power)) return null;
+  const power = between(msg.power, 0, 1.1), spin = between(msg.spin, -1, 1), lift = between(msg.lift, -1, 1);
+  switch (msg.t) {
+    case 'racket': return ['fore', 'back', 'over'].includes(msg.side) ? { t: 'racket', power, side: msg.side, lift, spin } : null;
+    case 'bat': return { t: 'bat', power, lift };
+    case 'throw': return { t: 'throw', power, spin };
+    case 'bowl': return { t: 'bowl', power, spin, angle: between(msg.angle, -1, 1) };
+    default: return null;
+  }
+}
+
+/** Remembers the last few sequence numbers of one phone; true the first time a number is seen. */
+export function createSeen(size = 16) {
+  const list = [];
+  return (seq) => {
+    if (!Number.isFinite(seq) || list.includes(seq)) return false;
+    list.push(seq);
+    if (list.length > size) list.shift();
+    return true;
+  };
+}
+
+/** One-way delay: half the median round trip. */
+export function createLag() {
+  const trips = [];
+  return {
+    add(ms) {
+      if (!Number.isFinite(ms) || ms < 0) return;
+      trips.push(ms);
+      if (trips.length > ECHOES) trips.shift();
+    },
+    get seconds() {
+      const sorted = [...trips].sort((a, b) => a - b);
+      return between((sorted[sorted.length >> 1] ?? 0) / 2000, 0, MAX_LAG);
+    },
+  };
+}
+
+// ---------- the host ----------
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/**
+ * phones: Map of real id -> {link}. players(): everyone in the room. changed(): tell phones, watchers and panels.
+ * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(): back in the lobby.
+ */
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd }) {
+  const $ = (id) => document.getElementById(id);
+  let menu = { sport: 'golf', mode: null };
+  const lastMode = {};    // sport -> mode chosen last
+  let match = null;       // {n, def, mode, seats:[{pid, id, info}], sport, canvas, over, ...}
+  const links = new Map(); // real id -> {lag, seen}; outlives a dropped connection
+  const linkOf = (id) => {
+    if (!links.has(id)) links.set(id, { lag: createLag(), seen: createSeen() });
+    return links.get(id);
+  };
+
+  // ---------- panels ----------
+  const ui = el('section', '');
+  ui.id = 'arcadeHud';
+  ui.hidden = true;
+  const title = el('b'), info = el('span'), scores = el('ol', 'ac-scores'), prompt = el('div', 'ac-prompt');
+  const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), endButton = el('button', '', 'End game');
+  const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), again = el('button', '', 'Play again'), leave = el('button', 'quiet', 'Choose a sport');
+  const cardButtons = el('div', 'ac-buttons'), veil = el('div', 'ac-loading', 'Getting ready…');
+  titleCard.append(title, info);
+  corner.append(roomTag, endButton);
+  cardButtons.append(again, leave);
+  card.append(cardTitle, table, cardButtons);
+  ui.append(veil, titleCard, scores, prompt, corner, card);
+  $('hud').before(ui);
+  endButton.hidden = cardButtons.hidden = watching;
+  let endTimer;
+  endButton.onclick = () => { // two clicks, as in golf
+    const sure = endButton.textContent !== 'End game';
+    clearTimeout(endTimer);
+    endButton.textContent = sure ? 'End game' : 'Click again to end';
+    if (sure) end('Game ended');
+    else endTimer = setTimeout(() => { endButton.textContent = 'End game'; }, 3500);
+    endButton.blur();
+  };
+  again.onclick = () => { again.blur(); if (match?.over) begin(); };
+  leave.onclick = () => { leave.blur(); if (match?.over) end(); };
+
+  const tiles = new Map();
+  for (const sport of CATALOG) {
+    const b = el('button', 'sport-tile');
+    b.type = 'button';
+    b.style.setProperty('--c', sport.color);
+    b.innerHTML = iconOf(sport); // our own drawing
+    b.append(el('span', '', sport.name));
+    b.disabled = watching;
+    b.onclick = () => { b.blur(); pick(sport.id); };
+    tiles.set(sport.id, b);
+    $('sportTiles').append(b);
+  }
+
+  function paintMenu() {
+    const sport = sportById(menu.sport);
+    for (const [id, b] of tiles) b.setAttribute('aria-pressed', String(id === menu.sport));
+    $('sportBlurb').textContent = sport.blurb;
+    const box = $('sportModes'), key = `${sport.id}/${menu.mode}`;
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      box.replaceChildren(...sport.modes.map((m) => {
+        const b = el('button', '', m.name);
+        b.type = 'button';
+        b.disabled = watching;
+        b.setAttribute('aria-pressed', String(m.id === menu.mode));
+        b.onclick = () => pick(sport.id, m.id);
+        return b;
+      }));
+    }
+    $('start').textContent = `Start ${sport.name.toLowerCase()}`;
+    const golf = sport.id === 'golf';
+    if (!watching) $('help').hidden = !golf;
+    $('sportHold').hidden = golf;
+    $('sportHold').textContent = golf ? '' : holdFor(sport);
+  }
+
+  let shownHud = '';
+  function paintHud() {
+    const hud = match?.sport?.hud();
+    if (!hud) return;
+    const paused = !watching && !match.seats.some((s) => here(s));
+    const words = paused ? 'Waiting for the players’ phones' : match.over ? '' : hud.prompt;
+    const key = JSON.stringify([hud, words]);
+    if (key === shownHud) return;
+    shownHud = key;
+    title.textContent = hud.title;
+    info.textContent = hud.info;
+    prompt.textContent = words;
+    prompt.hidden = !words;
+    scores.replaceChildren(...hud.scores.map((s) => {
+      const li = el('li', `${s.active ? 'now' : ''} ${s.off ? 'off' : ''}`, s.name);
+      li.style.setProperty('--c', s.color);
+      li.append(el('span', '', s.text));
+      return li;
+    }));
+  }
+
+  function paintCard() {
+    const result = match?.over && match.sport?.result();
+    card.hidden = !result;
+    if (!result) return;
+    cardTitle.textContent = result.title;
+    table.replaceChildren(...result.rows.map((r) => {
+      const row = el('tr', r.winner ? 'win' : '');
+      row.append(el('td', '', r.name), el('td', '', r.text));
+      return row;
+    }));
+  }
+
+  function paint() {
+    paintMenu();
+    ui.hidden = !match;
+    veil.hidden = !match || Boolean(match.sport);
+    titleCard.hidden = scores.hidden = !match?.sport;
+    if (!match?.sport) prompt.hidden = true;
+    roomTag.textContent = `Room ${room()}`;
+    $('view').style.visibility = match?.sport ? 'hidden' : '';
+    paintCard();
+  }
+
+  // ---------- the menu ----------
+  function pick(sportId, mode) {
+    if (watching || match || !canPick()) return;
+    const next = cleanChoice(sportId, mode ?? lastMode[sportId]);
+    if (!next || (next.sport === menu.sport && next.mode === menu.mode)) return;
+    menu = next;
+    lastMode[menu.sport] = menu.mode;
+    if (menu.sport !== 'golf') onLeaveGolf();
+    changed();
+  }
+
+  // ---------- a match ----------
+  const here = (seat) => phones.has(seat.id) && players().some((p) => p.id === seat.id);
+  const publicOf = (p, pid) => ({ id: pid, name: p.name, color: p.color, avatar: p.avatar, connected: true, handed: p.handed === 'left' ? 'left' : 'right' });
+
+  /** Loads the sport and puts it on a new canvas. `mine.info` holds public ids only. */
+  async function open(mine) {
+    try {
+      const module = await LOAD[mine.def.file]();
+      if (match !== mine) return;
+      // Behind every panel, in the place of the golf course.
+      mine.canvas = el('canvas', 'ac-view');
+      $('view').after(mine.canvas);
+      mine.sport = module.createSport({
+        sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
+        players: mine.seats.map((s) => ({ ...s.info })),
+        send(pid, msg) {
+          const seat = mine.seats.find((s) => s.pid === pid);
+          if (seat && match === mine) phones.get(seat.id)?.link.send(msg);
+        },
+      });
+      shownHud = '';
+      sync();
+      changed();
+    } catch (err) {
+      console.error(err);
+      if (match === mine) failed();
+    }
+  }
+  function failed() {
+    if (watching) return close(); // the next snapshot tries again
+    end('Sorry, that game stopped working');
+  }
+
+  function close() {
+    const old = match;
+    match = null;
+    if (!old) return;
+    try { old.sport?.dispose(); } catch (err) { console.error(err); }
+    // A page may only have a few WebGL contexts; do not wait for the garbage collector.
+    try { old.canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* never had one */ }
+    old.canvas?.remove();
+    clearTimeout(endTimer);
+    endButton.textContent = 'End game';
+  }
+
+  function begin() {
+    const roster = players().filter((p) => phones.has(p.id)).slice(0, 4);
+    const def = sportById(menu.sport);
+    if (watching || !def.file || !roster.length) return false;
+    close();
+    const seats = roster.map((p, i) => ({ pid: `p${i}`, id: p.id, info: publicOf(p, `p${i}`), on: true, told: '' }));
+    match = { n: Date.now(), def, mode: menu.mode, seats, sport: null, canvas: null, over: false, wait: RESULT_WAIT, tell: 0, ping: 0 };
+    changed();
+    open(match);
+    return true;
+  }
+
+  function end(words) {
+    if (!match) return;
+    close();
+    if (words) toast(words, 1600);
+    onEnd();
+    changed();
+  }
+
+  /** After anybody came or went. */
+  function sync() {
+    if (watching || !match) return;
+    for (const seat of match.seats) {
+      const on = here(seat);
+      if (on !== seat.on) {
+        seat.on = seat.info.connected = on;
+        seat.told = '';
+        match.sport?.setConnected(seat.pid, on);
+        if (players().some((p) => p.id === seat.id)) toast(on ? `${seat.info.name} is back` : `${seat.info.name} lost connection`, 1600);
+      }
+      const player = players().find((p) => p.id === seat.id);
+      const handed = player?.handed === 'left' ? 'left' : 'right';
+      if (player && handed !== seat.info.handed) {
+        seat.info.handed = handed;
+        match.sport?.setHanded?.(seat.pid, handed);
+      }
+    }
+  }
+
+  const playOf = (seat) => {
+    const { yourTurn, detect, prompt: words, status, buttons, handed } = match.sport.phoneState(seat.pid);
+    return { yourTurn, detect, prompt: words, status, buttons, handed: handed ?? seat.info.handed };
+  };
+
+  /** True when the message was for the menu or a sport, and golf must not see it. */
+  function input(id, msg, leading) {
+    if (msg.t === 'pick') { if (leading) pick(msg.sport, msg.mode); return true; }
+    if (msg.t === 'hand') {
+      const player = players().find((p) => p.id === id);
+      if (player && ['left', 'right'].includes(msg.handed)) { player.handed = msg.handed; changed(); }
+      return true;
+    }
+    if (msg.t === 'echo') { linkOf(id).lag.add(performance.now() - msg.at); return true; }
+    // The driving range belongs to golf.
+    if (!match && menu.sport !== 'golf' && canPick() && ['practice', 'range'].includes(msg.t)) return true;
+    if (!match) return false;
+    if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
+    if (msg.t === 'next') { if (leading && match.over) begin(); return true; }
+    if (!Number.isFinite(msg.seq)) return true; // golf's own messages
+    phones.get(id)?.link.send({ t: 'swingAck', seq: msg.seq }); // also for a repeat: the first answer may be lost
+    const seat = match.seats.find((s) => s.id === id);
+    if (!seat || !match.sport || match.over || !linkOf(id).seen(msg.seq)) return true;
+    const clean = cleanInput(msg, match.def.inputs, msg.t === 'button' ? match.sport.phoneState(seat.pid).buttons : []);
+    if (clean) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
+    return true;
+  }
+
+  function frame(dt) {
+    if (!match?.sport) return;
+    const mine = match;
+    try {
+      const anyone = watching || mine.seats.some(here);
+      mine.sport.update(anyone ? dt : 0);
+      if (!watching) {
+        if ((mine.ping -= dt) <= 0) {
+          mine.ping = [...mine.seats].some((s) => here(s) && !linkOf(s.id).lag.seconds) ? 0.25 : 1;
+          for (const s of mine.seats) phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() });
+        }
+        if ((mine.tell -= dt) <= 0) {
+          mine.tell = 0.04;
+          for (const s of mine.seats) {
+            const play = playOf(s), key = JSON.stringify(play);
+            if (key === s.told || !phones.has(s.id)) continue;
+            s.told = key;
+            phones.get(s.id).link.send({ t: 'sport', play });
+          }
+        }
+        if (!mine.over && mine.sport.result() && (mine.wait -= dt) <= 0) { mine.over = true; changed(); }
+      }
+      paintHud();
+    } catch (err) {
+      console.error(err);
+      failed();
+    }
+  }
+
+  /** Extra fields for the state message of one phone. */
+  function stateFor(id) {
+    if (!match) return { menu };
+    const seat = match.seats.find((s) => s.id === id);
+    const play = seat && match.sport ? playOf(seat) : null;
+    if (seat && play) seat.told = JSON.stringify(play);
+    return {
+      menu, phase: 'sport', yourTurn: false,
+      sport: { id: match.def.id, n: match.n, loading: !match.sport, playing: Boolean(seat), over: match.over, title: match.over ? match.sport?.result()?.title : '', play },
+    };
+  }
+
+  const snapshot = () => ({
+    menu,
+    arcade: match && { n: match.n, id: match.def.id, mode: match.mode, over: match.over, players: match.seats.map((s) => s.info), snap: match.sport?.snapshot() ?? null },
+  });
+
+  /** On a watching screen. Everything comes from another computer, so nothing is taken on trust. */
+  function applySnapshot({ menu: rawMenu, arcade: s }) {
+    const before = JSON.stringify([menu, match?.n, match?.over]);
+    menu = cleanChoice(rawMenu?.sport, rawMenu?.mode) ?? menu;
+    const def = s && sportById(s.id);
+    if (!def?.file || !Array.isArray(s.players)) close();
+    else {
+      if (match?.n !== s.n) {
+        close();
+        const seats = s.players.slice(0, 4).map((info) => ({ pid: info.id, id: null, info }));
+        match = { n: s.n, def, mode: s.mode, seats, sport: null, canvas: null, over: false };
+        open(match);
+      }
+      match.over = Boolean(s.over);
+      if (match.sport && s.snap) {
+        try {
+          match.sport.applySnapshot(s.snap);
+          s.players.forEach((p, i) => {
+            const seat = match.seats[i];
+            if (seat && p.handed !== seat.info.handed) { seat.info = p; match.sport.setHanded?.(p.id, p.handed); }
+          });
+        } catch (err) { console.error(err); close(); }
+      }
+    }
+    if (JSON.stringify([menu, match?.n, match?.over]) !== before) changed();
+  }
+
+  addEventListener('resize', () => { try { match?.sport?.resize(); } catch (err) { console.error(err); } });
+
+  return {
+    get active() { return Boolean(match); },
+    get menu() { return menu; },
+    restore(raw) { menu = cleanChoice(raw?.sport, raw?.mode) ?? menu; lastMode[menu.sport] = menu.mode; },
+    /** False when golf is chosen: main.js starts that itself. */
+    start() { if (menu.sport === 'golf') return false; if (!match) begin(); return true; },
+    end: () => end(match?.over ? '' : 'Game ended'),
+    input, sync, frame, paint, stateFor, snapshot, applySnapshot,
+    debug: () => match?.sport?.debug, // for the end-to-end tests
+  };
+}

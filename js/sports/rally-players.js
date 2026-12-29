@@ -66,6 +66,7 @@ export class RacketPlayer {
   update(p, { time, dt, ball, prep = 0, side = 1, high = false, serving = false, mood = 0 }) {
     const c = this.char, s = this.team === 0 ? 1 : -1, sp = Math.hypot(p.vx, p.vz);
     this.group.position.set(p.x, 0, p.z);
+    this.hand = p.left ? -1 : 1; // may be changed during a match
     this.run += (clamp(sp / 4, 0, 1) - this.run) * damp(12, dt);
     this.mood += (mood - this.mood) * damp(6, dt);
     this.phase += dt * (4 + sp * 2.6);

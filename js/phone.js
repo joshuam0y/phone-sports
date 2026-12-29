@@ -4,6 +4,7 @@ import { QUICK, REACTIONS, cleanText } from './chat.js';
 import { SwingDetector } from './swing.js';
 import { AVATAR_OPTIONS, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
 import { joinAsPhone, cleanCode } from './net.js';
+import { createPhoneArcade } from './phone-arcade.js';
 
 const $ = (id) => document.getElementById(id);
 const AIM_STEP = 0.012;      // radians per tick while an aim button is held
@@ -41,6 +42,14 @@ const RATES = [600, 800, 1100];
 const savedRate = Number(store.get('fullRate'));
 // gravitySign -1: iPhones report gy as negative when upright, so holding the phone up to read it never arms.
 const detector = new SwingDetector({ gravitySign: -1, fullRate: RATES.includes(savedRate) ? savedRate : 800 });
+
+// Every sport except golf, and the menu.
+const arcade = createPhoneArcade({
+  send: (msg) => send(msg), store, sound: { tone, whack }, refresh: () => refresh(),
+  open: () => canSwing(),
+  fullRate: () => detector.fullRate,
+  stopPractice() { practice = false; },
+});
 
 function show(name) {
   screen = name;
@@ -154,6 +163,7 @@ function handleSample(sample) {
     if (gy > 0.45 * Math.hypot(gx, gy, gz)) busyUntil = Math.max(busyUntil, sensorAt + 350);
     if (problemKind === 'silent' || problemKind === 'nogyro') clearProblem();
   }
+  if (arcade.on) { arcade.sample(sample); return; }
   const on = detecting();
   if (on !== wasDetecting) {
     wasDetecting = on;
@@ -228,7 +238,7 @@ function connect() {
   const current = () => mine === attempt;
   try {
     session = joinAsPhone(room, {
-      name: myName, id, avatar,
+      name: myName, id, avatar, handed: arcade.handed,
       onOpen() {
         if (!current()) return;
         connected = true;
@@ -288,6 +298,7 @@ function hangUp() {
   state = null;
   pending = null;
   waiting = null;
+  arcade.reset();
 }
 
 // ---------- game state from the big screen ----------
@@ -312,6 +323,7 @@ function paintVersion() {
 }
 
 function onMessage(msg) {
+  if (arcade.message(msg)) return;
   switch (msg.t) {
     case 'you':
       if (/^#[0-9a-f]{3,8}$/i.test(msg.color)) document.documentElement.style.setProperty('--me', msg.color);
@@ -345,6 +357,7 @@ function onMessage(msg) {
 function onState(msg) {
   const before = state;
   state = msg;
+  arcade.state(msg);
   if (!synced && practice) send({ t: 'range', on: true }); // back after a dropped connection
   synced = true;
   if (waiting && !(myTurn() && msg.strokes === waiting.strokes)) { // the shot has been taken
@@ -376,8 +389,9 @@ let resendTimer;
 let seq = 0;
 let poseAt = 0;
 
+const canSwing = () => screen === 'play' && !problemKind && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
 function detecting() {
-  if (screen !== 'play' || problemKind || !$('settings').hidden || !$('chat').hidden) return false;
+  if (arcade.on || !canSwing()) return false;
   return practice || (myTurn() && !waiting);
 }
 
@@ -453,7 +467,7 @@ function grip() {
     return ['idle', 'Hold still', tip || `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
   }
   if (!state) return ['idle', 'Connecting', 'You can practice while you wait.'];
-  if (state.phase === 'lobby') return ['idle', 'You’re in', 'Turn on Practice to hit a ball before the game starts.'];
+  if (state.phase === 'lobby') return ['idle', 'You’re in', arcade.hint() ?? 'Turn on Practice to hit a ball before the game starts.'];
   if (state.phase === 'flight') return ['idle', 'Watch it fly', 'Look at the big screen.'];
   if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging. Walk around while you wait!`];
   return ['idle', 'Nice golf', 'Look at the big screen.'];
@@ -542,6 +556,7 @@ function refresh() {
   $('makerDone').textContent = mine ? 'Done, it’s my shot' : 'Done';
   for (const b of $('strength').children) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === detector.fullRate));
   paintGrip();
+  arcade.paint();
 }
 
 // ---------- the character ----------
@@ -791,7 +806,7 @@ $('problemRetry').onclick = async () => {
 // Capture phase: while the club is moving, no button on this screen reacts.
 for (const type of ['pointerdown', 'click']) {
   $('play').addEventListener(type, (e) => {
-    if (performance.now() < busyUntil) { e.stopPropagation(); e.preventDefault(); }
+    if (arcade.on ? arcade.blocks(e) : performance.now() < busyUntil) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 }
 document.addEventListener('pointerdown', () => { if (audio) unlockAudio(); }); // iOS may only resume sound in a tap
@@ -905,7 +920,7 @@ watchForUpdates(() => screen === 'home' && !document.activeElement?.matches('inp
 
 $('start').onclick = () => send({ t: 'start' });
 $('next').onclick = () => send({ t: 'next' });
-$('openSettings').onclick = () => { $('settings').hidden = false; $('closeSettings').focus({ preventScroll: true }); };
+$('openSettings').onclick = () => { $('settings').hidden = false; refresh(); $('closeSettings').focus({ preventScroll: true }); };
 // The first tap asks, the second does it.
 for (const [id, label, act] of [
   ['endGame', 'End game for everyone', () => send({ t: 'end' })],

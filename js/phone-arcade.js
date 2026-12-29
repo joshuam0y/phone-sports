@@ -1,0 +1,305 @@
+// The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
+// swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
+import { CATALOG, HOLD, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
+import { MotionDetector, TUNING } from './motion.js';
+
+const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
+const BUSY_MS = 350;
+const RESEND_MS = 700;
+const RESEND_TRIES = 5;
+const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
+
+const FEEL = {
+  hit: ['Contact!', '#2f9a4e'], good: ['Great!', '#ffd23f'], miss: ['Missed', '#8a44cf'], bad: ['Unlucky', '#5b6470'],
+};
+
+/**
+ * open(): the play screen is showing with nothing on top of it. fullRate(): the swing strength setting.
+ * sound: {tone, whack}. stopPractice(): leave golf's driving range.
+ */
+export function createPhoneArcade({ send, store, sound, open, fullRate, refresh, stopPractice }) {
+  const $ = (id) => document.getElementById(id);
+  const make = (html) => {
+    const t = document.createElement('template');
+    t.innerHTML = html.trim(); // fixed markup from this file; names from the network only ever become text
+    return t.content.firstElementChild;
+  };
+  const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 120) : '');
+  const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+
+  let menu = { sport: 'golf', mode: null };
+  let state = null;       // the last full state message
+  let sport = null;       // state.sport while a match runs
+  let play = null;        // what the sport wants from this phone
+  let hand = store.get('handed') === 'left' ? 'left' : 'right';
+  let last = '';          // the outcome of the last swing, in words
+  let lastAt = -Infinity;
+
+  // ---------- markup ----------
+  const card = make('<button type="button" id="sportCard"><i></i><span><b></b><small></small></span><em>Change</em></button>');
+  $('ledBy').before(card);
+  const panel = make(`<section id="arcade" hidden>
+    <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p></div>
+    <div id="acButtons" role="group" aria-label="Choices"></div>
+    <div id="acOver" hidden><button type="button" id="acAgain" class="big">Play again</button><button type="button" id="acMenu" class="quiet">Choose a sport</button><p id="acWait"></p></div>
+    <button type="button" id="acHold" hidden><b>Hold</b><small>swing, then let go</small></button>
+    <div id="acGrip"><p id="acLast"></p><p id="acHow"></p></div></section>`);
+  $('board').after(panel);
+  const sheet = make(`<section id="sports" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sportsTitle" hidden><div>
+    <h2 id="sportsTitle">Pick a sport</h2><div id="pickTiles" role="group" aria-label="Sport"></div>
+    <div id="pickModes" role="group" aria-label="Mode"></div><button type="button" id="pickDone" class="big">Done</button></div></section>`);
+  $('settings').before(sheet);
+  const hands = make(`<div id="hands"><h2 id="handsTitle">Swinging hand</h2><div role="group" aria-labelledby="handsTitle">
+    <button type="button" data-hand="left">Left</button><button type="button" data-hand="right">Right</button></div></div>`);
+  $('strength').after(hands);
+  const flash = make('<div id="acFlash" aria-hidden="true"></div>');
+  document.body.append(flash);
+
+  for (const s of CATALOG) {
+    const b = make(`<button type="button">${iconOf(s)}<span></span></button>`);
+    b.dataset.sport = s.id;
+    b.style.setProperty('--c', s.color);
+    b.lastElementChild.textContent = s.name;
+    $('pickTiles').append(b);
+  }
+
+  // ---------- choosing ----------
+  function choose(id, mode) {
+    menu = cleanChoice(id, mode) ?? menu; // shown at once; the big screen confirms
+    send({ t: 'pick', sport: menu.sport, mode: menu.mode });
+    paintMenu();
+  }
+  $('pickTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.sport); });
+  $('pickModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
+  card.onclick = () => { if (state?.leading) { sheet.hidden = false; refresh(); } };
+  $('pickDone').onclick = () => { sheet.hidden = true; refresh(); };
+
+  function paintMenu() {
+    const s = sportById(menu.sport), mode = s.modes.find((m) => m.id === menu.mode);
+    const lobby = state?.phase === 'lobby';
+    card.hidden = !lobby;
+    if (!lobby || !state.leading) sheet.hidden = true;
+    if (card.dataset.sport !== s.id) {
+      card.dataset.sport = s.id;
+      card.style.setProperty('--c', s.color);
+      card.firstElementChild.innerHTML = iconOf(s);
+    }
+    card.disabled = !state?.leading;
+    card.lastElementChild.hidden = !state?.leading;
+    setText(card.querySelector('b'), s.name);
+    setText(card.querySelector('small'), mode?.name ?? s.blurb);
+    for (const b of $('pickTiles').children) b.setAttribute('aria-pressed', String(b.dataset.sport === s.id));
+    if ($('pickModes').dataset.sport !== s.id) {
+      $('pickModes').dataset.sport = s.id;
+      $('pickModes').replaceChildren(...s.modes.map((m) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.name });
+        b.dataset.mode = m.id;
+        return b;
+      }));
+    }
+    for (const b of $('pickModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
+    $('start').textContent = `Start ${s.name.toLowerCase()}`;
+    $('practice').hidden = lobby && s.id !== 'golf'; // the driving range is golf's
+  }
+
+  // ---------- hands ----------
+  hands.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    hand = b.dataset.hand;
+    store.set('handed', hand);
+    send({ t: 'hand', handed: hand });
+    refresh();
+  });
+
+  // ---------- motion ----------
+  let detector = null;
+  let detectorKey = '';
+  let busyUntil = 0;
+  let holding = null; // pointer id of the thumb on the hold button
+
+  const wanted = () => (sport && play && !sport.over && open() && Object.hasOwn(TUNING, play.detect ?? '') && HOLD[play.detect] ? play.detect : null);
+  function ready() {
+    const kind = wanted();
+    const handed = play?.handed === 'left' ? 'left' : play?.handed === 'right' ? 'right' : hand;
+    const key = kind ? `${kind}/${handed}/${fullRate()}` : '';
+    if (key !== detectorKey) {
+      detectorKey = key;
+      detector = kind ? new MotionDetector({ kind, handed, fullRate: TUNING[kind].fullRate * fullRate() / NORMAL_RATE }) : null;
+      dropHold();
+    }
+    return detector;
+  }
+
+  function sample(s) {
+    if (Math.hypot(s?.rx, s?.ry, s?.rz) > BUSY_RATE) busyUntil = performance.now() + BUSY_MS;
+    const event = ready()?.push(s);
+    if (event) swung(event);
+  }
+
+  let seq = 0;
+  let pending = null;
+  let resendTimer;
+  // Always higher than before, even after this page reloads.
+  const nextSeq = () => { seq = Math.max(seq + 1, Date.now()); return seq; };
+  const round = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
+
+  function swung(event) {
+    if (event.t === 'throw' && !play.yourTurn) return; // warming up
+    const msg = { ...Object.fromEntries(Object.entries(event).map(([k, v]) => [k, round(v)])), seq: nextSeq() };
+    send(msg);
+    say(`${Math.round(event.power * 100)}% power`);
+    sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, event.power));
+    clearInterval(resendTimer);
+    // A late stroke or bat swing is a miss, so only shots that wait for the player are repeated.
+    if (event.t !== 'bowl' && event.t !== 'throw') return;
+    pending = msg.seq;
+    let tries = 1;
+    resendTimer = setInterval(() => {
+      if (pending !== msg.seq || tries++ >= RESEND_TRIES) { clearInterval(resendTimer); return; }
+      send(msg);
+    }, RESEND_MS);
+  }
+
+  function say(words) {
+    last = words;
+    lastAt = performance.now();
+    setText($('acLast'), last);
+  }
+
+  // ---------- hold to bowl ----------
+  function paintHold(words = 'Hold', more = 'swing, then let go') {
+    $('acHold').dataset.on = String(holding !== null);
+    setText($('acHold').firstElementChild, holding !== null ? 'Swing!' : words);
+    setText($('acHold').lastElementChild, holding !== null ? 'let go at the bottom' : more);
+  }
+  function dropHold() {
+    if (holding === null) return;
+    holding = null;
+    paintHold();
+  }
+  $('acHold').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (holding !== null || !ready() || play.detect !== 'bowl') return;
+    holding = e.pointerId;
+    try { $('acHold').setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
+    detector.holdStart();
+    sound.tone(520, 520, 0.05, 0.2);
+    paintHold();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    $('acHold').addEventListener(type, (e) => {
+      if (holding !== e.pointerId) return;
+      holding = null;
+      const event = ready()?.holdEnd();
+      if (type === 'pointerup' && event && play.yourTurn) { swung(event); paintHold(); return; }
+      paintHold('Try again', play?.yourTurn ? 'let go as your arm swings forward' : 'wait for the pins, then hold');
+      sound.tone(200, 150, 0.12, 0.2);
+    });
+  }
+  // iOS would otherwise answer a long press with a magnifier or a menu.
+  $('acHold').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+
+  // ---------- buttons ----------
+  $('acButtons').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) { send({ t: 'button', id: b.dataset.id, seq: nextSeq() }); sound.tone(700, 700, 0.03, 0.12); }
+  });
+  $('acAgain').onclick = () => send({ t: 'next' });
+  $('acMenu').onclick = () => send({ t: 'end' });
+
+  function paintButtons() {
+    const list = (Array.isArray(play?.buttons) && !sport.over ? play.buttons : []).slice(0, 12);
+    const box = $('acButtons'), key = JSON.stringify(list);
+    if (box.dataset.key === key) return; // rebuilt only when they change, so a press is never lost
+    box.dataset.key = key;
+    box.hidden = !list.length;
+    box.dataset.count = list.length;
+    box.replaceChildren(...list.map((item) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text(item?.label) });
+      b.dataset.id = text(item?.id);
+      return b;
+    }));
+  }
+
+  function paint() {
+    paintMenu();
+    for (const b of hands.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.hand === hand));
+    panel.hidden = !sport;
+    $('play').toggleAttribute('data-sport', Boolean(sport));
+    if (!sport) { ready(); return; }
+    const def = sportById(sport.id);
+    $('holeLine').textContent = def?.name ?? '';
+    const prompt = sport.loading ? 'Getting ready…' : !sport.playing ? 'You’re in the next game' : sport.over && !play ? 'Game over' : text(play?.prompt);
+    setText($('acPrompt'), prompt);
+    setText($('acStatus'), sport.over ? text(sport.title) : sport.playing ? text(play?.status) : 'This one started without you. Watch the big screen.');
+    panel.dataset.turn = String(Boolean(play?.yourTurn && !sport.over));
+    paintButtons();
+    $('acOver').hidden = !sport.over;
+    $('acAgain').hidden = $('acMenu').hidden = !state?.leading;
+    $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The leader'} picks what is next.`;
+    const bowl = !sport.over && play?.detect === 'bowl';
+    if ($('acHold').hidden === bowl) paintHold();
+    $('acHold').hidden = !bowl;
+    if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
+    setText($('acHow'), sport.over ? 'The results are on the big screen.' : HOLD[play?.detect] ?? holdFor(def));
+    ready();
+  }
+
+  // ---------- from the big screen ----------
+  function feel(kind) {
+    if (!Object.hasOwn(FEEL, kind)) return;
+    const [words, color] = FEEL[kind];
+    say(kind === 'hit' && play?.detect === 'bowl' ? 'Good roll!' : words);
+    if (kind === 'hit') sound.whack(0.7);
+    if (kind === 'good') { sound.tone(660, 990, 0.14, 0.3); sound.tone(990, 1320, 0.2, 0.25, 0.12); }
+    if (kind === 'miss') sound.tone(260, 130, 0.18, 0.25);
+    if (kind === 'bad') sound.tone(300, 180, 0.3, 0.2);
+    flash.style.setProperty('--c', color);
+    flash.classList.remove('on');
+    void flash.offsetWidth; // restarts the animation
+    flash.classList.add('on');
+  }
+
+  return {
+    get on() { return Boolean(sport); },
+    get menuOpen() { return !sheet.hidden; },
+    get handed() { return hand; },
+    /** Before golf reads a state message. */
+    state(msg) {
+      state = msg;
+      menu = cleanChoice(msg.menu?.sport, msg.menu?.mode) ?? menu;
+      const was = sport;
+      sport = msg.phase === 'sport' && msg.sport ? msg.sport : null;
+      play = sport?.play ?? null;
+      if (sport?.n !== was?.n) { last = ''; pending = null; clearInterval(resendTimer); busyUntil = 0; setText($('acLast'), ''); }
+      if (sport || menu.sport !== 'golf') stopPractice();
+    },
+    /** True when the message was for this file. */
+    message(msg) {
+      switch (msg.t) {
+        case 'echo': send({ t: 'echo', at: msg.at }); return true;
+        case 'feel': if (sport) feel(msg.kind); return true;
+        case 'sport': {
+          if (!sport) return true;
+          const mine = play?.yourTurn;
+          play = msg.play;
+          // Turns that wait for the player get a call; in a rally the ball is the call.
+          if (play?.yourTurn && !mine && play.detect !== 'racket') sound.tone(660, 990, 0.16, 0.2);
+          paint();
+          return true;
+        }
+        case 'swingAck': if (msg.seq === pending) { pending = null; clearInterval(resendTimer); } return false;
+        default: return false;
+      }
+    },
+    sample, paint,
+    /** Should this touch on the play screen be ignored? */
+    blocks(e) {
+      if ($('acHold').contains(e.target)) return false; // its press and release are the shot
+      return holding !== null || performance.now() < busyUntil;
+    },
+    hint: () => (menu.sport === 'golf' ? null : holdFor(sportById(menu.sport))),
+    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; paint(); },
+  };
+}

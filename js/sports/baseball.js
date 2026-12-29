@@ -42,6 +42,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
     },
     input(id, msg, lag = 0) { if (!watching) g.input(id, msg, lag); },
     setConnected(id, on) { g.setConnected(id, on); },
+    setHanded(id, handed) { g.setHanded(id, handed); },
     hud() {
       const f = frame, prompt = f.ph === 'ready' || f.ph === 'windup' ? (g.seat.pitch >= 0 && !watching && f.ph === 'ready' ? `${g.players[g.seat.pitch].name} pitches to ${batName(f)}` : `${batName(f)}, watch the ring`) : f.ph === 'pitch' ? 'Swing when the ring closes!' : '';
       if (derby) return {

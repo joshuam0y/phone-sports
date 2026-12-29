@@ -3,6 +3,7 @@ import { createCrowd } from './crowd.js';
 import { CLUBS, launch, stepBall } from './physics.js';
 import * as rules from './rules.js';
 import { createScene } from './scene.js';
+import { createArcade } from './arcade.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
 import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
@@ -24,7 +25,7 @@ const watching = Boolean(watchCode);
 const view = createScene($('view'));
 const phones = new Map(); // player id -> {link, lastSeq}
 const watchers = new Set();
-const LEADER_WAIT = 30000; // how long a leader who drops out keeps the role
+const LEADER_WAIT = window.__leaderWait ?? 30000; // (tests shorten it) how long a leader who drops out keeps the role
 const kicked = new Set();
 let leader = null; // player id: starts, moves on and ends the game, and can remove people
 let leaderGoneAt = 0;
@@ -47,10 +48,20 @@ let range = null; // before the game: id of the player at the driving range (Pra
 let practice = null; // a practice shot on screen: {from, left}; never touches the score
 let shooter = null; // stays on camera until their result has been shown
 
+// Every sport except golf. While one runs, the golf game waits in its lobby phase.
+const arcade = createArcade({
+  watching, phones, sound, changed: () => changed(), toast: (...a) => toast(...a),
+  players: () => game.players,
+  room: () => code || watchCode,
+  canPick: () => game.phase === 'lobby',
+  onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
+  onEnd() { game.players = game.players.filter((p) => phones.has(p.id)); view.resize(); },
+});
+
 // ---------- saving, so a refresh of the big screen does not end the round ----------
 function save() {
   if (watching || game.phase === 'flight') return;
-  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked] }));
+  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked], menu: arcade.menu }));
 }
 function restore() {
   try {
@@ -60,6 +71,7 @@ function restore() {
     game = saved.game;
     leader = typeof saved.leader === 'string' ? saved.leader : null;
     for (const id of saved.kicked ?? []) kicked.add(id);
+    arcade.restore(saved.menu);
     for (const p of game.players) p.connected = false;
     if (game.phase === 'lobby') game.players = game.players.filter((p) => p.connected);
   } catch { /* nothing usable saved */ }
@@ -94,6 +106,7 @@ function onPhone(link) {
         link.send({ t: 'full' });
         return;
       }
+      player.handed = msg.handed === 'left' ? 'left' : 'right';
       const previous = phones.get(id);
       phones.set(id, { link, lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayDress: previous?.mayDress ?? createLimiter() });
       if (previous && previous.link !== link) previous.link.close();
@@ -108,7 +121,7 @@ function onPhone(link) {
     if (!id || phones.get(id)?.link !== link) return;
     phones.delete(id);
     if (range === id) { range = null; endPractice(); }
-    if (game.phase === 'lobby') game.players = game.players.filter((p) => p.id !== id);
+    if (game.phase === 'lobby' && !arcade.active) game.players = game.players.filter((p) => p.id !== id);
     else rules.setConnected(game, id, false);
     changed();
   });
@@ -117,6 +130,7 @@ function onPhone(link) {
 const onRange = (id) => (game.phase === 'lobby' && id && range === id ? game.players.find((p) => p.id === id) : undefined);
 
 function handleInput(id, msg, link) {
+  if (arcade.input(id, msg, id === leader)) return;
   const mine = rules.currentPlayer(game)?.id === id;
   switch (msg.t) {
     case 'swing': {
@@ -255,7 +269,7 @@ function promote(seatNumber) {
 }
 
 function start() {
-  if (game.phase !== 'lobby' || !game.players.length) return;
+  if (game.phase !== 'lobby' || !game.players.length || arcade.start()) return;
   endPractice();
   range = null;
   rules.startGame(game);
@@ -263,6 +277,7 @@ function start() {
 }
 
 function end() {
+  if (arcade.active) { arcade.end(); return; }
   if (game.phase === 'lobby') return;
   endPractice();
   ball = null;
@@ -320,6 +335,7 @@ function distanceFor(player) {
 
 function changed() {
   if (!watching) checkLeader();
+  arcade.sync();
   save();
   paint();
   if (watching) return;
@@ -343,6 +359,7 @@ function changed() {
       leader: game.players.find((p) => p.id === leader)?.name ?? '',
       seats: id === leader ? game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected })) : null,
       message: game.message ?? '',
+      ...arcade.stateFor(id),
     });
   }
   sendSnapshot();
@@ -359,7 +376,7 @@ function withoutIds() {
 function sendSnapshot() {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) if (!w.busy) w.send(snap);
 }
@@ -412,13 +429,14 @@ function paint() {
   const hole = HOLES[game.holeIndex];
   const active = rules.currentPlayer(game);
   const inLobby = game.phase === 'lobby';
+  arcade.paint();
   if (shownHole !== game.holeIndex) {
     shownHole = game.holeIndex;
     view.setHole(hole);
   }
 
-  $('lobby').hidden = !inLobby || Boolean(practice || onRange(range));
-  $('rangeNote').hidden = !inLobby || !$('lobby').hidden;
+  $('lobby').hidden = !inLobby || arcade.active || Boolean(practice || onRange(range));
+  $('rangeNote').hidden = !inLobby || arcade.active || !$('lobby').hidden;
   $('rangeNote').textContent = `Driving range · Room ${code || watchCode} · turn Practice off to go back`;
   $('hud').hidden = inLobby;
   $('end').hidden = watching;
@@ -487,6 +505,12 @@ let previous = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - previous) / 1000);
   previous = now;
+  if (arcade.active) { // golf rests: no physics, no drawing
+    arcade.frame(dt);
+    if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
+    requestAnimationFrame(frame);
+    return;
+  }
 
   if (!watching) advanceSimulation(dt);
   else if (ball) glide(dt);
@@ -611,7 +635,7 @@ $('copyWatch').onclick = async () => {
 
 $('version').textContent = `Version ${VERSION}`;
 // Only between games; players' phones reconnect to the same room by themselves.
-watchForUpdates(() => game.phase === 'lobby' && !practice && !range);
+watchForUpdates(() => game.phase === 'lobby' && !practice && !range && !arcade.active);
 
 // ---------- connect ----------
 async function showRoom(roomCode) {
@@ -653,6 +677,7 @@ function watch() {
         const events = [...(ball.events ?? []), ...(msg.ball.events ?? [])];
         ball = { ...msg.ball, x, y, z, events };
       }
+      arcade.applySnapshot(msg);
       if (practiceChanged || JSON.stringify(game) !== before) paint();
     },
     onClose(reason) {
@@ -690,4 +715,5 @@ if (watching) {
   addEventListener('pagehide', () => room.close());
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 }
+window.__screenTest = arcade; // for the end-to-end tests
 requestAnimationFrame(frame);

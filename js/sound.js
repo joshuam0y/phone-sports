@@ -6,7 +6,7 @@ export function unlock() {
   if (ctx.state === 'suspended') ctx.resume();
 }
 
-function tone(freq, length, { type = 'sine', gain = 0.2, to = freq, delay = 0 } = {}) {
+export function tone(freq, length, { type = 'sine', gain = 0.2, to = freq, delay = 0 } = {}) {
   if (ctx?.state !== 'running') return;
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
@@ -21,7 +21,7 @@ function tone(freq, length, { type = 'sine', gain = 0.2, to = freq, delay = 0 } 
   osc.stop(t + length);
 }
 
-function noise(length, freq, gain) {
+export function noise(length, freq, gain) {
   if (ctx?.state !== 'running') return;
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
   const data = buffer.getChannelData(0);

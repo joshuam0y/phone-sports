@@ -1,11 +1,11 @@
-# Phone Golf
+# Phone Sports
 
-Golf on your big screen, with your iPhone as the club. **Play: https://joshuam0y.github.io/phone-sports/**
+Golf, tennis, pickleball, badminton, table tennis, baseball and bowling on your big screen, with your iPhone as the controller. **Play: https://joshuam0y.github.io/phone-sports/**
 
 1. Open the link on a computer or TV browser.
 2. Scan the QR code with your iPhone, open it in Safari and allow motion access.
-3. Make your character, then tap **Start game**.
-4. Hold the phone at its bottom edge with the top pointing at the floor. Hold still until it says READY, then swing.
+3. Make your character. The first to join leads the group: they pick a sport and start it.
+4. Hold the phone by its bottom edge. Golf: top pointing at the floor, hold still until it says READY, then swing. Rackets and bats: top pointing up. Bowling: hold the button, swing, let go.
 
 Hold tight, use a case or strap, and check the space around you.
 
@@ -19,7 +19,7 @@ A static site with no server of its own. The phone reads its gyroscope, works ou
 the finished swing to the big screen over WebRTC. The free PeerJS service only introduces the devices.
 There is no relay, so some campus, work or mobile networks may block the connection: use the same home Wi-Fi, or a hotspot. Names and characters are stored only on your phone and sent to the room you join.
 
-See [docs/DESIGN.md](docs/DESIGN.md) for the module layout.
+See [docs/DESIGN.md](docs/DESIGN.md) for golf and the shared modules, and [docs/SPORTS.md](docs/SPORTS.md) for the other sports.
 
 ## Development
 
