@@ -68,6 +68,17 @@ const firstMode = (sport) => (sport.modes === RALLY ? RALLY[1] : sport.modes[0])
 /** The mode nobody had to choose: normal for rackets, otherwise the first one, or a shorter one for a crowd. */
 export const usualMode = (sportId, players) => { const s = sportById(sportId); return crowdMode(s, players) ?? firstMode(s)?.id ?? null; };
 
+/** With friends (2 or more) nobody picks the mode: the sport's standard one.
+ * Head-to-head sports play against each other, otherwise what the catalog picks for a crowd, otherwise the usual mode.
+ * Karts choose a track, not a mode, so their pick stays. */
+export function groupMode(sportId, players) {
+  const s = sportById(sportId);
+  if (!s || players < 2 || sportId === 'karts') return null;
+  const tour = typeof s.tour === 'object' ? s.tour[players] ?? s.tour[String(players)] : null;
+  const head = s.modes.find((m) => m.id === 'versus' || m.id === 'duel')?.id;
+  return tour ?? crowdMode(s, players) ?? head ?? usualMode(sportId, players);
+}
+
 /** A menu choice that is certain to exist, or null for an unknown sport. */
 export function cleanChoice(sportId, mode) {
   const sport = typeof sportId === 'string' && sportById(sportId);

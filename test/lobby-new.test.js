@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FOUNTAIN, HOODS, cameraGroup, createPlaza, planPark, solidsOf } from '../js/plaza.js';
+import { WINGS } from '../js/plaza-size.js';
+import { PITCH } from '../js/playground.js';
+import { CATALOG, groupMode } from '../js/catalog.js';
+import { PRACTICE, createPractice, practiceWords, scoreDrill } from '../js/plaza-practice.js';
+
+const ids = CATALOG.map((s) => s.id);
+const inside = (x, z) => WINGS.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+
+test('the park has four neighbourhoods, each a short straight walk from the fountain', () => {
+  const spots = planPark(ids);
+  const hood = (id) => spots.find((s) => s.id === id)?.hood;
+  for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) assert.equal(hood(id), 'rackets', id);
+  for (const id of ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'golf']) assert.equal(hood(id), 'games', id);
+  assert.equal(hood('karts'), 'racing');
+  for (const id of ['track', 'donkey', 'outdoors']) { const s = spots.find((q) => q.id === id); assert.equal(s.hood, 'track'); assert.equal(s.soon, true); }
+  assert.equal(planPark([...ids, 'track']).filter((s) => s.id === 'track').length, 1);
+  assert.equal(planPark([...ids, 'track']).find((s) => s.id === 'track').soon, false);
+  assert.equal(planPark([...ids, 'newsport']).find((s) => s.id === 'newsport').hood, 'track');
+  assert.equal(HOODS.length, 4);
+  for (const s of spots) {
+    assert.ok(inside(s.x, s.z), `${s.id} inside`);
+    assert.ok(Math.hypot(s.x, s.z) > FOUNTAIN + 2 && Math.hypot(s.x, s.z) < 26, `${s.id} near`);
+    for (const o of spots) if (o !== s) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 3.6, `${s.id} and ${o.id} apart`);
+    // the straight line from the fountain to the spot stays in the park
+    for (let t = 0.2; t <= 1; t += 0.05) assert.ok(inside(s.x * t, s.z * t), `${s.id} straight path`);
+  }
+});
+
+test('every spot, even archery, can be walked to in a straight line from the fountain', () => {
+  const p = createPlaza(ids); p.setMembers(['a']); let now = 0;
+  for (let i = 0; i < 60; i++) { p.update(1 / 60, now); now += 1000 / 60; }
+  for (const s of p.spots) {
+    let steps = 0;
+    while (p.near('a') !== s.id && steps++ < 1500) {
+      const me = p.person('a');
+      let dx = s.x - me.x, dz = s.z - me.z; const d = Math.hypot(dx, dz) || 1, r = Math.hypot(me.x, me.z);
+      dx /= d; dz /= d;
+      if (r < 3.6 && dx * me.x + dz * me.z < 0) { const tx = -me.z / r, tz = me.x / r; dx = tx + me.x / r * 0.3; dz = tz + me.z / r * 0.3; }
+      p.move('a', dx, -dz, now); p.update(1 / 60, now); now += 1000 / 60;
+    }
+    assert.equal(p.near('a'), s.id, s.id);
+  }
+});
+
+test('people bump into the soccer goal posts and slide around them instead of walking through', () => {
+  const mid = (PITCH.z0 + PITCH.z1) / 2;
+  const posts = [];
+  for (const [x, s] of [[PITCH.x0, -1], [PITCH.x1, 1]]) for (const k of [-1, 1]) posts.push([x, mid + k * PITCH.goal], [x + s * PITCH.depth, mid + k * PITCH.goal]);
+  const solids = solidsOf(createPlaza(ids).spots);
+  for (const [x, z] of posts) assert.ok(solids.some((o) => o.x === x && Math.abs(o.z - z) < 1e-6), `post at ${x},${z}`);
+  for (const [px, pz] of posts) {
+    const p = createPlaza(ids); p.setMembers(['a']); let now = 0;
+    // walk straight at the post from the pitch side and from behind, and from the sides
+    for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let closest = Infinity;
+      for (let i = 0; i < 150; i++) {
+        if (i === 0) { /* start a little away */ }
+        p.move('a', -sx, sz, now); p.update(1 / 60, now); now += 1000 / 60;
+        const me = p.person('a');
+        if (i > 40) closest = Math.min(closest, Math.hypot(me.x - px, me.z - pz));
+      }
+      // afterwards walk away: nobody is stuck
+      for (let i = 0; i < 60; i++) { p.move('a', sx, -sz, now); p.update(1 / 60, now); now += 1000 / 60; }
+    }
+  }
+  // direct check: push toward one post from the field, never end up on the far side of it
+  const p = createPlaza(ids); p.setMembers(['a']); let now = 0;
+  const [px, pz] = [PITCH.x0, mid + PITCH.goal];
+  const go = (x, z, secs) => { for (let i = 0; i < secs * 60; i++) { const me = p.person('a'); const dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz) || 1; p.move('a', dx / d, -dz / d, now); p.update(1 / 60, now); now += 1000 / 60; } };
+  go(0, 9, 4); go(px + 2, pz, 3);
+  const before = p.person('a');
+  assert.ok(before.x > px, 'starts on the field side');
+  go(px - 3, pz, 3);
+  const after = p.person('a');
+  assert.ok(Math.hypot(after.x - px, after.z - pz) >= 0.5, `not inside the post: ${JSON.stringify(after)}`);
+  assert.ok(after.x > px - 0.1 || Math.abs(after.z - pz) > 0.5, 'did not pass through the post');
+});
+
+test('the camera frames everybody until they spread out, then the biggest group', () => {
+  assert.deepEqual(cameraGroup([{ x: 0, z: 0 }, { x: 5, z: 3 }]), [0, 1]);
+  const list = [{ x: -20, z: 0 }, { x: -18, z: 2 }, { x: 22, z: 0 }, { x: -19, z: -3 }];
+  assert.deepEqual(cameraGroup(list).sort(), [0, 1, 3]);
+  assert.deepEqual(cameraGroup([]), []);
+});
+
+test('practice: standing at a sport starts it for that player only, walking away stops it', () => {
+  const spots = createPlaza(ids).spots;
+  const pr = createPractice(spots);
+  assert.equal(pr.view('a'), null);
+  assert.equal(pr.place('a', 'tennis'), true);
+  assert.equal(pr.place('a', 'tennis'), false);
+  assert.equal(practiceWords(pr.view('a')), 'Practicing tennis. Walk away to stop.');
+  assert.equal(pr.view('b'), null);
+  assert.equal(pr.drill('b', { t: 'drill', power: 0.8 }), null);
+  const r = pr.drill('a', { t: 'drill', power: 0.7 });
+  assert.equal(r.good, true);
+  assert.equal(pr.view('a').tries, 1);
+  assert.equal(pr.drill('a', { t: 'drill', power: 'x' }), null);
+  pr.place('a', null);
+  assert.equal(pr.view('a'), null);
+  for (const id of ['golf', 'basketball', 'darts', 'archery', 'tennis', 'pickleball', 'badminton', 'tabletennis']) assert.ok(PRACTICE[id], id);
+  pr.place('c', 'bowling');
+  assert.equal(pr.view('c').can, false);
+  assert.equal(pr.drill('c', { t: 'drill', power: 0.8 }), null);
+  assert.equal(scoreDrill('basketball', { power: 0.7, aim: 0 }).good, true);
+  assert.equal(scoreDrill('darts', { power: 0.7, x: 0.9, y: 0.5 }).good, false);
+});
+
+test('with friends each sport starts in its standard mode; karts keep their track', () => {
+  assert.equal(groupMode('tennis', 1), null);
+  for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) assert.equal(groupMode(id, 2), 'versus');
+  assert.equal(groupMode('boxing', 2), 'versus');
+  assert.equal(groupMode('sword', 2), 'duel');
+  assert.equal(groupMode('sword', 3), 'melee');
+  assert.equal(groupMode('karts', 4), null);
+  assert.equal(groupMode('bowling', 3), 'quick');
+});
+
+test('a new room code drops everyone in the old room, and their phones say so', () => {
+  const main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+  const body = main.slice(main.indexOf('function newCode()'), main.indexOf('window.__screenTest'));
+  assert.match(body, /t: 'closed'/);
+  assert.doesNotMatch(body, /phones\.values\(\)\) link\.send\(\{ t: 'room'/);
+  assert.match(body, /phones\.clear\(\)/);
+  assert.match(body, /game\.players = \[\]/);
+  const phone = readFileSync(new URL('../js/phone.js', import.meta.url), 'utf8');
+  assert.match(phone, /case 'closed':[\s\S]{0,200}This room closed\. Scan the new code to join\./);
+});

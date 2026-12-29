@@ -6,6 +6,8 @@ import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } fr
 import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
 import { EMOTES } from './plaza.js';
+import { createDetector as createMoreDetector } from './motion-more.js';
+import { createDrillDetector, practiceWords } from './plaza-practice.js';
 
 const $ = (id) => document.getElementById(id);
 const AIM_STEP = 0.012;      // radians per tick while an aim button is held
@@ -176,6 +178,9 @@ function handleSample(sample) {
   }
   if (!$('settings').hidden) { if (Number.isFinite(sample?.rx) && Number.isFinite(sample.rz)) tryOut(sample); }
   if (arcade.on) { arcade.sample(sample); return; }
+  if (drill) {
+    if (drill.detector) { const e = drill.detector.push(sample); if (e) send(e); return; }
+  }
   const on = detecting();
   if (on !== wasDetecting) {
     wasDetecting = on;
@@ -396,6 +401,11 @@ function onMessage(msg) {
       connect();
       break;
     }
+    case 'closed': // the big screen made a new room code
+      hangUp();
+      show('home');
+      $('homeError').textContent = 'This room closed. Scan the new code to join.';
+      break;
     case 'kicked':
       hangUp();
       show('home');
@@ -409,7 +419,10 @@ function onMessage(msg) {
   }
 }
 
+let drill = null; // {sport, detector} while this phone practices a sport in the park
 function onState(msg) {
+  const want = msg.phase === 'lobby' && msg.drill?.can ? msg.drill.sport : null;
+  if (want !== (drill?.sport ?? null)) drill = want ? { sport: want, detector: want === 'golf' ? null : createDrillDetector(createMoreDetector, want) } : null;
   const before = state;
   state = msg;
   arcade.state(msg);
@@ -450,10 +463,11 @@ let poseAt = 0;
 const canSwing = () => screen === 'play' && !problemKind && $('endConfirm').hidden && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
 function detecting() {
   if (arcade.on || !canSwing()) return false;
-  return practice || (myTurn() && !waiting);
+  return practice || (myTurn() && !waiting) || (drill?.sport === 'golf' && state?.phase === 'lobby');
 }
 
 function onSwing({ power, rate, faceDeg }) {
+  if (drill?.sport === 'golf' && state?.phase === 'lobby' && !practice) { send({ t: 'drill', power }); return; }
   last = { power, faceDeg };
   outcome = { power, quality: '', practice };
   whack(power);
@@ -533,6 +547,7 @@ function grip() {
     return ['idle', 'Hold still', tip || `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
   }
   if (!state) return ['idle', 'Connecting', 'You can practice while you wait.'];
+  if (state.phase === 'lobby' && state.drill) return ['idle', state.drill.soon ? 'Coming soon' : `Practicing ${state.drill.name.toLowerCase()}`, practiceWords(state.drill)];
   if (state.phase === 'lobby') return ['idle', 'You’re in', state.tour ? 'Walk around until the next sport starts.' : arcade.hint() ?? 'Turn on Practice to hit a ball before the game starts.'];
   if (state.phase === 'flight') return ['idle', 'Watch it fly', 'Look at the big screen.'];
   if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging. Walk around while you wait!`];

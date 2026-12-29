@@ -167,7 +167,12 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     setText($('setGame'), `${s.name}: ${mode?.name ?? ''}`);
     if ($('setModes').dataset.sport !== s.id) { $('setModes').dataset.sport = s.id; $('setModes').replaceChildren(...[...$('pickModes').children].map((b) => b.cloneNode(true))); }
     for (const b of $('setModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
-    $('setModes').hidden = $('setSport').hidden = !free || s.id === 'karts'; // karts pick the track on their own screen before the race
+    // With friends nobody changes modes or settings: each sport starts in its standard mode. Karts pick a track before the race.
+    const alone = !(state?.players >= 2) || s.id === 'karts';
+    $('setModes').hidden = !free || !alone || s.id === 'karts';
+    $('setSport').hidden = !free || s.id === 'karts';
+    $('pickModes').hidden = !alone;
+    if (!alone) fightModes.hidden = true;
     setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the sports.' : `${text(state?.leader) || 'The leader'} picks the sport.`);
     $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
     $('practice').hidden = lobby && (s.id !== 'golf' || Boolean(tour)); // the driving range is golf's

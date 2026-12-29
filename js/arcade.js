@@ -1,7 +1,7 @@
 // Runs every sport except golf on the big screen: the menu, the match, its panels and its messages.
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
-import { CATALOG, cleanChoice, iconOf, sportById, usualMode } from './catalog.js';
+import { CATALOG, cleanChoice, groupMode, iconOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
 import { MAX_PLAYERS } from './rules.js';
@@ -244,8 +244,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   // ---------- the menu ----------
   function pick(sportId, mode) {
     if (watching || match || !canPick()) return;
-    const next = cleanChoice(sportId, mode ?? lastMode[sportId] ?? usualMode(sportId, players().length));
-    if (next && mode) lastMode[next.sport] = next.mode; // a choice of their own stays
+    const friends = players().filter((p) => p.connected !== false).length >= 2;
+    if (friends && mode && sportId === menu.sport && sportId !== 'karts') return; // with friends the mode is not theirs to change
+    const next = cleanChoice(sportId, (friends && sportId !== 'karts' ? groupMode(sportId, players().length) : null) ?? mode ?? lastMode[sportId] ?? usualMode(sportId, players().length));
+    if (next && mode && !friends) lastMode[next.sport] = next.mode; // a choice of their own stays
     if (!next || (next.sport === menu.sport && next.mode === menu.mode)) return;
     menu = next;
     if (menu.sport !== 'golf') onLeaveGolf();
@@ -325,7 +327,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (watching || !def.file || !roster.length) return false;
     close();
     const seats = roster.map((p, i) => ({ pid: `p${i}`, id: p.id, info: publicOf(p, `p${i}`), on: true, told: '' }));
-    match = { n: Date.now(), def, mode: menu.mode, seats, sport: null, canvas: null, over: false, wait: RESULT_WAIT, tell: 0, ping: 0 };
+    const mode = groupMode(menu.sport, roster.length) ?? menu.mode; // friends always play the standard mode
+    match = { n: Date.now(), def, mode, seats, sport: null, canvas: null, over: false, wait: RESULT_WAIT, tell: 0, ping: 0 };
     // Karts: first the leader picks the track on a screen of its own, then the garage, then the race.
     if (def.id === 'karts' && !party().running) { match.choosing = true; match.mode = lastMode.karts ?? 'park'; menu = { sport: 'karts', mode: match.mode }; changed(); return true; }
     changed();
@@ -349,7 +352,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   function sync() {
     if (watching) return;
     if (!match) { // many people: the short version, until somebody picks another
-      if (canPick() && !lastMode[menu.sport]) menu = { sport: menu.sport, mode: usualMode(menu.sport, players().length) };
+      const n = players().filter((p) => p.connected !== false).length, group = groupMode(menu.sport, n);
+      if (canPick() && group) menu = { sport: menu.sport, mode: group };
+      else if (canPick() && !lastMode[menu.sport]) menu = { sport: menu.sport, mode: usualMode(menu.sport, n) };
       return;
     }
     for (const seat of match.seats) {

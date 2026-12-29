@@ -9,6 +9,7 @@ import { createScene } from './scene.js';
 import { createArcade } from './arcade.js';
 import { sportById } from './catalog.js';
 import { createLobby } from './lobby.js';
+import { createPractice } from './plaza-practice.js';
 import { lessonKeys } from './lessons.js';
 import { createParty } from './party.js';
 import { golfPlaces, placesFrom, tourMode } from './tournament.js';
@@ -107,6 +108,8 @@ let brief = null;     // the get-ready screen: {n, sport, mode, keys, tip, until
 let briefSeen = null; // on a watching screen: what the host said about it
 const taught = new Map(); // player id -> Set of lessons seen in this room
 let nearSport = null; // the sport the leader stands on
+const practicing = createPractice(lobby.plaza.spots); // solo practice: player id -> the sport they stand at
+let practiceKey = '';
 /** Winners dance their way back into the park. */
 function backInPark(winners = []) { nearSport = null; lobby.sync(); lobby.celebrate(winners); }
 function celebrate(won) {
@@ -203,6 +206,10 @@ function handleInput(id, msg, link) {
   if (party.input(msg, id === leader)) return;
   if (msg.t === 'mute') { if (id === leader) sound.setMuted(msg.on); return; }
   if (game.phase === 'lobby' && !arcade.active && lobby.input(id, msg, performance.now())) return;
+  if (msg.t === 'drill') {
+    if (game.phase === 'lobby' && !arcade.active && practicing.drill(id, msg)) changed();
+    return;
+  }
   if (game.phase === 'lobby' && party.view() && (msg.t === 'practice' || (msg.t === 'range' && msg.on))) return; // the evening has its own order
   if (arcade.input(id, msg, id === leader)) return;
   const mine = rules.currentPlayer(game)?.id === id;
@@ -527,6 +534,7 @@ function changed() {
       players: game.players.filter((p) => p.connected).length,
       rangeTaken: Boolean(range) && range !== id,
       leading: id === leader,
+      drill: game.phase === 'lobby' && !arcade.active ? practicing.view(id) : null,
       leader: game.players.find((p) => p.id === leader)?.name ?? '',
       seats: id === leader ? game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected })) : null,
       message: game.message ?? '',
@@ -729,10 +737,11 @@ function frame(now) {
     $('nameTag').hidden = true;
     const selected = tour ? tour.sports[tour.stage === 'standings' ? tour.index + 1 : tour.index] : arcade.menu.sport;
     lobby.frame(dt, { selected, ceremony: trophy ? tour.list.map((p) => ({ ...p, id: realId(p.id) })) : null, relaxed });
-    const near = watching ? null : lobby.plaza.near(leader);
-    if (near !== nearSport) { // walking up to a sport picks it
-      nearSport = near;
-      if (near && !party.view() && near !== arcade.menu.sport) { sound.event('pick'); arcade.pick(near); }
+    if (!watching) { // walking up to a sport starts practicing it, for that player only
+      let moved = false;
+      for (const p of game.players) moved = practicing.place(p.id, party.view() ? null : lobby.plaza.near(p.id)) || moved;
+      const key = game.players.map((p) => JSON.stringify(practicing.view(p.id))).join('|');
+      if (moved || key !== practiceKey) { practiceKey = key; if (moved) changed(); }
     }
     if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
     requestAnimationFrame(frame);
@@ -1068,7 +1077,7 @@ function openRoom(wanted, onReady) {
   });
 }
 
-/** A fresh code for the same group. The old one stops working; everyone here is taken along. */
+/** A fresh code. The old room closes and everyone in it is dropped, so no ghost players stay in the lobby. */
 function newCode() {
   if (watching || moving || brief || game.phase !== 'lobby' || arcade.active) return;
   moving = true;
@@ -1078,15 +1087,18 @@ function newCode() {
   room = openRoom(randomCode(), (c) => {
     if (settled) return;
     settled = true;
-    for (const { link } of phones.values()) link.send({ t: 'room', code: c });
+    // Everyone in the old room is dropped; their phones say to scan the new code. Nobody is taken along.
+    for (const { link } of phones.values()) { link.send({ t: 'closed' }); }
     for (const w of watchers) w.send({ t: 'room', code: c });
-    toast(`New room code: ${c}`, 2600);
-    setTimeout(() => old.close(), 1200);
-    setTimeout(() => { // whoever did not make it over leaves the list
-      moving = false;
-      if (game.phase === 'lobby' && !arcade.active) game.players = game.players.filter((p) => phones.has(p.id));
-      changed();
-    }, 9000);
+    const dropped = [...phones.values()].map((p) => p.link);
+    phones.clear();
+    game.players = [];
+    leader = null;
+    kicked.clear();
+    practicing.clear();
+    toast(`New room code: ${c}. Everyone scans it to join again.`, 3200);
+    setTimeout(() => { for (const link of dropped) link.close?.(); old.close(); moving = false; }, 800);
+    changed();
   });
   setTimeout(() => { // no internet: stay where we are
     if (settled) return;
