@@ -69,7 +69,7 @@ export function createDonkeyScene(canvas, { players }) {
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), new THREE.MeshBasicMaterial({ color: '#0b0820', transparent: true, opacity: 0 }));
   dark.position.z = 0.3; st.scene.add(dark);
   const banner = sign(st, 5.2, 0.8, 900, (c, w, h) => { c.fillStyle = '#fff6e0'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 30); c.fill(); text(c, banner.userData.words, w / 2, h / 2, 70, '#3a2f5d', 'center', w - 50); });
-  banner.position.set(0, -2.45, 0.4); banner.userData.words = '';
+  banner.position.set(0, -2.45, 0.4); banner.userData.words = ''; banner.visible = false; // The shared HUD already shows these instructions along the bottom.
 
   let spin = 0;
   function render(f, dt) {
