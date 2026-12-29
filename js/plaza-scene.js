@@ -253,7 +253,7 @@ export function createPlazaScene(view, plazaSpots) {
       const framed = cameraGroup(list).map((i) => list[i]);
       const xs = framed.map((p) => p.x), zs = framed.map((p) => p.z), wide = free.w / free.h > 1.1 ? 9.5 : 7;
       x0 = Math.min(...xs) - 4; x1 = Math.max(...xs) + 4; z0 = Math.min(...zs) - 4; z1 = Math.max(...zs) + 1.6;
-      const mx = clamp((x0 + x1) / 2, -9, 9), mz = clamp((z0 + z1) / 2, -4, 21), tall = Math.max(0, ...list.map((p) => p.h));
+      const mx = clamp((x0 + x1) / 2, -20, 20), mz = clamp((z0 + z1) / 2, -14, 21), tall = Math.max(0, ...list.map((p) => p.h));
       head = Math.max(2.6, tall + 2.2);
       x0 = Math.min(x0, mx - wide); x1 = Math.max(x1, mx + wide); z0 = Math.min(z0, mz - 4); z1 = Math.max(z1, mz + 3);
       pitch = 0.44;
