@@ -1,0 +1,32 @@
+// Darts: 301 or a quick high score. See docs/SPORTS.md.
+import { createDarts, MODES } from './darts-core.js';
+import { createDartsScene } from './darts-scene.js';
+import { createShell } from './shell.js';
+
+export const SPORTS = [{ id: 'darts', name: 'Darts', controller: 'dart', minPlayers: 1, maxPlayers: 4, modes: MODES.map((m) => ({ ...m })) }];
+
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
+  const g = createDarts({ mode, players, random }), view = createDartsScene(canvas, { players: g.players, mode: g.mode });
+  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), down = g.mode === '301';
+  return createShell({
+    id: 'darts', g, view, watching, send, toast, plain: ['t', 'aim'], rows: { stuck: 3 }, loose: { aim: 2, dart: 2 },
+    react(kind) {
+      if (kind === 'throw') noise(0.14, 1700, 0.25);
+      if (kind === 'stick' || kind === 'big' || kind === 'bust') { tone(190, 0.08, { type: 'triangle', to: 90, gain: 0.4 }); noise(0.05, 2400, 0.5); }
+      if (kind === 'off') { tone(150, 0.12, { type: 'triangle', to: 80, gain: 0.3 }); tone(900, 0.05, { gain: 0.08, delay: 0.12 }); }
+      if (kind === 'bust') tone(240, 0.4, { type: 'triangle', to: 130, gain: 0.2, delay: 0.1 });
+      if (kind === 'big' || kind === 'over') [659, 784, 988, 1319].slice(0, kind === 'big' ? 3 : 4).forEach((f, i) => tone(f, 0.26, { type: 'triangle', gain: 0.18, delay: 0.08 + i * 0.09 }));
+    },
+    hud: (f) => ({
+      title: `Round ${f.round} of ${g.rounds}`, info: f.stuck.length ? `This turn ${f.taken}` : '',
+      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i] })),
+      prompt: f.ph === 'ready' ? (f.aim ? 'Flick forward and let go' : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
+    }),
+    phoneState(p) {
+      const mine = p === g.current, status = down ? `${p.score} left` : `${p.score} points`;
+      if (!mine) return { prompt: `${g.current.name} is throwing`, status };
+      const ready = g.phase === 'ready';
+      return { yourTurn: ready, detect: 'dart', status, prompt: ready ? `Dart ${Math.min(3, g.stuck.length + 1)} of 3: hold, aim, flick` : g.phase === 'intro' ? 'You are up' : g.phase === 'collect' ? `This turn ${g.taken}` : g.note || 'Flying' };
+    },
+  });
+}

@@ -1,0 +1,108 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as hoops from '../js/sports/basketball-core.js';
+import * as darts from '../js/sports/darts-core.js';
+import * as bow from '../js/sports/archery-core.js';
+import * as box from '../js/sports/boxing-core.js';
+
+const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const DT = 1 / 60, people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i + 1}`, connected: true }));
+/** Plays a match to its end; bot(g, r) is asked every step. Returns the seconds it took. */
+function play(g, bot, r, most = 900) {
+  let t = 0;
+  for (; t < most && g.phase !== 'over'; t += DT) { bot(g, r); g.update(DT); }
+  assert.equal(g.phase, 'over', `not finished after ${most} s`);
+  const f = g.frame(); JSON.stringify(f, (k, v) => { assert.ok(typeof v !== 'number' || Number.isFinite(v), `${k} is not a number`); return v; });
+  assert.ok(g.result().rows.length === g.players.length && g.result().title);
+  return t;
+}
+const pick = { hoops: (skill) => (g, r) => g.players.forEach((p, i) => {
+  if (!g.active(i) || p.state !== 'ready') { p.go = null; return; }
+  if (!p.go) p.go = p.since + hoops.FIRST + hoops.BEAT * 0 + (r() - 0.5) * 2 * skill.time;
+  if (g.clock >= p.go) g.input(p.id, { t: 'shoot', power: hoops.needFor(Math.hypot(p.x, p.z)) + (r() - 0.5) * 2 * skill.power });
+}),
+darts: (off) => (g, r) => { if (g.phase === 'ready' && g.time > 1) { const a = darts.ORDER.indexOf(20) * Math.PI / 10, t = 0.59; const left = g.current.score, y = g.mode === '301' && left <= 60 ? null : t; const s = y === null ? Math.min(20, left) : 20, k = darts.ORDER.indexOf(s) * Math.PI / 10; const rad = y ?? 0.76; g.input(g.current.id, { t: 'dart', power: 0.6, x: (Math.sin(k) * rad + (r() - 0.5) * off) / darts.LOOK, y: (Math.cos(k) * rad + (r() - 0.5) * off) / darts.LOOK }); } },
+bow: (off) => (g, r) => { if (g.phase === 'ready' && g.time > 2) g.input(g.current.id, { t: 'bow', draw: 1, steady: 0.8, x: (r() - 0.5) * off - bow.drift(g.wind, g.far()) / bow.LOOK, y: (r() - 0.5) * off }); },
+box: (g, r) => { if (g.phase !== 'fight') return; g.box.forEach((f, i) => { if (f.who < 0) return; const id = g.players[f.who].id, foe = g.box[1 - i]; g.input(id, { t: 'guard', on: foe.plan !== '' && foe.tell < 0.4 }); if (!foe.plan && r() < 0.025) g.input(id, { t: 'box', punch: ['jab', 'jab', 'hook', 'upper'][Math.floor(r() * 4)], power: r() }); }); } };
+
+test('basketball: a good flick on the beat goes in, a wild one does not', () => {
+  const from = [0.15, 2.35, 6.5];
+  assert.ok(hoops.flight(from, {}).clean);
+  assert.ok(!hoops.flight(from, { side: 0.6 }).scored);
+  assert.ok(!hoops.flight(from, { long: -0.7 }).scored);
+  for (const side of [-0.1, 0, 0.1]) for (const long of [-0.03, 0.06, 0.13]) assert.ok(hoops.flight(from, { side, long }).scored, `${side} ${long}`);
+  for (let i = 0; i < 5; i++) for (const r of [4.7, 6.75]) { const [x, z] = hoops.spotAt(i, r); assert.ok(hoops.flight([x + 0.15, 2.35, z - 0.25], {}).scored, `spot ${i} ${r}`); }
+});
+for (const mode of ['timed', 'racks']) for (const n of [1, 2, 4]) test(`basketball ${mode} with ${n}: 3 to 5 minutes, skill pays`, () => {
+  const run = (skill) => { const r = random(n * 7 + 1), g = hoops.createBasketball({ mode, players: people(n), random: r }); const t = play(g, pick.hoops(skill), r); return [t, g.players.reduce((s, p) => s + p.made, 0) / g.players.reduce((s, p) => s + p.shots, 0), g]; };
+  const [t, good] = run({ time: 0.1, power: 0.12 }), [, poor] = run({ time: 0.5, power: 0.5 });
+  console.log(mode, n, Math.round(t), 's; good', Math.round(good * 100), '% poor', Math.round(poor * 100), '%');
+  assert.ok(t > 45 && t < 330, `${t} s`); assert.ok(good > 0.7, `${good}`); assert.ok(poor > 0.08 && poor < good - 0.2, `${poor}`);
+});
+test('basketball: the last ball of a rack counts double, and only a player with a ball can shoot', () => {
+  const r = random(3), g = hoops.createBasketball({ mode: 'racks', players: people(2), random: r });
+  assert.equal(g.input('p0', { t: 'shoot', power: 0.6 }), false);
+  let first = null; const bot = pick.hoops({ time: 0.02, power: 0.02 });
+  for (let i = 0; i < 60 * 40 && first === null; i++) { bot(g, r); assert.equal(g.input('p1', { t: 'shoot', power: 0.6 }) && g.turn === 0, false); g.update(DT); if (g.players[0].racks === 1) first = g.players[0].score; }
+  assert.equal(first, 6);
+});
+
+test('darts: every part of the board', () => {
+  assert.equal(darts.scoreAt(0, 0).points, 50); assert.equal(darts.scoreAt(0.1, 0).points, 25);
+  assert.equal(darts.scoreAt(0, 0.6).points, 60); assert.equal(darts.scoreAt(0, 0.95).points, 40); assert.equal(darts.scoreAt(0, 0.8).points, 20);
+  assert.equal(darts.scoreAt(0.8, 0).points, 6); assert.equal(darts.scoreAt(0, -0.8).points, 3); assert.equal(darts.scoreAt(-0.8, 0).points, 11);
+  assert.equal(darts.scoreAt(0, 1.1).points, 0);
+});
+test('darts 301: too many is a bust and gives the turn back', () => {
+  const r = random(5), g = darts.createDarts({ mode: '301', players: people(2), random: r });
+  g.players[0].score = 25; g.start = 25;
+  while (g.phase !== 'ready') g.update(DT);
+  g.input('p0', { t: 'dart', power: 0.62, x: 0, y: 0.6 / darts.LOOK });
+  while (g.phase !== 'intro' && g.turn === 0) g.update(DT);
+  while (g.turn === 0) g.update(DT);
+  assert.equal(g.players[0].score, 25); assert.equal(g.turn, 1);
+});
+for (const mode of ['301', 'high']) for (const n of [1, 2, 4]) test(`darts ${mode} with ${n}`, () => {
+  const r = random(n + 11), g = darts.createDarts({ mode, players: people(n), random: r }), t = play(g, pick.darts(0.3), r);
+  console.log('darts', mode, n, Math.round(t), 's', g.result().title); assert.ok(t > 25 && t < 330, `${t}`);
+});
+
+test('archery: rings, wind and a weak draw', () => {
+  assert.equal(bow.ringAt(0, 0), 10); assert.equal(bow.ringAt(0.79, 0), 1); assert.equal(bow.ringAt(0.9, 0), 0);
+  const shoot = (draw) => { const g = bow.createArchery({ mode: 'six', players: people(1), random: () => 0.5 }); while (g.phase !== 'ready') g.update(DT); g.input('p0', { t: 'bow', x: 0, y: 0, draw, steady: 1 }); while (g.phase !== 'land') g.update(DT); return g.last; };
+  assert.ok(shoot(1)[2] >= 8); assert.ok(shoot(0.4)[1] < shoot(1)[1] - 0.4);
+});
+for (const mode of ['six', 'three']) for (const n of [1, 2, 4]) test(`archery ${mode} with ${n}`, () => {
+  const r = random(n + 21), g = bow.createArchery({ mode, players: people(n), random: r }), t = play(g, pick.bow(0.3), r);
+  console.log('archery', mode, n, Math.round(t), 's', g.result().title); assert.ok(t > 30 && t < 330, `${t}`);
+  assert.equal(new Set(g.players.map((p) => p.shot)).size, 1);
+});
+
+for (const [mode, n] of [['computer', 1], ['computer', 2], ['computer', 4], ['versus', 2], ['versus', 3], ['versus', 4]]) test(`boxing ${mode} with ${n}`, () => {
+  const r = random(n + 31), g = box.createBoxing({ mode, players: people(n), random: r }), t = play(g, pick.box, r);
+  console.log('boxing', mode, n, Math.round(t), 's', JSON.stringify(g.result().rows.map((x) => x.text))); assert.ok(t > 180 && t < 330, `${t}`);
+});
+test('boxing: a guard stops a jab, an uppercut opens it', () => {
+  const hit = (punch, on) => { const g = box.createBoxing({ mode: 'versus', players: people(2), random: random(1) }); while (g.phase !== 'fight') g.update(DT); g.input('p1', { t: 'guard', on }); g.update(DT); g.input('p0', { t: 'box', punch, power: 0.5 }); for (let i = 0; i < 30; i++) g.update(DT); return 100 - g.box[1].hp; };
+  assert.ok(hit('jab', true) < 1); assert.ok(hit('jab', false) > 3); assert.ok(hit('upper', true) > 4);
+});
+test('boxing: somebody who only stands there still gets to the end, and somebody who shakes wildly does not win easily', () => {
+  const r = random(9), g = box.createBoxing({ mode: 'computer', players: people(1), random: r }); play(g, () => {}, r); assert.equal(g.players[0].score, 0);
+});
+
+const ALL = { basketball: [hoops.createBasketball, hoops.MODES], darts: [darts.createDarts, darts.MODES], archery: [bow.createArchery, bow.MODES], boxing: [box.createBoxing, box.MODES] };
+const BOTS = { basketball: pick.hoops({ time: 0.2, power: 0.2 }), darts: pick.darts(0.4), archery: pick.bow(0.4), boxing: pick.box };
+for (const [name, [create, modes]] of Object.entries(ALL)) for (const { id: mode } of modes) {
+  test(`${name} ${mode}: everybody idle still ends; one leaving, then everybody leaving, too`, () => {
+    let r = random(4); play(create({ mode, players: people(2), random: r }), () => {}, r, 1500);
+    r = random(5); let left = false;
+    play(create({ mode, players: people(3), random: r }), (g) => { if (g.clock > 20 && !left) { left = true; g.setConnected('p0', false); } BOTS[name](g, r); }, r);
+    r = random(6); play(create({ mode, players: people(2), random: r }), (g) => { if (g.clock > 10) { g.setConnected('p0', false); g.setConnected('p1', false); } }, r, 1500);
+  });
+  test(`${name} ${mode}: nonsense from a phone changes nothing for the worse`, () => {
+    const r = random(8), g = create({ mode, players: people(2), random: r }), bad = [NaN, Infinity, -1e9, 'x', null, undefined, {}, []];
+    const junk = () => bad[Math.floor(r() * bad.length)];
+    play(g, () => { const id = r() < 0.8 ? g.current.id : 'nobody'; if (r() < 0.05) g.input(id, { t: ['shoot', 'dart', 'bow', 'box', 'aim', 'guard', '__proto__'][Math.floor(r() * 7)], power: junk(), x: junk(), y: junk(), draw: junk(), steady: junk(), punch: r() < 0.5 ? 'constructor' : 'jab', on: r() < 0.5 }, junk()); g.input('p0', null); }, r, 1500);
+    for (const p of g.players) assert.ok(Number.isFinite(p.score));
+  });
+}

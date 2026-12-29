@@ -6,16 +6,21 @@ import { TUNING } from '../js/motion.js';
 import { RALLY_MODES, SPORT } from '../js/sports/rally-core.js';
 import { MODES as BASEBALL } from '../js/sports/baseball-core.js';
 import { MODES as BOWLING } from '../js/sports/bowling-core.js';
+import { MODES as BASKETBALL } from '../js/sports/basketball-core.js';
+import { MODES as DARTS } from '../js/sports/darts-core.js';
+import { MODES as BOXING } from '../js/sports/boxing-core.js';
+import { MODES as ARCHERY } from '../js/sports/archery-core.js';
 
 test('the menu matches the sport modules', () => {
   const modes = Object.fromEntries(CATALOG.map((s) => [s.id, s.modes]));
-  assert.equal(CATALOG.length, 7);
+  assert.equal(CATALOG.length, 11);
   for (const id of Object.keys(SPORT)) {
     assert.deepEqual(modes[id], RALLY_MODES.map(({ id: m, name }) => ({ id: m, name })));
     assert.equal(CATALOG.find((s) => s.id === id).name, SPORT[id].name);
   }
   assert.deepEqual(modes.baseball, BASEBALL);
   assert.deepEqual(modes.bowling, BOWLING);
+  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, archery: ARCHERY })) assert.deepEqual(modes[id], list);
   for (const s of CATALOG) {
     assert.ok(holdFor(s));
     for (const kind of s.inputs) { assert.ok(TUNING[kind]); assert.ok(HOLD[kind]); }
@@ -38,6 +43,19 @@ test('input is limited to its own fields and ranges', () => {
   assert.equal(cleanInput({ t: 'bat', power: 1 }, ['racket']), null, 'the wrong kind for this sport');
   assert.deepEqual(cleanInput({ t: 'button', id: 'left' }, ['bowl'], [{ id: 'left' }]), { t: 'button', id: 'left' });
   assert.equal(cleanInput({ t: 'button', id: 'left' }, ['bowl'], []), null, 'not on that phone now');
+});
+
+test('aiming, guarding and the newer shots are cleaned too', () => {
+  assert.deepEqual(cleanInput({ t: 'aim', on: 1, x: 5, y: NaN }, ['dart']), { t: 'aim', on: false, x: 1, y: 0, draw: 0, steady: 0 });
+  assert.deepEqual(cleanInput({ t: 'aim', on: true, x: -0.5, y: 0.5, draw: 2, steady: 0.4, z: 1 }, ['bow']), { t: 'aim', on: true, x: -0.5, y: 0.5, draw: 1, steady: 0.4 });
+  assert.equal(cleanInput({ t: 'aim', on: true }, ['racket']), null);
+  assert.deepEqual(cleanInput({ t: 'guard', on: true, evil: 1 }, ['box']), { t: 'guard', on: true });
+  assert.equal(cleanInput({ t: 'guard', on: true }, ['bow']), null);
+  assert.deepEqual(cleanInput({ t: 'bow', x: 9, y: 0, draw: 0.5, steady: 'x' }, ['bow']), { t: 'bow', x: 1, y: 0, draw: 0.5, steady: 0 });
+  assert.equal(cleanInput({ t: 'bow', x: 0 }, ['dart']), null);
+  assert.deepEqual(cleanInput({ t: 'dart', power: 4, x: -3, y: 0.1 }, ['dart']), { t: 'dart', power: 1.1, x: -1, y: 0.1 });
+  assert.deepEqual(cleanInput({ t: 'shoot', power: 0.4, x: 1 }, ['shoot']), { t: 'shoot', power: 0.4 });
+  assert.equal(cleanInput({ t: 'box', power: 1, punch: 'kick' }, ['box']), null);
 });
 
 test('a repeated message counts once', () => {

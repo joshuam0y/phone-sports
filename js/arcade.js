@@ -10,6 +10,10 @@ const LOAD = {
   rally: () => import('./sports/rally.js'),
   baseball: () => import('./sports/baseball.js'),
   bowling: () => import('./sports/bowling.js'),
+  basketball: () => import('./sports/basketball.js'),
+  darts: () => import('./sports/darts.js'),
+  boxing: () => import('./sports/boxing.js'),
+  archery: () => import('./sports/archery.js'),
 };
 
 // ---------- pure helpers (tested in test/arcade.test.js) ----------
@@ -20,6 +24,10 @@ export function cleanInput(msg, inputs, buttons = []) {
   if (msg?.t === 'button') {
     return typeof msg.id === 'string' && buttons.some((b) => b.id === msg.id) ? { t: 'button', id: msg.id } : null;
   }
+  // Where the phone points and whether it guards, told many times a second.
+  if (msg?.t === 'aim') return inputs.some((k) => k === 'dart' || k === 'bow') ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
+  if (msg?.t === 'guard') return inputs.includes('box') ? { t: 'guard', on: msg.on === true } : null;
+  if (msg?.t === 'bow' && inputs.includes('bow')) return { t: 'bow', ...pointing(msg) };
   if (!inputs.includes(msg?.t) || !Number.isFinite(msg.power)) return null;
   const power = between(msg.power, 0, 1.1), spin = between(msg.spin, -1, 1), lift = between(msg.lift, -1, 1);
   switch (msg.t) {
@@ -27,9 +35,13 @@ export function cleanInput(msg, inputs, buttons = []) {
     case 'bat': return { t: 'bat', power, lift };
     case 'throw': return { t: 'throw', power, spin };
     case 'bowl': return { t: 'bowl', power, spin, angle: between(msg.angle, -1, 1) };
+    case 'shoot': return { t: 'shoot', power };
+    case 'dart': return { t: 'dart', power, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) };
+    case 'box': return ['jab', 'hook', 'upper'].includes(msg.punch) ? { t: 'box', power, punch: msg.punch } : null;
     default: return null;
   }
 }
+const pointing = (m) => ({ x: between(m.x, -1, 1), y: between(m.y, -1, 1), draw: between(m.draw, 0, 1), steady: between(m.steady, 0, 1) });
 
 /** Remembers the last few sequence numbers of one phone; true the first time a number is seen. */
 export function createSeen(size = 16) {
@@ -303,6 +315,11 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!match) return false;
     if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
     if (msg.t === 'next') { if (leading && match.over) begin(); return true; }
+    if (msg.t === 'aim' || msg.t === 'guard') { // no answer needed: the next one is on its way
+      const seat = match.over ? null : match.seats.find((s) => s.id === id), clean = seat && match.sport && cleanInput(msg, match.def.inputs);
+      if (clean) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
+      return true;
+    }
     if (!Number.isFinite(msg.seq)) return true; // golf's own messages
     phones.get(id)?.link.send({ t: 'swingAck', seq: msg.seq }); // also for a repeat: the first answer may be lost
     const seat = match.seats.find((s) => s.id === id);

@@ -24,6 +24,18 @@ export const CATALOG = [
   { id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', color: '#3a2f7d', file: 'bowling', inputs: ['bowl'],
     modes: [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }],
     icon: '<path d="M34 60q-7-14 1-27 4-6 1-13a9 9 0 1 1 16 0q-3 7 1 13 8 13 1 27z" fill="#fffdf3"/><path d="M36 25h16" stroke="#e8432e" stroke-width="5"/><circle cx="21" cy="44" r="17" fill="#ff5a36"/><path d="M16 37h.1M24 35h.1M21 43h.1" stroke="#3a2f7d" stroke-width="5" stroke-linecap="round"/>' },
+  { id: 'basketball', name: 'Basketball', blurb: 'A shootout at sunset. Flick up and forward on the beat.', color: '#b8431f', file: 'basketball', inputs: ['shoot'],
+    modes: [{ id: 'timed', name: '60 seconds' }, { id: 'racks', name: 'Five racks' }],
+    icon: '<circle cx="32" cy="32" r="26" fill="#ff9a3d"/><path d="M6 32h52M32 6v52M13 14q15 18 0 36M51 14q-15 18 0 36" fill="none" stroke="#5c2412" stroke-width="4"/>' },
+  { id: 'darts', name: 'Darts', blurb: 'Steady hands in the treehouse. 301 or high score.', color: '#226b4a', file: 'darts', inputs: ['dart'],
+    modes: [{ id: '301', name: '301' }, { id: 'high', name: 'High score' }],
+    icon: '<circle cx="28" cy="36" r="25" fill="#fffdf3"/><circle cx="28" cy="36" r="19" fill="#e8432e"/><circle cx="28" cy="36" r="13" fill="#fffdf3"/><circle cx="28" cy="36" r="6" fill="#1f7a3b"/><path d="M28 36L48 16" stroke="#26324a" stroke-width="5" stroke-linecap="round"/><path d="M44 20l2-13 6 5 5 6-13 2z" fill="#ffd23f"/>' },
+  { id: 'boxing', name: 'Boxing', blurb: 'Jab, hook and guard in the big top. Three short rounds.', color: '#a3263f', file: 'boxing', inputs: ['box'],
+    modes: [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }],
+    icon: '<path d="M14 40V22Q14 6 32 6h6q17 0 17 18 0 10-9 16z" fill="#ff5a36"/><path d="M14 20q-9 0-9 9 0 10 13 10l12-6" fill="#ff7d5c" stroke="#8c1f1f" stroke-width="3"/><rect x="14" y="42" width="31" height="16" rx="5" fill="#fffdf3"/><path d="M22 50h15" stroke="#a3263f" stroke-width="4" stroke-linecap="round"/>' },
+  { id: 'archery', name: 'Archery', blurb: 'Pull back, breathe, let go. Mind the wind.', color: '#4b7a1e', file: 'archery', inputs: ['bow'],
+    modes: [{ id: 'six', name: '6 arrows' }, { id: 'three', name: 'Three targets' }],
+    icon: '<path d="M18 5q34 8 34 27T18 59" fill="none" stroke="#c97a3a" stroke-width="7" stroke-linecap="round"/><path d="M18 5L10 32l8 27" fill="none" stroke="#fffdf3" stroke-width="3"/><path d="M8 32h46" stroke="#fffdf3" stroke-width="4"/><path d="M50 24l12 8-12 8z" fill="#ffd23f"/><path d="M4 26l10 6-10 6z" fill="#ff5a36"/>' },
 ];
 
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
@@ -44,5 +56,9 @@ export const HOLD = {
   bat: 'Both hands round the bottom edge, top pointing up by your back shoulder, like a bat. Swing level, right across.',
   throw: 'Hold it by the bottom edge with the top pointing up. Throw forward with a quick flick, and keep hold of it!',
   bowl: 'Lay it along your palm, top pointing at the screen, thumb on the button. Swing your arm back, then forward, and lift your thumb at the bottom.',
+  shoot: 'Hold it by the bottom edge in front of your chest, screen toward you, top pointing up. When the ring closes, flick up and forward as if you let a ball go. Keep hold of it!',
+  dart: 'Hold it like a TV remote, top pointing at the board, thumb on the button. Hold the button and tilt to aim, then flick forward and lift your thumb. Keep hold of the phone!',
+  bow: 'Hold it like a TV remote, top pointing at the target. Hold the button and pull the phone back to your chin, tilt to aim, keep still, then lift your thumb.',
+  box: 'Hold tight! Use a strap or a grippy case and clear two big steps of space all round. Stand the phone up in your fist, like a torch, in front of your chest. Still is your guard; punch forward, swing round or drive up.',
 };
 export const holdFor = (sport) => HOLD[sport?.inputs[0] ?? 'golf'];

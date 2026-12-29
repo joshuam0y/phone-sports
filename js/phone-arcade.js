@@ -1,13 +1,24 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
 import { CATALOG, HOLD, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
-import { MotionDetector, TUNING } from './motion.js';
+import { TUNING, createDetector } from './motion-more.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
 const RESEND_MS = 700;
 const RESEND_TRIES = 5;
 const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
+
+const AIM_MS = 50;
+// Shots that wait for the player; everything else is over by the time a repeat would arrive.
+const PATIENT = ['bowl', 'throw', 'dart', 'bow'];
+const PUNCHES = { jab: 'Jab!', hook: 'Hook!', upper: 'Uppercut!' };
+// The big button: before, while it is held, and after a hold that was not a shot.
+const HOLDING = {
+  bowl: { idle: ['Hold', 'swing, then let go'], held: ['Swing!', 'let go at the bottom'], again: 'let go as your arm swings forward' },
+  dart: { idle: ['Hold to aim', 'tilt to move the ring'], held: ['Aim, then flick', 'let go as you flick'], again: 'flick forward, then lift your thumb' },
+  bow: { idle: ['Hold and pull back', 'then tilt to aim'], held: ['Steady…', 'let go to shoot'], again: 'pull back a little longer' },
+};
 
 const FEEL = {
   hit: ['Contact!', '#2f9a4e'], good: ['Great!', '#ffd23f'], miss: ['Missed', '#8a44cf'], bad: ['Unlucky', '#5b6470'],
@@ -125,7 +136,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     const key = kind ? `${kind}/${sport.id}/${handed}/${fullRate()}` : '';
     if (key !== detectorKey) {
       detectorKey = key;
-      detector = kind ? new MotionDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
+      guard(false);
+      detector = kind ? createDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
       dropHold();
     }
     detector?.expect(play.stroke);
@@ -135,7 +147,23 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   function sample(s) {
     if (Math.hypot(s?.rx, s?.ry, s?.rz) > BUSY_RATE) busyUntil = performance.now() + BUSY_MS;
     const event = ready()?.push(s);
+    if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
     if (event) swung(event);
+    if (detector?.kind === 'box') guard(detector.guard);
+    if (holding !== null && detector?.aim && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); aiming(detector.aim); }
+  }
+
+  // What the big screen shows while the hand moves: the aim, and the guard.
+  let aimAt = 0, aimed = false, guarded = false;
+  function aiming(aim) {
+    if (!aim && !aimed) return;
+    aimed = Boolean(aim);
+    send({ t: 'aim', on: aimed, ...(aim && { x: round(aim.x), y: round(aim.y), draw: round(aim.draw), steady: round(aim.steady) }) });
+  }
+  function guard(on) {
+    if (on === guarded) return;
+    guarded = on;
+    send({ t: 'guard', on });
   }
 
   let seq = 0;
@@ -146,14 +174,16 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   const round = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 
   function swung(event) {
-    if (event.t === 'throw' && !play.yourTurn) return; // warming up
+    if (event.t !== 'racket' && event.t !== 'bat' && !play?.yourTurn) { aiming(null); return; } // warming up
+    aimed = false; // the shot ends the aim
     const msg = { ...Object.fromEntries(Object.entries(event).map(([k, v]) => [k, round(v)])), seq: nextSeq() };
     send(msg);
-    say(`${Math.round(event.power * 100)}% power`);
-    sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, event.power));
+    const power = event.power ?? 0.6;
+    say(event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : `${Math.round(power * 100)}% power`);
+    sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, power));
     clearInterval(resendTimer);
     // A late stroke or bat swing is a miss, so only shots that wait for the player are repeated.
-    if (event.t !== 'bowl' && event.t !== 'throw') return;
+    if (!PATIENT.includes(event.t)) return;
     pending = msg.seq;
     let tries = 1;
     resendTimer = setInterval(() => {
@@ -168,20 +198,23 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     setText($('acLast'), last);
   }
 
-  // ---------- hold to bowl ----------
-  function paintHold(words = 'Hold', more = 'swing, then let go') {
+  // ---------- hold to bowl, or to aim ----------
+  function paintHold(words, more) {
+    const kind = HOLDING[play?.detect] ?? HOLDING.bowl;
+    $('acHold').dataset.kind = play?.detect ?? '';
     $('acHold').dataset.on = String(holding !== null);
-    setText($('acHold').firstElementChild, holding !== null ? 'Swing!' : words);
-    setText($('acHold').lastElementChild, holding !== null ? 'let go at the bottom' : more);
+    setText($('acHold').firstElementChild, holding !== null ? kind.held[0] : words ?? kind.idle[0]);
+    setText($('acHold').lastElementChild, holding !== null ? kind.held[1] : more ?? kind.idle[1]);
   }
   function dropHold() {
     if (holding === null) return;
     holding = null;
+    aiming(null);
     paintHold();
   }
   $('acHold').addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (holding !== null || !ready() || play.detect !== 'bowl') return;
+    if (holding !== null || !ready() || !Object.hasOwn(HOLDING, play.detect)) return;
     holding = e.pointerId;
     try { $('acHold').setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
     detector.holdStart();
@@ -194,7 +227,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       holding = null;
       const event = ready()?.holdEnd();
       if (type === 'pointerup' && event && play.yourTurn) { swung(event); paintHold(); return; }
-      paintHold('Try again', play?.yourTurn ? 'let go as your arm swings forward' : 'wait for the pins, then hold');
+      aiming(null);
+      paintHold('Try again', play?.yourTurn ? (HOLDING[play.detect] ?? HOLDING.bowl).again : play?.detect === 'bowl' ? 'wait for the pins, then hold' : 'wait for your turn');
       sound.tone(200, 150, 0.12, 0.2);
     });
   }
@@ -239,9 +273,9 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     $('acOver').hidden = !sport.over;
     $('acAgain').hidden = $('acMenu').hidden = !state?.leading;
     $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The leader'} picks what is next.`;
-    const bowl = !sport.over && play?.detect === 'bowl';
-    if ($('acHold').hidden === bowl) paintHold();
-    $('acHold').hidden = !bowl;
+    const hold = !sport.over && Object.hasOwn(HOLDING, play?.detect ?? '');
+    if (hold && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
+    $('acHold').hidden = !hold;
     if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
     setText($('acHow'), sport.over ? 'The results are on the big screen.' : HOLD[play?.detect] ?? holdFor(def));
     ready();

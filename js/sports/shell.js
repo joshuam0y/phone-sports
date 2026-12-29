@@ -1,0 +1,91 @@
+// What the newer sports have in common around their rules and their scene: sounds, messages to the phones,
+// watching screens and the best solo score of this session. See docs/SPORTS.md.
+import { Mirror } from './baseball-kit.js';
+
+const best = new Map(); // 'darts/301' -> score; lives as long as the page
+
+/** Data from another computer: plain values only, finite numbers, nothing huge. */
+export function tidy(v, depth = 0) {
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.max(-1e6, Math.min(1e6, v)) : 0;
+  if (typeof v === 'string') return v.slice(0, 80);
+  if (typeof v === 'boolean' || v === null) return v;
+  if (typeof v !== 'object' || depth > 5) return null;
+  if (Array.isArray(v)) return v.slice(0, 80).map((x) => tidy(x, depth + 1));
+  return Object.fromEntries(Object.entries(v).slice(0, 40).map(([k, x]) => [k, tidy(x, depth + 1)]));
+}
+const numbers = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number');
+/** Does it have the shape of our own frame? loose: { aim: 4 } may be null or four numbers. rows: { balls: 5 } any number of rows of five. */
+export function fits(raw, own, loose = {}, rows = {}) {
+  return Object.keys(own).every((k) => {
+    const v = raw[k], o = own[k];
+    if (k in loose) { if (v === undefined) raw[k] = null; return v == null || numbers(v, loose[k]); }
+    if (k in rows) { if (!Array.isArray(v)) return false; raw[k] = v.filter((r) => numbers(r, rows[k])); return true; }
+    if (k === 'ev') return Array.isArray(v);
+    return Array.isArray(o) ? numbers(v, o.length) : typeof v === typeof o && v !== null;
+  });
+}
+
+/**
+ * g: the match (update, input, frame, result, setConnected, players). view: the scene. react(kind, text, who): sounds.
+ * plain, lists: what a watching screen glides between (see Mirror). loose, rows: see fits.
+ */
+export function createShell({ id, g, view, watching, send, toast, react, plain, lists = [], loose = {}, rows = {}, hud, phoneState }) {
+  const mirror = watching ? new Mirror(plain, lists) : null, key = `${id}/${g.mode}`, solo = g.players.length === 1;
+  let frame = null, seen = 0, final = null, started = false, record = null;
+  const now = () => {
+    if (g.phase === 'over' && !record) {
+      const score = solo ? g.soloScore() : null, before = best.get(key) ?? null;
+      const fresh = score !== null && (before === null || (g.lowIsBest ? score < before : score > before));
+      if (fresh) best.set(key, score);
+      record = { fresh: fresh && before !== null };
+    }
+    return { ...g.frame(), best: solo ? best.get(key) ?? -1 : -1, fresh: record?.fresh ? 1 : 0 };
+  };
+  frame = now();
+  const own = frame, find = (pid) => g.players.find((p) => p.id === pid);
+  const result = () => {
+    const r = g.result();
+    if (!r || !solo) return r;
+    return { title: record?.fresh ? `New best: ${r.title}` : r.title, rows: [...r.rows, { name: 'Best this session', text: g.show(best.get(key) ?? g.soloScore()), winner: false }] };
+  };
+  const words = (list) => list.map((b) => ({ ...b }));
+  return {
+    update(dt) {
+      dt = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
+      if (watching) { mirror.tick(dt); frame = mirror.now() || frame; } else { g.update(dt); frame = now(); }
+      for (const [n, kind, text, who] of frame.ev) if (n > seen) {
+        seen = n;
+        if (kind === 'feel') { if (!watching && find(who)) send(who, { t: 'feel', kind: text }); continue; }
+        view.event(kind, text, who, frame); react(kind, text, who);
+        if (text) toast(text, kind === 'big' || kind === 'over' ? 2300 : 1500);
+      }
+      view.render(frame, dt);
+    },
+    input(pid, msg, lag = 0) { if (!watching) g.input(pid, msg, Math.min(Math.max(Number(lag) || 0, 0), 0.3)); },
+    setConnected(pid, on) { g.setConnected(pid, on); },
+    setHanded(pid, handed) { const p = find(pid); if (p) p.left = handed === 'left'; },
+    hud: () => { const h = hud(frame); if (solo && frame.best >= 0 && frame.ph !== 'over') h.info += `${h.info ? ' · ' : ''}best ${g.show(frame.best)}`; return h; },
+    phoneState(pid) {
+      const p = find(pid), out = { yourTurn: false, detect: null, prompt: 'Watch the big screen', status: '', buttons: [] };
+      if (!p) return out;
+      if (g.phase === 'over') return { ...out, prompt: 'Game over', handed: p.left ? 'left' : 'right' };
+      const s = { ...out, handed: p.left ? 'left' : 'right', ...phoneState(p) };
+      return { ...s, buttons: words(s.buttons) };
+    },
+    result: () => (watching ? final : result()),
+    snapshot: () => ({ ...now(), res: result() }),
+    applySnapshot(raw) {
+      if (!watching || !raw || !Array.isArray(raw.ev)) return;
+      const s = tidy(raw);
+      s.ev = s.ev.filter((e) => Array.isArray(e) && typeof e[0] === 'number' && typeof e[1] === 'string').map(([a, b, c, d]) => [a, b, typeof c === 'string' ? c : '', d ?? null]);
+      if (!fits(s, own, loose, rows)) return;
+      if ('turn' in own) s.turn = Math.max(0, Math.min(g.players.length - 1, Math.round(s.turn)));
+      const last = s.ev.at(-1)?.[0] || 0;
+      if (!started || last < seen) { seen = last; started = true; } // joined late, or the host started again
+      final = s.res && Array.isArray(s.res.rows) ? { title: String(s.res.title), rows: s.res.rows.filter((r) => r && typeof r === 'object').slice(0, 6).map((r) => ({ name: String(r.name), text: String(r.text), winner: Boolean(r.winner) })) } : null;
+      mirror.push(s);
+    },
+    resize: () => view.resize(), dispose: () => view.dispose(), debug: g, view,
+  };
+}
+
