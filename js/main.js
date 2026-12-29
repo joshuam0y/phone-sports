@@ -122,18 +122,27 @@ function restore() {
 // ---------- players ----------
 const cleanName = (raw) => (typeof raw === 'string' ? raw.slice(0, 200) : '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Player';
 
+/** A name nobody else in the room has: the second Josh becomes "Josh 2". Tournament points are matched by name. */
+function freeName(raw, id) {
+  const name = cleanName(raw), taken = new Set(game.players.filter((p) => p.id !== id).map((p) => p.name.toLowerCase()));
+  for (let n = 1; ; n++) {
+    const tried = n === 1 ? name : `${name.slice(0, 12).trim()} ${n}`;
+    if (!taken.has(tried.toLowerCase())) return tried;
+  }
+}
+
 function seat(id, name, rawAvatar) {
   const avatar = cleanAvatar(rawAvatar);
   const existing = game.players.find((p) => p.id === id);
   if (existing) {
-    existing.name = cleanName(name);
+    existing.name = freeName(name, id);
     existing.avatar = avatar;
     rules.setConnected(game, id, true);
     return existing;
   }
   if (game.players.length >= 4) return null;
   const color = COLORS.find((c) => !game.players.some((p) => p.color === c));
-  rules.addPlayer(game, { id, name: cleanName(name), color, avatar });
+  rules.addPlayer(game, { id, name: freeName(name, id), color, avatar });
   return game.players.find((p) => p.id === id);
 }
 
