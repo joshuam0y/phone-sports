@@ -103,7 +103,7 @@ export function perform(start, keys, { left = false, hz = 60, roll = 0, noise = 
 }
 
 const vary = (r, to, by = 0.12) => Object.fromEntries(Object.entries(to).map(([k, v]) => {
-  const w = (x) => x * (1 + by * r.gauss() * 0.7) + 2 * r.gauss();
+  const w = (x) => x * (1 + by * r.gauss() * 0.7) + ('xyz'.includes(k) ? 0 : 2 * r.gauss()); // x, y and z are metres
   return [k, Array.isArray(v) ? [w(v[0]), v[1], v[2]] : w(v)];
 }));
 /** A stroke with a person's variation. `pace` 1 = lively, 0.5 = lazy. Returns samples and the stroke that counts. */
@@ -148,4 +148,34 @@ export const STROKES = {
     'small forehand': { side: 'fore', soft: true, keys: [[230, { rot: -5, plane: 25, trunk: -6 }], [190, { rot: 28, plane: 8, trunk: 5 }], [350, back[1]]] },
     'small backhand': { side: 'back', soft: true, keys: [[230, { rot: 48, flex: 10 }], [190, { rot: 10, flex: -8 }], [350, back[1]]] },
   },
+};
+
+const fist = { elev: 20, elbow: 95, grip: 70, plane: 5, rot: 25 };
+const guard = [320, { trunk: 0, lean: 5, pro: 0, x: 0, y: 0, z: 0, ...fist }];
+export const PUNCHES = {
+  jab: { punch: 'jab', start: fist, hit: 0, keys: [[260, { elev: 78, elbow: 22, trunk: 12, plane: -5, z: -0.12 }], guard] },
+  'jab with a turning fist': { punch: 'jab', start: fist, hit: 0, keys: [[260, { elev: 80, elbow: 15, trunk: 18, plane: 0, pro: 70, z: -0.1 }], guard] },
+  hook: { punch: 'hook', start: fist, hit: 1, keys: [[220, { trunk: -15, plane: 60, elev: 55, rot: 10 }], [250, { trunk: 50, plane: 0, elev: 80, rot: 40, elbow: 80 }], guard] },
+  uppercut: { punch: 'upper', start: fist, hit: 1, keys: [[260, { elev: -5, elbow: 85, y: -0.12 }], [260, { elev: 75, elbow: 100, y: 0.05, trunk: 12 }], guard] },
+};
+// The phone lies along the hand, which is bent back under an imagined ball beside the forehead.
+const ball = { elev: 55, elbow: 105, pro: 85, flex: -45, grip: 5, plane: 5, rot: 0 };
+export const SHOTS = {
+  'set shot': { start: ball, hit: 1, keys: [[350, { y: -0.2, elev: 40, elbow: 115 }], [330, { y: 0.02, elev: 125, elbow: [15, 0.1, 0.9], flex: [50, 0.45, 1] }], [600, { ...ball, y: 0 }]] },
+  'held like a remote, flicked up and over': { start: { elev: 40, elbow: 90, grip: 20, pro: 20 }, hit: 1, keys: [[320, { elbow: 125 }], [260, { elev: 85, elbow: 40, grip: 5 }], [600, { elev: 40, elbow: 90, grip: 20 }]] },
+};
+// Pinched beside the face, pointing at the board.
+const pinch = { elev: 72, elbow: 75, grip: -55, plane: 5, rot: 0, lean: 5 };
+export const DARTS = {
+  'dart throw': { start: pinch, hit: 1, keys: [[350, { elbow: 100 }], [190, { elbow: 35, elev: 78, grip: [-20, 0.4, 1] }], [500, pinch]] },
+  'small flick': { start: { elev: 30, elbow: 65, grip: 0, plane: 5, rot: 0 }, hit: 1, keys: [[260, { grip: 22 }], [150, { grip: -22, elbow: 60 }], [400, { grip: 0, elbow: 65 }]] },
+};
+export const EVERYDAY = {
+  'standing in guard, swaying': { start: fist, ms: 8000, waves: [{ joint: 'trunk', size: 4, hz: 0.5 }, { joint: 'elev', size: 3, hz: 0.7 }, { joint: 'y', size: 0.02, hz: 0.5 }] },
+  'walking, arm hanging': { start: { elev: 0, elbow: 12, grip: 50, rot: 0 }, ms: 8000, waves: [{ joint: 'elev', size: 20, hz: 0.9 }, { joint: 'elbow', size: 8, hz: 0.9 }, { joint: 'y', size: 0.025, hz: 1.8 }] },
+  'walking, reading the phone': { start: { elev: 25, elbow: 90, grip: 30, pro: 60 }, ms: 8000, waves: [{ joint: 'elev', size: 3, hz: 1.8 }, { joint: 'elbow', size: 4, hz: 1.8 }, { joint: 'trunk', size: 6, hz: 0.9 }, { joint: 'y', size: 0.03, hz: 1.8 }] },
+  'lifting the phone to read': { start: { elev: 0, elbow: 10, grip: 25 }, keys: [[700, { elev: 30, elbow: 105, pro: 60 }]] },
+  'lowering the phone': { start: { elev: 30, elbow: 105, grip: 25, pro: 60 }, keys: [[650, { elev: 0, elbow: 10, pro: 0 }]] },
+  'taking up the guard': { start: { elev: 0, elbow: 10, grip: 60 }, keys: [[600, fist]] },
+  'lowering the guard': { start: fist, keys: [[600, { elev: 0, elbow: 10 }]] },
 };

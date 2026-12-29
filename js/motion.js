@@ -1,4 +1,5 @@
-// Turns raw phone motion into racket strokes, bat swings, throws and bowls. Pure: no DOM, no clock of its own.
+// Turns raw phone motion into racket strokes, bat swings, throws, basketball shots and bowls. Darts, the bow and
+// boxing build on it in motion-more.js. Pure: no DOM, no clock of its own.
 //
 // There is no address pose here, so a swing is recognised by its place in a chain of "moves".
 // A move is one continuous turn of the phone's long axis; it ends when the turn stops or reverses.
@@ -41,6 +42,7 @@ export const TUNING = {
   hangingRate: 330,    // deg/s; phone pointing at the floor: slower is an arm swinging while walking
   servingRate: 200,    // deg/s; the same when the game is waiting for an underhand serve
   loweringRate: 400,   // deg/s; falling from upright without tipping back first: slower is lowering the phone
+  shootingRate: 250,   // deg/s; the same for a basketball shot that was drawn back first
   raisingRate: 330,    // deg/s; coming up after hanging still for raisingMs: slower is lifting it to read
   raisingMs: 600,
   // arc, level, levelRate: a bat first drops off the shoulder, which is a tip downward rather than a turn around;
@@ -50,8 +52,16 @@ export const TUNING = {
   racket: { fullRate: 900, min: 105, solo: 600, refractory: 170, carry: 220 },
   bat: { fullRate: 1150, min: 360, solo: 420, wrongWay: 900, refractory: 700, arc: 40, level: 0.8, levelRate: 600 },
   throw: { fullRate: 1100, min: 340, solo: 560, refractory: 500 },
+  shoot: { fullRate: 1000, min: 220, solo: 470, refractory: 450 },
   // windowMs: a thumb lifts late, so the release is looked for this far back. loose: deg/s of twist every arm has
   bowl: { fullRate: 500, min: 90, windowMs: 260, aimMs: 90, angle: 25, spin: 135, loose: 15 },
+  // reach: deg from the middle to the edge of the aim; moving: deg/s from which the hand is throwing, not aiming
+  dart: { fullRate: 620, min: 150, reach: 13, moving: 95, settled: 50, windowMs: 450, autoMs: 320 },
+  // pull: m/s of the hand that starts the draw; drawMs: until the string is fully back; waitMs: draws anyway
+  bow: { fullRate: 1, reach: 11, pull: 0.22, drawMs: 750, waitMs: 700, least: 0.35, backMs: 90 },
+  // speeds of the fist in m/s; push: m/s^2. up: share of the speed that makes an uppercut; turn, back: deg turned
+  // inward for a hook, or outward to wind one up
+  box: { fullRate: 3.4, min: 1, push: 7, refractory: 260, returnMs: 650, up: 0.6, turn: 30, back: 12, guardMs: 180 },
 };
 
 // The same detector, set for each racket game: how fast a full stroke is, and how small one may be.
@@ -109,9 +119,12 @@ function crest(a, b, c) {
   return Math.min(b.v * 1.1, b.v - slope * slope / (4 * curve));
 }
 
+const KINDS = ['racket', 'bat', 'bowl', 'throw', 'shoot', 'dart', 'bow', 'box'];
+export const maths = { clamp, dot, cross, plus, size, apply };
+
 export class MotionDetector {
   constructor({ kind, sport, fullRate, strength = 1, handed = 'right' } = {}) {
-    if (!['racket', 'bat', 'bowl', 'throw'].includes(kind)) throw new Error(`unknown motion kind: ${kind}`);
+    if (!KINDS.includes(kind)) throw new Error(`unknown motion kind: ${kind}`);
     this.kind = kind;
     this.limits = { ...TUNING[kind], ...(kind === 'racket' && Object.hasOwn(RACKETS, sport ?? '') ? RACKETS[sport] : null) };
     this.fullRate = fullRate > 0 ? fullRate : this.limits.fullRate * strength; // strength: the setting in the phone's menu
@@ -164,7 +177,7 @@ export class MotionDetector {
     if (broken) {
       this.fastUntil = t + TUNING.tiltFastMs;
       this.#forget();
-      if (this.hold) this.hold = { path: [] };
+      if (this.hold) this.holdStart();
     }
     if (!this.q) {
       if (!this.accel || size(this.accel) < 5) return null;
@@ -184,15 +197,21 @@ export class MotionDetector {
     const pure = plus(spin, long, -twist); // the turn of the long axis itself
     // Held upright, a racket carried round by the arm only twists. What tells that from rolling the phone in the
     // hand is the pull of the arm's circle, so a twist counts as far as the accelerometer feels one.
-    if (this.kind === 'racket' && this.accel) {
-      const pull = plus(apply(this.q, this.accel), [0, 1, 0], -9.81), turn = twist * DEG;
+    const pull = this.accel ? plus(apply(this.q, this.accel), [0, 1, 0], -9.81) : [0, 0, 0]; // what the hand does, m/s^2
+    if (this.kind === 'racket') {
+      const turn = twist * DEG;
       const felt = clamp((size(pull) - 2) / Math.max(2.5, 0.22 * turn * turn) - 0.25, 0, 1) * clamp(Math.abs(twist) / this.limits.carry - 0.5, 0, 1);
       this.carried += (Math.abs(long[1]) * felt - this.carried) * clamp(dt / 45, 0.1, 1); // evened out: it is noisy
     }
     const carried = this.carried;
     const swing = carried ? plus(pure, long, twist * carried) : pure;
     this.rate = size(swing);
-    const now = { t, dt: broken ? 0 : dt, v: this.rate, swing, pure, long, twist, loose: twist * (1 - carried) };
+    const now = { t, dt: broken ? 0 : dt, v: this.rate, swing, pure, long, twist, loose: twist * (1 - carried), pull };
+    return this.handle(now);
+  }
+
+  /** One reading in world terms. The detectors in motion-more.js have their own. */
+  handle(now) {
     if (this.kind === 'bowl') {
       if (this.hold) this.#track(now);
       return null;
@@ -301,6 +320,7 @@ export class MotionDetector {
       const ratio = rate < TUNING.lightRate ? limits.windLight ?? TUNING.windLight : limits.windRatio ?? TUNING.windRatio;
       need = Math.min(limits.solo, Math.max(least, wind.peak * ratio));
     }
+    if (this.kind === 'shoot' && Math.abs(m.turned[1]) > 0.75 * size(m.turned)) return false; // up and over, not round
     if (this.kind === 'bat' && m.turned[1] * this.hand < 0) need = Math.max(need, limits.wrongWay);
     if (this.kind === 'bat' && top.swing[1] * this.hand < limits.level * rate) need = Math.max(need, limits.levelRate);
 
@@ -309,7 +329,7 @@ export class MotionDetector {
     if (upright && m.height / m.arc < -0.8) need = Math.max(need, serve ? TUNING.servingRate : TUNING.hangingRate);
     if (upright && !serve && m.startHeight < -0.6 && wind && m.from - wind.end > TUNING.raisingMs) need = Math.max(need, TUNING.raisingRate);
     const falling = top.long[1] < m.startHeight && m.topHeight < m.startHeight + 0.03;
-    if (upright && falling) need = Math.max(need, TUNING.loweringRate);
+    if (upright && falling) need = Math.max(need, this.kind === 'shoot' && wind ? TUNING.shootingRate : TUNING.loweringRate);
     if (this.idle.length >= TUNING.busyMoves && top.t - this.idle[0] < TUNING.busyMs) need = Math.max(need, TUNING.busyRate);
     return rate >= need;
   }
@@ -320,6 +340,7 @@ export class MotionDetector {
     const path = cross(top.pure, top.long); // where the phone's far end is going
     const lift = clamp(path[1] / Math.max(1, size(path), 0.6 * top.v), -1, 1);
     if (this.kind === 'bat') return { t: 'bat', power, lift };
+    if (this.kind === 'shoot') return { t: 'shoot', power };
 
     const high = m.height / m.arc; // average height of the far end, -1..1
     if (this.kind === 'throw') {
@@ -348,6 +369,10 @@ export class MotionDetector {
 
   // ---------- bowling ----------
   holdStart() { this.hold = { path: [] }; }
+  /** Where a held phone aims, for the games that need it. */
+  get aim() { return null; }
+  /** Is the phone held up as a guard? */
+  get guard() { return false; }
 
   #track(now) {
     const { hold } = this;
