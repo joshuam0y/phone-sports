@@ -65,3 +65,5 @@
 @keyframes ac-flash { from { opacity:.85; } to { opacity:0; } }
 @media (orientation:landscape) and (max-height:560px) { #play[data-sport] > * { grid-column:1; } #play[data-sport] #arcade { grid-column:2; grid-row:1/span 5; min-height:calc(100dvh - 28px); } }
 @media (max-height:600px) and (orientation:portrait) { #acWords { min-height:84px; } #acHold { min-height:110px; } #acGrip { min-height:96px; } #acButtons button { min-height:54px; } }
+
+#lobby h1 { display:flex; align-items:center; gap:.3em; } #lobby h1 img { width:1.7em; height:1.7em; flex:none; filter:drop-shadow(0 4px 0 #0003); }

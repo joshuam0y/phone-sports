@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<rect width="128" height="128" rx="28" fill="#ffd23f"/>
+<g stroke="#12321f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<!-- bat -->
+<path d="M31 74 18 30q-2-9 6-11t11 6l8 46z" fill="#e2a35c"/>
+<!-- racket -->
+<path d="M58 70V48" stroke-width="9"/><path d="M58 70V48" stroke="#fffdf3" stroke-width="3"/>
+<ellipse cx="58" cy="29" rx="16" ry="20" fill="#fffdf3"/><path d="M51 13v32M58 10v38M65 13v32M43 23h30M42 31h32M44 39h28" stroke="#5c9c74" stroke-width="1.8"/><ellipse cx="58" cy="29" rx="16" ry="20" fill="none" stroke="#e8432e" stroke-width="5"/>
+<!-- golf club -->
+<path d="M92 74 101 24" stroke-width="7"/><path d="M92 74 101 24" stroke="#dfe7ea" stroke-width="2.5"/><path d="M98 27 101 13q13-1 17 9-4 8-20 5z" fill="#2878e0"/>
+<!-- balls -->
+<circle cx="80" cy="58" r="13" fill="#f28a2e"/><path d="M67 58h26M80 45v26M71 49q9 9 0 18M89 49q-9 9 0 18" fill="none" stroke-width="2.2"/>
+<circle cx="38" cy="62" r="9" fill="#dff53a"/><path d="M32 56q6 6 0 12M44 56q-6 6 0 12" fill="none" stroke="#fffdf3" stroke-width="2.4"/>
+<!-- bag -->
+<path d="M15 68h98l-7 44q-1 6-8 6H30q-7 0-8-6z" fill="#e8432e"/><path d="M13 66h102v11H13z" fill="#b92f1e"/>
+<!-- phone -->
+<g transform="rotate(-7 64 88)"><rect x="43" y="52" width="42" height="70" rx="9" fill="#12321f"/><rect x="48" y="59" width="32" height="54" rx="4" fill="#3fae62" stroke="none"/><path d="M58 53.500h12" stroke="#fffdf3" stroke-width="2.4"/>
+<path d="M56 76q8 10 0 20M64 71q12 15 0 30" fill="none" stroke="#fffdf3" stroke-width="4.500"/><circle cx="54" cy="86" r="3" fill="#fffdf3" stroke="none"/></g>
+</g></svg>

@@ -19,7 +19,8 @@ const RESULT_SECONDS = 3.2;
 const PRACTICE_SECONDS = 2.4; // how long a practice ball stays on camera after it stops
 const SAVE_KEY = 'phone-golf-session';
 
-const watchCode = cleanCode(new URLSearchParams(location.search).get('watch'));
+const query = new URLSearchParams(location.search);
+const watchCode = cleanCode(query.get('room') || query.get('watch'));
 const watching = Boolean(watchCode);
 
 const view = createScene($('view'));
@@ -355,6 +356,7 @@ function changed() {
       hole: game.holeIndex + 1,
       strokes: me.strokes,
       players: game.players.filter((p) => p.connected).length,
+      rangeTaken: Boolean(range) && range !== id,
       leading: id === leader,
       leader: game.players.find((p) => p.id === leader)?.name ?? '',
       seats: id === leader ? game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected })) : null,
@@ -437,7 +439,7 @@ function paint() {
 
   $('lobby').hidden = !inLobby || arcade.active || Boolean(practice || onRange(range));
   $('rangeNote').hidden = !inLobby || arcade.active || !$('lobby').hidden;
-  $('rangeNote').textContent = `Driving range · Room ${code || watchCode} · turn Practice off to go back`;
+  $('rangeNote').textContent = `${game.players.find((p) => p.id === range)?.name ?? 'Somebody'} is on the driving range · Room ${code || watchCode} · ends by itself when the game starts`;
   $('hud').hidden = inLobby;
   $('end').hidden = watching;
   $('players').replaceChildren(...game.players.map((p) => {
@@ -502,10 +504,15 @@ function paintCard() {
 
 // ---------- main loop ----------
 let previous = performance.now();
+let resting = false;
 function frame(now) {
+  // Nothing happens behind the lobby, so half the frames are enough.
+  const relaxed = !arcade.active && game.phase === 'lobby' && !practice && !onRange(range) && !ball;
+  if (relaxed && (resting = !resting)) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (now - previous) / 1000);
   previous = now;
   if (arcade.active) { // golf rests: no physics, no drawing
+    $('nameTag').hidden = true;
     arcade.frame(dt);
     if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
     requestAnimationFrame(frame);
@@ -530,13 +537,26 @@ function frame(now) {
     swingAngle,
     pen,
     dt,
+    relaxed,
   });
+  paintTag(active);
   if (events.length) {
     pendingEvents.push(...events);
     ball.events = [];
   }
   if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
   requestAnimationFrame(frame);
+}
+
+// The name over the head of whoever is swinging. It goes once the ball is away.
+function paintTag(active) {
+  const spot = active && $('lobby').hidden && $('card').hidden && !rolling(ball) ? view.above(active.id) : null;
+  const tag = $('nameTag');
+  tag.hidden = !spot;
+  if (!spot) return;
+  if (tag.textContent !== active.name) tag.textContent = active.name;
+  tag.style.background = active.color;
+  tag.style.transform = `translate(${spot.x * innerWidth}px, ${spot.y * innerHeight}px) translate(-50%, -100%)`;
 }
 
 const rolling = (b) => b?.mode === 'fly' || b?.mode === 'roll';
@@ -625,12 +645,19 @@ $('end').onclick = () => {
   $('end').blur();
 };
 $('next').onclick = () => { next(); $('next').blur(); };
-$('copyWatch').onclick = async () => {
-  const url = new URL(`index.html?watch=${code}`, location.href).href;
+async function copyInvite() {
+  const url = new URL(`./?room=${code}`, location.href).href;
   try {
     await navigator.clipboard.writeText(url);
-    toast('Link copied', 1400);
-  } catch { prompt('Send this link to your friend:', url); }
+    toast('Invite link copied', 1600);
+  } catch { prompt('Send this link to your friends:', url); }
+}
+$('copyWatch').onclick = copyInvite;
+$('roomTag').onclick = () => { copyInvite(); $('roomTag').blur(); };
+$('joinRoom').onsubmit = (e) => {
+  e.preventDefault();
+  const wanted = cleanCode($('roomInput').value);
+  if (wanted && wanted !== code) location.assign(`./?room=${wanted}`);
 };
 
 $('version').textContent = `Version ${VERSION}`;
@@ -642,7 +669,7 @@ async function showRoom(roomCode) {
   code = roomCode;
   const url = new URL(`phone.html?room=${code}`, location.href).href;
   $('code').textContent = code;
-  $('roomTag').textContent = `Room ${code}`;
+  $('roomTag').textContent = `Room ${code} · Invite`;
   $('joinLink').href = url;
   $('joinLink').textContent = url.replace(/^https?:\/\//, '');
   // The library builds this SVG from our own URL, so it is safe to insert.
@@ -651,7 +678,6 @@ async function showRoom(roomCode) {
 
 function watch() {
   $('start').hidden = true;
-  $('copyWatch').hidden = true;
   $('help').textContent = 'Connecting to your friend’s game…';
   showRoom(watchCode);
   joinAsWatcher(watchCode, {

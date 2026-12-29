@@ -1,4 +1,4 @@
-// iPhone controller. phone.html loads this only on an iPhone.
+// Phone controller. phone.html loads this on iPhones and Android phones.
 import { VERSION, watchForUpdates } from './update.js';
 import { QUICK, REACTIONS, cleanText } from './chat.js';
 import { SwingDetector } from './swing.js';
@@ -8,7 +8,10 @@ import { createPhoneArcade } from './phone-arcade.js';
 
 const $ = (id) => document.getElementById(id);
 const AIM_STEP = 0.012;      // radians per tick while an aim button is held
-const POSE_MS = 33;
+const POSE_MS = 15;
+const ANDROID = /Android/.test(navigator.userAgent);
+const PRACTICE_IDLE_MS = 30000;
+const PRACTICE_IDLE_TURN_MS = 15000; // on your own turn, so the game does not wait long
 const RESEND_MS = 700;
 const RESEND_TRIES = 6;
 const SENSOR_WAIT_MS = 2000;
@@ -37,6 +40,7 @@ let roomFromLink = Boolean(room);
 let hasAvatar = Boolean(store.get('avatar'));
 let avatar = hasAvatar ? savedAvatar() : randomAvatar();
 let screen = 'home';
+const screenOrientation = window.screen.orientation;
 
 const RATES = [600, 800, 1100];
 const savedRate = Number(store.get('fullRate'));
@@ -85,6 +89,7 @@ function tone(from, to, seconds, peak, delay = 0) {
   o.stop(t + seconds + 0.02);
 }
 function whack(power) {
+  navigator.vibrate?.(40 + 60 * Math.min(1, power)); // Android only
   const loud = 0.25 + 0.6 * Math.min(1, power);
   tone(240, 70, 0.14, loud);
   if (audio?.state !== 'running') return;
@@ -117,7 +122,8 @@ let busyUntil = 0;
 
 // Must be called directly from a tap: iOS only shows its question then.
 async function askForMotion() {
-  if (typeof window.DeviceMotionEvent?.requestPermission !== 'function') return 'missing';
+  if (!window.DeviceMotionEvent) return 'missing';
+  if (typeof DeviceMotionEvent.requestPermission !== 'function') return ANDROID ? 'granted' : 'missing'; // Android does not ask
   try { return await DeviceMotionEvent.requestPermission(); } catch { return 'denied'; }
 }
 
@@ -137,7 +143,9 @@ function onMotion(e) {
   const g = e.accelerationIncludingGravity;
   const r = e.rotationRate;
   const t = e.timeStamp || performance.now();
-  const { x: gx = null, y: gy = null, z: gz = null } = g ?? {};
+  let { x: gx = null, y: gy = null, z: gz = null } = g ?? {};
+  // Android reports gravity the other way round. Everything after this uses the iPhone's way.
+  if (ANDROID && g) [gx, gy, gz] = [gx, gy, gz].map((v) => (Number.isFinite(v) ? -v : v));
   if (Number.isFinite(gx) && Number.isFinite(gy) && Number.isFinite(gz)) {
     accelAt = performance.now();
   }
@@ -174,6 +182,7 @@ function handleSample(sample) {
   const before = detector.state;
   const event = detector.push(sample);
   if (event?.type === 'armed') {
+    navigator.vibrate?.(25);
     outcome = null;
     tone(880, 880, 0.06, 0.25);
     tone(1320, 1320, 0.09, 0.25, 0.09);
@@ -201,6 +210,21 @@ const PROBLEMS = {
     'Try again in case it was slow to start.',
     'If this stays, restart your iPhone.']],
 };
+if (ANDROID) Object.assign(PROBLEMS, {
+  denied: ['Motion is switched off', 'The game can’t feel your swing without it.', [
+    'Tap the icon left of the address, then Permissions or Site settings.',
+    'Allow Motion sensors, then reload this page.']],
+  missing: ['Open this in Chrome', 'This app’s built-in browser can’t feel your swing.', [
+    'Open the menu and choose Open in Chrome or Open in browser.',
+    'Check that the address starts with https.']],
+  silent: ['No motion coming through', 'Your browser is not passing on the motion sensors.', [
+    'In Chrome, open the menu, Settings, Site settings, Motion sensors, and allow them.',
+    'If this page opened inside another app, open it in Chrome instead.',
+    'Then tap Try again.']],
+  nogyro: ['No turning measured', 'The swing needs a gyroscope. Some cheaper phones don’t have one.', [
+    'Try again in case it was slow to start.',
+    'If this stays, this phone can’t be a club. Try another phone.']],
+});
 let problemKind = null;
 function problem(kind) {
   problemKind = kind;
@@ -281,6 +305,7 @@ addEventListener('pageshow', wakeUp);
 addEventListener('online', wakeUp);
 
 function send(msg) { if (connected) session?.send(msg); }
+function sendFast(msg) { if (connected) session?.sendFast(msg); }
 
 function setLink(text, canChange = false) {
   $('link').hidden = !text;
@@ -299,6 +324,7 @@ function hangUp() {
   pending = null;
   waiting = null;
   arcade.reset();
+  practice = false;
 }
 
 // ---------- game state from the big screen ----------
@@ -316,7 +342,7 @@ function paintVersion() {
   $('mismatch').hidden = !mismatch;
   const [mine, theirs] = [VERSION, screenVersion].map((v) => v.split('.').map(Number));
   const older = mismatch && (theirs[0] - mine[0] || theirs[1] - mine[1] || (theirs[2] ?? 0) - (mine[2] ?? 0)) > 0;
-  $('mismatch').textContent = !mismatch ? '' : older ? 'There is a new version. Tap here to update.' : 'The big screen is out of date. Refresh the page on the computer.';
+  $('mismatch').textContent = !mismatch ? '' : older ? 'There is a new version. Tap here to update.' : 'The big screen is out of date. Refresh the page there.';
   $('mismatch').onclick = older ? async () => {
     try { await fetch(location.href, { cache: 'reload' }); } finally { location.reload(); }
   } : null;
@@ -360,6 +386,9 @@ function onState(msg) {
   arcade.state(msg);
   if (!synced && practice) send({ t: 'range', on: true }); // back after a dropped connection
   synced = true;
+  // Practice never has to be switched off by hand: a game or a turn starting, or somebody else's practice, ends it.
+  const began = before && ((before.phase === 'lobby' && msg.phase !== 'lobby') || (before.phase !== 'lobby' && before.yourTurn !== msg.yourTurn));
+  if (practice && (began || msg.rangeTaken)) setPractice(false);
   if (waiting && !(myTurn() && msg.strokes === waiting.strokes)) { // the shot has been taken
     waiting = null;
     pending = null;
@@ -403,6 +432,7 @@ function onSwing({ power, rate, faceDeg }) {
   if (practice) {
     // Only for show: the big screen flies the ball without counting it.
     send({ t: 'practice', power, faceDeg });
+    practiceAt = performance.now();
     return;
   }
   // Always higher than before, even after this page reloads.
@@ -436,7 +466,7 @@ function sendPose() {
   const now = performance.now();
   if (!(myTurn() || (practice && state?.phase === 'lobby')) || waiting || now - poseAt < POSE_MS) return;
   poseAt = now;
-  send({ t: 'pose', angle: Math.round(detector.angle * 10) / 10, state: detector.state });
+  sendFast({ t: 'pose', angle: Math.round(detector.angle * 10) / 10, state: detector.state });
 }
 
 // ---------- painting ----------
@@ -544,6 +574,8 @@ function refresh() {
   else stopAim();
   $('start').hidden = !lobby || !state?.leading;
   $('endGame').hidden = !state?.leading || lobby;
+  $('invite').hidden = !lobby;
+  $('invite').textContent = $('settingsInvite').textContent = `Invite friends · Room ${room}`;
   $('ledBy').textContent = state && !state.leading && (lobby || over) && state.leader ? `${text(state.leader)} leads the group and ${lobby ? 'starts the game' : 'moves on'}.` : '';
   paintSeats();
   $('next').hidden = !over || !(state?.leading || phase === 'result');
@@ -770,6 +802,15 @@ $('chatInput').addEventListener('beforeinput', (e) => {
   input.setSelectionRange(from + added.length, from + added.length);
 });
 
+// Full screen keeps Android's edge swipe from leaving the game mid-swing, and lets the page stay upright.
+async function holdUpright() {
+  if (!ANDROID) return;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await screenOrientation?.lock('portrait');
+  } catch { /* not allowed here; the game works without */ }
+}
+
 async function join() {
   if (!readHome()) return;
   if (!hasAvatar) { openMaker(); return; }
@@ -777,6 +818,7 @@ async function join() {
   document.activeElement?.blur();
   const answer = askForMotion(); // first, while this still counts as the tap
   unlockAudio();
+  holdUpright();
   $('join').disabled = true;
   const result = await answer;
   $('join').disabled = false;
@@ -843,13 +885,28 @@ for (const b of $('aim').querySelectorAll('button')) {
 }
 addEventListener('blur', stopAim);
 
-$('practice').onclick = () => {
-  practice = !practice;
-  send({ t: 'range', on: practice });
+let practiceAt = 0; // last sign of somebody practicing
+function setPractice(on) {
+  practice = on;
+  practiceAt = performance.now();
+  send({ t: 'range', on });
   outcome = null;
   detector.reset();
   refresh();
-};
+}
+$('practice').onclick = () => setPractice(!practice);
+$('play').addEventListener('pointerdown', () => { practiceAt = performance.now(); });
+setInterval(() => {
+  if (['backswing', 'downswing'].includes(detector.state)) practiceAt = performance.now();
+  if (!practice || performance.now() - practiceAt < (state?.phase === 'lobby' ? PRACTICE_IDLE_MS : PRACTICE_IDLE_TURN_MS)) return;
+  if (myTurn()) { // a different sound, so nobody's real shot is a surprise
+    tip = 'Practice is over. Your next swing counts!';
+    tone(520, 390, 0.3, 0.3);
+    navigator.vibrate?.([80, 60, 80]);
+  }
+  setPractice(false);
+}, 1000);
+
 // ---------- walking around between turns ----------
 const canWalk = () => !practice && ((state?.phase === 'ready' && !state.yourTurn) || state?.phase === 'flight' || state?.phase === 'result') && state.players > 1;
 let stick = null; // {id, x, y}
@@ -921,6 +978,15 @@ watchForUpdates(() => screen === 'home' && !document.activeElement?.matches('inp
 $('start').onclick = () => send({ t: 'start' });
 $('next').onclick = () => send({ t: 'next' });
 $('openSettings').onclick = () => { $('settings').hidden = false; refresh(); $('closeSettings').focus({ preventScroll: true }); };
+async function invite() {
+  const url = new URL(`./?room=${room}`, location.href).href;
+  try {
+    if (navigator.share) await navigator.share({ title: document.title, text: `Play with me! Room code ${room}`, url });
+    else { await navigator.clipboard.writeText(url); $('heard').textContent = 'Invite link copied'; }
+  } catch { /* closed the share sheet */ }
+}
+$('invite').onclick = $('settingsInvite').onclick = invite;
+
 // The first tap asks, the second does it.
 for (const [id, label, act] of [
   ['endGame', 'End game for everyone', () => send({ t: 'end' })],
@@ -966,6 +1032,7 @@ window.__phoneTest = { push(sample) {
   handleSample(sample);
 } };
 
+for (const el of document.querySelectorAll(ANDROID ? '.ios' : '.android')) el.hidden = true;
 $('nameInput').value = store.get('name') ?? '';
 $('codeInput').value = room;
 paintThumbs();

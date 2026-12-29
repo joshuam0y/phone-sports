@@ -7,7 +7,7 @@ import { AimLine, BallWatcher, Particles, Petals, Trail } from './scene-fx.js';
 import { clamp, damp, lerp, smooth, wrapAngle } from './scene-util.js';
 
 const FOV = 50;
-const MAX_PIXELS = 1920 * 1200;
+const MAX_PIXELS = globalThis.matchMedia?.('(pointer: coarse)').matches ? 1280 * 800 : 1600 * 1000;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SUN = V(-0.5, 0.78, 0.42).normalize();
 const MOVING = { fly: true, roll: true };
@@ -20,6 +20,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false; // see below: not every frame
   renderer.setClearColor(HORIZON);
 
   const scene = new THREE.Scene();
@@ -283,9 +284,10 @@ export function createScene(canvas, { adaptive = true } = {}) {
     particles.clear(); trail.clear(); watcher.reset();
     act = null; hadBall = false; celebrate = 0; lastPhase = null; cam.snap = true;
     drawPen(null);
+    thin();
   }
 
-  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, dt = 1 / 60 }) {
+  function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, dt = 1 / 60, relaxed = false }) {
     dt = clamp(dt || 0, 0, 0.1); time += dt; env.time.value = time;
     if (!world) return;
     const w = env.wind.value, k = damp(1.5, dt);
@@ -422,20 +424,26 @@ export function createScene(canvas, { adaptive = true } = {}) {
     camera.getWorldDirection(tmp); tmp.multiplyScalar(11).add(camera.position);
     petals.update(dt, w, tmp, world.ground(tmp.x, tmp.z), camera.position);
     particles.update(dt, w);
+    if (frames++ % (quality < 0.8 ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
-    if (adaptive) tune();
+    if (adaptive && !relaxed) tune(); else last = performance.now();
   }
 
   const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 
   // ---- size and automatic quality ----
-  let quality = 1, slow = 0, last = 0, avg = 16;
+  let quality = 1, slow = 0, last = 0, avg = 16, frames = 0;
   function tune() {
     const now = performance.now(), ms = now - last; last = now;
     if (ms > 250) return;
     avg += (ms - avg) * 0.04;
     slow = avg > 21 ? slow + ms : 0;
-    if (slow > 1500 && quality > 0.55) { quality *= 0.85; slow = 0; avg = 16; resize(); }
+    if (slow > 700 && quality > 0.5) { quality *= 0.8; slow = 0; avg = 16; thin(); resize(); }
+  }
+  // Fewer blades of grass on a computer that struggles.
+  function thin() {
+    const grass = scene.getObjectByName('grass');
+    if (grass) grass.count = Math.round(grass.userData.full * quality * quality);
   }
   function resize() {
     const cw = canvas.clientWidth || innerWidth, ch = canvas.clientHeight || innerHeight;
@@ -449,5 +457,13 @@ export function createScene(canvas, { adaptive = true } = {}) {
   }
   resize();
 
-  return { setHole, update, resize, debug: { renderer, camera, scene } };
+  // Where a person's name goes, as shares of the picture; null when they are out of view.
+  function above(id) {
+    const c = people.get(id);
+    if (!c?.group.visible) return null;
+    tmp.copy(c.group.position); tmp.y += 2.25; tmp.project(camera);
+    return tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.95 ? { x: (tmp.x + 1) / 2, y: (1 - tmp.y) / 2 } : null;
+  }
+
+  return { setHole, update, resize, above, debug: { renderer, camera, scene } };
 }

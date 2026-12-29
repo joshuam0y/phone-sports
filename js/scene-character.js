@@ -282,7 +282,7 @@ export class Character {
   }
 
   /** Spring towards the latest network angle, so 20 Hz input looks fluid. */
-  follow(target, dt, stiffness = 26) {
+  follow(target, dt, stiffness = 60) {
     for (let t = Math.min(dt, 0.1); t > 1e-6; t -= 1 / 240) {
       const h = Math.min(t, 1 / 240);
       this.vel += (stiffness * stiffness * (target - this.angle) - 2 * stiffness * this.vel) * h;

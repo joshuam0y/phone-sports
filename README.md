@@ -1,16 +1,16 @@
-# Phone Sports
+# Pocket Sports
 
-Golf, tennis, pickleball, badminton, table tennis, baseball and bowling on your big screen, with your iPhone as the controller. **Play: https://joshuam0y.github.io/phone-sports/**
+Golf, tennis, pickleball, badminton, table tennis, baseball and bowling on your big screen, with your phone as the controller. **Play: https://joshuam0y.github.io/phone-sports/**
 
-1. Open the link on a computer or TV browser.
-2. Scan the QR code with your iPhone, open it in Safari and allow motion access.
+1. Open the link on a computer, tablet or TV browser.
+2. Scan the QR code with an iPhone (Safari) or Android phone (Chrome) and allow motion access if asked.
 3. Make your character. The first to join leads the group: they pick a sport and start it.
 4. Hold the phone by its bottom edge. Golf: top pointing at the floor, hold still until it says READY, then swing. Rackets and bats: top pointing up. Bowling: hold the button, swing, let go.
 
 Hold tight, use a case or strap, and check the space around you.
 
-- **Party:** up to 4 players, one iPhone each, on one screen.
-- **Online:** press **Copy link for a friend's screen**. Friends see the same game on their own screen and can join with their own phones.
+- **Party:** up to 4 players, one phone each, on one screen.
+- **Online:** share the invite link or room code from either screen. It opens the controller on a phone and the game on a computer, tablet or TV browser.
 - **Waiting for your turn?** Walk your character around the roped-off area, jump and bump into friends.
 
 ## How it works

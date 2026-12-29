@@ -84,5 +84,5 @@ Players in `game.players` carry `avatar` and rules must preserve it, including i
 scene `update`: `player` and every entry of `others` also has `avatar` and `id`; there is also `wind`.
 `game.wind = {x, z}` in m/s (direction the wind blows TOWARD), 0-7 m/s, newly picked for each hole by rules (`createGame(players, {random})`). `launch({..., wind})`; no effect on putts.
 
-## Decision: iPhone only
-The phone controller supports iPhone (Safari) only; other phones get a clear message. The big screen works in any modern desktop browser.
+## Decision: phones
+The controller runs on iPhones and Android phones. Android's gravity is flipped to the iPhone's sign in `onMotion`, so detectors only know one convention. Tablets, TVs and computers are big screens (`?screen` forces that on a phone).

@@ -20,7 +20,7 @@ export function cleanCode(raw) {
 }
 
 // Keeps a data connection honest: WebRTC can take a long time to notice a phone that went to sleep.
-function watchLink(conn, onDead) {
+function watchLink(conn, onDead, extra = {}) {
   let last = performance.now();
   let ended = false;
   const end = () => {
@@ -32,11 +32,31 @@ function watchLink(conn, onDead) {
   };
   const timer = setInterval(() => {
     if (performance.now() - last > DEAD_MS) return end();
-    if (conn.open) conn.send({ t: 'ping' });
+    if (conn.open) conn.send({ t: 'ping', ...extra });
   }, PING_MS);
   conn.on('close', end);
   conn.on('error', (err) => { if (err?.type !== 'message-too-big') end(); });
   return { seen() { last = performance.now(); }, end };
+}
+
+// Arm movements go over a second channel that never waits for a lost packet: only the newest matters.
+// Both ends open it with the same number, so nothing has to be negotiated.
+function fastChannel(conn, onData) {
+  try {
+    const channel = conn.peerConnection.createDataChannel('fast', { negotiated: true, id: 50, ordered: false, maxRetransmits: 0 });
+    if (onData) {
+      let newest = -1;
+      channel.onmessage = ({ data }) => {
+        try {
+          const msg = JSON.parse(data);
+          if (!isMessage(msg) || !(msg.n > newest)) return;
+          newest = msg.n;
+          onData(msg);
+        } catch { /* not ours */ }
+      };
+    }
+    return channel;
+  } catch { return null; }
 }
 
 const isMessage = (m) => m && typeof m === 'object' && typeof m.t === 'string';
@@ -85,7 +105,13 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError 
       const listeners = [];
       const closers = [];
       const queued = [];
-      const link = watchLink(conn, () => closers.forEach((fn) => fn()));
+      const fast = role === 'watcher' ? null : fastChannel(conn, (msg) => {
+        if (msg.t !== 'pose') return;
+        link.seen();
+        listeners.forEach((fn) => fn(msg));
+      });
+      const link = watchLink(conn, () => closers.forEach((fn) => fn()), { fast: Boolean(fast) });
+      if (fast) conn.send({ t: 'ping', fast: true });
       const client = {
         id: null,
         send(msg) { if (conn.open) conn.send(msg); },
@@ -115,6 +141,9 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
   const peer = new Peer(ICE);
   let conn;
   let link;
+  let fast;
+  let fastWorks = false; // the other end has said it is listening
+  let count = 0;
   let done = false;
   const finish = (reason) => {
     if (done) return;
@@ -131,10 +160,12 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
     conn.on('open', () => {
       clearTimeout(timer);
       link = watchLink(conn, () => finish('lost'));
+      if (metadata.role === 'phone') fast = fastChannel(conn);
       onOpen?.();
     });
     conn.on('data', (msg) => {
       link?.seen();
+      if (msg?.t === 'ping' && msg.fast === true) fastWorks = true;
       if (isMessage(msg) && msg.t !== 'ping') onMessage?.(msg);
     });
   });
@@ -145,6 +176,10 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
   });
   return {
     send(msg) { if (conn?.open) conn.send(msg); },
+    sendFast(msg) {
+      if (!fastWorks || fast?.readyState !== 'open') return this.send(msg);
+      if (fast.bufferedAmount === 0) fast.send(JSON.stringify({ ...msg, n: ++count }));
+    },
     close() { finish('closed'); },
   };
 }
