@@ -82,6 +82,10 @@ export const PIECES = {
       add(rod(0.05, 2.6, 1.35, 1.3, -2.3), '#5b6577'); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) add(box(0.24, 0.24, 0.03, 1.52 + i * 0.24, 2.46 - j * 0.24, -2.3), (i + j) % 2 ? '#23262f' : WHITE);
       for (let i = 0; i < 3; i++) add(at(new THREE.TorusGeometry(0.24, 0.12, 8, 18).rotateX(Math.PI / 2), 1.4, 0.12 + i * 0.24, -1.4), i % 2 ? '#e8432e' : '#23262f'); },
   },
+  track: {
+    paint(c) { circle(c, 0, -0.4, 2.3, '#d8552a'); circle(c, 0, -0.4, 1.9, '#e8703f'); circle(c, 0, -0.4, 1.1, '#5cb548'); },
+    build(add) { for (const s of [-1, 1]) add(rod(0.05, 1.1, s * 1.2, 0.55, -2.2), '#fffdf3'); add(box(2.6, 0.08, 0.08, 0, 1.0, -2.2), '#ffd23f'); add(box(1.6, 0.3, 1.2, 0, 0.15, -1.6), '#b3246b'); },
+  },
   archery: {
     paint(c) { c.save(); c.scale(1, 1.2); circle(c, 0, -0.3, 2.1, '#5cb548'); c.restore(); line(c, -1, 0.6, 1, 0.6, WHITE, 0.12); },
     build(add) { for (const s of [-1, 1]) add(rod(0.06, 2.3, s * 0.65, 1.1, -2.35, 0.15, s * -0.15), WOOD); add(rod(0.06, 2.1, 0, 1, -2.75, -0.3), WOOD); [[0.95, '#f2dc9b'], [0.88, WHITE], [0.7, '#23262f'], [0.53, '#38b6e8'], [0.35, '#e8432e'], [0.17, '#ffd23f']].forEach(([r, k], i) => add(disc(r, 0.2 + i * 0.015, 0, 1.45, -2.1), k)); add(rod(0.022, 0.8, 0.08, 1.52, -1.65, 1.5), WOOD); add(rod(0.022, 0.8, -0.28, 1.3, -1.65, 1.65), WOOD); },

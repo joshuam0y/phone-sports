@@ -49,6 +49,9 @@ export const CATALOG = [
   { id: 'outdoors', name: 'Lake & Woods', blurb: 'Fish from the pier, or pop cartoon animals in the woods. Everybody at once.', color: '#1f7f8c', file: 'outdoors', inputs: ['rod', 'hunt'],
     modes: [{ id: 'fish', name: 'Fishing' }, { id: 'hunt', name: 'Hunting' }, { id: 'both', name: 'Both' }],
     icon: '<path d="M6 44q13-8 26 0t26 0v14H6z" fill="#3f8fc4"/><path d="M12 50L44 12" stroke="#8a5a2c" stroke-width="4" stroke-linecap="round"/><path d="M44 12q10 10 4 24" stroke="#fffdf3" stroke-width="2" fill="none"/><ellipse cx="46" cy="42" rx="9" ry="5" fill="#ffd23f"/><path d="M37 42l-6-5v10z" fill="#f2a33d"/>' },
+  { id: 'track', name: 'Track & Field', blurb: 'Run, jump and throw in the big stadium. A track meet, a heptathlon or one event.', color: '#c2410c', file: 'track', inputs: ['track'],
+    modes: [{ id: 'meet', name: 'Track meet' }, { id: 'hept', name: 'Heptathlon' }, { id: '100', name: '100 m' }, { id: '200', name: '200 m' }, { id: '400', name: '400 m' }, { id: 'hurdles', name: '110 m hurdles' }, { id: 'javelin', name: 'Javelin' }, { id: 'discus', name: 'Discus' }, { id: 'shot', name: 'Shot put' }, { id: 'long', name: 'Long jump' }, { id: 'high', name: 'High jump' }],
+    icon: '<ellipse cx="32" cy="34" rx="27" ry="19" fill="none" stroke="#fffdf3" stroke-width="5"/><ellipse cx="32" cy="34" rx="17" ry="10" fill="none" stroke="#fffdf3" stroke-width="3"/><circle cx="44" cy="14" r="6" fill="#ffd23f"/><path d="M40 20l-8 12 8 4-4 12M32 32l-10 4" stroke="#ffd23f" stroke-width="4" fill="none" stroke-linecap="round"/>' },
 ];
 
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
@@ -84,6 +87,7 @@ export const HOLD = {
   dart: 'Hold it like a TV remote, top pointing at the board, thumb on the button. Hold the button and tilt to aim, then flick forward and lift your thumb. Keep hold of the phone!',
   bow: 'Hold it like a TV remote, top pointing at the target. Hold the button to draw the bow, tilt to aim, keep still, then lift your thumb.',
   sword: 'Hold the bottom edge like a sword, top toward the screen. Clear two big steps of space and keep hold of it!',
+  track: 'Hold it in one hand, like a relay baton, top pointing up. Pump your arm as if you were running. Flick up to jump or throw. Keep hold of it!',
   steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
   point: 'Hold it like a TV remote, top pointing at the screen. Tilt it to move your pin. Nothing to press.',
   rod: 'Hold it by the bottom edge, top pointing up, like a fishing rod. Flick forward to cast. Nothing to press.',

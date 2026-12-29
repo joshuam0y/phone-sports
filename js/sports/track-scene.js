@@ -1,0 +1,197 @@
+// Track & Field: draws the frames made by track-core.js in the stadium of track-scenery.js.
+import { THREE, Stage, pose, runPose, at, box, clamp, lerp } from './baseball-kit.js';
+import { createCharacter } from '../scene-character.js';
+import { randomAvatar } from '../avatar.js';
+import { buildStadium } from './track-scenery.js';
+import { SITES, GREEN, HURDLES, place } from './track-place.js';
+
+const HIP = 0.9;
+
+export function createTrackScene(canvas, { players, cast, mode }) {
+  const st = new Stage(canvas, { fov: 42, far: 900 }), { scene } = st;
+  const stadium = buildStadium(st);
+  const list = cast ?? players.map((p, i) => ({ ...p, person: i }));
+  const chars = list.map((c, i) => {
+    const ch = createCharacter(c.avatar ?? randomAvatar(), c.color);
+    scene.add(ch.group);
+    return ch;
+  });
+  // hurdles: ten in each lane
+  const hurdles = [];
+  for (let lane = 0; lane < 8; lane++) for (const left of HURDLES) {
+    const p = place(lane, left, true);
+    const h = new THREE.Group();
+    const bar = new THREE.Mesh(box(1.18, 0.07, 0.04), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+    bar.position.y = 1.0;
+    const stripe = new THREE.Mesh(box(1.18, 0.12, 0.045), new THREE.MeshLambertMaterial({ color: '#e8432e' }));
+    stripe.position.y = 0.8;
+    h.add(bar, stripe);
+    for (const s of [-1, 1]) { const leg = new THREE.Mesh(box(0.04, 1.07, 0.04), new THREE.MeshLambertMaterial({ color: '#f2f2f2' })); leg.position.set(s * 0.56, 0.53, 0); h.add(leg); }
+    h.position.set(p.x, 0, p.z);
+    h.visible = false;
+    scene.add(h);
+    hurdles.push({ h, lane, k: hurdles.length % 10 });
+  }
+  // the thing thrown
+  const items = {
+    shot: new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshLambertMaterial({ color: '#555a66' })),
+    discus: new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 24), new THREE.MeshLambertMaterial({ color: '#d8a24a' })),
+    javelin: new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 2.4, 8), new THREE.MeshLambertMaterial({ color: '#f4f1e6' })),
+  };
+  Object.values(items).forEach((m) => { m.visible = false; m.castShadow = true; scene.add(m); });
+  // flags where tries landed
+  const flags = Array.from({ length: 24 }, () => {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 6), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+    pole.position.y = 0.6;
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.26).translate(0.2, 0, 0), new THREE.MeshLambertMaterial({ color: '#ffd23f', side: THREE.DoubleSide }));
+    flag.position.y = 1.05;
+    g.add(pole, flag); g.visible = false; scene.add(g);
+    return { g, flag };
+  });
+  // high jump bar
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4, 8).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ff5a36' }));
+  bar.visible = false; scene.add(bar);
+  // cue ring and aim fan
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.9, depthWrite: false }));
+  ring.visible = false; scene.add(ring);
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 10), new THREE.MeshBasicMaterial({ color: '#5fe36a' }));
+  arrow.visible = false; scene.add(arrow);
+
+  let clock = 0;
+  const v = new THREE.Vector3();
+
+  function poseMan(ch, row, f, dt) {
+    const [, x, y, z, dir, speed, ps, step] = row;
+    ch.group.position.set(x, Math.max(0, y), z);
+    ch.group.rotation.y = dir + Math.PI;
+    const t = step * 0.5;
+    if (ps === 3) { runPose(ch, t, 1); if (speed < 3) ch.group.position.y += 0; }
+    else if (ps === 1) pose(ch, { lean: 0.9, drop: 0.45, legs: [[1.6, -0.05], [0.9, 0.05]], right: [-0.3, 0.25, 0.35], left: [0.3, 0.25, 0.35] });
+    else if (ps === 2) pose(ch, { lean: 0.45, drop: 0.25, legs: [[1.1, -0.05], [0.6, 0.05]], right: [-0.3, 0.35, 0.3], left: [0.3, 0.35, 0.3] });
+    else if (ps === 4) pose(ch, { lean: 0.5, legs: [[1.3, -0.05], [-0.4, 0.05]], right: [-0.3, 0.9, 0.4], left: [0.3, 0.8, -0.3] });
+    else if (ps === 5) pose(ch, { lean: -0.2, legs: [[1.2, -0.1], [1.0, 0.1]], right: [-0.4, 1.5, -0.2], left: [0.4, 1.5, -0.2] });
+    else if (ps === 6) pose(ch, { lean: -0.9, tip: 0.3, legs: [[0.6, -0.1], [0.3, 0.1]], right: [-0.5, 1.2, 0], left: [0.5, 1.2, 0] });
+    else if (ps === 7) pose(ch, { lean: 0.3, drop: 0.5, legs: [[1.4, -0.2], [1.2, 0.2]], right: [-0.4, 0.5, 0.3], left: [0.4, 0.5, 0.3] });
+    else if (ps === 8) {
+      if (f.event === 'javelin') pose(ch, { turn: 0.6, right: [-0.45, 1.7, -0.45], left: [0.35, 1.2, 0.45] });
+      else if (f.event === 'discus') pose(ch, { turn: 0.9, right: [-0.7, 0.95, -0.35], left: [0.35, 1.0, 0.3] });
+      else pose(ch, { turn: 0.5, right: [-0.3, 1.45, 0.12], left: [0.35, 1.1, 0.35] });
+    } else if (ps === 9) pose(ch, { lean: 0.25, turn: -0.3, right: [-0.3, 1.55, 0.5], left: [0.4, 0.9, -0.2] });
+    else if (ps === 10) ch.animate('cheer', clock, dt);
+    else if (ps === 11) pose(ch, { lean: 0.6, legs: [[0.8, -0.1], [-0.2, 0.1]], right: [-0.5, 1.0, 0.3], left: [0.5, 1.0, 0.3] });
+    else if (ps === 12) pose(ch, { lean: 0.8, legs: [[0.2, -0.1], [0.1, 0.1]], right: [-0.3, 0.75, 0.2], left: [0.3, 0.75, 0.2] });
+    else ch.animate('idle', clock, dt);
+  }
+
+  function camera(f, dt) {
+    const men = f.men.filter((r) => r[8] >= 0 && r[2] > -10);
+    const race = !['javelin', 'discus', 'shot', 'long', 'high'].includes(f.event);
+    let eye, look, fov = 46, rate = 3;
+    if (f.ph === 'intro' || f.ph === 'over') {
+      const a = clock * 0.08;
+      eye = [Math.sin(a) * 70, 34, Math.cos(a) * 80 + 10]; look = [0, 0, 0]; fov = 50; rate = f.ph === 'intro' ? 1.2 : 1.5;
+      if (!race && f.ph === 'intro') { const s = SITES[f.event]; eye = [s.x + 14, 9, s.z + 20]; look = [s.x, 1, s.z - 8]; }
+    } else if (race) {
+      const people = men.filter((r) => list[r[0]]?.person >= 0);
+      const lead = (people.length ? people : men).reduce((a, b) => (b[5] > 0 && b[2] < a[2] ? b : a), (people.length ? people : men)[0] ?? [0, 40, 0, 0, 0]);
+      const zs = men.map((r) => r[2]), xs = men.map((r) => r[1]);
+      const spread = men.length ? Math.max(Math.max(...zs) - Math.min(...zs), Math.max(...xs) - Math.min(...xs)) : 0;
+      const cx = men.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 40, cz = men.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : 0;
+      const near = men.some((r) => Math.hypot(r[1] - 41, r[3] + 42.2) < 14 && r[4] < 0.3);
+      if (f.ph === 'marks' || f.ph === 'set') { eye = [cx + 9, 3.2, cz + 9]; look = [cx, 1, cz - 2]; fov = 50; }
+      else if (f.ph === 'board') { eye = [41.5 + 12, 5, -42 + 12]; look = [41.5, 1, -42]; fov = 50; }
+      else if (near && f.ph === 'race') { eye = [41.5 - 9, 3.5, -42.2 - 11]; look = [41.5, 1.2, -42.2]; fov = 46; }
+      else {
+        const back = 7 + spread * 0.55, up = 3 + spread * 0.25;
+        const d = lead[4] ?? 0;
+        const fx = -Math.sin(d), fz = -Math.cos(d);
+        eye = [cx - fx * back + 1.5, up, cz - fz * back];
+        look = [cx + fx * 4, 1.1, cz + fz * 4];
+        fov = 48;
+      }
+    } else {
+      const s = SITES[f.event];
+      const who = f.men.find((r) => r[0] === f.cur);
+      if (f.ph === 'board') { eye = [s.x + 9, 5, s.z + 11]; look = [s.x, 1, s.z]; }
+      else if (!who) { eye = [s.x + 8, 5, s.z + 12]; look = [s.x, 1, s.z]; }
+      else if (f.act === 2 && f.item[0] === 1) { eye = [f.item[1] + 9, 4 + f.item[2] * 0.4, f.item[3] + 9]; look = [f.item[1], f.item[2], f.item[3]]; rate = 4; }
+      else if (f.act === 2) { eye = [who[1] + 9, 3, who[3] + 1]; look = [who[1], 1.2, who[3]]; rate = 4; }
+      else if (f.act === 3) { const m = f.marks.at(-1); const lx = m ? m[2] : who[1], lz = m ? m[3] : who[3]; eye = [lx + 6, 3.5, lz + 6]; look = [lx, 0.5, lz]; }
+      else { eye = [who[1] + 1.2, 2.6, who[3] + 6.5]; look = [who[1], 1.2, who[3] - 6]; }
+    }
+    st.shot(eye, look, rate, dt, fov);
+  }
+
+  function render(f, dt) {
+    clock += dt;
+    const seen = new Set();
+    for (const row of f.men) {
+      const ch = chars[row[0]]; if (!ch) continue;
+      const hidden = row[8] < 0 || row[2] <= -10;
+      ch.group.visible = !hidden;
+      if (!hidden) { poseMan(ch, row, f, dt); seen.add(row[0]); }
+    }
+    chars.forEach((ch, i) => { if (!seen.has(i)) ch.group.visible = false; });
+    const hurdlesOn = f.event === 'hurdles' && f.ph !== 'over';
+    for (const h of hurdles) {
+      h.h.visible = hurdlesOn;
+      const down = ((f.down[h.lane] ?? 0) >> h.k) & 1;
+      h.h.rotation.x = down ? -1.35 : 0;
+    }
+    Object.entries(items).forEach(([k, m]) => { m.visible = false; });
+    if (items[f.event] && f.ph === 'field') {
+      const m = items[f.event], it = f.item;
+      m.visible = true;
+      if (it[0] === 0) {
+        const who = f.men.find((r) => r[0] === f.cur);
+        if (who) m.position.set(who[1] - 0.3, f.event === 'javelin' ? 1.75 : 1.45, who[3] - (f.event === 'javelin' ? 0.4 : 0.1)); else m.visible = false;
+        m.rotation.set(f.event === 'javelin' ? Math.PI / 2 : 0, 0, 0);
+      } else {
+        m.position.set(it[1], Math.max(0.05, it[2]), it[3]);
+        m.rotation.set(f.event === 'javelin' ? Math.PI / 2 - it[5] : f.event === 'discus' ? 0.2 : 0, 0, 0);
+      }
+    }
+    flags.forEach((fl) => { fl.g.visible = false; });
+    f.marks.slice(-24).forEach((mk, i) => {
+      const fl = flags[i]; fl.g.visible = f.ph !== 'intro';
+      fl.g.position.set(mk[2] + 1.1, 0, mk[3]);
+      fl.flag.material.color.set(list[mk[1]]?.color ?? '#ffd23f');
+      fl.g.scale.setScalar(mk[5] ? 1.25 : 1);
+    });
+    bar.visible = f.event === 'high' && f.bar > 0 && f.ph === 'field';
+    if (bar.visible) { bar.position.set(SITES.high.x, f.bar, SITES.high.z); bar.rotation.z = f.fell ? 0.5 : 0; if (f.fell) bar.position.y = 0.8; }
+    // cue ring around the person whose moment is coming
+    let cueWho = -1, cue = -1;
+    f.cues.forEach((c, slot) => { if (c >= 0 && cueWho < 0) { cueWho = slot; cue = c; } });
+    const target = cueWho >= 0 ? f.men.find((r) => list[r[0]]?.person === cueWho && r[8] >= 0) : null;
+    ring.visible = Boolean(target) && f.ph !== 'board';
+    if (ring.visible) { ring.position.set(target[1], 0.08, target[3]); const k = 0.6 + cue * 1.6; ring.scale.set(k, k, k); ring.material.color.set(cue < 0.2 ? '#5fe36a' : '#ffd23f'); }
+    arrow.visible = f.aim > 0 && f.ph === 'field';
+    if (arrow.visible) {
+      const who = f.men.find((r) => r[0] === f.cur);
+      if (who) {
+        const a = f.aim * Math.PI / 180;
+        arrow.position.set(who[1] + 1.4, 1.2 + Math.sin(a) * 1.6, who[3] - Math.cos(a) * 1.6);
+        arrow.rotation.set(-a, 0, 0);
+        arrow.material.color.set(Math.abs(f.aim - GREEN[f.event]) <= 8 ? '#5fe36a' : '#ffd23f');
+      }
+    }
+    camera(f, dt);
+    const focus = f.men.find((r) => r[8] >= 0) ?? [0, 0, 0, 0];
+    st.shadowAt(focus[1], focus[3]);
+    stadium.update(dt);
+    st.render(dt);
+  }
+
+  function event(kind) {
+    if (kind === 'win' || kind === 'best' || kind === 'board') stadium.cheer(1);
+    if (kind === 'gun') stadium.flash(0.6);
+    if (kind === 'finish' || kind === 'mark') stadium.cheer(0.5);
+  }
+
+  return {
+    stage: st, render, event, resize: () => st.resize(),
+    dispose() { chars.forEach((c) => c.dispose?.()); st.dispose(); },
+  };
+}

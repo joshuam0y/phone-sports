@@ -37,6 +37,7 @@ export function cleanInput(msg, inputs, buttons = []) {
     case 'shoot': return { t: 'shoot', power, aim: between(msg.aim, -1, 1) };
     case 'dart': return { t: 'dart', power, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) };
     case 'box': return ['jab', 'hook', 'upper'].includes(msg.punch) ? { t: 'box', power, punch: msg.punch } : null;
+    case 'track': return ['pump', 'flick'].includes(msg.kind) ? { t: 'track', kind: msg.kind, power } : null;
     case 'sword': return Number.isFinite(msg.dir) ? { t: 'sword', power, dir: between(msg.dir, -Math.PI, Math.PI) } : null;
     default: return null;
   }

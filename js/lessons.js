@@ -93,6 +93,17 @@ export const LESSONS = {
       F(5.5, 2, [-0.22, 1.35, 0.46], [1, 0.05, 0.1], [0, 0, -1]), F(7, 2, [-0.22, 1.35, 0.46], [1, 0.05, 0.1], [0, 0, -1]), F(7.4, 2, [-0.1, 1.1, 0.48], [0, 1, 0], [0, 0, -1]), F(8.8, 2, [-0.1, 1.1, 0.48], [0, 1, 0], [0, 0, -1]),
     ],
   },
+  track: {
+    title: 'Track & Field', view: 'back', tv: true,
+    steps: ['Hold it in one hand, top pointing up.', 'Pump your arm back and forth, as if you were running.', 'Flick up to jump a hurdle, jump or throw. Keep hold of it!'],
+    frames: [
+      F(0, 0, [-0.24, 1.05, 0.36], [0, 1, 0], [0, 0, -1]), F(2.2, 0, [-0.24, 1.05, 0.36], [0, 1, 0], [0, 0, -1]),
+      F(2.6, 1, [-0.3, 1.0, 0.12], [0, 1, 0], [0, 0, -1]), F(2.9, 1, [-0.26, 1.12, 0.52], [0, 1, 0], [0, 0, -1]),
+      F(3.2, 1, [-0.3, 1.0, 0.12], [0, 1, 0], [0, 0, -1]), F(3.5, 1, [-0.26, 1.12, 0.52], [0, 1, 0], [0, 0, -1]),
+      F(3.8, 1, [-0.3, 1.0, 0.12], [0, 1, 0], [0, 0, -1]), F(4.1, 1, [-0.26, 1.12, 0.52], [0, 1, 0], [0, 0, -1]),
+      F(4.6, 2, [-0.24, 1.05, 0.36], [0, 1, 0], [0, 0, -1]), F(5.0, 2, [-0.24, 1.45, 0.5], [0, 0.7, -0.7], [0, 0.7, 0.7]), F(5.8, 2, [-0.24, 1.05, 0.36], [0, 1, 0], [0, 0, -1]), F(7, 2, [-0.24, 1.05, 0.36], [0, 1, 0], [0, 0, -1]),
+    ],
+  },
   steer: {
     title: 'Driving a kart', view: 'back', tv: true, wheel: true,
     steps: ['Turn the phone sideways and hold both ends, like a wheel.', 'Tilt right to go right, left to go left. No gas needed.', 'Tap Drift in a bend to slide. Tap Item to use what you found.'],

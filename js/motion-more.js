@@ -4,6 +4,7 @@ import { MotionDetector, TUNING, maths } from './motion.js';
 import { SwordDetector } from './motion-sword.js';
 import { SteerDetector } from './motion-kart.js';
 import { PointDetector, HuntDetector, RodDetector } from './motion-party.js';
+import { TrackDetector } from './motion-track.js';
 
 const { clamp, dot, cross, plus, size, apply } = maths;
 
@@ -170,6 +171,8 @@ export function createDetector(options) {
   if (options.kind === 'hunt') return new HuntDetector(options);
   if (options.kind === 'rod') return new RodDetector(options);
   if (options.kind === 'sword') return new SwordDetector(options);
+  if (options.kind === 'track') return new TrackDetector(options);
   return new MotionDetector(options);
 }
-export { TUNING };
+TUNING.track ??= { fullRate: 900 };
+export { TUNING, TrackDetector };

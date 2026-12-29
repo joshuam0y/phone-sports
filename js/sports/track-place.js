@@ -4,9 +4,10 @@ export const HALF = 42.195, INNER = 36.5, LANE = 1.22, LANES = 8;
 export const HURDLES = Array.from({ length: 10 }, (_, k) => Math.round((110 - 13.72 - k * 9.14) * 100) / 100); // metres to go
 export const HURDLE_HIGH = 1.067;
 export const ZONES = [[310, 280], [210, 180], [110, 80]];
+// The same places the stadium in track-scenery.js is painted and built with.
 export const SITES = {
-  long: { x: 22, z: 10, run: 38 }, high: { x: -14, z: -18, run: 14 },
-  shot: { x: 0, z: 22 }, discus: { x: 0, z: 32 }, javelin: { x: 0, z: 36, run: 18 },
+  long: { x: 30.4, z: 9, run: 38 }, high: { x: 11, z: -57, run: 14 },
+  shot: { x: -22, z: -22 }, discus: { x: -12, z: 50 }, javelin: { x: 0, z: 45, run: 18 },
 };
 export const GREEN = { javelin: 35, discus: 37, shot: 41 }, GREEN_WIDE = 8; // the good angle to let go, degrees either side
 

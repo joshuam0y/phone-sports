@@ -17,7 +17,7 @@ import { MODES as OUTDOORS } from '../js/sports/outdoors-core.js';
 
 test('the menu matches the sport modules', () => {
   const modes = Object.fromEntries(CATALOG.map((s) => [s.id, s.modes]));
-  assert.equal(CATALOG.length, 15);
+  assert.equal(CATALOG.length, 16);
   for (const id of Object.keys(SPORT)) {
     assert.deepEqual(modes[id], RALLY_MODES.map(({ id: m, name }) => ({ id: m, name })));
     assert.equal(CATALOG.find((s) => s.id === id).name, SPORT[id].name);

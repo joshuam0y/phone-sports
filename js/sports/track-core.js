@@ -1,0 +1,321 @@
+// Track & Field: the rules of a meet. Pure, no DOM. The scene reads frame(); the phone sends pumps and flicks.
+// Races: everybody runs at once, pumping the arm. Field events: one person at a time.
+import { clamp, createMatch, num, round } from './match.js';
+import { EVENTS, MODES, planOf, pointsFor, better, show, share, gather, topSpeed, drain, tired, leapFar, leapHigh, throwFar, flight, RUNWAY, HIGH_SPOT } from './track-events.js';
+import { place, HURDLES, SITES, GREEN } from './track-place.js';
+
+export { MODES, EVENTS, show };
+const NAMES = ['Biscuit', 'Zigzag', 'Moss', 'Pepper', 'Dot', 'Waffles', 'Captain Crumb', 'Noodle', 'Sprocket', 'Olive'];
+const COLORS = ['#e8432e', '#2878e0', '#f2b705', '#2fa36b', '#8a4fd1', '#f07a1a', '#1fb5a8', '#e05a9a'];
+// Computers: three strengths. Never tied to how the person is doing.
+const BOTS = [{ effort: 0.62, react: 0.34, skill: 0.55 }, { effort: 0.82, react: 0.26, skill: 0.72 }, { effort: 0.97, react: 0.19, skill: 0.86 }];
+const INTRO = 2.6, MARKS = 1.8, BOARD = 5.2, READY_WAIT = 14;
+export const isRace = (e) => !EVENTS[e].field;
+const straight = (e) => e === '100' || e === 'hurdles';
+
+export function createTrack({ mode = 'meet', players, random = Math.random }) {
+  if (!MODES.some((m) => m.id === mode) || mode === 'relay') mode = 'meet';
+  const g = createMatch({ mode, players, random }, () => ({}));
+  const n = g.players.length;
+  const log = (kind, text = '', who = null) => { g.events.push([++g.eventId, kind, text, who]); if (g.events.length > 12) g.events.shift(); };
+  g.plan = planOf(mode, random);
+  const size = Math.max(n, 4);
+  const names = NAMES.filter((x) => !g.players.some((p) => p.name === x));
+  g.cast = g.players.map((p, i) => ({ name: p.name, color: p.color, avatar: p.avatar, person: i }));
+  for (let i = n; i < size; i++) g.cast.push({ name: names[(i - n) % names.length], color: COLORS[i % COLORS.length], avatar: null, person: -1, bot: BOTS[(i - n) % 3] });
+  g.men = g.cast.map((c, i) => ({ i, person: c.person, bot: c.bot ?? null, lane: Math.min(7, i + (size < 8 ? 1 : 0)), x: 0, y: 0, z: 0, dir: 0, v: 0, pose: 0, step: 0, energy: 1, effort: 0, pumpAt: -9, dist: 0, time: null, react: 0, started: false, faults: 0, slow: false, next: 0, down: 0, stumble: 0, marks: [], best: null, pts: 0, laneShown: -1 }));
+  g.no = 0; g.results = []; g.marks = []; g.markId = 0; g.rows = []; g.won = false;
+  g.tries = n <= 2 ? 3 : n <= 6 ? 2 : 1;
+  const field = () => EVENTS[g.event].field;
+  const site = () => SITES[g.event];
+
+  const put = (m, left) => { const p = place(m.lane, left, straight(g.event)); m.x = p.x; m.z = p.z; m.dir = p.dir; };
+  function resetMen() {
+    for (const m of g.men) {
+      Object.assign(m, { v: 0, step: 0, energy: 1, effort: 0, pumpAt: -9, dist: 0, time: null, started: false, next: 0, down: 0, stumble: 0, y: 0, marks: [], best: null, faults: 0, slow: false, barNext: null, missed: false });
+      if (!field()) { put(m, EVENTS[g.event].metres); m.pose = 0; } else { m.laneShown = -1; m.y = -50; m.pose = 0; }
+    }
+  }
+  function beginEvent() {
+    g.event = g.plan[g.no]; g.marks = []; g.rows = []; g.cur = -1; g.slot = -1; g.act = 0; g.actAt = 0; g.clockRace = 0; g.item = [0, 0, -50, 0, 0, 0]; g.aim = -1; g.pow = 0; g.bar = -1; g.fell = 0;
+    g.cue = g.men.map(() => -1); g.queue = null; g.won = false;
+    resetMen(); g.go('intro'); log('intro', EVENTS[g.event].name);
+  }
+
+  // ---------- running ----------
+  function pump(m, power, at) {
+    const gap = at - m.pumpAt; m.pumpAt = at;
+    const pace = gap > 0.9 ? 0.55 : clamp((0.62 - gap) / (0.62 - 0.24), 0.3, 1);
+    m.effort = clamp(0.35 + 0.65 * pace * (0.55 + 0.45 * clamp(power, 0, 1.1)), 0, 1);
+  }
+  const fading = (m) => (g.clock - m.pumpAt > 0.55 ? Math.max(0, m.effort - (g.clock - m.pumpAt - 0.55) * 1.6) : m.effort);
+  function runStep(m, dt, effort, top) {
+    if (g.event === '400') m.energy = clamp(m.energy - drain(effort) * dt, 0, 1);
+    const want = top * share(effort) * (g.event === '400' ? tired(m.energy) : 1) * (m.stumble > 0 ? 0.55 : 1);
+    m.v = gather(m.v, want, dt);
+    const d = m.v * dt; m.dist += d; m.step += d / 1.9;
+    m.stumble = Math.max(0, m.stumble - dt);
+  }
+
+  // ---------- races ----------
+  function startRace() {
+    g.go('race'); g.clockRace = 0; log('gun');
+    for (const m of g.men) { m.pose = 3; m.react = m.bot ? m.bot.react + random() * 0.08 : Infinity; if (m.slow && !m.bot) m.late = 0.6; else m.late = 0; }
+  }
+  function falseStart(m) {
+    m.faults++;
+    if (m.faults === 1) {
+      log('false', g.cast[m.i].name + ': false start! One warning.', m.person);
+      g.go('marks'); for (const q of g.men) { q.pose = 1; q.dist = 0; q.v = 0; q.started = false; put(q, EVENTS[g.event].metres); }
+    } else { m.slow = true; log('false', g.cast[m.i].name + ': second false start. You start late.', m.person); }
+  }
+  function raceStep(dt) {
+    g.clockRace += dt;
+    const e = g.event, top = topSpeed[e], metres = EVENTS[e].metres, fresh = [];
+    for (const m of g.men) {
+      if (m.time !== null) { m.v = gather(m.v, 1.5, dt, 2.2); m.dist += m.v * dt; m.step += m.v * dt / 1.9; put(m, metres - m.dist); m.pose = m.v < 3 ? 0 : 3; continue; }
+      let effort = 0, go = false;
+      if (m.bot) { go = g.clockRace >= m.react; effort = go ? m.bot.effort * (0.96 + 0.04 * Math.sin(g.clockRace * 1.7 + m.i)) : 0; }
+      else {
+        const lost = !g.here(g.players[m.person]);
+        if (lost && g.clockRace > 0.3) { m.started = true; effort = 0.7; }
+        else if (m.started && g.clockRace >= (m.late ?? 0)) effort = fading(m);
+        go = m.started;
+      }
+      if (go && effort > 0) runStep(m, dt, effort, top); else m.v = gather(m.v, 0, dt);
+      if (e === 'hurdles') hurdleCue(m);
+      put(m, metres - m.dist);
+      m.pose = m.stumble > 0 ? 11 : m.hop > 0 ? 4 : 3;
+      if (m.hop > 0) { m.hop -= dt; m.y = Math.max(0, Math.sin(Math.PI * (1 - m.hop / 0.55)) * 0.75); } else m.y = 0;
+      if (m.dist >= metres) { m.time = g.clockRace - (m.dist - metres) / Math.max(m.v, 1); fresh.push(m); }
+    }
+    for (const m of fresh) {
+      log('finish', '', m.i);
+      if (!g.won) { g.won = true; log('win', '', m.i); }
+      if (m.person >= 0) g.cue[m.person] = -1;
+    }
+    const limit = 12 + metres / 3.2;
+    const allDone = g.men.every((m) => m.time !== null);
+    if ((allDone && g.clockRace > Math.max(...g.men.map((m) => m.time)) + 1.4) || g.clockRace > limit) endEvent();
+  }
+  function hurdleCue(m) {
+    while (m.next < HURDLES.length && m.dist >= 110 - HURDLES[m.next] + 0.3) { m.down |= 1 << m.next; m.stumble = 0.7; m.hop = 0; log('fall', '', m.i); m.next++; }
+    const k = m.next;
+    if (k >= HURDLES.length) { if (m.person >= 0) g.cue[m.person] = -1; return; }
+    const toGo = (110 - HURDLES[k]) - m.dist;
+    if (m.person >= 0 && m.time === null) g.cue[m.person] = toGo < 8 ? clamp(toGo / 8, 0, 1) : -1;
+    if (m.bot && toGo < 1.9 && toGo > 0.6) jumpHurdle(m);
+  }
+  function jumpHurdle(m) {
+    const k = m.next; if (k >= HURDLES.length || m.time !== null) return;
+    const toGo = (110 - HURDLES[k]) - m.dist;
+    if (toGo > 4.2 || toGo < -0.3) return; // far too early: nothing happens
+    m.next++; m.hop = 0.55;
+    if (toGo < 0.5) { m.down |= 1 << k; m.stumble = 0.6; log('fall', '', m.i); } else log('clean', '', m.i);
+    if (m.person >= 0) g.cue[m.person] = -1;
+  }
+
+  // ---------- field events ----------
+  function nextTurn() {
+    if (!g.queue) { g.queue = []; for (let r = 0; r < g.tries; r++) for (let i = 0; i < n; i++) g.queue.push(i); }
+    if (!g.queue.length) {
+      for (const m of g.men) if (m.bot) for (let r = 0; r < g.tries; r++) { const v = botMark(m); m.marks.push(v); if (better(g.event, v, m.best)) m.best = v; }
+      endEvent(); return;
+    }
+    g.slot = g.queue.shift(); g.cur = g.slot;
+    g.act = 0; g.actAt = g.clock; g.pow = 0; g.fell = 0; g.value = null;
+    const m = g.men[g.slot], s = site(), e = g.event;
+    for (const q of g.men) { q.laneShown = -1; q.y = -50; }
+    m.laneShown = 0; m.v = 0; m.effort = 0; m.pumpAt = -9; m.dist = 0; m.step = 0; m.pose = EVENTS[e].throws ? 8 : 0; m.dir = 0; m.y = 0;
+    m.x = s.x; m.z = s.z + (EVENTS[e].throws ? (e === 'javelin' ? 14 : 0.2) : e === 'long' ? 32 : 13);
+    g.item = EVENTS[e].throws ? [0, 0, 0, 0, 0, 0] : [0, 0, -50, 0, 0, 0];
+  }
+  function botMark(m) {
+    const e = g.event, s = m.bot.skill + (random() - 0.5) * 0.16;
+    if (EVENTS[e].throws) return round(throwFar(e, clamp(s, 0.2, 1), (random() - 0.5) * 14));
+    if (e === 'long') return round(leapFar(clamp(s + 0.05, 0, 1), random() * 0.5, s));
+    return Math.round(leapHigh(clamp(s + 0.05, 0, 1), HIGH_SPOT + (random() - 0.5) * 1.2, s) * 20) / 20;
+  }
+  function fieldStep(dt) {
+    const m = g.men[g.slot], e = g.event, t = g.clock - g.actAt, p = g.players[g.slot], gone = !g.here(p);
+    if (g.act === 0) {
+      if (EVENTS[e].throws) {
+        g.aim = 38 + 28 * Math.sin(t * 2.1);
+        if (t > READY_WAIT + 6) release(m, 0.4);
+        else if (gone && t > 3) release(m, 0.6, GREEN[e]);
+      } else {
+        if (t > READY_WAIT || (gone && t > 3)) startRun(m);
+      }
+      return;
+    }
+    if (g.act === 1) {
+      const effort = gone ? 0.8 : fading(m);
+      m.v = gather(m.v, RUNWAY[e] * share(effort), dt); m.dist += m.v * dt; m.step += m.v * dt / 1.9; m.z -= m.v * dt; m.pose = 3;
+      const gap = m.z - site().z;
+      if (m.person >= 0) g.cue[m.person] = clamp(gap / 8, 0, 1);
+      if (gone && gap < (e === 'long' ? 0.25 : HIGH_SPOT + 0.1)) { leap(m, 0.8); return; }
+      if (e === 'long' && gap < -0.05) { foul(m, 'Over the board! Foul.'); return; }
+      if (e === 'high' && gap < -0.6) { foul(m, 'Too late! No jump.'); return; }
+      if (m.v < 0.3 && t > 2) { foul(m, 'No jump.'); }
+      return;
+    }
+    if (g.act === 2) {
+      const f = g.fly; f.t += dt;
+      if (f.kind === 'throw') {
+        const a = f.path.at(Math.min(f.t, f.path.time));
+        g.item = [1, f.x, a.y, f.z0 - a.d, 0, e === 'javelin' ? a.pitch : 0];
+        if (f.t >= f.path.time) { g.item = [2, f.x, 0.1, f.z0 - f.far, 0, 0]; land(m); log('thud'); }
+      } else {
+        const u = clamp(f.t / f.time, 0, 1);
+        m.z = f.z0 - f.far * u; m.y = Math.sin(u * Math.PI) * f.high; m.pose = e === 'long' ? 5 : 6;
+        if (u >= 1) { m.y = e === 'long' ? 0 : 0.7; land(m); log('land'); }
+      }
+      return;
+    }
+    if (g.act === 3 && t > 2.6) {
+      if (e === 'high' && !m.missed && g.bar < 2.4) m.barNext = round(g.bar + 0.1);
+      if (m.person >= 0) g.cue[m.person] = -1;
+      nextTurn();
+    }
+  }
+  function startRun(m) { if (g.act !== 0) return; g.act = 1; g.actAt = g.clock; m.pose = 3; }
+  function leap(m, power) {
+    const e = g.event; if (g.act !== 1) return;
+    const gap = m.z - site().z, fast = clamp(m.v / RUNWAY[e], 0, 1.05);
+    log('leap', '', m.i);
+    if (e === 'long' && gap < -0.02) { foul(m, 'Over the board! Foul.'); return; }
+    const value = round(e === 'long' ? leapFar(fast, Math.max(0, gap), power) : leapHigh(fast, gap, power));
+    g.fly = { kind: 'jump', t: 0, time: e === 'long' ? 0.95 : 1.1, z0: m.z, far: e === 'long' ? value : 2.2, high: e === 'long' ? 1.3 : Math.max(0.6, value - 0.6) };
+    g.value = value; g.act = 2; g.actAt = g.clock;
+    if (m.person >= 0) g.cue[m.person] = -1;
+  }
+  function release(m, power, angle = null) {
+    const e = g.event; if (g.act !== 0) return;
+    const a = angle ?? (g.aim > 0 ? g.aim : 38);
+    const value = round(throwFar(e, power, a - GREEN[e]));
+    g.pow = power; g.aim = -1;
+    const z0 = site().z - (e === 'shot' ? 1.07 : e === 'discus' ? 1.25 : 0);
+    g.fly = { kind: 'throw', t: 0, path: flight(Math.max(value, 1), a), far: value, x: m.x, z0 };
+    g.value = value; m.pose = 9; g.act = 2; g.actAt = g.clock; log('throw', '', m.i);
+  }
+  function foul(m, why) { g.value = null; log('foul', why, m.person); g.act = 3; measured(m); }
+  function land(m) { g.act = 3; measured(m); }
+  function measured(m) {
+    const e = g.event; let v = g.value;
+    g.actAt = g.clock; m.missed = false;
+    // The mark is how high the jump was; the bar is set just under it, and falls when the jump is a poor one.
+    if (e === 'high' && v !== null) {
+      g.bar = v;
+      if (v < 0.9) { m.missed = true; g.fell = 1; log('bar', '', m.i); v = null; }
+    }
+    m.marks.push(v);
+    if (v !== null && better(e, v, m.best)) { const had = m.best !== null; m.best = v; if (had && m.person >= 0) log('best', g.cast[m.i].name + ': your best, ' + show(e, v), m.person); }
+    if (v !== null) {
+      g.marks.push([++g.markId, m.i, m.x, site().z - (e === 'high' ? 2 : v), v, 1]);
+      for (const r of g.marks) r[5] = r === g.marks.at(-1) ? 1 : 0;
+      log('mark', g.cast[m.i].name + ': ' + show(e, v), m.i);
+    }
+    m.pose = 7;
+  }
+
+  // ---------- end of an event ----------
+  const valueOf = (m) => (field() ? m.best : m.time);
+  function endEvent() {
+    const e = g.event, race = !field();
+    const list = g.men.map((m) => ({ m, v: valueOf(m) }));
+    const worse = (a, b) => (a.v === null ? 1 : b.v === null ? -1 : race ? a.v - b.v : b.v - a.v);
+    list.sort(worse);
+    g.rows = list.map((x, k) => [x.m.i, k + 1, x.v === null ? -1 : round(x.v), pointsFor(e, x.v)]);
+    for (let k = 1; k < g.rows.length; k++) if (g.rows[k][2] === g.rows[k - 1][2]) g.rows[k][1] = g.rows[k - 1][1];
+    for (const r of g.rows) g.men[r[0]].pts += r[3];
+    g.results.push({ event: e, rows: g.rows });
+    for (const m of g.men) if (race) m.pose = m.energy < 0.3 ? 12 : 0;
+    if (g.rows[0] && g.rows[0][2] >= 0) g.men[g.rows[0][0]].pose = 10;
+    g.cue = g.men.map(() => -1); g.aim = -1;
+    g.go('board'); log('board');
+  }
+  function afterBoard() {
+    g.no++;
+    if (g.no >= g.plan.length) { g.go('over'); log('over'); standings(); }
+    else beginEvent();
+  }
+  function standings() {
+    const many = g.plan.length > 1, race = !field();
+    const list = g.men.map((m) => ({ m, s: many ? m.pts : valueOf(m) }));
+    list.sort((a, b) => (many ? b.s - a.s : a.s === null ? 1 : b.s === null ? -1 : race ? a.s - b.s : b.s - a.s));
+    g.final = list;
+  }
+
+  // ---------- input ----------
+  g.input = (id, msg, lag = 0) => {
+    const slot = g.players.findIndex((p) => p.id === id); if (slot < 0 || !msg) return;
+    const m = g.men[slot], kind = msg.t === 'track' ? msg.kind : null, power = clamp(num(msg.power, 0.6), 0, 1.1);
+    lag = clamp(num(lag, 0), 0, 0.3);
+    const at = g.clock - lag;
+    if (kind !== 'pump' && kind !== 'flick') return;
+    if (!field()) {
+      if (g.phase === 'marks' || g.phase === 'set') { if (kind === 'pump' && m.faults < 2) falseStart(m); return; }
+      if (g.phase !== 'race' || m.time !== null) return;
+      if (kind === 'pump') { if (!m.started) { m.started = true; } pump(m, power, at); }
+      else if (g.event === 'hurdles') jumpHurdle(m);
+      return;
+    }
+    if (g.phase !== 'field' || g.slot !== slot) return;
+    const e = g.event;
+    if (EVENTS[e].throws) { if (kind === 'flick' && g.act === 0) release(m, power); return; }
+    if (kind === 'pump') { if (g.act === 0) startRun(m); if (g.act <= 1) pump(m, power, at); }
+    else if (g.act === 1) leap(m, power);
+  };
+
+  // ---------- time ----------
+  g.update = (dt) => {
+    dt = g.tick(dt);
+    const ph = g.phase;
+    if (ph === 'intro' && g.time > INTRO) {
+      if (!field()) { g.go('marks'); for (const m of g.men) m.pose = 1; log('marks'); }
+      else { g.go('field'); nextTurn(); }
+    } else if (ph === 'marks' && g.time > MARKS) { g.go('set'); g.setWait = 1.1 + random() * 1.3; for (const m of g.men) m.pose = 2; log('set'); }
+    else if (ph === 'set' && g.time > g.setWait) startRace();
+    else if (ph === 'race') raceStep(dt);
+    else if (ph === 'field') fieldStep(dt);
+    else if (ph === 'board' && g.time > BOARD) afterBoard();
+  };
+
+  // ---------- what the screen sees ----------
+  g.frame = () => {
+    const e = g.event, race = !field(), ph = g.phase, s = SITES[e];
+    const men = g.men.map((m) => {
+      let y = m.y, lane = race ? m.lane : m.laneShown;
+      if (!race && (m.laneShown < 0 || m.person < 0)) { lane = -1; y = -50; }
+      if (!race && (ph === 'board' || ph === 'over') && m.person >= 0) { lane = 0; y = 0; }
+      const pose = race && ph === 'marks' ? 1 : race && ph === 'set' ? 2 : m.pose;
+      return [m.i, round(m.x), round(y), round(m.z), round(m.dir), round(m.v), pose, round(m.step), lane, 0, round(m.energy), 0];
+    });
+    if (!race && (ph === 'board' || ph === 'over')) { let k = 0; for (const r of men) if (r[7 + 1] >= 0) { r[1] = s.x + (k - 1.5) * 1.3; r[3] = s.z + 3.5; r[4] = Math.PI; k++; } }
+    return {
+      ...g.common(), event: e, no: Math.min(g.no + 1, g.plan.length), of: g.plan.length, cur: !race && ph === 'field' ? g.cur : -1,
+      act: g.act ?? 0, at: round(g.clock - (g.actAt ?? 0)), rec: EVENTS[e].record, clock: round(race && (ph === 'race' || ph === 'board') ? g.clockRace : 0),
+      cue: -1, cues: g.cue.map(round), aim: !race && g.act === 0 && ph === 'field' ? round(g.aim) : -1, pow: round(g.pow ?? 0), bar: e === 'high' && ph === 'field' ? round(g.bar) : -1,
+      down: g.men.map((m) => m.down), fell: g.fell ?? 0, men, item: g.item.map(round),
+      marks: g.marks.map((r) => r.map(round)), rows: (ph === 'board' || ph === 'over' ? g.rows : []).map((r) => [...r]),
+      tries: g.tries,
+    };
+  };
+  g.result = () => {
+    if (g.phase !== 'over') return null;
+    const many = g.plan.length > 1, race = !field(), list = g.final ?? [];
+    const top = list[0];
+    const val = (m) => (many ? m.pts : valueOf(m));
+    return {
+      title: top ? g.cast[top.m.i].name + ' wins!' : 'Track & Field',
+      ...(race && !many && { lowWins: true }),
+      headline: true,
+      rows: list.map((x) => ({ name: g.cast[x.m.i].name, text: many ? x.m.pts + ' pts' : show(g.event, valueOf(x.m)), winner: Boolean(top) && val(x.m) === val(top.m) })),
+    };
+  };
+  g.soloScore = () => (g.plan.length > 1 ? g.men[0].pts : valueOf(g.men[0]) ?? 0);
+  g.lowIsBest = g.plan.length === 1 && !EVENTS[g.plan[0]].field;
+  g.show = (v) => (g.plan.length > 1 ? v + ' pts' : show(g.plan[0], v));
+  beginEvent();
+  return g;
+}

@@ -61,6 +61,8 @@ export const TUNING = {
   dart: { fullRate: 620, min: 150, reach: 16, moving: 95, settled: 50, windowMs: 450, autoMs: 320 },
   // drawMs: how long the button is held until the string is fully back
   bow: { fullRate: 1, reach: 11, drawMs: 850, least: 0.35, backMs: 90 },
+  // Track & Field: pumps and flicks are told in motion-track.js; this entry lets the menu know the kind
+  track: { fullRate: 900 },
   // speeds of the sword in deg/s. A slash is told at once when it is `sure`, or `early` but gaining speed fast (gain, deg/s^2);
   // a slow one (min) at its peak. solo, soloSure: the same without a wind-up before it. arc: deg swung before its direction counts. back: the way back is slower than this share of
   // the slash. across: how much of the blade must lie in front of the body for a block. lean: radians
