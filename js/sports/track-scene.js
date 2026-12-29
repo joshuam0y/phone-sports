@@ -173,7 +173,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       if (who) {
         const a = f.aim * Math.PI / 180;
         arrow.position.set(who[1] + 1.4, 1.2 + Math.sin(a) * 1.6, who[3] - Math.cos(a) * 1.6);
-        arrow.rotation.set(-a, 0, 0);
+        arrow.rotation.set(a - Math.PI / 2, 0, 0);
         arrow.material.color.set(Math.abs(f.aim - GREEN[f.event]) <= 8 ? '#5fe36a' : '#ffd23f');
       }
     }

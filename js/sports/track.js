@@ -44,12 +44,16 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const title = `${e.name}${f.of > 1 ? ` · ${f.no} of ${f.of}` : ''}`;
       let info = `World record ${show(f.event, f.rec)}`;
       if (race && (f.ph === 'race' || f.ph === 'board')) info = `${f.clock.toFixed(2)} s · ${info}`;
-      if (f.event === '400' && f.ph === 'race') info += ' · energy';
+      if (f.event === '400' && f.ph === 'race') info = 'Energy left · ' + info;
       const scores = g.men.map((m, i) => {
         const row = f.rows.find((r) => r[0] === i);
         const pts = m.pts;
         let text = f.of > 1 ? `${pts} pts` : row ? (row[2] < 0 ? '-' : show(f.event, row[2])) : '';
         if (race && f.ph === 'race') text = m.time !== null ? `${m.time.toFixed(2)} s` : '';
+        if (f.event === '400' && f.ph === 'race' && m.time === null) {
+          const energy = Math.max(0, Math.min(1, f.men.find((r) => r[0] === i)?.[10] ?? m.energy)), n = Math.round(energy * 5);
+          text = '▰'.repeat(n) + '▱'.repeat(5 - n) + ' ' + Math.round(energy * 100) + '%';
+        }
         return { name: g.cast[i].name, color: g.cast[i].color, text, active: race ? f.ph === 'race' : i === f.cur, off: m.person >= 0 && !f.on[m.person] };
       });
       let prompt = '';
@@ -64,7 +68,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const slot = slotOf(p), f = g.frame(), e = EVENTS[f.event], race = !e.field;
       const m = g.men[slot];
       const best = single && g.players.length >= 1 ? readBests()[g.plan[0]] : undefined;
-      const status = [f.of > 1 ? `${m.pts} pts` : '', best !== undefined ? `Your best ${show(g.plan[0], best)}` : ''].filter(Boolean).join(' · ');
+      const status = [f.event === '400' && f.ph === 'race' && m.time === null ? 'Energy ' + Math.round(m.energy * 100) + '%' : '', f.of > 1 ? `${m.pts} pts` : '', best !== undefined ? `Your best ${show(g.plan[0], best)}` : ''].filter(Boolean).join(' · ');
       if (g.phase === 'over') return { prompt: 'Game over', status };
       if (race) {
         if (f.ph === 'intro') return { detect: 'track', prompt: e.how, status };

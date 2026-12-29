@@ -124,6 +124,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     }
     g.slot = g.queue.shift(); g.cur = g.slot;
     g.act = 0; g.actAt = g.clock; g.pow = 0; g.fell = 0; g.value = null;
+    if (g.event === 'high') g.bar = g.men[g.slot].barNext ?? 1.5;
     const m = g.men[g.slot], s = site(), e = g.event;
     for (const q of g.men) { q.laneShown = -1; q.y = -50; }
     m.laneShown = 0; m.v = 0; m.effort = 0; m.pumpAt = -9; m.dist = 0; m.step = 0; m.pose = EVENTS[e].throws ? 8 : 0; m.dir = 0; m.y = 0;
