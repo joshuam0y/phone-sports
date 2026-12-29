@@ -41,6 +41,8 @@ let pen = null;
 
 let game = rules.createGame([]);
 let code = '';
+let room = null;        // the open room; replaced when the group asks for a new code
+let moving = false;     // phones are on their way to a new code
 let ball = null;
 let swingAngle = 0;
 let followThrough = 0;
@@ -172,7 +174,7 @@ function onPhone(link) {
     if (!id || phones.get(id)?.link !== link) return;
     phones.delete(id);
     if (range === id) { range = null; endPractice(); }
-    if (game.phase === 'lobby' && !arcade.active) game.players = game.players.filter((p) => p.id !== id);
+    if (game.phase === 'lobby' && !arcade.active && !moving) game.players = game.players.filter((p) => p.id !== id);
     else rules.setConnected(game, id, false);
     changed();
   });
@@ -242,6 +244,7 @@ function handleInput(id, msg, link) {
     }
     case 'start': if (id === leader) start(); break;
     case 'end': if (id === leader) end(); break;
+    case 'newCode': if (id === leader) newCode(); break;
     case 'kick': if (id === leader && msg.name === game.players[msg.seat]?.name) kick(msg.seat); break;
     case 'move': crowd.move(id, msg.x, msg.y, performance.now()); break;
     case 'jump': crowd.jump(id); break;
@@ -518,6 +521,7 @@ function paint() {
   $('rangeNote').textContent = `${game.players.find((p) => p.id === range)?.name ?? 'Somebody'} is on the driving range · Room ${code || watchCode} · ends by itself when the game starts`;
   $('hud').hidden = inLobby;
   $('end').hidden = watching;
+  $('how').hidden = !watching && game.players.length > 0;
   $('players').replaceChildren(...game.players.map((p) => {
     const li = el('li', p.id === leader ? `${p.name} (leader)` : p.name, { className: p.connected ? '' : 'off' });
     li.style.setProperty('--c', p.color);
@@ -822,6 +826,8 @@ async function copyInvite() {
   } catch { prompt('Send this link to your friends:', url); }
 }
 $('copyWatch').onclick = copyInvite;
+$('newCode').hidden = watching;
+$('newCode').onclick = () => { newCode(); $('newCode').blur(); };
 $('roomTag').onclick = () => { copyInvite(); $('roomTag').blur(); };
 $('joinRoom').onsubmit = (e) => {
   e.preventDefault();
@@ -847,12 +853,12 @@ async function showRoom(roomCode) {
 
 function watch() {
   $('start').hidden = true;
-  $('sportHold').hidden = true;
   $('help').textContent = 'Connecting to your friend’s game…';
   showRoom(watchCode);
   joinAsWatcher(watchCode, {
     onOpen: () => { $('help').textContent = 'You’re watching this room. Scan the code to play too; the host starts the game.'; },
     onMessage(msg) {
+      if (msg.t === 'room' && cleanCode(msg.code)) return location.replace(`./?room=${cleanCode(msg.code)}`);
       if ((msg.t === 'chat' || msg.t === 'react') && typeof msg.text === 'string') return showChat(msg);
       if (msg.t !== 'snap' || !Array.isArray(msg.game?.players)) return;
       const before = JSON.stringify(game);
@@ -900,9 +906,15 @@ if (watching) {
     for (const p of missing) rules.setConnected(game, p.id, false);
     changed();
   }, 15000);
-  const room = host({
-    code: code || randomCode(),
-    onOpen(c) { showRoom(c); save(); },
+  room = openRoom(code || randomCode());
+  addEventListener('pagehide', () => room.close());
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+}
+
+function openRoom(wanted, onReady) {
+  return host({
+    code: wanted,
+    onOpen(c) { showRoom(c); save(); onReady?.(c); onReady = null; },
     onPhone,
     onWatcher(w) {
       watchers.add(w);
@@ -911,8 +923,36 @@ if (watching) {
     },
     onError() { if (!$('qr').querySelector('svg')) $('qr').textContent = 'Can’t reach the pairing service. Check your internet; retrying…'; },
   });
-  addEventListener('pagehide', () => room.close());
-  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+}
+
+/** A fresh code for the same group. The old one stops working; everyone here is taken along. */
+function newCode() {
+  if (watching || moving || game.phase !== 'lobby' || arcade.active) return;
+  moving = true;
+  const old = room;
+  let settled = false;
+  toast('Getting a new code…', 1500);
+  room = openRoom(randomCode(), (c) => {
+    if (settled) return;
+    settled = true;
+    for (const { link } of phones.values()) link.send({ t: 'room', code: c });
+    for (const w of watchers) w.send({ t: 'room', code: c });
+    toast(`New room code: ${c}`, 2600);
+    setTimeout(() => old.close(), 1200);
+    setTimeout(() => { // whoever did not make it over leaves the list
+      moving = false;
+      if (game.phase === 'lobby' && !arcade.active) game.players = game.players.filter((p) => phones.has(p.id));
+      changed();
+    }, 9000);
+  });
+  setTimeout(() => { // no internet: stay where we are
+    if (settled) return;
+    settled = true;
+    room.close();
+    room = old;
+    moving = false;
+    toast('Couldn’t get a new code. Try again.', 2200);
+  }, 10000);
 }
 window.__screenTest = Object.assign(arcade, { lobby, party, view, sound, golf: () => game, __swing: (power) => swing(game.players[game.turn].id, power, 0) }); // for the end-to-end tests
 requestAnimationFrame(frame);

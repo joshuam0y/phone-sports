@@ -1,7 +1,7 @@
 // Runs every sport except golf on the big screen: the menu, the match, its panels and its messages.
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
-import { CATALOG, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
+import { CATALOG, cleanChoice, iconOf, sportById } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
 
@@ -124,10 +124,16 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     b.innerHTML = iconOf(sport); // our own drawing
     b.append(el('span', '', sport.name));
     b.disabled = watching;
-    b.onclick = () => { b.blur(); if (party().planning) party().toggle(sport.id); else pick(sport.id); };
+    b.onclick = () => { b.blur(); if (party().planning) party().toggle(sport.id); else { pick(sport.id); openTiles(false); } };
     tiles.set(sport.id, b);
     $('sportTiles').append(b);
   }
+
+  // the full list stays closed until someone asks for it; planning a tournament always shows it
+  function openTiles(open) { $('lobby').toggleAttribute('data-tiles', open); $('sportNow').setAttribute('aria-expanded', String(open)); }
+  $('sportNow').disabled = watching;
+  $('sportNow').onclick = () => { $('sportNow').blur(); openTiles(!$('lobby').hasAttribute('data-tiles')); };
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#sportTiles, #sportNow')) openTiles(false); });
 
   function paintMenu() {
     const sport = sportById(menu.sport);
@@ -136,7 +142,14 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       b.setAttribute('aria-pressed', String(plan ? plan.includes(id) : id === menu.sport));
       b.dataset.order = plan?.includes(id) ? plan.indexOf(id) + 1 : '';
     }
-    $('sportBlurb').textContent = sport.blurb;
+    if ($('sportNow').dataset.sport !== sport.id) {
+      $('sportNow').dataset.sport = sport.id;
+      $('sportNow').style.setProperty('--c', sport.color);
+      $('sportNow').innerHTML = iconOf(sport); // our own drawing
+      const words = el('span', '', sport.name);
+      if (!watching) words.append(el('small', '', 'Change sport'));
+      $('sportNow').append(words);
+    }
     const box = $('sportModes'), key = `${sport.id}/${menu.mode}`;
     if (box.dataset.key !== key) {
       box.dataset.key = key;
@@ -152,7 +165,6 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const action = party().action(menu.sport);
     $('start').textContent = action.label;
     $('start').disabled = !players().length || !action.ready;
-    $('sportHold').textContent = `${sport.name}: ${holdFor(sport)}`;
   }
 
   let shownHud = '';

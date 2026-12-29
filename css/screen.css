@@ -44,6 +44,7 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #version { position:fixed; left:50%; bottom:6px; transform:translateX(-50%); font-size:14px; color:#fff; text-shadow:0 1px 3px #000a; z-index:2; }
 #rangeNote { position:fixed; left:50%; top:22px; transform:translateX(-50%); background:rgba(255,253,243,.93); border-radius:16px; padding:10px 20px; white-space:nowrap; }
 #end, #roomTag { font-size:15px; padding:8px 14px; border-radius:10px; background:#e9e4cb; color:var(--ink); box-shadow:none; }
+#roomMore { margin-top:8px; } #roomMore summary { cursor:pointer; font-size:14px; opacity:.8; } #roomMore a { margin-top:6px; }
 #joinRoom { display:flex; gap:8px; margin-top:12px; } #joinRoom input { flex:1; min-width:0; font:inherit; font-size:16px; padding:8px 12px; border:2px solid var(--ink); border-radius:12px; background:#fff; color:var(--ink); text-transform:uppercase; } #joinRoom input::placeholder { text-transform:none; color:#12321fb0; }
 #nameTag, .name-tag { position:fixed; left:0; top:0; padding:5px 14px; border-radius:12px; color:#fff; font-weight:bold; font-size:clamp(16px,1.6vw,26px); text-shadow:0 1px 2px #0009; white-space:nowrap; pointer-events:none; }
 #tags { position:fixed; inset:0; overflow:hidden; pointer-events:none; } .name-tag { font-size:clamp(14px,1.35vw,24px); padding:3px 12px; }
@@ -57,14 +58,17 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #players { list-style:none; display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; padding:0; }
 #players li { padding:4px 13px; border-radius:99px; font-size:clamp(14px,1.2vw,20px); color:#fff; text-shadow:0 1px 2px #0008; background:var(--c); } #players li.off { opacity:.5; }
 #how { font-size:clamp(13px,1.05vw,18px); line-height:1.3; } #how p { display:inline; } #how .small { opacity:.75; font-size:1em; }
-.ticket { right:18px; top:16px; width:clamp(190px,17vw,300px); padding:14px; border-radius:20px; text-align:center; font-size:clamp(13px,1vw,16px); background:var(--paper); }
+.ticket { right:18px; top:16px; width:clamp(170px,13.5vw,250px); padding:14px; border-radius:20px; text-align:center; font-size:clamp(13px,1vw,16px); background:var(--paper); }
 #qr { aspect-ratio:1; display:grid; place-items:center; } #qr svg { display:block; width:100%; height:100%; }
-.ticket strong { display:block; margin-right:-.1em; font-size:clamp(28px,2.7vw,46px); line-height:1.1; letter-spacing:.1em; }
+.ticket strong { display:block; margin-right:-.06em; font-size:clamp(25px,2.1vw,38px); line-height:1.15; letter-spacing:.06em; }
 .ticket a { display:block; margin:2px 0 8px; font-size:12px; color:var(--green); overflow-wrap:anywhere; }
 .ticket button { padding:7px 12px; font-size:14px; border-radius:11px; } #joinRoom { margin-top:8px; } #joinRoom input { font-size:14px; padding:5px 10px; }
 .dock { left:18px; right:18px; bottom:28px; display:grid; gap:10px; padding:12px 16px 14px; border-radius:22px; background:rgba(255,253,243,.95); }
-#sportTiles { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:9px; }
-.sport-tile { position:relative; display:grid; justify-items:center; align-content:center; gap:4px; min-height:clamp(66px,10.5vh,118px); padding:6px 3px; font-size:clamp(12px,1.08vw,18px); line-height:1.05; color:#fff; background:var(--c); border-radius:15px; box-shadow:0 4px 0 #0005; }
+#sportTiles { display:none; grid-template-columns:repeat(6,minmax(0,1fr)); gap:9px; }
+#lobby[data-stage=plan] #sportTiles, #lobby[data-stage=menu][data-tiles] #sportTiles { display:grid; }
+#lobby[data-stage=menu] #sportTiles { position:absolute; left:0; bottom:calc(100% + 10px); width:min(760px,100%); padding:14px; border-radius:22px; background:rgba(255,253,243,.97); }
+#sportNow { display:flex; align-items:center; gap:12px; padding:7px 18px 7px 10px; text-align:left; font-size:clamp(18px,1.6vw,26px); line-height:1.1; color:#fff; background:var(--c); box-shadow:0 4px 0 #0005; } #sportNow svg { width:1.9em; aspect-ratio:1; flex:none; } #sportNow small { display:block; font-size:14px; opacity:.92; } #sportNow:disabled { background:var(--c); box-shadow:none; }
+.sport-tile { position:relative; display:grid; justify-items:center; align-content:center; gap:4px; min-height:clamp(62px,9vh,92px); padding:6px 3px; font-size:clamp(12px,1.08vw,18px); line-height:1.05; color:#fff; background:var(--c); border-radius:15px; box-shadow:0 4px 0 #0005; }
 .sport-tile svg { width:clamp(30px,3.1vw,54px); aspect-ratio:1; } .sport-tile:active { box-shadow:0 1px 0 #0005; } .sport-tile:disabled { background:var(--c); box-shadow:0 4px 0 #0005; }
 .sport-tile[aria-pressed=true] { outline:5px solid var(--sun); outline-offset:1px; }
 .sport-tile[data-order]:not([data-order=""])::after { content:attr(data-order); position:absolute; top:-7px; right:-5px; width:1.7em; line-height:1.7em; border-radius:50%; text-align:center; color:var(--ink); background:var(--sun); }
@@ -81,11 +85,11 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 @media (max-aspect-ratio:11/10) {
   .brand { max-width:none; right:calc(min(46vw,360px) + 32px); } .brand h1 { font-size:clamp(28px,5vw,52px); } #how { font-size:clamp(13px,1.75vw,17px); }
   .ticket { width:min(46vw,360px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:center; } .ticket strong { font-size:clamp(20px,3.6vw,32px); letter-spacing:.04em; }
-  #sportTiles { grid-auto-flow:row; grid-template-columns:repeat(4,minmax(0,1fr)); } .sport-tile { font-size:clamp(13px,1.9vw,18px); min-height:76px; } .sport-tile svg { width:40px; }
+  #sportTiles { grid-template-columns:repeat(4,minmax(0,1fr)); } .sport-tile { font-size:clamp(13px,1.9vw,18px); min-height:76px; } .sport-tile svg { width:40px; }
   .dock .row { flex-direction:column; align-items:stretch; }
 }
 @media (max-height:560px) {
-  .brand { left:10px; top:8px; } #lobby #how .small, .ticket a, #joinRoom { display:none; } #sportPicked { flex:1; } #sportPicked #sportModes { gap:3px; } #how { font-size:11.5px; } #sportBlurb { display:none; } #players { margin:5px 0; } .ticket { right:10px; top:8px; width:min(150px,24vw); padding:8px; } .ticket strong { font-size:22px; } .ticket button { padding:4px 8px; font-size:12px; }
+  .brand { left:10px; top:8px; } #lobby #how .small, #roomMore { display:none; } #sportPicked { flex:1; } #sportPicked #sportModes { gap:3px; } #how { font-size:11.5px; } #sportNow { font-size:15px; padding:4px 12px 4px 6px; } #sportNow small { font-size:11px; } #players { margin:5px 0; } .ticket { right:10px; top:8px; width:min(150px,24vw); padding:8px; } .ticket strong { font-size:22px; } .ticket button { padding:4px 8px; font-size:12px; }
   .dock { left:10px; right:10px; bottom:22px; gap:6px; padding:8px 10px; } .sport-tile { min-height:52px; font-size:11px; } .sport-tile svg { width:26px; } .buttons #start { padding:7px 16px; font-size:16px; } .buttons .side, .buttons .sound-button { padding:6px 10px; font-size:13px; } #sportPicked { font-size:12px; } #sportModes button { font-size:10px; padding:3px 6px; } #tourPanel table { font-size:13px; } #tourPanel h2 { font-size:18px; }
 }
 #card[data-final] { left:29%; } @media (max-aspect-ratio:11/10) { #card[data-final] { left:50%; top:74%; } }

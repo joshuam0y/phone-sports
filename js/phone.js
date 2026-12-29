@@ -290,6 +290,17 @@ function lost(reason) {
   retryTimer = setTimeout(() => { if (document.visibilityState === 'visible') connect(); }, Math.min(5000, 700 * failures));
 }
 
+// The part of the page you can really see. Browser bars (Safari, Chrome, in-app browsers) may lie over the rest.
+function fit() {
+  if (document.activeElement?.matches('input')) return; // the keyboard is up
+  const seen = Math.round(window.visualViewport?.height ?? innerHeight);
+  if (seen > 200) document.documentElement.style.setProperty('--seen', `${Math.min(seen, innerHeight)}px`);
+  if (scrollY) scrollTo(0, 0);
+}
+fit();
+for (const type of ['resize', 'orientationchange', 'pageshow', 'focusout']) addEventListener(type, () => { fit(); setTimeout(fit, 350); });
+window.visualViewport?.addEventListener('resize', fit);
+
 // Locking the iPhone or switching apps freezes this page, and the link dies without a word.
 let hiddenAt = 0;
 function wakeUp() {
@@ -369,6 +380,18 @@ function onMessage(msg) {
     case 'bump': tone(240, 120, 0.12, 0.2); break;
     case 'chat':
     case 'react': hear(msg); break;
+    case 'room': { // the group moved to a new code: go along
+      const next = cleanCode(msg.code);
+      if (!next || next === room) break;
+      room = next;
+      roomFromLink = true;
+      history.replaceState(null, '', `phone.html?room=${room}`);
+      $('heard').textContent = `New room code: ${room}`;
+      clearTimeout(heardTimer);
+      heardTimer = setTimeout(() => { $('heard').textContent = ''; }, 6000);
+      connect();
+      break;
+    }
     case 'kicked':
       hangUp();
       show('home');
@@ -560,7 +583,7 @@ function refresh() {
   const lobby = phase === 'lobby';
   const over = ['result', 'holeOver', 'gameOver'].includes(phase);
   const mine = myTurn();
-  $('holeLine').textContent = state && !lobby ? `Hole ${text(state.hole)} · Par ${text(state.par)} · ${text(state.strokes)} ${state.strokes === 1 ? 'stroke' : 'strokes'}` : `Room ${room}`;
+  $('holeLine').textContent = state && !lobby ? `Hole ${text(state.hole)} · Par ${text(state.par)}\n${text(state.strokes)} ${state.strokes === 1 ? 'stroke' : 'strokes'}` : `Room ${room}`;
   $('turnLine').textContent = !state ? 'Joining…'
     : lobby ? 'Ready when you are'
       : mine ? 'Your shot'
@@ -580,9 +603,8 @@ function refresh() {
   $('start').hidden = !lobby || !state?.leading;
   $('start').disabled = state?.action?.ready === false;
   $('endGame').hidden = !state?.leading || lobby;
-  $('invite').hidden = !lobby;
+  $('newCode').hidden = !state?.leading || !lobby;
   $('settingsInvite').textContent = `Invite friends · Room ${room}`;
-  $('invite').textContent = strolling ? `Invite · ${room}` : $('settingsInvite').textContent;
   $('phoneSound').textContent = `This phone: sound ${quiet ? 'off' : 'on'}`;
   $('screenSound').hidden = !state?.leading;
   $('screenSound').textContent = `Big screen: sound ${state?.sound === 'muted' ? 'off' : 'on'}`;
@@ -594,8 +616,9 @@ function refresh() {
   $('next').hidden = !over || state.replay || !(state?.leading || phase === 'result');
   $('next').textContent = phase === 'gameOver' ? (state.tour ? 'Standings' : 'Play again') : phase === 'holeOver' ? 'Next hole' : 'Next';
   $('editCharacter').hidden = mine || !state || phase === 'flight';
-  $('social').hidden = !state || (mine && !practice); // keep the shot screen simple
+  $('social').hidden = !state || strolling || (mine && !practice); // keep the shot screen simple
   $('walk').hidden = !canWalk();
+  $('play').toggleAttribute('data-walk', !$('walk').hidden);
   if ($('walk').hidden) dropStick();
   $('practice').setAttribute('aria-pressed', String(practice));
   $('makerDone').textContent = mine ? 'Done, it’s my shot' : 'Done';
@@ -1039,6 +1062,7 @@ async function invite() {
   } catch { /* closed the share sheet */ }
 }
 $('invite').onclick = $('settingsInvite').onclick = invite;
+$('newCode').onclick = () => { send({ t: 'newCode' }); $('settings').hidden = true; refresh(); };
 
 // The first tap asks, the second does it.
 for (const [id, label, act] of [

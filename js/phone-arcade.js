@@ -56,7 +56,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     <button type="button" id="acSkip" class="quiet" hidden>Skip replay</button>
     <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p></div>
     <button type="button" id="acHold" hidden><b>Hold</b><small>swing, then let go</small></button>
-    <div id="acGrip"><p id="acLast"></p><p id="acHow"></p></div></section>`);
+    <div id="acGrip"><div><i id="acIcon" aria-hidden="true"></i><p id="acLast"></p><p id="acHow"></p></div></div></section>`);
   $('board').after(panel);
   const sheet = make(`<section id="sports" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sportsTitle" hidden><div>
     <h2 id="sportsTitle">Pick a sport</h2><div id="pickTiles" role="group" aria-label="Sport"></div>
@@ -305,8 +305,14 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     for (const b of hands.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.hand === hand));
     panel.hidden = !sport;
     $('play').toggleAttribute('data-sport', Boolean(sport));
+    $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
     if (!sport) { ready(); return; }
     const def = sportById(sport.id);
+    if (def && $('acIcon').dataset.sport !== def.id) {
+      $('acIcon').dataset.sport = def.id;
+      $('acIcon').innerHTML = iconOf(def); // our own drawing
+      panel.style.setProperty('--c', def.color);
+    }
     $('holeLine').textContent = def?.name ?? '';
     const prompt = sport.loading ? 'Getting ready…' : !sport.playing ? 'You’re in the next game' : sport.over && !play ? 'Game over' : text(play?.prompt);
     setText($('acPrompt'), prompt);
