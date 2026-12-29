@@ -64,7 +64,7 @@ export function createDonkeyScene(canvas, { players }) {
     return grp;
   };
   const placed = [];
-  const labels = players.map((p) => { const s = sign(st, 1.2, 0.3, 256, (c, w, h) => { c.fillStyle = p.color; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 20); c.fill(); text(c, p.name, w / 2, h / 2, 40, '#fff', 'center', w - 24); }); s.visible = false; return s; });
+  const labels = players.map((p) => { const s = sign(st, 1.2, 0.3, 256, (c, w, h) => { c.fillStyle = p.color; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 20); c.fill(); text(c, p.name, w / 2, h / 2, 40, '#fff', 'center', w - 24); }); s.userData.set(p.name); s.material.transparent = true; s.visible = false; return s; });
 
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), new THREE.MeshBasicMaterial({ color: '#0b0820', transparent: true, opacity: 0 }));
   dark.position.z = 0.3; st.scene.add(dark);

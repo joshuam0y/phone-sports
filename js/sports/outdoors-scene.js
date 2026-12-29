@@ -31,7 +31,7 @@ export function createOutdoorsScene(canvas, { players }) {
     const fish = new THREE.Group(); fish.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10).scale(1.6, 0.8, 0.6), mat('#6fa8dc')));
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.3, 4).rotateZ(Math.PI / 2), mat('#6fa8dc')); tail.position.x = -0.55; fish.add(tail); fish.visible = false; lake.add(fish); fishShow.push(fish);
     const tag = sign(st, 1.3, 0.36, 256, (c, w, h) => { c.fillStyle = p.color; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 18); c.fill(); text(c, p.name, w / 2, h / 2, 38, '#fff', 'center', w - 20); });
-    tag.position.set(x, 2.6, 3.2); lake.add(tag);
+    tag.userData.set(p.name); tag.material.transparent = true; tag.position.set(x, 2.6, 3.2); lake.add(tag);
     const bar = new THREE.Group(); bar.add(new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.16), new THREE.MeshBasicMaterial({ color: '#1c1530' })));
     const fill = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.1), new THREE.MeshBasicMaterial({ color: '#5fe36a' })); fill.position.z = 0.01; bar.add(fill); bar.position.set(x, 2.22, 3.2); bar.visible = false; lake.add(bar); bars.push({ bar, fill });
   });
@@ -77,7 +77,7 @@ export function createOutdoorsScene(canvas, { players }) {
     g.add(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 8, 28), basic));
     for (const [x, y, w, h] of [[0, 0.46, 0.05, 0.22], [0, -0.46, 0.05, 0.22], [0.46, 0, 0.22, 0.05], [-0.46, 0, 0.22, 0.05]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic); m.position.set(x, y, 0); g.add(m); }
     const tag = sign(st, 1.1, 0.3, 220, (c, w, h) => { c.fillStyle = p.color; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 16); c.fill(); text(c, p.name, w / 2, h / 2, 36, '#fff', 'center', w - 18); });
-    woods.remove(tag); g.add(tag); tag.position.set(0, 0.78, 0);
+    tag.userData.set(p.name); tag.material.transparent = true; tag.material.depthTest = false; tag.renderOrder = 11; woods.remove(tag); g.add(tag); tag.position.set(0, 0.78, 0);
     g.position.z = 1.5; g.renderOrder = 10; woods.add(g); return g;
   });
   let puffKey = '';
