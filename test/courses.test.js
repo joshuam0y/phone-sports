@@ -10,7 +10,7 @@ const NEW = ['canyon', 'snow', 'night'];
 const each = (f) => { for (const c of NEW) COURSES[c].forEach((h, i) => f(h, `${c} ${i + 1}`)); };
 
 test('every course is on the menu and has three holes and a look', () => {
-  assert.deepEqual(CATALOG[0].modes.map((m) => m.id), Object.keys(COURSES));
+  assert.deepEqual(CATALOG[0].modes.map((m) => m.id).filter((id) => id !== 'one'), Object.keys(COURSES)); // 'one' is a single hole for a crowd
   for (const holes of Object.values(COURSES)) assert.equal(holes.length, 3);
   for (const c of NEW) assert.ok(THEMES[c]);
   assert.equal(new Set(Object.values(COURSES).flat().map((h) => h.name)).size, 15);
