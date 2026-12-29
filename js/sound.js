@@ -45,6 +45,7 @@ export function hit(club, power) {
 }
 
 export function event(name) {
+  if (name === 'wall') tone(420, 0.07, { to: 210, gain: 0.25 });
   if (name === 'bounce') tone(170, 0.09, { to: 80, gain: 0.25 });
   if (name === 'bump') tone(240, 0.14, { type: 'square', to: 120, gain: 0.08 });
   if (name === 'tree') noise(0.3, 1800, 0.6);

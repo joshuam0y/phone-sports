@@ -1,6 +1,6 @@
 // Terrain, sky, trees, flag: everything that belongs to one hole.
 import * as THREE from '../vendor/three.module.js';
-import { surfaceAt, heightAt } from './course.js';
+import { surfaceAt, heightAt, offshore, onPath } from './course.js';
 import { clamp, lerp, smooth, rng, noise2, mergeColored, disposeTree } from './scene-util.js';
 
 export const HORIZON = 0xcdeeff;
@@ -30,7 +30,7 @@ function getNoise() {
   return (noiseTexture = t);
 }
 
-const CODE = { rough: 0, fairway: 1, green: 2, bunker: 3, water: 4, tee: 5, out: 6 };
+const CODE = { rough: 0, fairway: 1, green: 2, bunker: 3, water: 4, tee: 5, out: 6, rock: 7 };
 
 /**
  * Surface map painted from surfaceAt. Stored as softened coverage masks; the
@@ -43,9 +43,13 @@ function paintMasks(hole, spots, margin) {
   const texel = Math.max(0.3, sx / 2048, sz / 2048);
   const W = Math.ceil(sx / texel), H = Math.ceil(sz / texel);
   const cls = new Uint8Array(W * H).fill(255);
+  const kind = (x, z) => {
+    const s = surfaceAt(hole, x, z);
+    return s === 'rough' && hole.sea?.face > 3 && offshore(hole, x, z) > 0.8 ? 'rock' : s;
+  };
   const at = (i, j) => {
     const k = j * W + i;
-    if (cls[k] === 255) cls[k] = CODE[surfaceAt(hole, x0 + (i + 0.5) * sx / W, z0 + (j + 0.5) * sz / H)] ?? 0;
+    if (cls[k] === 255) cls[k] = CODE[kind(x0 + (i + 0.5) * sx / W, z0 + (j + 0.5) * sz / H)] ?? 0;
     return cls[k];
   };
   // Sample coarsely and only refine blocks that contain an edge.
@@ -79,6 +83,7 @@ function paintMasks(hole, spots, margin) {
   mask((v) => v === 4, a, 3);
   mask((v) => v === 5, c, 0);
   mask((v) => v === 6, c, 1);
+  mask((v) => v === 7, c, 3);
   // Contact shade under trees, so far-away trees still look planted.
   for (const t of spots) {
     const pr = t.r * 1.5 / texel, cx = (t.x + t.r * 0.3 - x0) / sx * W, cz = (t.z - t.r * 0.25 - z0) / sz * H;
@@ -148,6 +153,10 @@ function terrainMaterial(masks, time) {
       sand = mix(${glsl(0xc99f5c)}, sand, smoothstep(0.5, 0.86, A.b));
       col = mix(col, sand, sandE);
       col *= mix(0.62, 1.0, clamp(B.b * 2.0 - 1.0, 0.0, 1.0));
+      // cliffs: bands of rock that follow the height
+      float band = 0.5 + 0.5 * sin(vW.y * 2.6 + n1 * 7.0 + n4 * 3.0);
+      vec3 rock = mix(${glsl(0x8f7f6c)}, ${glsl(0xc9b796)}, band) * (0.78 + 0.4 * mix(n2, n3, 0.6));
+      col = mix(col, rock, cov(B.a, 0.4));
       // water: sandy bank, foam line, two scrolling ripple layers
       float wE = cov(A.a, 0.5);
       col = mix(col, ${glsl(0xc9ab72)}, cov(A.a, 0.2));
@@ -179,6 +188,7 @@ function groundFn(hole) {
     const h = heightAt(hole, cx, cz);
     const d = Math.hypot(x - cx, z - cz);
     if (d === 0) return h;
+    if (hole.sea) return hole.sea.level;
     const roll = noise2(x * 0.011 + 40, z * 0.011 + 40), big = noise2(x * 0.0042 + 9, z * 0.0042 + 3);
     return lerp(h, 0, smooth(0, 120, d)) + smooth(4, 130, d) * (roll * 13 - 2) + smooth(110, 560, d) * (12 + big * 95);
   };
@@ -287,7 +297,7 @@ function treeSpots(hole) {
     const spread = r() < 0.6 ? 45 : 230;
     const x = b.minX - spread + r() * (w + spread * 2), z = b.minZ - spread + r() * (l + spread * 2);
     const d = Math.hypot(x - clamp(x, b.minX, b.maxX), z - clamp(z, b.minZ, b.maxZ));
-    if (d < 5 || noise2(x * 0.03, z * 0.03) < 0.42) continue;
+    if (hole.sea || d < 5 || noise2(x * 0.03, z * 0.03) < 0.42) continue;
     if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 26) continue;
     const h = 7 + r() * 8;
     spots.push({ x, z, h, kind: noise2(x * 0.02 + 5, z * 0.02) < 0.5 ? 0 : 1, fat: 1.05 + r() * 0.35, r: h * 0.3, rnd: r(), far: true });
@@ -316,7 +326,7 @@ function buildTufts(hole, ground, env) {
   let k = 0;
   for (let i = 0; i < N * 5 && k < N; i++) {
     const x = lerp(b.minX, b.maxX, r()), z = lerp(b.minZ, b.maxZ, r());
-    if (surfaceAt(hole, x, z) !== 'rough' || noise2(x * 0.12, z * 0.12) < 0.42) continue;
+    if (surfaceAt(hole, x, z) !== 'rough' || noise2(x * 0.12, z * 0.12) < 0.42 || (hole.sea && offshore(hole, x, z) > -0.5)) continue;
     o.position.set(x, ground(x, z) - 0.02, z); o.rotation.y = r() * 6;
     const s = 0.7 + r() * 0.8; o.scale.set(s, s, s); o.updateMatrix(); mesh.setMatrixAt(k, o.matrix);
     const v = 0.85 + r() * 0.35;
@@ -384,14 +394,51 @@ function buildPin(hole, ground, env) {
   return { pinGroup: g, pin, flag, marker };
 }
 
+// ---- mini golf ---------------------------------------------------------
+
+/** Low walls round the lane and a windmill over it. Returns {group, turn(dt)}. */
+function buildMini(hole, ground) {
+  const group = new THREE.Group(), at = [], W = hole.width + 0.12, step = 0.42;
+  const tryAt = (x, z, turn) => { const c = onPath(hole.path, x, z); if (Math.hypot(x - c.x, z - c.z) > W - 0.02) at.push([x, z, turn]); };
+  for (let i = 1; i < hole.path.length; i++) {
+    const a = hole.path[i - 1], b = hole.path[i], len = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
+    for (let d = 0; d <= len; d += step) for (const s of [-1, 1]) tryAt(a.x + ux * d - uz * W * s, a.z + uz * d + ux * W * s, Math.atan2(-uz, ux));
+  }
+  for (const p of hole.path) for (let a = 0; a < 6.283; a += step / W) tryAt(p.x + Math.cos(a) * W, p.z + Math.sin(a) * W, -a - Math.PI / 2);
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(step * 1.25, 0.34, 0.24), new THREE.MeshLambertMaterial({ color: 0xffffff }), at.length);
+  const o = new THREE.Object3D(), c = new THREE.Color();
+  at.forEach(([x, z, turn], i) => { o.position.set(x, 0.12, z); o.rotation.y = turn; o.updateMatrix(); walls.setMatrixAt(i, o.matrix); walls.setColorAt(i, c.set(0xff6b4a)); });
+  walls.castShadow = walls.receiveShadow = true; walls.frustumCulled = false; group.add(walls);
+
+  const paint = (color) => new THREE.MeshLambertMaterial({ color });
+  const add = (parent, geo, color, x, y, z) => { const m = new THREE.Mesh(geo, paint(color)); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  const [l, r] = hole.posts, mx = (l.x + r.x) / 2, mz = l.z, mill = new THREE.Group();
+  mill.position.set(mx, ground(mx, mz), mz); group.add(mill);
+  for (const p of hole.posts) add(mill, new THREE.CylinderGeometry(p.r, p.r, 1.5, 20), 0xfff3dc, p.x - mx, 0.7, 0);
+  const top = new THREE.Group(); mill.add(top);
+  add(top, new THREE.CylinderGeometry(1.75, 2.15, 0.35, 8), 0x2f7dd1, 0, 1.6, 0);
+  add(top, new THREE.CylinderGeometry(1.05, 1.6, 2.5, 8), 0xfff3dc, 0, 3, 0);
+  add(top, new THREE.ConeGeometry(1.45, 1.25, 8), 0xe8432e, 0, 4.85, 0);
+  add(top, new THREE.CircleGeometry(0.34, 20), 0x5b3a22, 0, 2.6, 1.5).rotation.x = -0.2;
+  const sails = new THREE.Group(); sails.position.set(0, 3.9, 1.6); top.add(sails);
+  add(sails, new THREE.SphereGeometry(0.2, 14, 10), 0xffc83d, 0, 0, 0.06);
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; sails.add(arm);
+    add(arm, new THREE.BoxGeometry(0.09, 2, 0.07), 0x7a4a26, 0, 1, 0);
+    add(arm, new THREE.BoxGeometry(0.52, 1.45, 0.04), i % 2 ? 0xffffff : 0xffc83d, 0.3, 1.2, 0);
+  }
+  return { group, turn: (dt, eye) => { sails.rotation.z -= dt * 0.9; top.visible = Math.hypot(eye.x - mx, eye.z - mz) > 6.5; } }; // it steps aside for the camera
+}
+
 function buildMarkers(hole, ground) {
   const g = new THREE.Group();
   const geo = new THREE.SphereGeometry(0.17, 14, 10), mat = new THREE.MeshLambertMaterial({ color: 0xff4438, emissive: 0x3a0800 });
-  for (const s of [-1, 1]) {
+  for (const s of hole.mini ? [] : [-1, 1]) {
     const m = new THREE.Mesh(geo, mat), x = hole.tee.x + s * 2.4, z = hole.tee.z - 0.3;
     m.position.set(x, ground(x, z) + 0.12, z);
     m.castShadow = true; g.add(m);
   }
+  if (hole.sea || hole.mini) return g;
   // White posts mark the edge of play.
   const b = hole.bounds, pts = [];
   for (let z = b.minZ; z <= b.maxZ; z += 16) pts.push([b.minX, z], [b.maxX, z]);
@@ -411,8 +458,10 @@ export function buildHole(scene, hole, env) {
   root.add(buildTrees(trees, ground, env), buildTufts(hole, ground, env), buildMarkers(hole, ground));
   const pin = buildPin(hole, ground, env);
   root.add(pin.pinGroup);
+  const mini = hole.mini ? buildMini(hole, ground) : null;
+  if (mini) root.add(mini.group);
   scene.add(root);
-  return { hole, root, ground, trees, ...pin, dispose: () => disposeTree(root) };
+  return { hole, turn: mini?.turn, root, ground, trees, ...pin, dispose: () => disposeTree(root) };
 }
 
 /** Sky dome and clouds; shared by all holes. */

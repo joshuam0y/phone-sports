@@ -25,7 +25,7 @@ test('the menu matches the sport modules', () => {
 test('a choice from a phone is always one that exists', () => {
   assert.deepEqual(cleanChoice('bowling', 'quick'), { sport: 'bowling', mode: 'quick' });
   assert.deepEqual(cleanChoice('bowling', 'nonsense'), { sport: 'bowling', mode: 'full' });
-  assert.deepEqual(cleanChoice('golf', 'quick'), { sport: 'golf', mode: null });
+  assert.deepEqual(cleanChoice('golf', 'quick'), { sport: 'golf', mode: 'lake' });
   for (const bad of ['chess', '__proto__', null, {}, 7]) assert.equal(cleanChoice(bad), null);
 });
 

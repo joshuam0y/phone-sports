@@ -72,7 +72,7 @@ function el(tag, className, text) {
  */
 export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd }) {
   const $ = (id) => document.getElementById(id);
-  let menu = { sport: 'golf', mode: null };
+  let menu = { sport: 'golf', mode: 'lake' };
   const lastMode = {};    // sport -> mode chosen last
   let match = null;       // {n, def, mode, seats:[{pid, id, info}], sport, canvas, over, ...}
   const links = new Map(); // real id -> {lag, seen}; outlives a dropped connection
