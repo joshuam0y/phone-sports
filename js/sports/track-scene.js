@@ -95,7 +95,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
     } else if (race) {
       const people = men.filter((r) => list[r[0]]?.person >= 0);
       const lead = (people.length ? people : men).reduce((a, b) => (b[5] > 0 && b[2] < a[2] ? b : a), (people.length ? people : men)[0] ?? [0, 40, 0, 0, 0]);
-      const zs = men.map((r) => r[2]), xs = men.map((r) => r[1]);
+      const zs = men.map((r) => r[3]), xs = men.map((r) => r[1]);
       const spread = men.length ? Math.max(Math.max(...zs) - Math.min(...zs), Math.max(...xs) - Math.min(...xs)) : 0;
       const cx = men.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 40, cz = men.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : 0;
       const near = men.some((r) => Math.hypot(r[1] - 41, r[3] + 42.2) < 14 && r[4] < 0.3);
