@@ -32,9 +32,12 @@ function rallyPointWins(sport, s, side) {
   const [a, b] = side === 0 ? score : [score[1], score[0]];
   if (sport === 'tennis') {
     if (!games) return false;
-    const need = games[0] + games[1] >= 2 ? 2 : 1; // a cup match is one game
+    const mine = side === 0 ? games[0] : games[1];
     const winsGame = a + 1 >= 4 && a + 1 - b >= 2;
-    return winsGame && (side === 0 ? games[0] : games[1]) + 1 >= need;
+    // Match point: winning this game wins the match. A cup match is one game, which looks the same as 0-0 early on,
+    // so there it builds up (1) instead.
+    if (winsGame && mine >= 1) return true;
+    return false;
   }
   const target = 7;
   return (a + 1 >= target && a + 1 - b >= 2) || a + 1 >= 11;
@@ -73,6 +76,7 @@ export function intensityOf(sport, s, mode) {
     case 'tennis': case 'pickleball': case 'badminton': case 'tabletennis': {
       if (over || s.winner != null) return 2;
       if (rallyPointWins(sport, s, 0) || rallyPointWins(sport, s, 1)) return 2;
+      if (sport === 'tennis') { const games = pair(s.games), score = pair(s.score); if (games && score && games[0] + games[1] === 0 && ((score[0] >= 3 && score[0] > score[1]) || (score[1] >= 3 && score[1] > score[0]))) return 1; }
       const score = pair(s.score), games = pair(s.games);
       if (!score) return 0;
       if (sport === 'tennis') return games && games[0] >= 1 && games[1] >= 1 ? 1 : 0;
@@ -91,7 +95,8 @@ export function intensityOf(sport, s, mode) {
     case 'baseball': {
       if (over) return 2;
       if (Array.isArray(s.derby)) { // [pitches left, homers, best, total]
-        const left = s.derby.map((d) => Number(d?.[0]) || 0), homers = s.derby.map((d) => Number(d?.[1]) || 0);
+        const n = s.derby.length, each = n > 6 ? 4 : n > 5 ? 5 : n > 2 ? 6 : 10; // pitches each, see baseball-core
+        const left = s.derby.map((d) => each - (Number(d?.[0]) || 0)), homers = s.derby.map((d) => Number(d?.[1]) || 0);
         if (left.length && Math.max(...left) <= 3) return 2;
         return closeRace(homers, 1) && homers.some((h) => h > 0) ? 1 : 0;
       }
@@ -114,7 +119,7 @@ export function intensityOf(sport, s, mode) {
       const round = Number(s.round) || 0, left = Number(s.left);
       if (mode !== 'racks' && round >= 3) return 2;
       if (Number.isFinite(left) && left <= 5 && ph === 'play' && (mode === 'racks' || round >= 2)) return 2;
-      return closeRace(s.score, 2) && round >= 1 ? 1 : 0;
+      return closeRace(s.score, 2) && nums(s.score).some((x) => x > 0) ? 1 : 0;
     }
     case 'darts': {
       if (over) return 2;
@@ -122,7 +127,7 @@ export function intensityOf(sport, s, mode) {
       const rounds = ({ 301: [12, 9, 7, 5, 5, 5, 4, 4], high: [5, 5, 4, 3, 3, 3, 3, 3], party: [6, 4, 3, 2, 2, 2, 2, 2] })[mode] ?? [5, 5, 4, 3, 3, 3, 3, 3];
       const last = rounds[Math.min(n, 8) - 1];
       if (round >= last) return 2;
-      return round >= last - 1 || closeRace(s.score, mode === '301' ? 20 : 15) ? 1 : 0;
+      return round >= last - 1 || (closeRace(s.score, mode === '301' ? 20 : 15) && nums(s.score).some((x) => x > 0)) ? 1 : 0;
     }
     case 'boxing': {
       if (over) return 2;
