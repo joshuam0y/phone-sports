@@ -1,16 +1,16 @@
 # Phone Golf
 
-Golf on your big screen, with your iPhone as the club. **Play: https://joshuam0y.github.io/phone-sports/**
+Golf on your big screen, with your phone as the club. **Play: https://joshuam0y.github.io/phone-sports/**
 
 1. Open the link on a computer or TV browser.
-2. Scan the QR code with your iPhone, open it in Safari and allow motion access.
+2. Scan the QR code with an iPhone (Safari) or Android phone (Chrome) and allow motion access if asked.
 3. Make your character, then tap **Start game**.
 4. Hold the phone at its bottom edge with the top pointing at the floor. Hold still until it says READY, then swing.
 
 Hold tight, use a case or strap, and check the space around you.
 
-- **Party:** up to 4 players, one iPhone each, on one screen.
-- **Online:** share the invite link or room code from either screen. It opens the controller on an iPhone and the game on a computer.
+- **Party:** up to 4 players, one phone each, on one screen.
+- **Online:** share the invite link or room code from either screen. It opens the controller on a phone and the game on a computer, tablet or TV browser.
 - **Waiting for your turn?** Walk your character around the roped-off area, jump and bump into friends.
 
 ## How it works

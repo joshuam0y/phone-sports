@@ -324,6 +324,7 @@ function buildTufts(hole, ground, env) {
     if (r() < 0.12) flowers.push([x + 0.3, z + 0.2, blooms[(r() * 3) | 0], 0.8 + r() * 0.5]);
   }
   mesh.count = k; mesh.frustumCulled = false; mesh.receiveShadow = true;
+  mesh.name = 'grass'; mesh.userData.full = k;
   const bloom = [[new THREE.IcosahedronGeometry(0.035, 0).translate(0, 0.24, 0), 0xffc21a]];
   for (let i = 0; i < 5; i++) bloom.push([new THREE.IcosahedronGeometry(0.042, 0).scale(1, 0.5, 1).translate(Math.cos(i * 1.257) * 0.06, 0.235, Math.sin(i * 1.257) * 0.06), 0xffffff]);
   bloom.push([new THREE.CylinderGeometry(0.008, 0.01, 0.23, 4).translate(0, 0.115, 0), 0x3f8f35]);

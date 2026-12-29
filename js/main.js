@@ -340,6 +340,7 @@ function changed() {
       hole: game.holeIndex + 1,
       strokes: me.strokes,
       players: game.players.filter((p) => p.connected).length,
+      rangeTaken: Boolean(range) && range !== id,
       leading: id === leader,
       leader: game.players.find((p) => p.id === leader)?.name ?? '',
       seats: id === leader ? game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected })) : null,
@@ -420,7 +421,7 @@ function paint() {
 
   $('lobby').hidden = !inLobby || Boolean(practice || onRange(range));
   $('rangeNote').hidden = !inLobby || !$('lobby').hidden;
-  $('rangeNote').textContent = `Driving range · Room ${code || watchCode} · turn Practice off to go back`;
+  $('rangeNote').textContent = `Driving range · Room ${code || watchCode} · ends by itself when the game starts`;
   $('hud').hidden = inLobby;
   $('end').hidden = watching;
   $('players').replaceChildren(...game.players.map((p) => {
@@ -485,7 +486,11 @@ function paintCard() {
 
 // ---------- main loop ----------
 let previous = performance.now();
+let resting = false;
 function frame(now) {
+  // Nothing happens behind the lobby, so half the frames are enough.
+  const relaxed = game.phase === 'lobby' && !practice && !onRange(range) && !ball;
+  if (relaxed && (resting = !resting)) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (now - previous) / 1000);
   previous = now;
 
@@ -507,6 +512,7 @@ function frame(now) {
     swingAngle,
     pen,
     dt,
+    relaxed,
   });
   if (events.length) {
     pendingEvents.push(...events);
