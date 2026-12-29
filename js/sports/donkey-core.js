@@ -13,6 +13,7 @@ export const ROUNDS = 3;
 export const TIMES = { intro: 2.2, look: 3, spin: 2.4, blind: 15, revealEach: 1.1, revealEnd: 2.2 };
 const STILL = { grace: 1.6, window: 0.9, move: 0.05 }; // seconds before a pin can stick, how long it must rest, how far it may wobble
 const HINT_EVERY = 1.3;
+const MOVED = 0.06; // how far the pin must travel before holding still can stick it
 
 /** Points for a pin this far from the spot: 100 right on it, 0 far away. */
 export const pointsFor = (d) => Math.round(100 * clamp(1 - d / 0.9, 0, 1) ** 1.15);
@@ -30,7 +31,7 @@ export function createDonkey(options) {
     for (const p of players) {
       // Each pin starts somewhere else, away from the spot, so everybody has to search.
       p.x = 0; p.y = 0;
-      p.stuck = false; p.still = 0; p.trail = []; p.was = dist(p); p.hint = ''; p.hintAt = 0; p.bot = 0;
+      p.stuck = false; p.still = 0; p.trail = []; p.was = dist(p); p.hint = ''; p.hintAt = 0; p.bot = 0; p.moved = false;
     }
     g.event('look', `Round ${g.round}: look at ${g.animal().name}!`); g.go('look');
   }
@@ -54,6 +55,7 @@ export function createDonkey(options) {
     const x = clamp(num(msg.x, p.x), -1, 1), y = clamp(num(msg.y, p.y), -1, 1);
     if (msg.on === false) return;
     p.x = x; p.y = y;
+    if (Math.hypot(x, y) > MOVED) p.moved = true; // holding still only sticks the pin once they have started looking
   };
 
   function blindStep(dt) {
@@ -63,7 +65,7 @@ export function createDonkey(options) {
       // Stillness: how far the pin wandered over the last little while.
       p.trail.push([g.time, p.x, p.y]); while (p.trail.length > 2 && p.trail[1][0] < g.time - STILL.window) p.trail.shift();
       const old = p.trail[0], rested = g.time - old[0] >= STILL.window * 0.8 && Math.hypot(p.x - old[1], p.y - old[2]) < STILL.move && p.trail.every((q) => Math.hypot(q[1] - old[1], q[2] - old[2]) < STILL.move);
-      if (g.time > STILL.grace && rested) { stick(p); continue; }
+      if (g.time > STILL.grace && rested && p.moved) { stick(p); continue; }
       if (g.time - p.hintAt >= HINT_EVERY) {
         const d = dist(p), change = p.was - d; p.hintAt = g.time; p.was = d;
         const word = d < 0.1 ? 'Right there! Hold still' : change > 0.025 ? 'Warmer' : change < -0.025 ? 'Colder' : 'Keep looking';

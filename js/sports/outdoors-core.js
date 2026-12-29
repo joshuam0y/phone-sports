@@ -148,7 +148,7 @@ export function createOutdoors(options) {
   };
   g.left = () => (g.phase === 'intro' ? g.limit : Math.max(0, g.limit - (g.clock - g.start)));
   g.frame = () => ({
-    ...g.common(), part: g.part(), left: round(g.left()),
+    ...g.common(), clock: round(g.clock), part: g.part(), left: round(g.left()),
     kg: players.map((p) => round(p.kg)), huntPts: players.map((p) => p.huntPts),
     fish: players.map((p) => [STATES.indexOf(p.fs), round(p.ft), p.fish, round(p.prog), round(p.tension), round(p.power), round(p.lastKg)]),
     sights: players.map((p) => [round(p.sx), round(p.sy)]),
