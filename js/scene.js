@@ -421,6 +421,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     if (Math.abs(S.right - shade) > 0.5) { S.left = S.bottom = -shade; S.right = S.top = shade; S.near = 5; S.far = 190; S.updateProjectionMatrix(); }
     sky.position.set(camera.position.x, 0, camera.position.z);
     sky.userData.update(dt, w);
+    world.turn?.(dt, camera.position);
     camera.getWorldDirection(tmp); tmp.multiplyScalar(11).add(camera.position);
     petals.update(dt, w, tmp, world.ground(tmp.x, tmp.z), camera.position);
     particles.update(dt, w);

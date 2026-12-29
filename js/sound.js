@@ -120,6 +120,7 @@ export function event(name) {
   if (!ready() || muted) return;
   switch (name) {
     case 'bounce': tone(150, 0.09, { to: 62, gain: 0.3 }); puff(0.05, 900, 0.16); break;
+    case 'wall': tone(420, 0.07, { type: 'triangle', to: 210, gain: 0.25 }); puff(0.03, 1200, 0.2); break;
     case 'bump': tone(260, 0.13, { type: 'triangle', to: 130, gain: 0.22 }); puff(0.05, 700, 0.2); break;
     case 'tree': for (let i = 0; i < 5; i++) puff(0.09, 1500 + Math.random() * 1800, 0.4, { delay: i * 0.05 }); tone(240, 0.08, { type: 'triangle', to: 150, gain: 0.2 }); break;
     case 'splash': puff(0.16, 1400, 0.9, { q: 0.6 }); puff(0.8, 800, 0.6, { attack: 0.05, to: 260, delay: 0.05 }); for (let i = 0; i < 5; i++) tone(500 + Math.random() * 700, 0.07, { to: 1300, gain: 0.07, delay: 0.25 + Math.random() * 0.5 }); break;

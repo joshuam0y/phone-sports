@@ -27,7 +27,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 120) : '');
   const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 
-  let menu = { sport: 'golf', mode: null };
+  let menu = { sport: 'golf', mode: 'lake' };
   let state = null;       // the last full state message
   let sport = null;       // state.sport while a match runs
   let play = null;        // what the sport wants from this phone

@@ -1,5 +1,5 @@
 // Ball flight, bounce and roll. Pure: no DOM, no dependencies.
-import { surfaceAt, heightAt } from './course.js';
+import { surfaceAt, heightAt, onPath } from './course.js';
 
 const G = 9.81;
 const DRAG = 0.0047;      // drag acceleration = DRAG * v^2
@@ -9,6 +9,7 @@ const ROLL_SLOPE = 0.7;   // share of gravity that acts along a slope (rolling s
 const CUP_RADIUS = 0.25;  // generous on purpose
 const CUP_SPEED = 2.8;    // faster than this and the ball runs over the hole
 const MAX_STEP = 1 / 60;
+const WALL = 0.1;         // how close the ball gets to a mini golf wall
 const RAD = Math.PI / 180;
 
 // speed: launch speed (m/s) at power 1. loft: launch angle, degrees. lift: spin lift coefficient.
@@ -38,6 +39,20 @@ const canopy = (tree) => tree.h * 0.22;
 
 function target(hole, pos) {
   const { cup, path } = hole;
+  if (hole.mini) {
+    // The furthest point down the lane with a clear, straight run.
+    for (let i = path.length - 1; i > 0; i--) for (let k = 0; k <= 20; k++) {
+      const p = i === path.length - 1 && !k ? cup : { x: path[i].x + (path[i - 1].x - path[i].x) * k / 20, z: path[i].z + (path[i - 1].z - path[i].z) * k / 20 };
+      const far = Math.hypot(p.x - pos.x, p.z - pos.z), n = Math.ceil(far / 0.4);
+      let clear = far > 0.3;
+      for (let j = 1; clear && j <= n; j++) {
+        const x = pos.x + (p.x - pos.x) * j / n, z = pos.z + (p.z - pos.z) * j / n, c = onPath(path, x, z);
+        clear = Math.hypot(x - c.x, z - c.z) < hole.width - WALL && !hole.posts.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + WALL);
+      }
+      if (clear) return p;
+    }
+    return cup;
+  }
   if (Math.hypot(cup.x - pos.x, cup.z - pos.z) <= CLUBS.driver.carry + 15) return cup;
   // Furthest point along the fairway that a good drive reaches.
   const reach = CLUBS.driver.carry + 5;
@@ -63,7 +78,7 @@ export function suggestClub(hole, pos) {
   const dist = Math.hypot(t.x - pos.x, t.z - pos.z);
   const pick = dist <= 88 ? 0 : dist <= 158 ? 1 : 2;
   const order = ['wedge', 'iron', 'driver'];
-  if (!hole.water.length) return order[pick];
+  if (!hole.water.length && !hole.sea) return order[pick];
   // Avoid a club whose full shot would finish in water: first try shorter ones, then longer.
   const a = bearing(pos, t);
   const wet = (club) => {
@@ -228,7 +243,24 @@ function rollStep(hole, ball, dt) {
   ball.x += (ball.vx + vx) / 2 * dt;
   ball.z += (ball.vz + vz) / 2 * dt;
   ball.vx = vx; ball.vz = vz; ball.vy = 0;
+  if (hole.mini) {
+    const c = onPath(hole.path, ball.x, ball.z), out = Math.hypot(ball.x - c.x, ball.z - c.z), edge = hole.width - WALL;
+    if (out > edge) bank(ball, c, edge, (ball.x - c.x) / out, (ball.z - c.z) / out);
+    for (const p of hole.posts) {
+      const d = Math.hypot(ball.x - p.x, ball.z - p.z) || 1e-6, near = p.r + WALL;
+      if (d < near) bank(ball, p, near, (ball.x - p.x) / d, (ball.z - p.z) / d);
+    }
+  }
   ball.y = heightAt(hole, ball.x, ball.z);
+}
+
+/** Back to `far` from `from` along (nx, nz), with the speed across it turned around. */
+function bank(ball, from, far, nx, nz) {
+  ball.x = from.x + nx * far; ball.z = from.z + nz * far;
+  const outward = from.r ? -1 : 1, v = (ball.vx * nx + ball.vz * nz) * outward;
+  if (v <= 0) return;
+  ball.vx -= 1.75 * v * nx * outward; ball.vz -= 1.75 * v * nz * outward;
+  if (v > 0.4) ball.events.push('wall');
 }
 
 export function stepBall(hole, ball, dt) {
