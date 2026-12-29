@@ -16,8 +16,8 @@ Hold tight, use a case or strap, and check the space around you.
 ## How it works
 
 A static site with no server of its own. The phone reads its gyroscope, works out swing speed and face angle, and sends
-the finished swing to the big screen over WebRTC. The free PeerJS service introduces the two devices (and relays the
-traffic if a network blocks direct connections). Names and characters are stored only on your phone and sent to the room you join.
+the finished swing to the big screen over WebRTC. The free PeerJS service only introduces the devices.
+There is no relay, so some campus, work or mobile networks may block the connection: use the same home Wi-Fi, or a hotspot. Names and characters are stored only on your phone and sent to the room you join.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the module layout.
 

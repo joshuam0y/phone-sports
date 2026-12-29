@@ -56,7 +56,7 @@ function restore() {
 }
 
 // ---------- players ----------
-const cleanName = (raw) => String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Player';
+const cleanName = (raw) => (typeof raw === 'string' ? raw.slice(0, 200) : '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Player';
 
 function seat(id, name, rawAvatar) {
   const avatar = cleanAvatar(rawAvatar);
@@ -84,8 +84,8 @@ function onPhone(link) {
         return;
       }
       const previous = phones.get(id);
-      phones.set(id, { link, lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter() });
-      previous?.link.close();
+      phones.set(id, { link, lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayDress: previous?.mayDress ?? createLimiter() });
+      if (previous && previous.link !== link) previous.link.close();
       link.send({ t: 'you', color: player.color, name: player.name });
       changed();
       return;
@@ -110,24 +110,24 @@ function handleInput(id, msg, link) {
       const phone = phones.get(id);
       if (phone && phone.lastSeq === msg.seq) return;
       if (phone) phone.lastSeq = msg.seq;
-      swing(id, Number(msg.power), Number(msg.faceDeg));
+      swing(id, msg.power, msg.faceDeg);
       break;
     }
     case 'practice':
-      practiceSwing(id, Number(msg.power), Number(msg.faceDeg));
+      practiceSwing(id, msg.power, msg.faceDeg);
       break;
     case 'pose':
       if (mine && game.phase === 'ready' && Number.isFinite(msg.angle)) swingAngle = Math.max(-270, Math.min(270, msg.angle));
       break;
     case 'club':
-      if (Object.hasOwn(CLUBS, msg.club)) { rules.setClub(game, id, msg.club); changed(); }
+      if (typeof msg.club === 'string' && Object.hasOwn(CLUBS, msg.club)) { rules.setClub(game, id, msg.club); changed(); }
       break;
     case 'aim':
       if (Number.isFinite(msg.delta)) { rules.nudgeAim(game, id, Math.max(-0.2, Math.min(0.2, msg.delta))); changed(); }
       break;
     case 'avatar': {
       const player = game.players.find((p) => p.id === id);
-      if (player && game.phase !== 'flight') { player.avatar = cleanAvatar(msg.avatar); changed(); }
+      if (player && game.phase !== 'flight' && phones.get(id)?.mayDress(performance.now())) { player.avatar = cleanAvatar(msg.avatar); changed(); }
       break;
     }
     case 'react':
@@ -254,12 +254,19 @@ function changed() {
   sendSnapshot();
 }
 
+// A player's id lets their phone take its seat back, so watching screens never see the real ones.
+function withoutIds() {
+  const alias = new Map(game.players.map((p, i) => [p.id, p.id === KEYBOARD ? KEYBOARD : `p${i}`]));
+  const hide = (p) => p && { ...p, id: alias.get(p.id) ?? 'gone' };
+  return { game: { ...game, players: game.players.map(hide) }, shooter: hide(shooter) };
+}
+
 function sendSnapshot() {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', game, ball: ball && { ...ball, events: pendingEvents }, shooter, swingAngle, practice };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice };
   pendingEvents = [];
-  for (const w of watchers) w.send(snap);
+  for (const w of watchers) if (!w.busy) w.send(snap);
 }
 
 // ---------- on-screen panels ----------

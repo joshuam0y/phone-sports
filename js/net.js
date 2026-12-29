@@ -1,7 +1,11 @@
 // Peer-to-peer connections. PeerJS's public broker only introduces the devices;
-// game messages then travel directly between them (or through its relay if a network blocks that).
+// game messages then travel directly between them. There is no relay, so two networks that
+// both block direct connections cannot be linked. Add a TURN server to ICE to fix that.
 const PREFIX = 'swinggolf-v1-';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
+const ICE = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] } };
+const MAX_QUEUE = 20;
+const MAX_BACKLOG = 65536; // bytes
 const PING_MS = 2000;
 const DEAD_MS = 9000;
 const CONNECT_MS = 15000;
@@ -31,7 +35,7 @@ function watchLink(conn, onDead) {
     if (conn.open) conn.send({ t: 'ping' });
   }, PING_MS);
   conn.on('close', end);
-  conn.on('error', end);
+  conn.on('error', (err) => { if (err?.type !== 'message-too-big') end(); });
   return { seen() { last = performance.now(); }, end };
 }
 
@@ -42,10 +46,12 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError 
   let closed = false;
   let retry;
   let clashes = 0;
+  let named = false; // the broker has accepted our code at least once
 
   const start = () => {
-    peer = new Peer(PREFIX + code);
-    peer.on('open', () => onOpen?.(code));
+    named = false;
+    peer = new Peer(PREFIX + code, ICE);
+    peer.on('open', () => { named = true; onOpen?.(code); });
     peer.on('connection', accept);
     peer.on('disconnected', () => {
       // Lost the broker, not the players. Get back on it so new phones can join.
@@ -54,6 +60,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError 
     });
     peer.on('error', (err) => {
       if (closed) return;
+      if (err.type === 'unavailable-id' && named) return; // only the broker link is affected; keep the players
       if (err.type === 'unavailable-id') {
         // After a reload the broker may hold our name for a few seconds. Wait for it,
         // because connected phones are trying to come back to this same code.
@@ -73,6 +80,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError 
 
   const accept = (conn) => {
     const role = conn.metadata?.role;
+    if (conn.serialization !== 'json') return conn.close();
     conn.on('open', () => {
       const listeners = [];
       const closers = [];
@@ -81,6 +89,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError 
       const client = {
         id: null,
         send(msg) { if (conn.open) conn.send(msg); },
+        get busy() { return (conn.dataChannel?.bufferedAmount ?? 0) > MAX_BACKLOG; },
         on(fn) { listeners.push(fn); queued.splice(0).forEach((m) => fn(m)); },
         onClose(fn) { closers.push(fn); },
         close() { link.end(); },
@@ -89,10 +98,10 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError 
         link.seen();
         if (!isMessage(msg) || msg.t === 'ping') return;
         if (listeners.length) listeners.forEach((fn) => fn(msg));
-        else queued.push(msg);
+        else if (role !== 'watcher' && queued.length < MAX_QUEUE) queued.push(msg);
       });
       if (role === 'watcher') return onWatcher?.(client);
-      client.id = String(conn.metadata?.id ?? '').slice(0, 64);
+      client.id = typeof conn.metadata?.id === 'string' ? conn.metadata.id.slice(0, 64) : '';
       if (!client.id) return client.close();
       onPhone?.(client);
     });
@@ -103,7 +112,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError 
 }
 
 function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
-  const peer = new Peer();
+  const peer = new Peer(ICE);
   let conn;
   let link;
   let done = false;
