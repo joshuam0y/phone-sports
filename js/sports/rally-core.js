@@ -499,6 +499,12 @@ export function swing(m, id, msg, lagSec = 0) {
   if (!k || k.seat !== p.seat) { show(m.time + 0.06, swungSide, msg.side === 'over'); p.lock = m.time + 0.25; return 'air'; }
   if (m.pending) return null;
   const err = ts - k.t;
+  // The other side than the ball asks for, before it is here: most likely the arm on its way over. It is kept, and
+  // only played when no better swing follows.
+  if (msg.side !== 'over' && !k.high && (msg.side === 'fore') !== k.fore && (msg.setup || err < 0)) {
+    if (err >= -windowOf(m)) m.maybe = { k, seat: p.seat, msg: { power: msg.power, side: msg.side, lift: msg.lift, spin: msg.spin }, err };
+    return 'setup';
+  }
   if (Math.abs(err) > windowOf(m)) {
     show(m.time + 0.06, k.side, k.high); p.lock = m.time + 0.3;
     emit(m, 'whiff', { seat: p.seat, label: err < 0 ? 'Too early' : 'Too late', x: k.x, y: k.y, z: k.z });
@@ -652,7 +658,13 @@ function tick(m, dt) {
   }
   movePlayers(m, dt);
   if (m.shot) {
-    const d = m.pending;
+    const d = m.pending, spare = m.maybe;
+    if (spare && (spare.k !== m.contact || d)) m.maybe = null;
+    else if (spare && m.phase === 'rally' && m.time >= spare.k.t + windowOf(m) * 0.6) {
+      const p = m.players[spare.seat]; m.maybe = null;
+      p.swing = { t: m.time, at: m.time, side: spare.k.side, high: false };
+      humanHit(m, p, spare.msg, spare.err);
+    }
     if (d && m.time >= d.at && m.phase === 'rally') { m.pending = null; humanHit(m, m.players[d.seat], d.msg, d.err); }
     else if (m.contact?.botAt != null && m.time >= m.contact.botAt && m.phase === 'rally') {
       const p = m.players[m.contact.seat], k = m.contact;

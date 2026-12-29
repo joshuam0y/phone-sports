@@ -82,7 +82,6 @@
 #play[data-lobby] #sportCard { min-height:clamp(64px,13.5svh,118px); } #play[data-lobby] #sportCard svg { width:clamp(48px,9.5svh,78px); height:auto; aspect-ratio:1; } #play[data-lobby] #sportCard b { font-size:clamp(22px,3.8svh,30px); }
 #play[data-lobby] #start { min-height:clamp(54px,11svh,92px); font-size:clamp(23px,4.2svh,32px); }
 #play[data-lobby] #extras { flex-wrap:wrap; } #play[data-lobby] #extras button { flex:1 1 40%; min-height:clamp(48px,8.4svh,62px); background:#fffdf38c; box-shadow:0 3px 0 #12321f2e; }
-@container (min-height:330px) { #play[data-lobby] #emotes { grid-template-columns:repeat(3,1fr); gap:8px; } #play[data-lobby] #emotes button { min-height:clamp(54px,18cqh,84px); font-size:32px; } #play[data-lobby] #emotes small { font-size:14px; } }
 @media (max-height:690px) { #play[data-lobby]:has(#start:not([hidden])) #ledBy { display:none; } }
 @media (max-height:650px) and (orientation:portrait) and (min-width:341px) { #play[data-lobby] #extras { gap:6px; } #play[data-lobby] #extras button { flex:1 1 0; min-width:0; padding:4px 1px; font-size:12.5px; line-height:1.1; } #play[data-lobby] #extras .thumb { display:none; } }
 /* Forehand or backhand: the whole word lights up. */
@@ -98,3 +97,11 @@
 #menuTiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } #menuTiles button { display:flex; align-items:center; gap:10px; min-height:clamp(50px,10svh,76px); padding:6px 12px; font-size:17px; line-height:1.1; text-align:left; background:#e9e4cb; } #menuTiles button[hidden] { display:none; } #menuTiles b { font-size:26px; }
 @media (max-height:520px) { #menu > div { gap:10px; padding-top:14px; } #menuTiles { gap:7px; } }
 @media (max-width:350px) { #pickTiles button { gap:6px; padding:6px; font-size:14.5px; } #pickTiles svg { width:34px; height:34px; } }
+
+/* In the park the joystick and Jump are the main thing: big, far apart, one thumb each. The moves are a slim row above. */
+#play[data-lobby] #sportCard { min-height:clamp(60px,17svh,150px); } #play[data-lobby] #start { min-height:clamp(54px,13svh,112px); }
+#play[data-lobby] #emotes { gap:5px; } #play[data-lobby] #emotes button { min-height:44px; font-size:22px; border-radius:13px; } #play[data-lobby] #emotes small { display:none; }
+#play[data-lobby] #grip { padding-inline:18px; } #play[data-lobby] #walk { --stick:min(57cqw,100cqh - 62px,236px); justify-content:space-between; gap:10px; margin:auto 0; }
+#play[data-lobby] #jump { width:min(37cqw,calc(var(--stick)*.72)); height:min(37cqw,calc(var(--stick)*.72)); font-size:22px; }
+#play #myName::after { content:"✎"; margin-left:.35em; font-size:.8em; opacity:.6; } #nameForm { display:grid; gap:12px; } #nameEdit { width:100%; min-height:58px; font-size:24px; } #nameForm .pair { display:grid; grid-template-columns:1fr 2fr; gap:10px; } #nameForm .big { color:#fff; background:#cf3514; font-size:20px; }
+#play[data-lobby]:has(#start[hidden]) #sportCard { min-height:clamp(60px,29svh,250px); }

@@ -380,6 +380,7 @@ function onMessage(msg) {
       if (outcome) { outcome.quality = text(msg.quality); paintGrip(); }
       if (last) { last.need = Number.isFinite(msg.need) ? msg.need : null; last.shape = text(msg.shape); last.tip = text(msg.tip); paintLast(); }
       break;
+    case 'name': $('myName').textContent = text(msg.name) || myName; break;
     case 'bump': tone(240, 120, 0.12, 0.2); break;
     case 'chat':
     case 'react': hear(msg); break;
@@ -857,7 +858,7 @@ function freshPage() {
 }
 
 // Chat happens mid-game, where a reload would be rude. Edits made by script leave no undo history.
-$('chatInput').addEventListener('beforeinput', (e) => {
+for (const id of ['chatInput', 'nameEdit']) $(id).addEventListener('beforeinput', (e) => {
   const input = e.target;
   if (!e.cancelable || e.isComposing) return;
   const { value } = input;
@@ -1021,7 +1022,7 @@ $('jump').addEventListener('pointerdown', () => send({ t: 'jump' }));
 
 $('emotes').append(...EMOTES.map((m) => {
   const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.icon, onclick: () => { send({ t: 'emote', name: m.id }); tone(620, 760, 0.06, 0.12); } });
-  b.dataset.emote = m.id;
+  b.dataset.emote = m.id; b.setAttribute('aria-label', m.name);
   b.append(Object.assign(document.createElement('small'), { textContent: m.name }));
   return b;
 }));
@@ -1068,8 +1069,20 @@ $('park').onclick = () => send({ t: 'end' });
 $('phoneSound').onclick = () => { quiet = !quiet; store.set('quiet', quiet ? '1' : '0'); tone(660, 990, 0.12, 0.25); refresh(); };
 $('screenSound').onclick = () => send({ t: 'mute', on: state?.sound !== 'muted' });
 $('openMenu').onclick = () => {
-  for (const b of $('menuTiles').children) b.hidden = b.dataset.does !== 'parkGuide' && $(b.dataset.does).hidden;
+  for (const b of $('menuTiles').children) b.hidden = !['parkGuide', 'rename'].includes(b.dataset.does) && $(b.dataset.does).hidden;
   $('parkWords').hidden = true; $('menu').hidden = false; $('closeMenu').focus({ preventScroll: true });
+};
+// A new name without leaving the game: tap the name at the top, or Name in the menu.
+$('rename').onclick = $('myName').onclick = () => { if (!state) return; $('nameEdit').value = myName; $('nameSheet').hidden = false; $('nameEdit').focus(); };
+$('settingsName').onclick = () => { $('settings').hidden = true; $('rename').click(); };
+$('nameCancel').onclick = () => { $('nameSheet').hidden = true; $('nameEdit').blur(); };
+$('nameForm').onsubmit = (e) => {
+  e.preventDefault();
+  const name = $('nameEdit').value.replace(/\s+/g, ' ').trim().slice(0, 14);
+  if (!name) { $('nameEdit').focus(); return; }
+  myName = name; store.set('name', name); $('nameInput').value = name; $('myName').textContent = name;
+  send({ t: 'name', name });
+  $('nameSheet').hidden = true; $('nameEdit').blur();
 };
 $('closeMenu').onclick = () => { $('menu').hidden = true; };
 $('menuTiles').onclick = (e) => { // every tile presses the button it stands for

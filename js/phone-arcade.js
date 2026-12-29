@@ -197,7 +197,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       detector = kind ? createDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
       dropHold();
     }
-    detector?.expect(play.stroke);
+    detector?.expect(play.stroke, play.side);
     return detector;
   }
 
@@ -235,6 +235,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     aimed = false; // the shot ends the aim
     const msg = { ...Object.fromEntries(Object.entries(event).map(([k, v]) => [k, round(v)])), seq: nextSeq() };
     send(msg);
+    if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;
     say(event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : `${Math.round(power * 100)}% power`);
     sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, power));

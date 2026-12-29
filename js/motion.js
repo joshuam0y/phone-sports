@@ -33,6 +33,7 @@ export const TUNING = {
   windLight: 1.25,
   windRatio: 1.1,
   followRatio: 0.75,   // right after a hit, a move the other way must reach this share of it
+  askedRate: 330,      // deg/s; enough for a stroke on the side the ball comes to
   followRest: 480,     // deg/s; the most followRatio can ask for once the follow-through has stopped
   restMs: 150,         // quiet for this long is a stop
   followMs: 1500,      // a finished swing is forgotten this long after it stops
@@ -130,6 +131,7 @@ export class MotionDetector {
     this.limits = { ...TUNING[kind], ...(kind === 'racket' && Object.hasOwn(RACKETS, sport ?? '') ? RACKETS[sport] : null) };
     this.fullRate = fullRate > 0 ? fullRate : this.limits.fullRate * strength; // strength: the setting in the phone's menu
     this.stroke = null;
+    this.side = null;
     this.hand = handed === 'left' ? -1 : 1;
     this.reset();
   }
@@ -137,8 +139,11 @@ export class MotionDetector {
   /**
    * What the game is waiting for. 'under', an underhand serve: a soft swing up from a hanging arm counts now.
    * 'over', a high ball or an overhead serve: a swing up from behind the back is not mistaken for a scoop.
+   * side: 'fore' or 'back', where the ball is coming to. Taking the arm across to the backhand side turns the same way
+   * as a forehand, so a quick turn the other way than the ball asks for is getting ready: it is reported with
+   * `setup`, and the real stroke still counts after it.
    */
-  expect(stroke) { this.stroke = ['under', 'over'].includes(stroke) ? stroke : null; }
+  expect(stroke, side = null) { this.stroke = ['under', 'over'].includes(stroke) ? stroke : null; this.side = ['fore', 'back'].includes(side) ? side : null; }
 
   reset() {
     this.q = null; // phone -> world
@@ -266,7 +271,7 @@ export class MotionDetector {
     m.topHeight = Math.max(m.topHeight, now.long[1]);
     m.lead = plus(m.lead.map((c) => c * 0.8), swing, 0.2); // recent direction, so that loops are followed
     m.peak = Math.max(m.peak, v);
-    if (m.fired) return null;
+    if (m.fired || m.setup) return null;
 
     // Has the speed just peaked?
     if (v >= m.best) {
@@ -282,14 +287,19 @@ export class MotionDetector {
     m.falling = 0;
     if (!this.#isHit(m, best, top)) return null;
 
+    const k = this.trail.indexOf(top);
+    const peak = k > 0 ? crest(this.trail[k - 1], top, this.trail[k + 1]) : best;
+    const said = this.#message(m, top, peak);
+    if (this.kind === 'racket' && this.side && this.stroke === null && ['fore', 'back'].includes(said.side) && said.side !== this.side) {
+      m.setup = true; // it ends as a wind-up
+      return { ...said, setup: true };
+    }
     m.fired = true;
     this.firedAt = t;
     this.wind = null;
     this.idle = [];
-    const k = this.trail.indexOf(top);
-    const peak = k > 0 ? crest(this.trail[k - 1], top, this.trail[k + 1]) : best;
     m.peak = peak;
-    return this.#message(m, top, peak);
+    return said;
   }
 
   #endMove(t) {
@@ -321,6 +331,8 @@ export class MotionDetector {
       const ratio = rate < TUNING.lightRate ? limits.windLight ?? TUNING.windLight : limits.windRatio ?? TUNING.windRatio;
       need = Math.min(limits.solo, Math.max(least, wind.peak * ratio));
     }
+    // The way the ball asks for: after getting ready on that side, or resting there since the last stroke, a relaxed swing is enough.
+    if (this.kind === 'racket' && this.side && this.stroke === null && (wind || follow?.rested) && m.turned[1] * this.hand * (this.side === 'fore' ? 1 : -1) > 0.35 * size(m.turned)) need = Math.min(need, TUNING.askedRate);
     if (this.kind === 'shoot' && Math.abs(m.turned[1]) > 0.75 * size(m.turned)) return false; // up and over, not round
     if (this.kind === 'bat' && m.turned[1] * this.hand < 0) need = Math.max(need, limits.wrongWay);
     if (this.kind === 'bat') {

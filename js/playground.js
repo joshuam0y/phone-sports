@@ -14,7 +14,8 @@ export const TRAMPOLINES = [{ x: 9.6, z: 20.6, r: 1.55, h: 0.3 }, { x: 13.2, z: 
 export const START = { x: 5, z: 24.6, r: 1.05 };
 export const PADS = [{ id: 'tag', x: 0, z: 18.6, r: 1.15 }, { id: 'coins', x: 0, z: 23.6, r: 1.15 }];
 export const BALL = 0.46;
-export const COINS = 22;
+export const COINS = 13;
+export const APART = 3.1; // metres between two coins at least
 const RADIUS = 0.42, STEP = 0.32, HOLD = 0.9, COIN_TIME = 40, TAG_TIME = 45, SHOW = 6;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const within = (b, x, z, pad = 0) => x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad;
@@ -57,6 +58,12 @@ export function createPlayground({ random = Math.random } = {}) {
 
   const say = (words, by = null, left = SHOW) => { result = { words, by, left }; };
   const outOf = (b, x, z, pad) => !within(b, x, z, pad);
+  /** Coins spread over the whole yard, never in a bunch. */
+  function scatter() {
+    const list = [];
+    for (let tries = 0; list.length < COINS && tries < 900; tries++) { const c = coinSpot(); if (list.every((q) => Math.hypot(q.x - c.x, q.z - c.z) >= APART)) list.push(c); }
+    return list;
+  }
   function coinSpot() {
     for (let i = 0; i < 60; i++) {
       if (random() < 0.3) { const b = BLOCKS[Math.floor(random() * BLOCKS.length)]; return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, y: b.h + 0.8 }; }
@@ -70,7 +77,7 @@ export function createPlayground({ random = Math.random } = {}) {
     if (round || kind === 'tag' && ids.length < 2) return false;
     result = null;
     round = { kind, left: kind === 'tag' ? TAG_TIME : COIN_TIME, score: Object.fromEntries(ids.map((id) => [id, 0])), it: null, safe: 0, coins: [] };
-    if (kind === 'tag') { round.it = ids[Math.floor(random() * ids.length)]; round.safe = 2; } else round.coins = Array.from({ length: COINS }, coinSpot);
+    if (kind === 'tag') { round.it = ids[Math.floor(random() * ids.length)]; round.safe = 2; } else round.coins = scatter();
     return true;
   }
 
@@ -169,7 +176,7 @@ export function createPlayground({ random = Math.random } = {}) {
         if (Math.hypot(c.x - p.r, c.z + p.f) > 0.85 || Math.abs(c.y - 0.8 - p.h) > 0.75) return true;
         round.score[id]++; events.push({ t: 'coin', by: id }); return false;
       });
-      if (!round.coins.length) round.coins = Array.from({ length: COINS }, coinSpot);
+      if (!round.coins.length) round.coins = scatter();
     } else {
       if (!people.has(round.it)) { if (!list.length) { round = null; return; } round.it = list[0][0]; round.safe = 2; }
       round.safe = Math.max(0, round.safe - dt);

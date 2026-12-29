@@ -87,3 +87,28 @@ test('bowling: a thumb that lifts late still counts, and an ordinary arm rolls n
   assert.ok(Math.abs(late(40, 12).spin) < 0.35, `an unmeant turn of the hand: ${late(40, 12).spin}`);
   assert.ok(TUNING.bowl.loose > 0);
 });
+
+// Changing sides: the arm sweeps across fast to the side of the ball, waits a little, and swings from there.
+const SWITCH = {
+  back: [[230, { trunk: 62, plane: -25, elev: 48, rot: 72, elbow: 90, flex: 20 }], [140, { trunk: 60 }], [330, { trunk: -25, plane: 75, elev: 75, rot: 5, elbow: [20, 0.1, 0.8], flex: [-20, 0.25, 0.9] }], [450, { trunk: 0, plane: 10, elev: 25, rot: 20, elbow: 85, flex: 0 }]],
+  fore: [[230, { trunk: -58, plane: 95, elev: 48, rot: 0, elbow: 50, flex: -30 }], [140, { trunk: -56 }], [330, { trunk: 40, plane: 5, elev: 80, rot: 45, elbow: [95, 0.3, 1], flex: [15, 0.25, 0.9] }], [450, { trunk: 0, plane: 10, elev: 25, rot: 20, elbow: 85, flex: 0 }]],
+};
+test('getting over to the other side quickly is not a swing, and the real stroke after it counts', (t) => {
+  for (const sport of ['tennis', 'pickleball', 'badminton']) for (const side of ['back', 'fore']) {
+    const start = side === 'back' ? { trunk: -35, plane: 70, elev: 45, rot: 5, elbow: 60 } : { trunk: 40, plane: -10, elev: 50, rot: 60, elbow: 80 };
+    const tally = (hint) => {
+      const r = random(5); let wrong = 0, hit = 0; const n = 60;
+      for (let i = 0; i < n; i++) {
+        const left = i % 2 === 1, { samples, hit: h } = act({ start, keys: SWITCH[side], hit: 2 }, r, { left });
+        const det = new MotionDetector({ kind: 'racket', sport, handed: left ? 'left' : 'right' }); det.expect(null, hint ? side : null);
+        const events = samples.flatMap((s) => { const e = det.push(s); return e && !e.setup ? [{ ...e, at: s.t - 5000 }] : []; });
+        if (events.some((e) => e.at < h.from + 30)) wrong++;
+        if (events.some((e) => e.at > h.from + 30 && e.at < h.to + 70 && e.side === side)) hit++;
+      }
+      return { wrong: wrong / n, hit: hit / n };
+    };
+    const old = tally(false), now = tally(true);
+    t.diagnostic(`${sport} to the ${side}hand: taken for a hit ${(old.wrong * 100).toFixed(0)}% -> ${(now.wrong * 100).toFixed(0)}%, real stroke felt ${(old.hit * 100).toFixed(0)}% -> ${(now.hit * 100).toFixed(0)}%`);
+    assert.ok(now.wrong <= 0.03, `${sport} ${side}: ${now.wrong}`); assert.ok(now.hit >= 0.93, `${sport} ${side}: felt ${now.hit}`);
+  }
+});

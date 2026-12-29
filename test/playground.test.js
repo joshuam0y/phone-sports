@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlaza } from '../js/plaza.js';
-import { BLOCKS, PADS, START, TRAMPOLINES, YARD, PITCH, cleanLook, COINS } from '../js/playground.js';
+import { BLOCKS, PADS, START, TRAMPOLINES, YARD, PITCH, cleanLook, COINS, APART } from '../js/playground.js';
 
 const seeded = () => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 function world(ids = ['a']) {
@@ -70,6 +70,7 @@ test('standing on a pad starts a coin hunt that ends with a winner', () => {
   const w = world(['a', 'b']); w.go('b', 6, 0); const pad = PADS.find((p) => p.id === 'coins');
   w.go('a', pad.x, pad.z); w.tick(80);
   assert.equal(w.plaza.yard.round?.kind, 'coins'); assert.equal(w.plaza.yard.round.coins.length, COINS);
+  for (const [i, a] of w.plaza.yard.round.coins.entries()) for (const b of w.plaza.yard.round.coins.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= APART, 'coins in a bunch');
   for (let i = 0; i < 60 * 45 && w.plaza.yard.round; i++) w.tick(1, (now) => {
     const p = w.at(), c = w.plaza.yard.round.coins.filter((q) => q.y < 1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (!c) return;
     const d = Math.hypot(c.x - p.x, c.z - p.z) || 1; w.plaza.move('a', (c.x - p.x) / d, -(c.z - p.z) / d, now);

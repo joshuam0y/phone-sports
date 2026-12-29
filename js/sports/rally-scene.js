@@ -147,6 +147,23 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
     });
   }
 
+  // The rings show when and where to swing, so they never leave the picture: a ball outside it has them at the edge.
+  const eyeV = new THREE.Vector3(), rayV = new THREE.Vector3();
+  function ringsInView(cam) {
+    const k = match.contact; if (!k || !target.visible) return;
+    eyeV.set(k.x, k.y, k.z); const depth = -rayV.copy(eyeV).applyMatrix4(cam.matrixWorldInverse).z;
+    let x = k.x, y = k.y, z = k.z;
+    eyeV.project(cam);
+    const behind = depth < cam.near, sx = behind ? -eyeV.x : eyeV.x, sy = behind ? -Math.abs(eyeV.y) - 1 : eyeV.y, edge = R / (Math.max(1, depth) * Math.tan(cam.fov * Math.PI / 360));
+    const mx = Math.max(0.3, 0.97 - edge * 1.3 / cam.aspect), top = Math.max(0.2, 0.8 - edge * 1.3), bar = 190 / (canvas.clientHeight || 720), low = -Math.max(0.2, 1 - bar - edge * 1.1); // above the bar with the room and End game
+    if (behind || Math.abs(sx) > mx || sy > top || sy < low) {
+      rayV.set(clamp(sx, -mx, mx), clamp(sy, low, top), 0.5).unproject(cam).sub(cam.position).normalize();
+      const d = Math.max(2.2, depth) / Math.max(0.2, rayV.dot(eyeV.set(0, 0, -1).transformDirection(cam.matrixWorld)));
+      x = cam.position.x + rayV.x * d; y = cam.position.y + rayV.y * d; z = cam.position.z + rayV.z * d;
+    }
+    for (const m of [target, closing, halo]) m.position.set(x, y, z);
+  }
+
   const COLORS = { 'Perfect!': '#7dff8f', 'Smash!': '#ffd23f', Good: '#ffffff', Early: '#7fd4ff', Late: '#ffb14d', 'Too early': '#7fd4ff', 'Too late': '#ffb14d' };
   return {
     /** Visual side of a match event. */
@@ -182,6 +199,7 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
         const v = cams[team]; aimCamera(v, w / H, dt);
         const x = i * (w + gap); renderer.setViewport(x, 0, w, H); renderer.setScissor(x, 0, w, H);
         for (const m of [target, closing, halo]) m.quaternion.copy(v.cam.quaternion);
+        v.cam.updateMatrixWorld(); ringsInView(v.cam);
         renderer.render(scene, v.cam);
       });
     },

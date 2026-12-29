@@ -242,6 +242,11 @@ function handleInput(id, msg, link) {
         changed();
       }
       break;
+    case 'name': { // a new name from the phone's menu
+      const player = game.players.find((p) => p.id === id);
+      if (player && phones.get(id)?.mayDress(performance.now())) { player.name = freeName(msg.name, id); phones.get(id).link.send({ t: 'name', name: player.name }); changed(); }
+      break;
+    }
     case 'avatar': {
       const player = game.players.find((p) => p.id === id);
       if (player && game.phase !== 'flight' && phones.get(id)?.mayDress(performance.now())) { player.avatar = cleanAvatar(msg.avatar); changed(); }
