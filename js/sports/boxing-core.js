@@ -19,7 +19,7 @@ export const TIMES = { INTRO: 2.6, BREAK: 3, DOWN };
 
 export function createBoxing(options) {
   const only = options.players.length < 2;
-  const g = createMatch({ ...options, mode: options.mode === 'versus' && !only ? 'versus' : 'computer' }, () => ({ score: 0, landed: 0, downs: 0, wins: 0 }));
+  const g = createMatch({ ...options, mode: options.mode === 'versus' && !only ? 'versus' : 'computer' }, () => ({ score: 0, landed: 0, downs: 0, wins: 0, guarding: false }));
   const { players, random } = g, n = players.length, versus = g.mode === 'versus';
   g.length = LONG[g.mode][n - 1];
   g.bouts = []; // [player, player or -1, round 0..2]
@@ -101,9 +101,9 @@ export function createBoxing(options) {
   const slotOf = (id) => g.box.findIndex((f) => f.who >= 0 && players[f.who].id === id);
   g.slotOf = slotOf;
   g.input = (id, msg, lag = 0) => {
-    const f = g.box[slotOf(id)];
+    const p = players.find((q) => q.id === id), f = g.box[slotOf(id)];
+    if (p && msg?.t === 'guard') { p.guarding = Boolean(msg.on); return true; } // told only when it changes, so remembered between rounds
     if (!f || !msg || g.phase !== 'fight') return false;
-    if (msg.t === 'guard') { f.wants = Boolean(msg.on); return true; }
     if (msg.t !== 'box' || !Object.hasOwn(PUNCH, msg.punch) || f.down || f.stun > 0.2) return false;
     if (f.punch && f.at < PUNCH[f.punch].end - 0.12) return false;
     throwPunch(f, msg.punch, clamp(num(msg.power, 0.5), 0, 1), clamp(num(lag, 0), 0, 0.1));
@@ -130,7 +130,7 @@ export function createBoxing(options) {
       if (f.down) { f.down = Math.max(0, f.down - dt); if (!f.down) { f.hp = 60; f.shield = 1; f.wind = 1; f.wait = 1.4; g.event('up', '', i); } return; }
       f.wind = Math.min(1, f.wind + dt * (f.punch ? 0.05 : 0.22));
       if (!f.guard) f.shield = Math.min(1, f.shield + dt * 0.25);
-      if (human(f)) f.guard = Boolean(f.wants) && !f.punch && f.shield > 0.05 && f.stun < 0.2; else think(f, foe, dt);
+      if (human(f)) f.guard = players[f.who].guarding && !f.punch && f.shield > 0.05 && f.stun < 0.2; else think(f, foe, dt);
       if (f.punch) {
         const p = PUNCH[f.punch]; f.at += dt;
         if (!f.told && f.at >= p.hit) { f.told = true; land(f, foe); }

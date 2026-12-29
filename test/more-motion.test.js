@@ -128,3 +128,30 @@ test('nonsense and gaps are harmless', () => {
     det.holdEnd(); assert.equal(det.aim, null);
   }
 });
+
+test('boxing: punches thrown one after another are told apart', () => {
+  const names = Object.keys(PUNCHES), n = { all: 0, right: 0, spare: 0 };
+  for (let i = 0; i < 24; i++) {
+    const r = random(i + 40), left = i % 2 === 1, pace = r.range(0.75, 1.15), keys = [], marks = [];
+    let t = 400;
+    for (let k = 0; k < 8; k++) {
+      const p = PUNCHES[r.pick(names)], ms = p.keys.map((key) => key[0] / pace);
+      p.keys.forEach(([, to], q) => keys.push([ms[q], to]));
+      marks.push({ punch: p.punch, from: t, to: t + ms.slice(0, p.hit + 1).reduce((a, b) => a + b) + 160 });
+      t += ms.reduce((a, b) => a + b) + 450; keys.push([450, {}]);
+    }
+    const det = createDetector({ kind: 'box', handed: left ? 'left' : 'right' }), found = [];
+    for (const s of perform(PUNCHES.jab.start, keys, { left, before: 400, seed: i + 1 }).samples) { const e = det.push(s); if (e) found.push([s.t - 5000, e.punch]); }
+    for (const m of marks) { n.all++; if (found.some(([at, punch]) => at >= m.from && at < m.to && punch === m.punch)) n.right++; }
+    n.spare += found.filter(([at]) => !marks.some((m) => at >= m.from && at < m.to)).length;
+  }
+  assert.ok(n.right / n.all > 0.9, JSON.stringify(n)); assert.ok(n.spare / n.all < 0.08, JSON.stringify(n));
+});
+
+test('the bow: a jolt when the thumb goes down, and a pull that comes late, still leave the aim in the middle', () => {
+  for (const wait of [300, 700, 1100]) for (const left of [false, true]) {
+    const det = createDetector({ kind: 'bow' }), { samples } = perform({ elev: 80, elbow: 15, grip: 0 }, [[60, { z: 0.03 }], [wait, {}], [600, { elev: 60, elbow: 75, grip: -38, plane: 20 }], [1200, {}]], { left, before: 300 });
+    det.holdStart(); for (const s of samples) det.push(s);
+    const shot = det.holdEnd(); assert.equal(shot.draw, 1); assert.ok(Math.hypot(shot.x, shot.y) < 0.2, `${wait}: ${shot.x} ${shot.y}`);
+  }
+});

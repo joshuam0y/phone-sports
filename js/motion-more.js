@@ -31,7 +31,11 @@ export class AimDetector extends MotionDetector {
     // Pushing on past the edge does not have to be undone on the way back.
     const at = (v) => clamp(v, -limits.reach, limits.reach);
     if (this.kind === 'bow') this.#pull(now, h, step);
-    const waiting = this.kind === 'bow' && h.draw < 1;
+    // The aim starts from the middle once the string is back and the arm has come to rest. Somebody who holds the
+    // button first and pulls a moment later has not aimed yet either.
+    if (this.kind === 'bow' && size(h.v) > limits.pull * 0.7 && now.t - h.from < 3000) { h.set = false; h.pulled = now.t; }
+    const waiting = this.kind === 'bow' && !h.set && (h.draw < 1 || now.t - (h.pulled ?? h.from) < 200);
+    if (this.kind === 'bow' && !waiting) h.set = true;
     if (!h.moving) {
       h.x = at(h.x - turn[1] * step); h.y = at(h.y + dot(turn, h.right) * step);
       if (waiting) { const k = Math.exp(-step / 0.12); h.x *= k; h.y *= k; } // the pull itself does not spoil the aim

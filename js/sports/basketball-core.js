@@ -10,7 +10,7 @@ const ROUND_TIME = 60, SPOT_TIME = 15, RACK_TIME = 26, RACK = 5;
 const ANGLES = [-58, -29, 0, 29, 58];
 export const BEAT = 1.15, FIRST = 0.75;    // the ring closes this often, and first this long after the ball is in hand
 export const PERFECT = 0.13;               // seconds either side of the beat that cost nothing
-export const FEEL = { close: 0.52, far: 0.64, slack: 0.17, learn: 0.18 };
+export const FEEL = { close: 0.52, far: 0.64, slack: 0.17, learn: 0.5 };
 const RAD = Math.PI / 180, G = 9.81;
 
 export const spotAt = (i, r) => { const a = ANGLES[clamp(i, 0, 4)] * RAD; return [Math.sin(a) * r, Math.cos(a) * r]; };
@@ -65,17 +65,19 @@ export function createBasketball(options) {
   function place(p, i) { // where a player should stand now
     if (timed) return spotAt((i * (n > 2 ? 1 : 2) + g.moves + (n === 1 ? 2 : n === 4 ? 0 : 1)) % 5, rule().r);
     if (i === g.turn && g.phase !== 'over') return spotAt(p.racks % 5, ARC);
-    return [-5.6 + i * 0.9, 8.6];
+    return g.phase === 'over' ? [(i - (n - 1) / 2) * 1.2, 6] : [-5.6 + i * 0.9, 8.6];
   }
   g.moves = 0;
   const intro = () => { g.event('round', timed ? `Round ${g.round + 1}: ${rule().name}` : `${g.current.name}: rack ${g.current.racks + 1} of ${5 * laps}`); g.go('intro'); };
 
   function shoot(p, i, power, when) {
-    const d = Math.hypot(p.x, p.z), need = needFor(d), flick = num(power, need) + p.shift;
+    const d = Math.hypot(p.x, p.z), need = needFor(d);
+    // Some flick from the wrist and some with the whole arm. The first shot tells what is normal for this player.
+    if (!p.shots) p.shift = clamp(need - num(power, need), -FEEL.learn, FEEL.learn);
+    const flick = num(power, need) + p.shift;
     // How far from the moment the ring closed, on the beat before or after.
     const u = when - p.since - FIRST, te = u < -0.55 ? -0.55 : u - Math.round(Math.max(0, u) / BEAT) * BEAT, pe = flick - need;
     const over = (v, free) => Math.sign(v) * Math.max(0, Math.abs(v) - free);
-    // Everybody flicks in their own way, so the hoop slowly learns what is normal for this arm.
     p.shift = clamp(p.shift - pe * 0.3, -FEEL.learn, FEEL.learn);
     const side = clamp(over(te, PERFECT) * 1.05, -0.6, 0.6) + gauss(random) * 0.025, long = 0.06 + clamp(over(pe, FEEL.slack) * 1.9, -0.9, 0.8) + gauss(random) * 0.03;
     const base = g.clock, from = [p.x + (p.left ? -0.15 : 0.15), 2.35, p.z - 0.25];

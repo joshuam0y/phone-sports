@@ -52,7 +52,7 @@ export const TUNING = {
   racket: { fullRate: 900, min: 105, solo: 600, refractory: 170, carry: 220 },
   bat: { fullRate: 1150, min: 360, solo: 420, wrongWay: 900, refractory: 700, arc: 40, level: 0.8, levelRate: 600 },
   throw: { fullRate: 1100, min: 340, solo: 560, refractory: 500 },
-  shoot: { fullRate: 1000, min: 220, solo: 470, refractory: 450 },
+  shoot: { fullRate: 1200, min: 220, solo: 470, refractory: 450 },
   // windowMs: a thumb lifts late, so the release is looked for this far back. loose: deg/s of twist every arm has
   bowl: { fullRate: 500, min: 90, windowMs: 260, aimMs: 90, angle: 25, spin: 135, loose: 15 },
   // reach: deg from the middle to the edge of the aim; moving: deg/s from which the hand is throwing, not aiming

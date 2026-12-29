@@ -39,6 +39,13 @@ for (const mode of ['timed', 'racks']) for (const n of [1, 2, 4]) test(`basketba
   console.log(mode, n, Math.round(t), 's; good', Math.round(good * 100), '% poor', Math.round(poor * 100), '%');
   assert.ok(t > 45 && t < 330, `${t} s`); assert.ok(good > 0.7, `${good}`); assert.ok(poor > 0.08 && poor < good - 0.2, `${poor}`);
 });
+test('basketball: a wrist flick and a big throw both work, once the hoop knows the player', () => {
+  for (const usual of [0.3, 0.55, 0.95]) {
+    const r = random(2), g = hoops.createBasketball({ mode: 'timed', players: people(1), random: r });
+    const bot = (x) => { const p = x.players[0]; if (x.active(0) && p.state === 'ready' && x.clock - p.since >= hoops.FIRST) x.input('p0', { t: 'shoot', power: usual + (r() - 0.5) * 0.24 }); };
+    play(g, bot, r); const p = g.players[0]; assert.ok(p.made / p.shots > 0.6, `${usual}: ${p.made} of ${p.shots}`);
+  }
+});
 test('basketball: the last ball of a rack counts double, and only a player with a ball can shoot', () => {
   const r = random(3), g = hoops.createBasketball({ mode: 'racks', players: people(2), random: r });
   assert.equal(g.input('p0', { t: 'shoot', power: 0.6 }), false);
@@ -85,6 +92,10 @@ for (const [mode, n] of [['computer', 1], ['computer', 2], ['computer', 4], ['ve
 test('boxing: a guard stops a jab, an uppercut opens it', () => {
   const hit = (punch, on) => { const g = box.createBoxing({ mode: 'versus', players: people(2), random: random(1) }); while (g.phase !== 'fight') g.update(DT); g.input('p1', { t: 'guard', on }); g.update(DT); g.input('p0', { t: 'box', punch, power: 0.5 }); for (let i = 0; i < 30; i++) g.update(DT); return 100 - g.box[1].hp; };
   assert.ok(hit('jab', true) < 1); assert.ok(hit('jab', false) > 3); assert.ok(hit('upper', true) > 4);
+});
+test('boxing: a guard taken up before the bell counts', () => {
+  const g = box.createBoxing({ mode: 'computer', players: people(1), random: random(1) }); g.input('p0', { t: 'guard', on: true });
+  while (g.phase !== 'fight') g.update(DT); g.update(DT); assert.ok(g.box[0].guard);
 });
 test('boxing: somebody who only stands there still gets to the end, and somebody who shakes wildly does not win easily', () => {
   const r = random(9), g = box.createBoxing({ mode: 'computer', players: people(1), random: r }); play(g, () => {}, r); assert.equal(g.players[0].score, 0);
