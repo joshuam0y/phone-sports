@@ -28,7 +28,10 @@ test('another sport can plug in with one line', () => {
   assert.equal(trackFor('party'), null);
   for (const k of Object.keys(TRACK_OF)) if (!(k in before)) delete TRACK_OF[k];
   Object.assign(TRACK_OF, before);
-  assert.equal(trackFor('track'), null);
+  assert.equal(trackFor('track'), before.track);
+  assert.equal(trackFor('track'), 'tabletennis');
+  assert.equal(trackFor('donkey'), 'darts');
+  assert.equal(trackFor('outdoors'), 'darts');
 });
 
 test('racket sports build up at match point and when the score is close', () => {
