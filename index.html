@@ -12,13 +12,13 @@
   }
 </script>
 <!-- release -->
-<meta name="version" content="1.8">
-<script type="importmap">{"imports":{"./js/avatar.js":"./js/avatar.js?v=1.8","./js/chat.js":"./js/chat.js?v=1.8","./js/course.js":"./js/course.js?v=1.8","./js/crowd.js":"./js/crowd.js?v=1.8","./js/main.js":"./js/main.js?v=1.8","./js/motion.js":"./js/motion.js?v=1.8","./js/net.js":"./js/net.js?v=1.8","./js/phone.js":"./js/phone.js?v=1.8","./js/physics.js":"./js/physics.js?v=1.8","./js/rules.js":"./js/rules.js?v=1.8","./js/scene-character.js":"./js/scene-character.js?v=1.8","./js/scene-fx.js":"./js/scene-fx.js?v=1.8","./js/scene-util.js":"./js/scene-util.js?v=1.8","./js/scene-world.js":"./js/scene-world.js?v=1.8","./js/scene.js":"./js/scene.js?v=1.8","./js/sound.js":"./js/sound.js?v=1.8","./js/swing.js":"./js/swing.js?v=1.8","./js/update.js":"./js/update.js?v=1.8","./js/sports/baseball-core.js":"./js/sports/baseball-core.js?v=1.8","./js/sports/baseball-kit.js":"./js/sports/baseball-kit.js?v=1.8","./js/sports/baseball-scene.js":"./js/sports/baseball-scene.js?v=1.8","./js/sports/baseball.js":"./js/sports/baseball.js?v=1.8","./js/sports/bowling-core.js":"./js/sports/bowling-core.js?v=1.8","./js/sports/bowling-physics.js":"./js/sports/bowling-physics.js?v=1.8","./js/sports/bowling-scene.js":"./js/sports/bowling-scene.js?v=1.8","./js/sports/bowling.js":"./js/sports/bowling.js?v=1.8","./js/sports/rally-core.js":"./js/sports/rally-core.js?v=1.8","./js/sports/rally-players.js":"./js/sports/rally-players.js?v=1.8","./js/sports/rally-scene.js":"./js/sports/rally-scene.js?v=1.8","./js/sports/rally-venues.js":"./js/sports/rally-venues.js?v=1.8","./js/sports/rally.js":"./js/sports/rally.js?v=1.8","./vendor/peerjs.min.js":"./vendor/peerjs.min.js?v=1.8","./vendor/qrcode.js":"./vendor/qrcode.js?v=1.8","./vendor/three.core.js":"./vendor/three.core.js?v=1.8","./vendor/three.module.js":"./vendor/three.module.js?v=1.8"}}</script>
+<meta name="version" content="1.9">
+<script type="importmap">{"imports":{"./js/avatar.js":"./js/avatar.js?v=1.9","./js/chat.js":"./js/chat.js?v=1.9","./js/course.js":"./js/course.js?v=1.9","./js/crowd.js":"./js/crowd.js?v=1.9","./js/main.js":"./js/main.js?v=1.9","./js/motion.js":"./js/motion.js?v=1.9","./js/net.js":"./js/net.js?v=1.9","./js/phone.js":"./js/phone.js?v=1.9","./js/physics.js":"./js/physics.js?v=1.9","./js/rules.js":"./js/rules.js?v=1.9","./js/scene-character.js":"./js/scene-character.js?v=1.9","./js/scene-fx.js":"./js/scene-fx.js?v=1.9","./js/scene-util.js":"./js/scene-util.js?v=1.9","./js/scene-world.js":"./js/scene-world.js?v=1.9","./js/scene.js":"./js/scene.js?v=1.9","./js/sound.js":"./js/sound.js?v=1.9","./js/swing.js":"./js/swing.js?v=1.9","./js/update.js":"./js/update.js?v=1.9","./js/sports/baseball-core.js":"./js/sports/baseball-core.js?v=1.9","./js/sports/baseball-kit.js":"./js/sports/baseball-kit.js?v=1.9","./js/sports/baseball-scene.js":"./js/sports/baseball-scene.js?v=1.9","./js/sports/baseball.js":"./js/sports/baseball.js?v=1.9","./js/sports/bowling-core.js":"./js/sports/bowling-core.js?v=1.9","./js/sports/bowling-physics.js":"./js/sports/bowling-physics.js?v=1.9","./js/sports/bowling-scene.js":"./js/sports/bowling-scene.js?v=1.9","./js/sports/bowling.js":"./js/sports/bowling.js?v=1.9","./js/sports/rally-core.js":"./js/sports/rally-core.js?v=1.9","./js/sports/rally-players.js":"./js/sports/rally-players.js?v=1.9","./js/sports/rally-scene.js":"./js/sports/rally-scene.js?v=1.9","./js/sports/rally-venues.js":"./js/sports/rally-venues.js?v=1.9","./js/sports/rally.js":"./js/sports/rally.js?v=1.9","./vendor/peerjs.min.js":"./vendor/peerjs.min.js?v=1.9","./vendor/qrcode.js":"./vendor/qrcode.js?v=1.9","./vendor/three.core.js":"./vendor/three.core.js?v=1.9","./vendor/three.module.js":"./vendor/three.module.js?v=1.9"}}</script>
 <!-- /release -->
 <meta name="description" content="Golf on your big screen. Your phone is the club.">
 <title>Phone Golf</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2323833f'/><path d='M12 26V5l13 6-13 6' fill='%23ff5a36' stroke='white' stroke-width='2'/></svg>">
-<link rel="stylesheet" href="css/screen.css?v=1.8">
+<link rel="stylesheet" href="css/screen.css?v=1.9">
 </head>
 <body>
 <canvas id="view" aria-label="Golf course"></canvas>
@@ -31,6 +31,7 @@
   <div id="corner"><button id="roomTag" title="Copy invite link"></button><button id="end">End game</button></div>
 </section>
 <div id="version"></div>
+<div id="nameTag" hidden></div>
 <div id="rangeNote" hidden></div>
 <div id="toast" role="status"></div>
 <div id="chatFeed" aria-live="polite"></div>
@@ -63,7 +64,7 @@
   <button id="next">Next hole</button>
 </section>
 
-<script src="vendor/peerjs.min.js?v=1.8"></script>
-<script type="module" src="js/main.js?v=1.8"></script>
+<script src="vendor/peerjs.min.js?v=1.9"></script>
+<script type="module" src="js/main.js?v=1.9"></script>
 </body>
 </html>

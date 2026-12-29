@@ -457,5 +457,13 @@ export function createScene(canvas, { adaptive = true } = {}) {
   }
   resize();
 
-  return { setHole, update, resize, debug: { renderer, camera, scene } };
+  // Where a person's name goes, as shares of the picture; null when they are out of view.
+  function above(id) {
+    const c = people.get(id);
+    if (!c?.group.visible) return null;
+    tmp.copy(c.group.position); tmp.y += 2.25; tmp.project(camera);
+    return tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.95 ? { x: (tmp.x + 1) / 2, y: (1 - tmp.y) / 2 } : null;
+  }
+
+  return { setHole, update, resize, above, debug: { renderer, camera, scene } };
 }

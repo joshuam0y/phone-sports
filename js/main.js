@@ -421,7 +421,7 @@ function paint() {
 
   $('lobby').hidden = !inLobby || Boolean(practice || onRange(range));
   $('rangeNote').hidden = !inLobby || !$('lobby').hidden;
-  $('rangeNote').textContent = `Driving range · Room ${code || watchCode} · ends by itself when the game starts`;
+  $('rangeNote').textContent = `${game.players.find((p) => p.id === range)?.name ?? 'Somebody'} is on the driving range · Room ${code || watchCode} · ends by itself when the game starts`;
   $('hud').hidden = inLobby;
   $('end').hidden = watching;
   $('players').replaceChildren(...game.players.map((p) => {
@@ -514,12 +514,24 @@ function frame(now) {
     dt,
     relaxed,
   });
+  paintTag(active);
   if (events.length) {
     pendingEvents.push(...events);
     ball.events = [];
   }
   if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
   requestAnimationFrame(frame);
+}
+
+// The name over the head of whoever is swinging. It goes once the ball is away.
+function paintTag(active) {
+  const spot = active && $('lobby').hidden && $('card').hidden && !rolling(ball) ? view.above(active.id) : null;
+  const tag = $('nameTag');
+  tag.hidden = !spot;
+  if (!spot) return;
+  if (tag.textContent !== active.name) tag.textContent = active.name;
+  tag.style.background = active.color;
+  tag.style.transform = `translate(${spot.x * innerWidth}px, ${spot.y * innerHeight}px) translate(-50%, -100%)`;
 }
 
 const rolling = (b) => b?.mode === 'fly' || b?.mode === 'roll';

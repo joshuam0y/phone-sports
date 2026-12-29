@@ -10,6 +10,7 @@ const AIM_STEP = 0.012;      // radians per tick while an aim button is held
 const POSE_MS = 15;
 const ANDROID = /Android/.test(navigator.userAgent);
 const PRACTICE_IDLE_MS = 30000;
+const PRACTICE_IDLE_TURN_MS = 15000; // on your own turn, so the game does not wait long
 const RESEND_MS = 700;
 const RESEND_TRIES = 6;
 const SENSOR_WAIT_MS = 2000;
@@ -418,7 +419,6 @@ function onSwing({ power, rate, faceDeg }) {
     // Only for show: the big screen flies the ball without counting it.
     send({ t: 'practice', power, faceDeg });
     practiceAt = performance.now();
-    if (state?.phase !== 'lobby') setPractice(false, true); // on your own turn: one practice swing, then the real one
     return;
   }
   // Always higher than before, even after this page reloads.
@@ -871,10 +871,11 @@ for (const b of $('aim').querySelectorAll('button')) {
 addEventListener('blur', stopAim);
 
 let practiceAt = 0; // last sign of somebody practicing
-function setPractice(on, keepBall = false) {
+function setPractice(on) {
   practice = on;
   practiceAt = performance.now();
-  if (!keepBall) { send({ t: 'range', on }); outcome = null; }
+  send({ t: 'range', on });
+  outcome = null;
   detector.reset();
   refresh();
 }
@@ -882,7 +883,13 @@ $('practice').onclick = () => setPractice(!practice);
 $('play').addEventListener('pointerdown', () => { practiceAt = performance.now(); });
 setInterval(() => {
   if (['backswing', 'downswing'].includes(detector.state)) practiceAt = performance.now();
-  if (practice && performance.now() - practiceAt > PRACTICE_IDLE_MS) setPractice(false);
+  if (!practice || performance.now() - practiceAt < (state?.phase === 'lobby' ? PRACTICE_IDLE_MS : PRACTICE_IDLE_TURN_MS)) return;
+  if (myTurn()) { // a different sound, so nobody's real shot is a surprise
+    tip = 'Practice is over. Your next swing counts!';
+    tone(520, 390, 0.3, 0.3);
+    navigator.vibrate?.([80, 60, 80]);
+  }
+  setPractice(false);
 }, 1000);
 
 // ---------- walking around between turns ----------
