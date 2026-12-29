@@ -106,7 +106,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       const zs = group.map((r) => r[3]), xs = group.map((r) => r[1]);
       const spread = span(group);
       const cx = group.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 40, cz = group.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : 0;
-      const near = focus.some((r) => Math.hypot(r[1] - 41, r[3] + 42.2) < 14 && r[4] < 0.3);
+      const near = focus.some((r) => Math.hypot(r[1] - 41, r[3] + 42.2) < 14 && r[4] > -0.2 && r[4] < 0.3);
       if (f.ph === 'marks' || f.ph === 'set') { eye = [cx + 9, 3.2, cz + 9]; look = [cx, 1, cz - 2]; fov = 50; }
       else if (f.ph === 'board') { eye = [41.5 + 12, 5, -42 + 12]; look = [41.5, 1, -42]; fov = 50; }
       else if (near && f.ph === 'race') { eye = [41.5 - 9, 3.5, -42.2 - 11]; look = [41.5, 1.2, -42.2]; fov = 46; }

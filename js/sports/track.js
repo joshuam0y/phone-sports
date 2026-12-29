@@ -1,5 +1,6 @@
 // Track & Field: races, jumps and throws in one stadium. See docs/SPORTS.md and handoff/TRACK.md.
 import { createTrack, EVENTS, MODES, show } from './track-core.js';
+import { SITES } from './track-place.js';
 import { createTrackScene } from './track-scene.js';
 import { createShell } from './shell.js';
 import { withWaiting } from '../cup-stage.js';
@@ -51,8 +52,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
         let text = f.of > 1 ? `${pts} pts` : row ? (row[2] < 0 ? '-' : show(f.event, row[2])) : '';
         if (race && f.ph === 'race') text = m.time !== null ? `${m.time.toFixed(2)} s` : '';
         if (f.event === '400' && f.ph === 'race' && m.time === null) {
-          const energy = Math.max(0, Math.min(1, f.men.find((r) => r[0] === i)?.[10] ?? m.energy)), n = Math.round(energy * 5);
-          text = '▰'.repeat(n) + '▱'.repeat(5 - n) + ' ' + Math.round(energy * 100) + '%';
+          const energy = Math.max(0, Math.min(1, f.men.find((r) => r[0] === i)?.[10] ?? m.energy));
+          text = Math.round(energy * 100) + '%';
         }
         return { name: g.cast[i].name, color: g.cast[i].color, text, active: race ? f.ph === 'race' : i === f.cur, off: m.person >= 0 && !f.on[m.person] };
       });
@@ -61,6 +62,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       else if (f.ph === 'marks') prompt = 'On your marks...';
       else if (f.ph === 'set') prompt = 'Set... wait for the bang!';
       else if (f.ph === 'race') prompt = f.event === 'hurdles' ? 'Pump to run. Flick up at each hurdle!' : 'Pump your arm to run!';
+      else if (f.ph === 'field' && f.act === 1 && f.men.find((r) => r[0] === f.cur)[3] - SITES[f.event].z > (f.event === 'long' ? 7 : 6)) prompt = 'Pump your arm to run up';
       else if (f.ph === 'field') prompt = f.act === 0 ? (THROWS.includes(f.event) ? 'Throw when the arrow is green!' : 'Pump your arm to run up') : f.act === 1 ? (f.event === 'long' ? 'Flick up at the white board!' : 'Flick up in front of the bar!') : '';
       return { title, info, scores, prompt };
     },
@@ -68,7 +70,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const slot = slotOf(p), f = g.frame(), e = EVENTS[f.event], race = !e.field;
       const m = g.men[slot];
       const best = single && g.players.length >= 1 ? readBests()[g.plan[0]] : undefined;
-      const status = [f.event === '400' && f.ph === 'race' && m.time === null ? 'Energy ' + Math.round(m.energy * 100) + '%' : '', f.of > 1 ? `${m.pts} pts` : '', best !== undefined ? `Your best ${show(g.plan[0], best)}` : ''].filter(Boolean).join(' · ');
+      const status = [f.event === '400' && f.ph === 'race' && m.time === null ? 'Energy ' + Math.round(m.energy * 10) * 10 + '%' : '', f.of > 1 ? `${m.pts} pts` : '', best !== undefined ? `Your best ${show(g.plan[0], best)}` : ''].filter(Boolean).join(' · ');
       if (g.phase === 'over') return { prompt: 'Game over', status };
       if (race) {
         if (f.ph === 'intro') return { detect: 'track', prompt: e.how, status };
@@ -79,6 +81,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (f.ph === 'field' && f.cur === slot) {
         let prompt = 'Your turn';
         if (f.act === 0) prompt = THROWS.includes(f.event) ? e.how : 'Pump your arm to run up';
+        else if (f.act === 1 && m.z - SITES[f.event].z > (f.event === 'long' ? 7 : 6)) prompt = 'Pump your arm to run up';
         else if (f.act === 1) prompt = f.event === 'long' ? 'Flick up at the white board!' : 'Flick up in front of the bar!';
         else prompt = 'Watch where it went';
         return { yourTurn: f.act <= 1, detect: 'track', prompt, status };
