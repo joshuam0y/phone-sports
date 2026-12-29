@@ -157,3 +157,19 @@
 #endConfirm #endNo { color:var(--ink); background:var(--paper); box-shadow:inset 0 0 0 3px var(--ink); }
 #endConfirm[data-side=left] > div { width:100dvh; max-height:100vw; transform:rotate(90deg); }
 #endConfirm[data-side=right] > div { width:100dvh; max-height:100vw; transform:rotate(-90deg); }
+
+/* Boxing and swordplay: the leader sees and changes the mode before starting. */
+#fightModes { display:grid; gap:5px; flex:none; width:100%; }
+#fightModes[hidden] { display:none; }
+#fightModes > span { font-size:16px; font-weight:700; }
+#fightModes > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+#fightModes button { min-height:46px; padding:4px 6px; font-size:17px; line-height:1.1; background:#fffdf3; color:#1c3025; box-shadow:none; border:2px solid #1c302533; }
+#fightModes [aria-pressed=true] { background:var(--green); color:#fff; border-color:#12321f; outline:2px solid #12321f; outline-offset:-3px; }
+#fightModes [aria-pressed=true]::before { content:"✓ "; }
+#play[data-lobby]:has(#fightModes:not([hidden])) #sportCard { min-height:60px; }
+#play[data-lobby]:has(#fightModes:not([hidden])) #sportCard svg { width:40px; }
+@media (max-height:520px) {
+ #fightModes > span { display:none; }
+ #fightModes > div { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
+ #fightModes button { min-height:40px; font-size:14px; }
+}

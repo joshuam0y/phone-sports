@@ -91,3 +91,14 @@ test('racket sports start on normal, and the leader can still choose easy or ano
   }
   assert.equal(usualMode('golf', 1), 'lake');
 });
+
+test('boxing and swordplay put people against each other by default, and the leader can change it', async () => {
+  const { usualMode } = await import('../js/catalog.js');
+  assert.equal(usualMode('boxing', 0), 'computer');
+  assert.equal(usualMode('boxing', 1), 'computer');
+  for (let n = 2; n <= 8; n++) assert.equal(usualMode('boxing', n), 'versus');
+  for (const mode of ['computer', 'versus']) assert.deepEqual(cleanChoice('boxing', mode), { sport: 'boxing', mode });
+  assert.equal(usualMode('sword', 1), 'duel');
+  assert.equal(usualMode('sword', 2), 'duel');
+  for (const mode of ['duel', 'crowd', 'slice', 'melee']) assert.deepEqual(cleanChoice('sword', mode), { sport: 'sword', mode });
+});

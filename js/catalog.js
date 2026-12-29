@@ -31,7 +31,7 @@ export const CATALOG = [
   { id: 'darts', name: 'Darts', blurb: 'Pop balloons and ducks in the treehouse, or play the real board.', color: '#226b4a', file: 'darts', inputs: ['dart'], tour: 'party',
     modes: [{ id: 'party', name: 'Party targets' }, { id: 'high', name: 'High score' }, { id: '301', name: '301' }],
     icon: '<circle cx="28" cy="36" r="25" fill="#fffdf3"/><circle cx="28" cy="36" r="19" fill="#e8432e"/><circle cx="28" cy="36" r="13" fill="#fffdf3"/><circle cx="28" cy="36" r="6" fill="#1f7a3b"/><path d="M28 36L48 16" stroke="#26324a" stroke-width="5" stroke-linecap="round"/><path d="M44 20l2-13 6 5 5 6-13 2z" fill="#ffd23f"/>' },
-  { id: 'boxing', name: 'Boxing', blurb: 'Jab, hook and guard in the big top. Three short rounds.', color: '#a3263f', file: 'boxing', inputs: ['box'], crowd: 'versus', tour: { 2: 'versus', 3: 'versus', 4: 'versus' },
+  { id: 'boxing', name: 'Boxing', blurb: 'Jab, hook and guard in the big top. Three short rounds.', color: '#a3263f', file: 'boxing', inputs: ['box'], crowd: { 2: 'versus' }, tour: { 2: 'versus', 3: 'versus', 4: 'versus' },
     modes: [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }],
     icon: '<path d="M14 40V22Q14 6 32 6h6q17 0 17 18 0 10-9 16z" fill="#ff5a36"/><path d="M14 20q-9 0-9 9 0 10 13 10l12-6" fill="#ff7d5c" stroke="#8c1f1f" stroke-width="3"/><rect x="14" y="42" width="31" height="16" rx="5" fill="#fffdf3"/><path d="M22 50h15" stroke="#a3263f" stroke-width="4" stroke-linecap="round"/>' },
   { id: 'sword', name: 'Swordplay', blurb: 'Your phone is the sword. Slash, block and splash!', color: '#1f6f8b', file: 'sword', inputs: ['sword'], tour: { 1: 'slice', 2: 'duel', 3: 'melee', 4: 'melee', 5: 'slice', 6: 'slice', 7: 'slice', 8: 'slice' },
