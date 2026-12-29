@@ -57,7 +57,7 @@
 <main id="play" class="screen" data-screen hidden>
   <header id="bar">
     <div><b id="myName"></b><span id="holeLine"></span></div>
-    <nav id="tools"><button type="button" id="invite" class="quiet">Invite</button><button type="button" id="openChat" class="quiet">Chat<i id="unread" hidden></i></button><button type="button" id="openSettings" class="quiet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></svg></button></nav>
+    <nav id="tools"><button type="button" id="openMenu" class="quiet" hidden>Menu<i id="menuUnread" hidden></i></button><button type="button" id="invite" class="quiet">Invite</button><button type="button" id="openChat" class="quiet">Chat<i id="unread" hidden></i></button><button type="button" id="openSettings" class="quiet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></svg></button></nav>
   </header>
   <p id="link" role="status" hidden><span id="linkText"></span><button type="button" id="changeCode" hidden>Change code</button></p>
   <p id="mismatch" class="error" role="alert" hidden></p>
@@ -94,6 +94,16 @@
     <div id="last" hidden><span id="lastPower"></span><div id="meter"><i></i><b hidden></b></div><span id="lastFace"></span><p id="lastTip" hidden></p></div>
   </section>
 </main>
+
+<section id="menu" class="sheet" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+  <div><div id="menuTiles">
+    <button type="button" data-does="editCharacter"><b>👕</b>Outfit</button><button type="button" data-does="openChat"><b>💬</b>Chat</button>
+    <button type="button" data-does="invite"><b>👋</b>Invite</button><button type="button" data-does="tourButton"><b>🏆</b>Tournament</button>
+    <button type="button" data-does="howTo"><b>📱</b>How to hold</button><button type="button" data-does="practice"><b>⛳️</b>Practice golf</button>
+    <button type="button" data-does="openSettings"><b>⚙️</b>Settings</button>
+  </div><p id="parkWords" hidden>Walk toward the front of the park. Score in the goals, bounce on the trampolines, or climb from START to the bell. Stand still on a big round pad to start tag or a coin hunt.</p>
+  <button type="button" id="closeMenu" class="big">Close</button></div>
+</section>
 
 <section id="settings" class="sheet" role="dialog" aria-modal="true" aria-label="Settings" hidden>
   <div>

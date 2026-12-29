@@ -97,7 +97,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   $('setModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
   $('setSport').onclick = () => { $('settings').hidden = true; $('sportCard').click(); };
   $('pickModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
-  card.onclick = () => { if (state?.leading) { sheet.hidden = false; refresh(); } };
+  card.onclick = () => { if (state?.leading) { sheet.hidden = false; $('pickTiles').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'center' }); refresh(); } };
   const plan = (act, sport) => send({ t: 'tour', act, sport });
   $('tourButton').onclick = () => plan('plan');
   $('tourTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) plan('toggle', b.dataset.sport); });

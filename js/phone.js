@@ -610,7 +610,8 @@ function refresh() {
   else stopAim();
   const strolling = lobby && !practice; // walking around the plaza
   $('play').toggleAttribute('data-lobby', strolling);
-  $('emotes').hidden = !strolling;
+  $('emotes').hidden = $('openMenu').hidden = !strolling;
+  if (!strolling) $('menu').hidden = true;
   $('howTo').hidden = !strolling;
   $('start').hidden = !lobby || !state?.leading;
   $('start').disabled = state?.action?.ready === false;
@@ -1041,14 +1042,14 @@ function hear({ t, name, color, text: raw }) {
   $('chatLog').append(li);
   while ($('chatLog').children.length > 40) $('chatLog').firstChild.remove();
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
-  if ($('chat').hidden) $('unread').hidden = false;
+  if ($('chat').hidden) $('unread').hidden = $('menuUnread').hidden = false;
 }
 let heardTimer;
 function closeChat() { $('chatInput').blur(); $('chat').hidden = true; refresh(); }
 const chatButton = (label, onclick) => Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick });
 $('reactions').append(...REACTIONS.map((r) => chatButton(r, () => send({ t: 'react', text: r }))));
 $('quick').append(...QUICK.map((q) => chatButton(q, () => { send({ t: 'chat', text: q }); closeChat(); })));
-$('openChat').onclick = () => { $('chat').hidden = false; $('unread').hidden = true; $('chatLog').scrollTop = $('chatLog').scrollHeight; refresh(); };
+$('openChat').onclick = () => { $('chat').hidden = false; $('unread').hidden = $('menuUnread').hidden = true; $('chatLog').scrollTop = $('chatLog').scrollHeight; refresh(); };
 $('closeChat').onclick = closeChat;
 $('chatForm').onsubmit = (e) => {
   e.preventDefault();
@@ -1066,6 +1067,17 @@ $('skip').onclick = () => send({ t: 'skip' });
 $('park').onclick = () => send({ t: 'end' });
 $('phoneSound').onclick = () => { quiet = !quiet; store.set('quiet', quiet ? '1' : '0'); tone(660, 990, 0.12, 0.25); refresh(); };
 $('screenSound').onclick = () => send({ t: 'mute', on: state?.sound !== 'muted' });
+$('openMenu').onclick = () => {
+  for (const b of $('menuTiles').children) b.hidden = b.dataset.does !== 'parkGuide' && $(b.dataset.does).hidden;
+  $('parkWords').hidden = true; $('menu').hidden = false; $('closeMenu').focus({ preventScroll: true });
+};
+$('closeMenu').onclick = () => { $('menu').hidden = true; };
+$('menuTiles').onclick = (e) => { // every tile presses the button it stands for
+  const does = e.target.closest('button')?.dataset.does;
+  if (!does) return;
+  if (does === 'parkGuide') { $('parkWords').hidden = false; return; }
+  $('menu').hidden = true; $(does).click();
+};
 $('openSettings').onclick = () => { $('settings').hidden = false; refresh(); $('closeSettings').focus({ preventScroll: true }); };
 async function invite() {
   const url = new URL(`./?room=${room}`, location.href).href;

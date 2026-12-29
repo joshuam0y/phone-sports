@@ -31,7 +31,7 @@
 :is(#pickTiles,#tourTiles) svg { width:46px; height:46px; flex:none; }
 :is(#pickTiles,#tourTiles) [aria-pressed=true] { box-shadow:0 0 0 4px var(--paper),0 0 0 8px var(--ink); }
 #pickModes { display:flex; flex-wrap:wrap; gap:8px; } #pickModes:empty { display:none; }
-#pickModes button { flex:1 1 30%; min-height:56px; padding:4px 10px; font-size:16px; background:#e9e4cb; box-shadow:none; }
+#pickModes button { flex:1 1 30%; min-width:0; min-height:48px; padding:3px 6px; font-size:15px; line-height:1.1; background:#e9e4cb; box-shadow:none; }
 #pickModes [aria-pressed=true], #hands [aria-pressed=true] { background:var(--green); color:#fff; }
 #hands { display:grid; gap:10px; } #hands > div { display:grid; grid-template-columns:1fr 1fr; gap:8px; } #hands button { background:#e9e4cb; min-height:60px; }
 
@@ -87,3 +87,14 @@
 @media (max-height:650px) and (orientation:portrait) and (min-width:341px) { #play[data-lobby] #extras { gap:6px; } #play[data-lobby] #extras button { flex:1 1 0; min-width:0; padding:4px 1px; font-size:12.5px; line-height:1.1; } #play[data-lobby] #extras .thumb { display:none; } }
 /* Forehand or backhand: the whole word lights up. */
 #arcade[data-cue=Backhand] #acPrompt { display:inline-block; padding:2px 16px 4px; margin-left:-6px; border-radius:16px; color:#fff; background:#2064bf; } #arcade[data-cue=Forehand] #acPrompt { display:inline-block; padding:2px 16px 4px; margin-left:-6px; border-radius:16px; color:#fff; background:#1f7a3b; }
+
+/* The sports scroll; the modes and Done always stay in reach. */
+#sports > div { display:flex; flex-direction:column; gap:12px; max-height:100%; overflow:hidden; }
+#sports > div > * { flex:none; } #sports #pickTiles { flex:0 1 auto; min-height:90px; overflow-y:auto; margin:0 -20px; padding:8px 20px 10px; } #pickTiles, #pickTiles * { touch-action:pan-y; }
+@media (max-height:520px) { #sports > div { padding-top:12px; gap:8px; } #sports #pickDone { min-height:54px; } #pickModes { gap:5px; } #pickModes button { min-height:42px; font-size:14px; } }
+/* The park keeps the phone simple: walk, jump, pick, start, and one menu for the rest. */
+#play[data-lobby] #tools > :not(#openMenu), #play[data-lobby] #extras { display:none; }
+#openMenu { min-width:92px !important; font-size:18px !important; }
+#menuTiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } #menuTiles button { display:flex; align-items:center; gap:10px; min-height:clamp(50px,10svh,76px); padding:6px 12px; font-size:17px; line-height:1.1; text-align:left; background:#e9e4cb; } #menuTiles button[hidden] { display:none; } #menuTiles b { font-size:26px; }
+@media (max-height:520px) { #menu > div { gap:10px; padding-top:14px; } #menuTiles { gap:7px; } }
+@media (max-width:350px) { #pickTiles button { gap:6px; padding:6px; font-size:14.5px; } #pickTiles svg { width:34px; height:34px; } }
