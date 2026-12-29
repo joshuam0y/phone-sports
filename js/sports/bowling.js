@@ -1,0 +1,67 @@
+// Bowling: ten frames or a quick five. See docs/SPORTS.md.
+import { createBowling, scoreCard, MODES } from './bowling-core.js';
+import { createBowlingScene } from './bowling-scene.js';
+import { Mirror } from './baseball-kit.js';
+
+export const SPORTS = [{ id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', controller: 'bowl', minPlayers: 1, maxPlayers: 4, modes: MODES.map((m) => ({ ...m })) }];
+const BUTTONS = [{ id: 'left', label: 'Step left' }, { id: 'right', label: 'Step right' }, { id: 'aimLeft', label: 'Aim left' }, { id: 'aimRight', label: 'Aim right' }];
+
+export function createSport({ mode = 'full', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
+  const g = createBowling({ mode, players, random });
+  const view = createBowlingScene(canvas, { players: g.players, frames: g.frames });
+  const mirror = watching ? new Mirror(['ball', 't', 'aim'], ['pins']) : null;
+  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
+  let frame = g.frame(), seen = 0, final = null, started = false, rumble = 0;
+
+  function onEvent([, kind, text]) {
+    view.event(kind);
+    if (kind === 'release') { tone(95, 0.18, { to: 50, gain: 0.35 }); noise(0.2, 300, 0.5); }
+    if (kind === 'crash') { noise(0.35, 1500, 1); [900, 1180, 760, 1020].forEach((f, i) => tone(f, 0.08, { type: 'triangle', to: f * 0.5, gain: 0.25, delay: i * 0.035 })); }
+    if (kind === 'pin') tone(700 + (seen % 5) * 110, 0.06, { type: 'triangle', to: 380, gain: 0.12 });
+    if (kind === 'gutter' && !text) noise(0.4, 220, 0.7);
+    if (kind === 'pit') noise(0.25, 160, 0.8);
+    if (kind === 'strike' || kind === 'spare' || kind === 'over') { [523, 659, 784, 1047].slice(kind === 'spare' ? 1 : 0).forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.2, delay: i * 0.1 })); noise(1.3, 1500, 0.3); noise(0.8, 2700, 0.18); }
+    if (kind === 'split') tone(300, 0.35, { type: 'triangle', to: 220, gain: 0.15 });
+    if (text) {
+      toast(text, kind === 'strike' ? 2200 : 1600);
+      const p = g.players[frame.turn]; if (!watching && p) send(p.id, { t: 'feel', kind: kind === 'strike' || kind === 'spare' ? 'good' : kind === 'gutter' ? 'bad' : 'hit' });
+    }
+  }
+  return {
+    update(dt) {
+      dt = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
+      if (watching) { mirror.tick(dt); frame = mirror.now() || frame; } else { g.update(dt); frame = g.frame(); }
+      for (const e of frame.ev) if (e[0] > seen) { seen = e[0]; onEvent(e); }
+      if (frame.ph === 'roll' && !frame.hit && frame.ball && !frame.ball[4]) { rumble -= dt; if (rumble <= 0) { rumble = 0.12; noise(0.2, 130, 0.35); } }
+      view.render(frame, dt);
+    },
+    input(id, msg) { if (!watching && g.input(id, msg) && msg.t === 'bowl') send(id, { t: 'feel', kind: 'hit' }); },
+    setConnected(id, on) { g.setConnected(id, on); },
+    hud() {
+      const f = frame, p = g.players[f.turn], c = scoreCard(f.rolls[f.turn], g.frames), wait = Math.ceil(75 - f.t);
+      return {
+        title: `Frame ${(f.ph === 'result' ? scoreCard(f.rolls[f.turn].slice(0, -1), g.frames) : c).index + 1} of ${g.frames}`, info: f.ph === 'result' && f.last ? f.last[1] : c.fresh ? 'All ten pins' : `${f.pins.length} pin${f.pins.length === 1 ? '' : 's'} left`,
+        scores: g.players.map((q, i) => ({ name: q.name, color: q.color, text: String(scoreCard(f.rolls[i], g.frames).total), active: i === f.turn, off: !f.on[i] })),
+        prompt: f.ph === 'ready' ? (wait <= 15 ? `${p.name}, bowl within ${wait} seconds` : `${p.name}, aim and swing`) : f.ph === 'intro' ? `${p.name} is up` : '',
+      };
+    },
+    phoneState(id) {
+      const p = g.players.find((q) => q.id === id), out = { yourTurn: false, detect: null, prompt: 'Watch the big screen', status: '', buttons: [] };
+      if (!p) return out;
+      out.status = `Score ${g.card(p).total}`;
+      if (g.phase === 'over') { out.prompt = 'Game over'; return out; }
+      if (p !== g.current) { out.prompt = `${g.current.name} is bowling`; return out; }
+      const ready = g.phase === 'ready';
+      return { ...out, yourTurn: ready, detect: ready || g.phase === 'intro' ? 'bowl' : null, prompt: ready ? 'Hold the button, swing, let go' : g.phase === 'intro' ? 'You are up' : g.last?.text || 'Rolling', buttons: ready || g.phase === 'intro' ? BUTTONS.map((b) => ({ ...b })) : [] };
+    },
+    result: () => (watching ? final : g.result()),
+    snapshot: () => ({ ...g.frame(), res: g.result() }),
+    applySnapshot(s) {
+      if (!watching || !s?.ev) return;
+      const last = s.ev.at(-1)?.[0] || 0;
+      if (!started || last < seen) { seen = last; started = true; }    // joined late, or the host started again
+      final = s.res || null; mirror.push(s);
+    },
+    resize: () => view.resize(), dispose: () => view.dispose(), debug: g, view,
+  };
+}

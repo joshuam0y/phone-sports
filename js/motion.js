@@ -1,0 +1,353 @@
+// Turns raw phone motion into racket strokes, bat swings, throws and bowls. Pure: no DOM, no clock of its own.
+//
+// There is no address pose here, so a swing is recognised by its place in a chain of "moves".
+// A move is one continuous turn of the phone's long axis; it ends when the turn stops or reverses.
+//   wind-up (slower) -> hit (faster, opposite way) -> return or next wind-up (slower)
+// A hit is reported at the first sign that its speed has peaked. A move without a wind-up before it
+// must be fast to count, because it could itself be the wind-up of something faster.
+//
+// World frame: y is up. Which way the screen lies is unknown, and only bowling needs a guess at it.
+
+const DEG = Math.PI / 180;
+
+// Safari hands on CoreMotion's gravity + userAcceleration unchanged (WebKit, WebCoreMotionManager.mm), and
+// CoreMotion's gravity points down: face up at rest is z = -9.8. The W3C spec says +9.8.
+// Multiplying a reading by this gives a vector that points UP at rest.
+export const IOS_GRAVITY_SIGN = -1;
+
+export const TUNING = {
+  gapMs: 130,          // longer without gyro data and the current move is forgotten
+  quietRate: 35,       // deg/s; slower than this is not a move
+  tiltGain: 1.5,       // per second; pull of the accelerometer on the vertical when it can be trusted
+  tiltFastGain: 12,    // the same for the first tiltFastMs, and after a gap
+  tiltFastMs: 400,
+  tiltMaxRate: 150,    // deg/s; faster than this the accelerometer is ignored
+  tiltMaxError: 1.5,   // m/s^2 away from 1 g
+  peakDrop: 0.985,     // one sample this far below the best is a peak; two falling samples are too
+  peakFall: 3,         // deg/s; the same, so that noise on a slow swing is not a peak
+  minArc: 9,           // deg turned before the peak
+  windArc: 9,          // deg; smallest wind-up
+  windMs: 1500,        // a wind-up is forgotten this long after it ends
+  lightRate: 300,      // deg/s; below this a hit must beat its wind-up by windLight, above by windRatio
+  windLight: 1.25,
+  windRatio: 1.1,
+  followRatio: 0.75,   // right after a hit, a move the other way must reach this share of it
+  followRest: 480,     // deg/s; the most followRatio can ask for once the follow-through has stopped
+  restMs: 150,         // quiet for this long is a stop
+  followMs: 1500,      // a finished swing is forgotten this long after it stops
+  busyMoves: 4,        // this many moves without a hit in busyMs is fidgeting: a hit must reach busyRate
+  busyMs: 2500,
+  busyRate: 230,
+  hangingRate: 330,    // deg/s; phone pointing at the floor: slower is an arm swinging while walking
+  loweringRate: 400,   // deg/s; falling from upright without tipping back first: slower is lowering the phone
+  raisingRate: 330,    // deg/s; coming up after hanging still for raisingMs: slower is lifting it to read
+  raisingMs: 600,
+  // arc, level, levelRate: a bat first drops off the shoulder, which is a tip downward rather than a turn around;
+  //   below levelRate at least `level` of the turn must be around the vertical, the right way for the hand
+  // min: slowest hit after a wind-up; solo: slowest without one; refractory: ms between reports
+  racket: { fullRate: 900, min: 105, solo: 600, refractory: 170 },
+  bat: { fullRate: 1300, min: 380, solo: 420, wrongWay: 900, refractory: 700, arc: 40, level: 0.87, levelRate: 600 },
+  throw: { fullRate: 1100, min: 340, solo: 560, refractory: 500 },
+  bowl: { fullRate: 500, min: 90, windowMs: 170, aimMs: 90, angle: 25, spin: 150 },
+};
+
+const num = Number.isFinite;
+const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const plus = (a, b, k = 1) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
+const size = (v) => Math.hypot(v[0], v[1], v[2]);
+
+function multiply(a, b) {
+  return [
+    a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+    a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+    a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+    a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
+  ];
+}
+
+// Rotation vector (deg) as a quaternion.
+function fromVector([x, y, z]) {
+  const angle = Math.hypot(x, y, z) * DEG;
+  if (angle < 1e-9) return [1, 0, 0, 0];
+  const k = Math.sin(angle / 2) / angle * DEG;
+  return [Math.cos(angle / 2), x * k, y * k, z * k];
+}
+
+function normalise(q) {
+  const n = Math.hypot(...q);
+  return q.map((c) => c / n);
+}
+
+function apply([w, x, y, z], [a, b, c]) {
+  const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a);
+  return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx];
+}
+
+const inverse = ([w, x, y, z]) => [w, -x, -y, -z];
+
+// Highest point of the parabola through three (t, v) samples, if the middle one is the highest.
+function crest(a, b, c) {
+  if (!a || b.v < a.v || b.v < c.v) return b.v;
+  const l = (b.v - a.v) / (b.t - a.t), r = (c.v - b.v) / (c.t - b.t);
+  const curve = (r - l) / (c.t - a.t);
+  if (curve >= 0) return b.v;
+  const slope = l + curve * (b.t - a.t);
+  return Math.min(b.v * 1.1, b.v - slope * slope / (4 * curve));
+}
+
+export class MotionDetector {
+  constructor({ kind, fullRate, handed = 'right' } = {}) {
+    if (!['racket', 'bat', 'bowl', 'throw'].includes(kind)) throw new Error(`unknown motion kind: ${kind}`);
+    this.kind = kind;
+    this.limits = TUNING[kind];
+    this.fullRate = fullRate > 0 ? fullRate : this.limits.fullRate;
+    this.hand = handed === 'left' ? -1 : 1;
+    this.reset();
+  }
+
+  reset() {
+    this.q = null; // phone -> world
+    this.rate = 0; // current speed of the long axis, deg/s
+    this.last = null;
+    this.accel = null;
+    this.fastUntil = -Infinity;
+    this.hold = null;
+    this.#forget();
+  }
+
+  #forget() {
+    this.move = null;
+    this.wind = null;   // the last move, if it was not a hit: {axis, peak, end}
+    this.follow = null; // the last hit, until the phone has come back from it: {axis, peak, rested}
+    this.quietAt = null;
+    this.firedAt = -Infinity;
+    this.idle = [];     // when the moves since the last hit ended
+    this.trail = [];    // the last three speeds
+  }
+
+  // The direction of up, in phone axes.
+  get up() { return this.q ? apply(inverse(this.q), [0, 1, 0]) : [0, 0, 0]; }
+
+  push(s) {
+    if (!s || !num(s.t)) return null;
+    if (num(s.gx) && num(s.gy) && num(s.gz)) this.accel = [s.gx, s.gy, s.gz].map((v) => v * IOS_GRAVITY_SIGN);
+    if (!num(s.rx) || !num(s.ry) || !num(s.rz)) return null; // bridged by the next good sample
+
+    const last = this.last, t = s.t, r = [s.rx, s.ry, s.rz];
+    const dt = last ? t - last.t : 0;
+    if (last && dt <= 0 && dt > -1000) return null; // duplicate or out of order
+    this.last = { t, r };
+    const broken = !last || dt < 0 || dt > TUNING.gapMs;
+    if (broken) {
+      this.fastUntil = t + TUNING.tiltFastMs;
+      this.#forget();
+      if (this.hold) this.hold = { path: [] };
+    }
+    if (!this.q) {
+      if (!this.accel || size(this.accel) < 5) return null;
+      this.q = [1, 0, 0, 0];
+      this.#level(1);
+    }
+    if (!broken) {
+      this.q = normalise(multiply(this.q, fromVector(r.map((v, i) => (v + last.r[i]) / 2 * dt / 1000))));
+    }
+    if (this.accel && size(r) < TUNING.tiltMaxRate && Math.abs(size(this.accel) - 9.81) < TUNING.tiltMaxError) {
+      this.#level(Math.min(1, (t < this.fastUntil ? TUNING.tiltFastGain : TUNING.tiltGain) * Math.min(dt, 100) / 1000));
+    }
+
+    const long = apply(this.q, [0, 1, 0]);
+    const spin = apply(this.q, r);
+    const twist = dot(spin, long);
+    const swing = plus(spin, long, -twist); // the turn of the long axis itself
+    this.rate = size(swing);
+    const now = { t, dt: broken ? 0 : dt, v: this.rate, swing, long, twist };
+    if (this.kind === 'bowl') {
+      if (this.hold) this.#track(now);
+      return null;
+    }
+    return this.#follow(now);
+  }
+
+  // Tips the world so that the accelerometer's up is `share` of the way closer to real up.
+  #level(share) {
+    const seen = apply(this.q, this.accel), n = size(seen);
+    let axis = cross(seen, [0, 1, 0]);
+    const sine = size(axis) / n;
+    if (sine < 1e-6) {
+      if (seen[1] > 0) return;
+      axis = [1, 0, 0]; // exactly upside down
+    }
+    const k = Math.atan2(sine, seen[1] / n) / DEG * share / size(axis);
+    this.q = normalise(multiply(fromVector(axis.map((v) => v * k)), this.q));
+  }
+
+  // ---------- moves ----------
+  #follow(now) {
+    const { t, v, swing } = now;
+    this.trail.push(now);
+    if (this.trail.length > 3) this.trail.shift();
+
+    if (v < TUNING.quietRate) {
+      this.quietAt ??= t;
+      if (this.move) this.#endMove(t);
+      if (this.follow && t - this.quietAt >= TUNING.restMs) this.follow.rested = true;
+      if (this.follow && t - this.quietAt >= TUNING.followMs) this.follow = null;
+      // Back from a swing and standing still: the return was not a wind-up.
+      if (this.wind?.home && t - this.quietAt >= TUNING.restMs) this.wind = null;
+      return null;
+    }
+    this.quietAt = null;
+    if (this.move && dot(swing, this.move.lead) < 0) this.#endMove(t);
+    if (!this.move && this.wind && t - this.wind.end > TUNING.windMs) this.wind = null;
+    const m = this.move ??= {
+      turned: [0, 0, 0], lead: swing, arc: 0, peak: 0, best: 0, falling: 0, fired: false,
+      from: t, startHeight: now.long[1], topHeight: now.long[1], height: 0,
+    };
+
+    const step = now.dt / 1000;
+    m.turned = plus(m.turned, swing, step);
+    m.arc += v * step;
+    m.height += now.long[1] * v * step;
+    m.topHeight = Math.max(m.topHeight, now.long[1]);
+    m.lead = plus(m.lead.map((c) => c * 0.8), swing, 0.2); // recent direction, so that loops are followed
+    m.peak = Math.max(m.peak, v);
+    if (m.fired) return null;
+
+    // Has the speed just peaked?
+    if (v >= m.best) {
+      m.best = v;
+      m.top = now;
+      m.falling = 0;
+      return null;
+    }
+    m.falling = v < this.trail.at(-2).v ? m.falling + 1 : 0;
+    if (v > Math.min(m.best * TUNING.peakDrop, m.best - TUNING.peakFall) && m.falling < 2) return null;
+    const { best, top } = m;
+    m.best = v; // if this was only a dip, the next rise is judged again
+    m.falling = 0;
+    if (!this.#isHit(m, best, top)) return null;
+
+    m.fired = true;
+    this.firedAt = t;
+    this.wind = null;
+    this.idle = [];
+    const k = this.trail.indexOf(top);
+    const peak = k > 0 ? crest(this.trail[k - 1], top, this.trail[k + 1]) : best;
+    m.peak = peak;
+    return this.#message(m, top, peak);
+  }
+
+  #endMove(t) {
+    const m = this.move;
+    this.move = null;
+    if (m.fired) {
+      this.follow = { axis: m.turned, peak: m.peak, rested: false };
+      this.wind = null;
+      return;
+    }
+    if (m.arc >= TUNING.windArc / 2) this.idle = [...this.idle.slice(1 - TUNING.busyMoves), t];
+    if (m.arc >= TUNING.windArc) {
+      this.wind = { axis: m.turned, peak: m.peak, end: t, home: !!this.follow };
+      this.follow = null;
+    }
+  }
+
+  #isHit(m, rate, top) {
+    const { limits, wind, follow } = this;
+    if (m.arc < (limits.arc ?? TUNING.minArc) || top.t - this.firedAt < limits.refractory) return false;
+
+    let need = limits.solo;
+    if (follow) {
+      const share = follow.peak * TUNING.followRatio;
+      need = Math.max(limits.min, follow.rested ? Math.min(share, TUNING.followRest) : share);
+    } else if (wind && dot(wind.axis, m.turned) < 0) {
+      const ratio = rate < TUNING.lightRate ? TUNING.windLight : TUNING.windRatio;
+      need = Math.min(limits.solo, Math.max(limits.min, wind.peak * ratio));
+    }
+    if (this.kind === 'bat' && m.turned[1] * this.hand < 0) need = Math.max(need, limits.wrongWay);
+    if (this.kind === 'bat' && top.swing[1] * this.hand < limits.level * rate) need = Math.max(need, limits.levelRate);
+
+    const upright = Math.abs(m.turned[1]) < 0.55 * size(m.turned); // swings up and down, not around
+    if (upright && m.height / m.arc < -0.8) need = Math.max(need, TUNING.hangingRate);
+    if (upright && m.startHeight < -0.6 && wind && m.from - wind.end > TUNING.raisingMs) need = Math.max(need, TUNING.raisingRate);
+    const falling = top.long[1] < m.startHeight && m.topHeight < m.startHeight + 0.03;
+    if (upright && falling) need = Math.max(need, TUNING.loweringRate);
+    if (this.idle.length >= TUNING.busyMoves && top.t - this.idle[0] < TUNING.busyMs) need = Math.max(need, TUNING.busyRate);
+    return rate >= need;
+  }
+
+  // ---------- messages ----------
+  #message(m, top, peak) {
+    const power = clamp(peak / this.fullRate, 0, 1.1);
+    const path = cross(top.swing, top.long); // where the phone's far end is going
+    const lift = clamp(path[1] / Math.max(1, size(path)), -1, 1);
+    if (this.kind === 'bat') return { t: 'bat', power, lift };
+
+    const high = m.height / m.arc; // average height of the far end, -1..1
+    if (this.kind === 'throw') {
+      // Right positive = the hand turning clockwise seen from above.
+      return { t: 'throw', power, spin: clamp(top.twist / Math.max(300, peak) * (high > 0 ? -1 : 1), -1, 1) };
+    }
+
+    const around = m.turned[1] / size(m.turned);
+    const side = Math.abs(around) < 0.55 && high > 0.2 && m.startHeight > -0.2 ? 'over' : around * this.hand > 0 ? 'fore' : 'back';
+    // Spin: a rising path brushes up the ball, and rolling the top edge forward adds to it.
+    // The roll that comes free with circling at a raised angle is taken off first.
+    const flat = Math.max(0.35, Math.hypot(top.long[0], top.long[2]));
+    const circling = (top.long[2] * path[0] - top.long[0] * path[2]) / (flat * flat);
+    const roll = -(top.twist - circling * top.long[1]) * Math.sign(around);
+    const brush = lift * Math.abs(around) * 1.4;
+    const spin = side === 'over' ? 0 : clamp(brush + 0.5 * roll / Math.max(200, peak), -1, 1);
+    return { t: 'racket', power, side, lift, spin };
+  }
+
+  // ---------- bowling ----------
+  holdStart() { this.hold = { path: [] }; }
+
+  #track(now) {
+    const { hold } = this;
+    // Ready is the pose at the start of the hold. Held level enough, it points at the pins.
+    if (!hold.path.length && Math.abs(now.long[1]) < 0.85) hold.heading = [now.long[0], 0, now.long[2]];
+    hold.path.push(now);
+    if (hold.path.length > 1200) hold.path.shift();
+  }
+
+  // The thumb lifted: the fastest moment just before it is the release.
+  holdEnd() {
+    const { limits } = this, path = this.hold?.path, heading = this.hold?.heading;
+    this.hold = null;
+    if (!path || path.length < 4) return null;
+    const end = path.at(-1).t;
+    const recent = path.filter((p) => p.t > end - limits.windowMs);
+    let k = recent.length - 1;
+    recent.forEach((p, i) => { if (p.v > recent[k].v) k = i; });
+    const top = recent[k];
+    if (top.v < limits.min) return null;
+
+    // Which way the arm is travelling over the ground, from the axis it turns about.
+    const travel = (list) => {
+      const w = list.reduce((sum, p) => plus(sum, p.swing, p.dt / 1000), [0, 0, 0]);
+      return [w[2], 0, -w[0]];
+    };
+    const go = travel(path.filter((p) => Math.abs(p.t - top.t) <= limits.aimMs));
+    let front = heading;
+    if (!front) { // picked up hanging down: forward is the opposite of the backswing
+      const back = travel(path.filter((p) => p.t < top.t && dot(travel([p]), go) < 0));
+      if (size(back) < TUNING.windArc) return null;
+      front = [-back[0], 0, -back[2]];
+    }
+    if (dot(go, front) <= 0) return null; // let go in the backswing
+    const right = front[0] * go[2] - front[2] * go[0];
+    const angle = Math.atan2(right, dot(go, front)) / DEG;
+    const twist = recent.reduce((sum, p) => sum + p.twist * p.dt, 0) / recent.reduce((sum, p) => sum + p.dt, 0);
+    const power = k > 0 && k < recent.length - 1 ? crest(recent[k - 1], top, recent[k + 1]) : top.v;
+    return {
+      t: 'bowl',
+      power: clamp(power / this.fullRate, 0, 1.1),
+      spin: clamp(twist / limits.spin, -1, 1), // clockwise from above curves right
+      angle: clamp(angle / limits.angle, -1, 1),
+    };
+  }
+}
