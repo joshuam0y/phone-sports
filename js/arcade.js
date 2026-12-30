@@ -118,8 +118,26 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   card.append(cardTitle, table, cardButtons);
   const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
-  trackPick.innerHTML = `<h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}"><i style="background:linear-gradient(160deg, ${b}, ${a})"></i><b>${name}</b></div>`).join('')}</div><p>The leader picks on their phone</p>`;
-  function paintTrackPick() { for (const d of trackPick.querySelectorAll('.tp')) d.classList.toggle('on', d.dataset.mode === match.mode); }
+  // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
+  const release = document.querySelector('meta[name="version"]')?.content ?? '';
+  const trackFile = (id, type) => `assets/tracks/${id}.${type}?v=${release}`;
+  trackPick.innerHTML = `<h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}" style="background:linear-gradient(160deg, ${b}, ${a})"><img alt="" loading="lazy" decoding="async" src="${trackFile(id, 'jpg')}"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="${trackFile(id, 'mp4')}"></video><b>${name}</b></div>`).join('')}</div><p>The leader picks on their phone</p>`;
+  for (const v of trackPick.querySelectorAll('video')) {
+    v.muted = true; // the attribute alone does not count for a page made in script, and only silent films may start by themselves
+    v.onplaying = () => { if (!v.paused) v.classList.add('runs'); };
+    v.onerror = () => v.classList.remove('runs');
+  }
+  trackPick.querySelectorAll('img').forEach((i) => { i.onerror = () => { i.hidden = true; }; }); // the colours behind it stay
+  function paintTrackPick() {
+    const shown = Boolean(match?.choosing);
+    for (const d of trackPick.querySelectorAll('.tp')) {
+      const on = shown && d.dataset.mode === match.mode, v = d.querySelector('video');
+      d.classList.toggle('on', on);
+      if (on && !document.hidden) { if (v.paused) v.play()?.catch(() => {}); } // no film: the picture stays
+      else if (!v.paused || v.currentTime) { v.pause(); v.classList.remove('runs'); v.currentTime = 0; }
+    }
+  }
+  document.addEventListener('visibilitychange', paintTrackPick);
   const sittingList = el('div', 'ac-sitting');
   sittingList.hidden = true;
   titleCard.append(sittingList);
@@ -237,7 +255,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     paintMenu();
     ui.hidden = !match;
     veil.hidden = !match || Boolean(match.sport) || Boolean(match.choosing);
-    if (trackPick) { trackPick.hidden = !match?.choosing; if (match?.choosing) paintTrackPick(); }
+    if (trackPick) { trackPick.hidden = !match?.choosing; paintTrackPick(); }
     if (!veil.hidden && match) { const karts = match.def.id === 'karts', want = karts ? 'kart' : 'other'; if (veil.dataset.kind !== want) { veil.dataset.kind = want; veil.replaceChildren(...(karts ? [el('b', '', 'Getting the karts ready'), el('span', 'ac-load-bar'), el('small', '', 'Next: make your kart on your phone')] : [el('b', '', 'Getting ready…'), el('span', 'ac-load-bar')])); } }
     titleCard.hidden = scores.hidden = !match?.sport;
     const sittingNames = match ? players().filter((p) => p.sitOut || match.seats.some((s) => s.id === p.id && s.out)).map((p) => p.name) : [];

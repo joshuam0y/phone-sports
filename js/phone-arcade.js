@@ -314,7 +314,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   $('acDrive').onclick = () => { pad.back(); paint(); };
   // ---------- karts: pick a track before the race ----------
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
-  const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:linear-gradient(160deg, ${b}, ${a})"></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
+  const release = document.querySelector('meta[name="version"]')?.content ?? '';
+  const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:url('assets/tracks/${id}.jpg?v=${release}') center/cover, linear-gradient(160deg, ${b}, ${a})"></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
   document.body.append(trackPick);
   trackPick.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !state?.leading) return;
