@@ -14,16 +14,19 @@ import { createPhoneSitOut } from './sitout-phone.js';
 import { createDetector as createMoreDetector } from './motion-more.js';
 import { createDrillDetector, practiceWords } from './plaza-practice.js';
 import { isMorePractice } from './plaza-drills.js';
+import { askAndroid, isAndroid, linkFor, openSensors, otherBrowser } from './sensors.js';
 
 const $ = (id) => document.getElementById(id);
+const screenSize = window.screen;
 const AIM_STEP = 0.012;      // radians per tick while an aim button is held
 const POSE_MS = 15;
-const ANDROID = /Android/.test(navigator.userAgent);
+const ANDROID = isAndroid(navigator.userAgent, navigator.maxTouchPoints, Math.min(screenSize.width, screenSize.height));
 const PRACTICE_IDLE_MS = 30000;
 const PRACTICE_IDLE_TURN_MS = 15000; // on your own turn, so the game does not wait long
 const RESEND_MS = 700;
 const RESEND_TRIES = 6;
 const SENSOR_WAIT_MS = 2000;
+const SPARE_WAIT_MS = 700;
 const BUSY_RATE = 150;       // deg/s; touches during a swing are the hand slipping, not a choice
 
 // ---------- things remembered on this phone ----------
@@ -129,30 +132,35 @@ let injected = false;    // the end-to-end test supplies samples instead of the 
 let sensorAt = -Infinity; // last sample with a gyro reading
 let accelAt = -Infinity;
 let sensorTimer;
+let spareTimer;
+let closeSpare = () => {};
+let eventAt = -Infinity; // last motion event with a gyro reading
 let busyUntil = 0;
 
 // Must be called directly from a tap: phones only show their question then.
 async function askForMotion() {
-  if (!window.DeviceMotionEvent) return 'missing';
   const ask = (type) => (typeof type?.requestPermission === 'function' ? type.requestPermission() : null);
-  if (typeof DeviceMotionEvent.requestPermission !== 'function') return ANDROID ? 'granted' : 'missing'; // older Chrome does not ask
+  // Chrome has one question for motion and orientation, so there a second request would only get in the way of the first.
+  if (ANDROID) return askAndroid(typeof window.DeviceMotionEvent?.requestPermission === 'function' ? () => DeviceMotionEvent.requestPermission() : null, motionArrives);
+  if (typeof window.DeviceMotionEvent?.requestPermission !== 'function') return 'missing';
   try {
     const motion = ask(DeviceMotionEvent);
     // Hunting points with the orientation sensor. Ask during the same tap; hunting still works with motion alone if this is refused.
-    // Chrome has one question for both, so there a second request would only get in the way of the first.
-    if (!ANDROID) try { Promise.resolve(ask(window.DeviceOrientationEvent)).catch(() => {}); } catch { /* motion alone remains */ }
+    try { Promise.resolve(ask(window.DeviceOrientationEvent)).catch(() => {}); } catch { /* motion alone remains */ }
     if (await motion === 'granted') return 'granted';
   } catch { /* closed, or not allowed */ }
-  return ANDROID && await motionArrives() ? 'granted' : 'denied';
+  return 'denied';
 }
 
-/** Some Android browsers say no and still pass the sensors on. What counts is whether the phone can be felt. */
-function motionArrives(ms = 1200) {
+/** Whether the phone can be felt, either way, within this time. */
+function motionArrives(ms) {
   return new Promise((resolve) => {
-    const end = (yes) => { clearTimeout(timer); removeEventListener('devicemotion', check); resolve(yes); };
+    let close = () => {};
+    const end = (yes) => { clearTimeout(timer); removeEventListener('devicemotion', check); close(); resolve(yes); };
     const check = (e) => { if (Number.isFinite(e.rotationRate?.alpha) && Number.isFinite(e.accelerationIncludingGravity?.y)) end(true); };
     const timer = setTimeout(() => end(false), ms);
     addEventListener('devicemotion', check);
+    close = openSensors((s) => { if (Number.isFinite(s.gy)) end(true); });
   });
 }
 
@@ -161,6 +169,13 @@ function listen() {
   listening = true;
   clearTimeout(sensorTimer);
   const asked = performance.now();
+  // No motion events after a moment: read the sensors the other way, until the events come after all.
+  clearTimeout(spareTimer);
+  if (ANDROID) spareTimer = setTimeout(() => {
+    if (sensorAt >= asked || injected) return;
+    closeSpare();
+    closeSpare = openSensors((s) => { if (performance.now() - eventAt > 500) onReading(s); });
+  }, SPARE_WAIT_MS);
   sensorTimer = setTimeout(() => {
     if (sensorAt >= asked || document.visibilityState !== 'visible') return;
     problem(accelAt >= asked ? 'nogyro' : 'silent');
@@ -172,15 +187,19 @@ function onMotion(e) {
   if (injected) return;
   const g = e.accelerationIncludingGravity;
   const r = e.rotationRate;
-  const t = e.timeStamp || performance.now();
-  let { x: gx = null, y: gy = null, z: gz = null } = g ?? {};
+  if (Number.isFinite(r?.alpha)) eventAt = performance.now();
+  else if (performance.now() - sensorAt < 500) return; // the spare sensors are doing the work
+  onReading({ t: e.timeStamp || performance.now(), rx: r?.alpha, ry: r?.beta, rz: r?.gamma, gx: g?.x ?? null, gy: g?.y ?? null, gz: g?.z ?? null });
+}
+function onReading({ t, rx, ry, rz, gx, gy, gz }) {
+  if (injected) return;
   // Android reports gravity the other way round. Everything after this uses the iPhone's way.
-  if (ANDROID && g) [gx, gy, gz] = [gx, gy, gz].map((v) => (Number.isFinite(v) ? -v : v));
+  if (ANDROID) [gx, gy, gz] = [gx, gy, gz].map((v) => (Number.isFinite(v) ? -v : v));
   if (Number.isFinite(gx) && Number.isFinite(gy) && Number.isFinite(gz)) {
     accelAt = performance.now();
   }
   // alpha, beta, gamma are the device's x, y, z axes here.
-  handleSample(gyroZero.fix({ t, rx: r?.alpha, ry: r?.beta, rz: r?.gamma, gx, gy, gz }));
+  handleSample(gyroZero.fix({ t, rx, ry, rz, gx, gy, gz }));
 }
 
 // Said when a swing did not count, so the player knows what to change.
@@ -252,9 +271,9 @@ const PROBLEMS = {
 };
 if (ANDROID) Object.assign(PROBLEMS, {
   denied: ['Motion is switched off', 'The game can’t feel your swing without it.', [
-    'Tap Try again, and choose Allow if Chrome asks about motion.',
-    'No question? Tap the icon left of the address, then Permissions, and allow Motion sensors.',
-    'Then reload this page.']],
+    'Tap Try again, and choose Allow if your browser asks about motion.',
+    'No question? Tap the icon left of the address, then Permissions, then Reset permissions.',
+    'Reload this page and join again.']],
   missing: ['Open this in Chrome', 'This app’s built-in browser can’t feel your swing.', [
     'Open the menu and choose Open in Chrome or Open in browser.',
     'Check that the address starts with https.']],
@@ -267,12 +286,17 @@ if (ANDROID) Object.assign(PROBLEMS, {
     'If this stays, this phone can’t be a club. Try another phone.']],
 });
 let problemKind = null;
+let other = ANDROID ? otherBrowser(navigator.userAgent) : null;
+if (ANDROID) navigator.userAgentData?.getHighEntropyValues?.(['model']).then(({ model }) => { other = otherBrowser(navigator.userAgent, model); }).catch(() => {});
 function problem(kind) {
   problemKind = kind;
   const [title, text, steps] = PROBLEMS[kind];
   $('problemTitle').textContent = title;
   $('problemText').textContent = text;
   $('problemSteps').replaceChildren(...steps.map((s) => Object.assign(document.createElement('li'), { textContent: s })));
+  // One tap to the other browser, which has its own answer to the motion question.
+  $('problemOther').hidden = !other || kind === 'nogyro';
+  if (other) { $('problemOther').textContent = `Open in ${other.name}`; $('problemOther').href = linkFor(location.href.split('?')[0] + ($('codeInput').value ? `?room=${encodeURIComponent($('codeInput').value)}` : ''), other); }
   $('problem').hidden = false;
 }
 function clearProblem() {

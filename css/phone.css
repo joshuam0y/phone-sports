@@ -89,6 +89,7 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 #setModes { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; } #setModes button { min-height:54px; padding:4px 8px; font-size:16px; color:var(--ink); background:#e9e4cb; } #setModes [aria-pressed=true] { color:#fff; background:var(--green); }
 #strength { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } #strength button { background:#e9e4cb; min-height:64px; } #strength [aria-pressed=true] { background:var(--green); color:#fff; }
 #problemSteps { padding-left:1.4em; display:grid; gap:8px; }
+#problemOther { background:#12321f; box-shadow:0 6px 0 #0009; }
 
 @media (orientation:landscape) and (max-height:560px) {
   #play { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:min-content; column-gap:20px; overflow-y:auto; }
