@@ -6,6 +6,7 @@ import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } fr
 import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
 import { EMOTES } from './plaza.js';
+import { startPhoneVoice } from './voice-phone.js';
 import { createDetector as createMoreDetector } from './motion-more.js';
 import { createDrillDetector, practiceWords } from './plaza-practice.js';
 
@@ -285,6 +286,7 @@ function connect() {
         connectingSince = failures = 0;
         avatarToSend = false; // it went along with the hello
         setLink('');
+        voice.linked();
       },
       onMessage(msg) { if (current()) onMessage(msg); },
       onClose(reason) { if (current()) lost(reason); },
@@ -293,6 +295,7 @@ function connect() {
 }
 
 function lost(reason) {
+  voice.unlinked();
   connected = synced = false;
   connectingSince = 0;
   session = null;
@@ -332,6 +335,7 @@ addEventListener('pageshow', wakeUp);
 addEventListener('online', wakeUp);
 
 function send(msg) { if (connected) session?.send(msg); }
+const voice = startPhoneVoice({ getSession: () => session, send });
 function sendFast(msg) { if (connected) session?.sendFast(msg); }
 
 function setLink(text, canChange = false) {
@@ -341,6 +345,7 @@ function setLink(text, canChange = false) {
 }
 
 function hangUp() {
+  voice.unlinked();
   wanted = false;
   attempt++;
   clearTimeout(retryTimer);
@@ -1097,7 +1102,7 @@ $('park').onclick = () => send({ t: 'end' });
 $('phoneSound').onclick = () => { quiet = !quiet; store.set('quiet', quiet ? '1' : '0'); tone(660, 990, 0.12, 0.25); refresh(); };
 $('screenSound').onclick = () => send({ t: 'mute', on: state?.sound !== 'muted' });
 $('openMenu').onclick = () => {
-  for (const b of $('menuTiles').children) b.hidden = !['parkGuide', 'rename'].includes(b.dataset.does) && $(b.dataset.does).hidden;
+  for (const b of $('menuTiles').children) b.hidden = !['parkGuide', 'rename', 'voiceChat'].includes(b.dataset.does) && $(b.dataset.does).hidden;
   $('parkWords').hidden = true; $('menu').hidden = false; $('closeMenu').focus({ preventScroll: true });
 };
 // A new name without leaving the game: tap the name at the top, or Name in the menu.
@@ -1117,6 +1122,7 @@ $('menuTiles').onclick = (e) => { // every tile presses the button it stands for
   const does = e.target.closest('button')?.dataset.does;
   if (!does) return;
   if (does === 'parkGuide') { $('parkWords').hidden = false; return; }
+  if (does === 'voiceChat') return; // the Voice chat switch stays open so you can see it change
   $('menu').hidden = true; $(does).click();
 };
 $('openSettings').onclick = () => { $('settings').hidden = false; refresh(); $('closeSettings').focus({ preventScroll: true }); };

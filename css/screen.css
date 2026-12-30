@@ -107,3 +107,8 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #card[data-final] { left:max(16px,calc(29% - 320px)); transform:translate(0,-50%); } @media (max-aspect-ratio:11/10) { #card[data-final] { left:50%; top:74%; transform:translate(-50%,-50%); } }
 
 #parkNote { position:fixed; left:50%; top:16px; transform:translateX(-50%); display:flex; align-items:center; gap:14px; max-width:min(56vw,760px); padding:9px 20px; border-radius:18px; background:var(--paper); color:var(--ink); font-size:clamp(16px,1.7vw,28px); font-weight:bold; pointer-events:none; white-space:pre-wrap; box-shadow:0 5px 0 #12321f33; } #parkNote[hidden] { display:none; } #parkNote b { padding:3px 12px; border-radius:11px; color:#fff; background:var(--deep,#cf3514); font-variant-numeric:tabular-nums; white-space:nowrap; } #parkNote b:empty { display:none; }
+
+/* Voice chat: a small mic beside the name of whoever is talking */
+.voice-dot::before { content:"🎙️"; margin-left:6px; font-size:.85em; }
+#voicePrompt { position:fixed; z-index:20; left:50%; bottom:24px; transform:translateX(-50%); padding:12px 24px; border-radius:99px; font-size:22px; font-weight:bold; color:#fff; background:#2f6fd6; }
+#voicePrompt[hidden] { display:none; }

@@ -2,10 +2,19 @@
 // or tap: everything here does nothing until unlock() has worked, and says so through onChange.
 import { renderSong } from './music.js';
 import { mixFor, renderTrack, trackFor } from './venue-music.js';
+import { VOICE_DUCK } from './voice.js';
 
 const KEY = 'pocket-sports-muted';
-let ctx, master, fx, songBus, venueBus, room, hiss;
+let ctx, master, fx, songBus, venueBus, room, hiss, musicDuck;
 let muted = false;
+let voiceDuck = 1;
+/** Lower the music a little while someone is talking on voice chat. */
+export function duckMusicForVoice(on) {
+  const next = on ? VOICE_DUCK : 1;
+  if (next === voiceDuck) return;
+  voiceDuck = next;
+  musicDuck?.gain.setTargetAtTime(voiceDuck, ctx.currentTime, 0.2);
+}
 try { muted = localStorage.getItem(KEY) === '1'; } catch { /* private browsing */ }
 const listeners = new Set();
 const tellAll = () => { for (const fn of listeners) fn(); };
@@ -17,8 +26,9 @@ function build() {
   master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
   master.connect(limit).connect(ctx.destination);
   fx = ctx.createGain(); fx.connect(master);
-  songBus = ctx.createGain(); songBus.gain.value = 0; songBus.connect(master);
-  venueBus = ctx.createGain(); venueBus.connect(master);
+  musicDuck = ctx.createGain(); musicDuck.gain.value = voiceDuck; musicDuck.connect(master); // lowered while someone talks
+  songBus = ctx.createGain(); songBus.gain.value = 0; songBus.connect(musicDuck);
+  venueBus = ctx.createGain(); venueBus.connect(musicDuck);
   // A little open-air echo on everything that happens in a game.
   const length = Math.ceil(ctx.sampleRate * 0.9), tail = ctx.createBuffer(2, length, ctx.sampleRate);
   for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 4; }
@@ -277,7 +287,7 @@ const kartSongs = new Map();
 export function kartMusic(mode) {
   kartWant = mode;
   if (!ready()) return;
-  if (!kartBus) { kartBus = ctx.createGain(); kartBus.gain.value = 0; kartBus.connect(master); }
+  if (!kartBus) { kartBus = ctx.createGain(); kartBus.gain.value = 0; kartBus.connect(musicDuck ?? master); }
   if (!mode) { if (kart) { const old = kart; kart = null; kartBus.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { try { old.a.stop(); old.b.stop(); } catch { /* already stopped */ } }, 1500); } return; }
   if (kart?.mode === mode) return;
   if (kart) { const old = kart; kart = null; try { old.a.stop(); old.b.stop(); } catch { /* already stopped */ } }
