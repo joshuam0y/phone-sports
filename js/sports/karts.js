@@ -129,7 +129,7 @@ function createPrix(args) {
       left -= dt; if (left <= 0) { open(leg + 1); table = null; paint(); }
     },
     input(pid, msg, lag) { if (watching) return; if (showing()) { if (msg?.t === 'button' && msg.id === 'next' && left < SHOW - LEAST) left = 0; return; } race.input(pid, msg, lag); },
-    ...(watching && { near: (pid, msg) => race.near(pid, msg) }), setLate: (pid, s) => race.setLate(pid, s),
+    ...(watching && { near: (pid, msg) => race.near(pid, msg) }), setLate: (...late) => race.setLate(...late),
     setConnected: (pid, on) => race.setConnected(pid, on), setHanded: (pid, handed) => race.setHanded(pid, handed),
     hud: () => race.hud(),
     phoneState(pid) {

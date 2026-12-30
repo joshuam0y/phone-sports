@@ -583,7 +583,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
           mine.ping = [...mine.seats].some((s) => here(s) && !linkOf(s.id).lag.seconds) ? 0.25 : 1;
-          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id)); }
+          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id), seenLate(s.id) > 0); }
         }
         if ((mine.tell -= dt) <= 0) {
           mine.tell = 0.04;

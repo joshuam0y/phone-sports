@@ -548,7 +548,7 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
     looks: g.karts.map((k) => { const l = k.who >= 0 ? g.players[k.who].look : { ...BOT_LOOKS[k.i], colour: g.racers[k.i].paint }; return [l.body < 0 ? k.i % 4 : l.body, l.colour, l.wheels, l.extra, k.who >= 0 && g.players[k.who].ready ? 1 : 0]; }),
     ph: g.phase, t: r2(g.phase === 'race' ? g.clock : g.time), left25: g.phase === 'garage' ? Math.max(0, Math.ceil(GARAGE - g.time)) : 0, count: g.phase === 'grid' ? clamp(Math.ceil(TIMES.INTRO + TIMES.COUNT - g.time), 1, 3) : 0, left: g.phase === 'race' && g.left >= 0 ? r2(g.left) : -1,
     view: g.phase === 'garage' ? [0] : g.players.map((_, i) => i), on: g.players.map((p) => (p.connected ? 1 : 0)),
-    k: g.karts.map(g.rowOf), own: g.karts.flatMap((k) => (k.who >= 0 && g.players[k.who].far && g.phase === 'race' ? [ownOf(k)] : [])), sums: g.sums(),
+    k: g.karts.map(g.rowOf), own: g.karts.flatMap((k) => (k.who >= 0 && g.players[k.who].elsewhere && g.phase === 'race' ? [ownOf(k)] : [])), sums: g.sums(),
     boxes: g.boxes.map((b) => (b.wait > 0 ? 0 : 1)).join(''), things: g.things.map((t) => [t.id, t.kind, r2(t.x ?? 0), r2(t.y ?? 0), r2(t.z ?? 0), t.r]), ev: g.events.map((e) => [...e]),
   });
   /** Whose ghost it is, for the big screen. */

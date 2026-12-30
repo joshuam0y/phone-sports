@@ -72,7 +72,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
     ...(g.join && { join: (player) => g.join(player), game: g }), // somebody new while it runs, see docs/SPORTS.md
     input(pid, msg, lag = 0) { if (!watching) g.input(pid, msg, Math.min(Math.max(Number(lag) || 0, 0), 0.5)); },
     ...(near && watching && { near }),
-    setLate(pid, s) { const p = find(pid); if (p) p.far = s > FAR ? Math.min(0.4, s) : 0; }, // only for people at a friend's computer
+    setLate(pid, s, away = false) { const p = find(pid); if (p) { p.far = away && s > FAR ? Math.min(0.4, s) : 0; p.elsewhere = away; } }, // people at a friend's computer
     setConnected(pid, on) { g.setConnected(pid, on); },
     setHanded(pid, handed) { const p = find(pid); if (p) p.left = handed === 'left'; },
     hud: () => { const h = hud(frame); if (solo && frame.best >= 0 && frame.ph !== 'over') h.info += `${h.info ? ' · ' : ''}best ${g.show(frame.best)}`; return h; },

@@ -15,9 +15,9 @@ const people = [0, 1].map((i) => ({ id: `p${i}`, name: `P${i}`, color: '#fff', a
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
 /** A race on the host, 105 ms away, watched by p1 who drives there. `near`: does the phone tell the screen beside it? */
-export function farRace({ near = true, seconds = 25, way = 105, held = 60, seed = 4, mode = 'park', press = false }) {
-  const random = rng(seed), host = createKarts({ mode, players: people, random }), here = createKarts({ mode, players: people, random: rng(9) }), late = (way * 2 + held) / 1000;
-  host.players.forEach((p) => { p.ready = true; }); host.players[1].far = late; host.players[1].driftAuto = false;
+export function farRace({ near = true, seconds = 25, way = 105, held = 60, seed = 4, mode = 'park', press = false, kind = 'race' }) {
+  const random = rng(seed), host = createKarts({ mode, players: people, random, way: kind }), here = createKarts({ mode, players: people, random: rng(9), way: kind }), late = (way * 2 + held) / 1000;
+  host.players.forEach((p) => { p.ready = true; }); host.players[1].elsewhere = true; host.players[1].driftAuto = false;
   while (host.phase !== 'race') host.update(1 / 60);
   const mirror = createKartNear({ g: here, lead: (id) => (near && id === 'p1' ? late : 0) }), sent = [], pics = [], up = [], truth = [], shown = [];
   let wheel = 0; const turns = [];
