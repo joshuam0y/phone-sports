@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scoreCard, createBowling, botShot, humanShot, rng, isSplit } from '../js/sports/bowling-core.js';
+import { scoreCard, createBowling, botShot, humanShot, rng, isSplit, FUN } from '../js/sports/bowling-core.js';
 import { createLane, throwBall, stepLane, simulate, PIN_SPOTS, standing, rackPins } from '../js/sports/bowling-physics.js';
+import { CATALOG, cleanOptions } from '../js/catalog.js';
 
 const rep = (n, ...r) => Array.from({ length: n }, () => r).flat();
 const player = (i, connected = true) => ({ id: 'p' + i, name: 'P' + i, color: '#e8432e', avatar: {}, connected });
@@ -236,4 +237,19 @@ test('the bowlers next door: most balls take pins, some take all, a few none', a
   assert.ok(all.every((k) => k.down.every((i) => i >= 0 && i < 10) && Math.abs(k.aim) < 0.7));
   const part = (f) => all.filter(f).length / 400;
   assert.ok(part((k) => k.down.length === 10) > 0.2 && part((k) => !k.down.length) > 0.01 && part((k) => k.down.length > 2) > 0.7);
+});
+
+test('gutter guards are off unless somebody asks for them; with them no ball is lost', () => {
+  const g = createBowling({ mode: 'quick', players: seated(1), random: rng(3) }); assert.equal(g.guards, false); assert.equal(g.frame().guards, 0);
+  const def = CATALOG.find((d) => d.id === 'bowling'); assert.equal(cleanOptions(def, 'full', null).guards, 'off'); assert.equal(cleanOptions(def, 'full', { guards: 'on' }).guards, 'on');
+  for (const angle of [0.06, -0.06, 0.03]) {
+    const lane = createLane(5, rackPins(), true); throwBall(lane, { angle, speed: 7 }); while (!lane.done) stepLane(lane);
+    assert.equal(lane.gutter, false); assert.ok(lane.events.includes('rail')); assert.ok(standing(lane).length < 10, `${angle}`);
+  }
+});
+
+test('every strike is celebrated, never the same way twice in a row, and only a strike', () => {
+  const r = rng(6), seen = [], g = createBowling({ mode: 'full', players: seated(1), random: rng(8), pinfall: (up) => (r() < 0.7 ? up : 3) }); let was = '';
+  playOut(g, { act: (x) => { if (x.phase === 'ready') x.input('p0', { t: 'bowl', power: 0.7 }); if (x.phase === 'result' && was !== 'result') { const [kind, , fun] = x.frame().last; assert.equal(FUN.includes(fun), kind === 'strike'); if (fun) seen.push(fun); } was = x.phase; } });
+  assert.ok(seen.length > 4 && seen.every((f, i) => f !== seen[i - 1])); assert.equal(new Set(seen).size, FUN.length);
 });
