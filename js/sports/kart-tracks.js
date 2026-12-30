@@ -1,8 +1,13 @@
-// The four kart tracks: plain data and the questions the rules and the scene ask about them. Pure, no three.js.
+// The eight kart tracks: plain data and the questions the rules and the scene ask about them. Pure, no three.js.
 // Directions: dir in radians, 0 = -z, positive turns right. Forward is (sin dir, -cos dir), right is (cos dir, sin dir).
 // s = metres along the lap (0 = the start line), off = metres to the right of the centreline, w = half the width of the road.
 // verge = metres of slow ground beside the road before the soft fence. bank > 0 = the right side is lower (a right turn).
 
+// Things only some tracks have (all optional):
+//   jumps [place, run, height, gap, seconds]: the whole road curls up and ends; everybody is thrown over the gap and always lands behind it.
+//   low [from, to, pull]: low gravity on this stretch. falls [place, period, phase]: rocks fall there, a ring on the road warns first.
+//   swings [place, period, phase]: a pendulum over the road. split: a solid wall between the road and the shortcut, this far from its ends.
+//   bank [gain, most]: steeper bends. coast: how much a slope down speeds everybody up. steep: how steep the road may get.
 // p: [x, z, y, w] in driving order; the size is scaled so that a lap is `lap` metres. Places along the lap are parts of it (0..1).
 const RAW = {
   park: { name: 'Sunny Park', laps: 3, lap: 800, w: 8.5, verge: 5,
@@ -25,6 +30,26 @@ const RAW = {
     ramps: [[0.5, 9, 1.8, 5.5], [0.76, 10, 2.2, 6], [0.2, 8, 1.5, 5]], pads: [[0.07, 3, 8], [0.22, 0, 8], [0.35, 0, 8], [0.475, 0, 8], [0.86, 3, 8]], boxes: [[0.12, 4], [0.42, 4], [0.7, 4]],
     cut: [0.52, 0.62, -1, 8], hazards: [[0.3, 'candy'], [0.72, 'candy']],
     decor: { sky: 'space', ground: 'stars', props: ['lollipops', 'planets', 'donuts', 'sprinkles'], road: '#ff9ad5', edge: ['#ffffff', '#7af0ff'] } },
+  moon: { name: 'Moon Station', laps: 3, lap: 860, w: 8.5, verge: 2,
+    p: [[0, 70], [0, 30], [0, -4], [1, -40, 0], [16, -80, 2], [54, -104, 6], [96, -96, 10], [120, -60, 13], [122, -14, 14], [116, 30, 14], [88, 62, 13], [46, 54, 12], [10, 24, 11], [-28, -6, 10], [-70, -26, 8], [-112, -14, 6], [-134, 24, 4], [-128, 70, 2], [-100, 108, 0], [-56, 132, 0], [-14, 126, 0], [0, 100, 0]],
+    ramps: [[0.348, 9, 1.8, 5.5], [0.545, 9, 1.8, 5.5], [0.835, 9, 1.8, 5.5]], pads: [[0.06, 0, 9], [0.255, 2, 8], [0.28, 0, 8], [0.305, -2, 8], [0.33, 0, 8], [0.505, -2, 8], [0.526, 0, 8], [0.8, 0, 8]], boxes: [[0.12, 4], [0.47, 4], [0.67, 4]],
+    cut: [0.69, 0.79, -1, 8], hazards: [[0.17, 'robot'], [0.9, 'robot']], low: [[0.345, 0.445, 0.42], [0.54, 0.65, 0.42]],
+    decor: { sky: 'moon', ground: 'moon', props: ['station', 'craters', 'rings'], road: '#1d2c5e', edge: ['#e8f6ff', '#3fd0ff'] } },
+  crater: { name: 'Fire Mountain', laps: 3, lap: 880, w: 8.5, verge: 2.5,
+    p: [[90, 58], [90, 24], [90, -8], [88, -44, 1], [62, -84, 3], [16, -100, 6], [-34, -96, 9], [-78, -72, 12], [-96, -34, 15], [-76, -4, 17], [-36, 0, 19], [0, 0, 19.5], [36, 0, 18], [90, 0, 9.5], [130, 6, 5], [158, 34, 2], [160, 78, 0], [142, 116, 0], [112, 124, 0], [92, 98, 0]],
+    ramps: [[0.14, 9, 1.8, 5], [0.7, 8, 1.4, 5]], pads: [[0.06, 0, 9], [0.23, 0, 8], [0.5, 0, 9], [0.68, 0, 8], [0.88, 3, 8]], boxes: [[0.1, 4], [0.35, 4], [0.64, 4], [0.84, 4]],
+    cut: [0.37, 0.48, -1, 8], hazards: [[0.2, 'rock'], [0.77, 'rock']], jumps: [[0.537, 16, 2, 30, 1.5]], falls: [[0.26, 5.5, 0], [0.295, 6.5, 2.4], [0.325, 5.5, 3.6], [0.8, 6, 1.2], [0.87, 6.5, 4]],
+    decor: { sky: 'ember', ground: 'lava', props: ['lava', 'crater'], road: '#4a4048', edge: ['#ffe2b0', '#ff6a1f'] } },
+  castle: { name: 'Spooky Castle', laps: 3, lap: 850, w: 8.5, verge: 3.5,
+    p: [[0, 60], [0, 20], [0, -24], [-12, -66, 2], [-48, -92, 4], [-92, -84, 6], [-116, -48, 7], [-108, -6, 7], [-76, 20, 6], [-62, 54, 4], [-84, 92, 2], [-78, 132, 1], [-40, 150, 0], [-6, 130, 0], [0, 96, 0]],
+    ramps: [[0.225, 9, 1.8, 5.5], [0.655, 9, 1.8, 5.5]], pads: [[0.06, 0, 9], [0.345, -13.4, 8], [0.4, -13.4, 8], [0.62, 0, 8], [0.86, -3, 8]], boxes: [[0.11, 4], [0.465, 4], [0.76, 4]],
+    cut: [0.29, 0.445, -1, 9], split: 22, hazards: [[0.17, 'ghost'], [0.9, 'ghost']], swings: [[0.505, 4.4, 0], [0.54, 4.4, 1.6], [0.575, 4.4, 3.2]],
+    decor: { sky: 'spooky', ground: 'grass', props: ['castle', 'pumpkins'], road: '#57566e', edge: ['#e9e2ff', '#8dff6a'] } },
+  coaster: { name: 'Coaster City', laps: 3, lap: 880, w: 8, verge: 1.4, bank: [11, 0.36], coast: 0.8, steep: 0.34,
+    p: [[0, 88], [0, 48], [0, 8, 0], [0, -30, 10], [3, -72, 22], [28, -106, 25], [68, -112, 25], [100, -88, 18], [110, -48, 4], [108, -6, 2], [90, 32, 7], [50, 44, 13], [0, 44, 14.5], [-50, 44, 14], [-90, 56, 9], [-108, 92, 0], [-90, 130, 0], [-50, 146, 0], [-14, 134, 0]],
+    ramps: [[0.396, 9, 1.5, 5], [0.685, 8, 1.5, 5]], pads: [[0.06, 0, 9], [0.09, 0, 8], [0.375, 0, 9], [0.565, 0, 8], [0.73, 0, 8]], boxes: [[0.21, 4], [0.45, 4], [0.76, 4]],
+    cut: [0.78, 0.9, -1, 8], hazards: [[0.48, 'cup'], [0.93, 'cup']], jumps: [[0.604, 14, 1.8, 28, 1.4]],
+    decor: { sky: 'fair', ground: 'plaza', props: ['wheel', 'tents', 'houses'], road: '#b5654a', edge: ['#fffaf0', '#19b5b1'] } },
 };
 
 export const MODES = Object.entries(RAW).map(([id, t]) => ({ id, name: t.name }));
@@ -64,7 +89,7 @@ function build(id) {
   const length = lengthOf(r), step = length / n, mod = (s) => ((s % length) + length) % length;
   const dirs = r.map((_, i) => { const a = r[(i + n - 1) % n], b = r[(i + 1) % n]; return Math.atan2(b[0] - a[0], a[1] - b[1]); });
   const bend = soften(dirs.map((_, i) => [wrapAngle(dirs[(i + 3) % n] - dirs[(i + n - 3) % n]) / (6 * step)]), 30).map((v) => v[0]); // turn per metre
-  const banks = bend.map((c) => Math.max(-0.2, Math.min(0.2, c * 5)));
+  const [lean, most] = t.bank ?? [5, 0.2], banks = bend.map((c) => Math.max(-most, Math.min(most, c * lean)));
   const at = (s) => {
     const f = mod(s) / step, i = Math.floor(f) % n, j = (i + 1) % n, u = f - Math.floor(f), mix = (a, b) => a + (b - a) * u;
     return { x: mix(r[i][0], r[j][0]), y: mix(r[i][2], r[j][2]), z: mix(r[i][1], r[j][1]), dir: wrapAngle(dirs[i] + wrapAngle(dirs[j] - dirs[i]) * u), w: mix(r[i][3], r[j][3]), bank: mix(banks[i], banks[j]), bend: mix(bend[i], bend[j]) };
@@ -96,16 +121,30 @@ function build(id) {
   const ramps = t.ramps.map(([f, len, h, w]) => ({ s: place(f), len, h, w })); // rises over len metres, then ends in the air; w = half its width
   const pads = t.pads.map(([f, off, len]) => ({ s: place(f), off, len, w: 1.7 })); // w = half its width
   const boxes = t.boxes.map(([f, many]) => ({ s: place(f), offs: Array.from({ length: many }, (_, i) => (i - (many - 1) / 2) * 3.4) })); // flat list: row by row
+  // The big jumps: the road curls up over the last `run` metres before the lip at s. Then nothing for `gap` metres.
+  const jumps = (t.jumps ?? []).map(([f, run, h, gap, time]) => ({ s: place(f), run, h, gap, time }));
+  const lift = (s) => { let y = 0; for (const j of jumps) { const u = mod(s - j.s + j.run); if (u <= j.run) y += j.h * (u / j.run) ** 2; } return y; };
+  /** The jump whose gap is at this place, or null: there is no road here. */
+  const gapAt = (s) => { for (const j of jumps) { const u = mod(s - j.s); if (u > 0 && u < j.gap) return j; } return null; };
+  const low = (t.low ?? []).map(([a, b, pull]) => ({ s0: place(a), len: place(b) - place(a), pull }));
+  /** How hard things fall here: 1 everywhere, less on a low gravity stretch, with soft ends. */
+  const pull = (s) => { for (const z of low) { const u = mod(s - z.s0); if (u < z.len) return 1 + (z.pull - 1) * Math.min(1, u / 8, (z.len - u) / 8); } return 1; };
+  const falls = (t.falls ?? []).map(([f, period, phase], i) => ({ i, s: place(f), period, phase }));
+  const swings = (t.swings ?? []).map(([f, period, phase]) => ({ s: place(f), kind: 'swing', period, phase }));
+  // The wall between road and shortcut: it starts as a point, so whoever comes straight at it is led past on one side.
+  const split = cut && t.split ? { s0: cut.s0 + t.split, len: cut.len - t.split * 2, side: cut.side } : null;
+  /** The wall at this place: at = its middle (metres right of the centreline), room = how near the middle of a kart may come. Null: no wall. */
+  const splitAt = (s) => { if (!split) return null; const u = mod(s - split.s0 + 6); if (u >= split.len + 12) return null; return { at: split.side * (at(s).w + 0.6), room: 1.45 * Math.min(1, u / 12, (split.len + 12 - u) / 12) }; };
   /** Height of the ground, with the slope of the bank and the ramps. */
   const ground = (s, off, c = at(s)) => {
-    let y = c.y - Math.sin(c.bank) * Math.max(-c.w - 1, Math.min(c.w + 1, off));
+    let y = c.y - Math.sin(c.bank) * Math.max(-c.w - 1, Math.min(c.w + 1, off)) + (jumps.length ? lift(s) : 0);
     for (const p of ramps) { const u = mod(s - p.s); if (u <= p.len && Math.abs(off) <= p.w) y += (p.h * u) / p.len; }
     return y;
   };
   const spot = (s, off) => { const c = at(s); return { x: c.x + Math.cos(c.dir) * off, z: c.z + Math.sin(c.dir) * off, y: ground(s, off, c), dir: c.dir }; };
   // The grid: pairs behind the start line, index 0 in front.
   const grid = Array.from({ length: 12 }, (_, i) => ({ s: mod(-6 - Math.floor(i / 3) * 3.6), off: (i % 3 - 1) * 3.4 }));
-  return { id, name: t.name, laps: t.laps, verge: t.verge, w: t.w, cut, cutAt, cutRoom, hazards, length, points: r.map(([x, z, y, w]) => ({ x, z, y, w })), ramps, pads, boxes, grid, decor: t.decor, at, near, ground, spot, mod,
+  return { id, name: t.name, laps: t.laps, verge: t.verge, w: t.w, cut, cutAt, cutRoom, hazards, length, points: r.map(([x, z, y, w]) => ({ x, z, y, w })), ramps, pads, boxes, grid, jumps, lift, gapAt, low, pull, falls, swings, split, splitAt, blocks: [...hazards, ...swings], coast: t.coast ?? 0, steep: t.steep ?? 0.2, bankMost: most, decor: t.decor, at, near, ground, spot, mod,
     boxCount: boxes.reduce((m, b) => m + b.offs.length, 0) };
 }
 

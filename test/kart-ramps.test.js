@@ -13,7 +13,7 @@ function at(mode, which, back, off, turn = 0) {
   Object.assign(k, { x: c.x, y: c.y, z: c.z, dir: c.dir + turn, s: p.s - back, off, v: 24, vy: 0, air: false, hop: false });
   return { g, k, p, rise: () => k.y - g.track.at(k.s).y };
 }
-const TRACKS = ['park', 'city', 'volcano', 'candy'];
+const TRACKS = ['park', 'city', 'volcano', 'candy', 'moon', 'crater', 'castle', 'coaster'];
 
 for (const mode of TRACKS) test(`ramps on ${mode}: straight up the front is a jump, into the side is a wall`, () => {
   at(mode, 0, 0, 0).g.track.ramps.forEach((_, i) => {

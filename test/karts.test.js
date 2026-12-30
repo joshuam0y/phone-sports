@@ -9,7 +9,7 @@ for (const { id } of MODES) test(`track ${id}: closed, never through itself, cur
   for (let i = 0; i < n; i++) {
     const a = p[i], b = p[(i + 1) % n], d = Math.hypot(b.x - a.x, b.z - a.z);
     assert.ok(d > 0.8 && d < 1.2, `a gap of ${d} at ${i}`);
-    assert.ok(Math.abs(b.y - a.y) < 0.2, `too steep at ${i}: ${b.y - a.y}`);
+    assert.ok(Math.abs(b.y - a.y) < t.steep, `too steep at ${i}: ${b.y - a.y}`);
     const c = t.at(i), e = t.at(i + 8), bend = wrapAngle(e.dir - c.dir); turn += wrapAngle(t.at(i + 1).dir - c.dir); tight = Math.min(tight, 8 / Math.abs(bend));
     assert.ok(a.y >= 0);
   }
@@ -55,7 +55,7 @@ for (const { id } of MODES) test(`races on ${id}: right length, nobody stuck, a 
     const slow = Array(12).fill(0); // twelve karts
     const g = race(id, 1, seed * 977, steady, (g) => {
       if (g.phase === 'race' && g.clock > 5) g.karts.forEach((k, i) => { slow[i] = k.v < 4 ? slow[i] + 1 : 0; assert.ok(slow[i] < 60, `${id}: kart ${i} is stuck`); });
-      for (const k of g.karts) assert.ok(Number.isFinite(k.x + k.y + k.z) && k.y > g.track.at(k.s).y - 2.5 && k.y < g.track.at(k.s).y + 8);
+      for (const k of g.karts) assert.ok(Number.isFinite(k.x + k.y + k.z) && k.y > g.track.at(k.s).y - Math.max(2.5, Math.sin(g.track.bankMost) * (g.track.w + 1) + 0.4) && k.y < g.track.at(k.s).y + 8);
     });
     const times = g.karts.map((k) => k.final).sort((a, b) => a - b);
     assert.equal(trackOf(id).laps, 3, 'three laps on every track');
@@ -149,7 +149,7 @@ for (const { id } of MODES) test(`blocks on ${id}: solid, a kart stops against o
     const g = createKarts({ mode: id, players: people(1), random: seeded(4 + n) }); g.input('p0', { t: 'button', id: 'done' });
     while (g.phase !== 'race' || g.clock < 1) g.update(1 / 30);
     g.karts.forEach((q, i) => { if (i) { q.x += 500; q.done = 1; } });
-    const k = g.karts[0], half = { ball: 1.5, barrier: 1.6, rock: 1.4, candy: 1.55 }[h.kind], long = { ball: 1.5, barrier: 0.4, rock: 1.4, candy: 0.5 }[h.kind];
+    const k = g.karts[0], half = { ball: 1.5, barrier: 1.6, rock: 1.4, candy: 1.55, robot: 1.1, ghost: 1.2, cup: 1.3 }[h.kind], long = { ball: 1.5, barrier: 0.4, rock: 1.4, candy: 0.5, robot: 1, ghost: 0.9, cup: 1.3 }[h.kind];
     let off = hazardOff(g.track, h, g.clock + 0.3) + aim; const c = g.track.spot(h.s - 8, off);
     Object.assign(k, { x: c.x, y: c.y, z: c.z, dir: c.dir, s: h.s - 8, off, v: 24, vy: 0, air: false, hop: false }); let hit = false, past = false;
     for (let i = 0; i < 90 && !past; i++) {
