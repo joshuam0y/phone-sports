@@ -52,6 +52,14 @@ const RAW = {
     decor: { sky: 'fair', ground: 'plaza', props: ['wheel', 'tents', 'houses'], road: '#b5654a', edge: ['#fffaf0', '#19b5b1'] } },
 };
 
+// Not in the list of tracks: a small round beach road for the battle, wide enough for everybody. Its look is in kart-arena.js.
+const half = (x, z, k) => Array.from({ length: 7 }, (_, i) => { const a = i / 6 * Math.PI; return [x === 0 ? 36 - Math.cos(a) * 36 : 36 + Math.cos(a) * 36, z + k * Math.sin(a) * 36]; }); // half a circle at one end
+const ARENA = { name: 'Flamingo Bay', laps: 3, lap: 370, w: 13, verge: 2,
+  p: [-10, -20, -30].map((z) => [0, z]).concat(half(0, -36, -1), [-30, -20, -10, 0, 10, 20, 30].map((z) => [72, z]), half(72, 36, 1), [30, 20, 10, 0].map((z) => [0, z])),
+  ramps: [[0.45, 9, 1.6, 4]], pads: [[0.1, -8, 8], [0.62, 8, 8]], boxes: [[0.14, 5], [0.32, 5], [0.54, 5], [0.7, 5], [0.88, 5]],
+  decor: { sky: 'sunset', ground: 'sand', props: ['palms'], road: '#ffc9b0', edge: ['#ffffff', '#19b5b1'] } };
+const spec = (id) => (id === 'arena' ? ARENA : RAW[id]);
+
 export const MODES = Object.entries(RAW).map(([id, t]) => ({ id, name: t.name }));
 export const wrapAngle = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
@@ -83,7 +91,7 @@ function even(r, count) { // the same curve with its points at equal distances
 const soften = (r, times) => { for (; times > 0; times--) r = r.map((a, i) => { const b = r[(i + r.length - 1) % r.length], d = r[(i + 1) % r.length]; return a.map((v, c) => v * 0.5 + (b[c] + d[c]) * 0.25); }); return r; };
 
 function build(id) {
-  const t = RAW[id]; let r = soften(even(trace(t.p, t.w), 800), 260);
+  const t = spec(id); let r = soften(even(trace(t.p, t.w), 800), 260);
   const k = t.lap / lengthOf(r); r = r.map(([x, z, y, w]) => [x * k, z * k, Math.max(0, y), w]);
   const n = Math.round(t.lap); r = even(r, n); // one sample a metre
   const length = lengthOf(r), step = length / n, mod = (s) => ((s % length) + length) % length;
@@ -149,6 +157,6 @@ function build(id) {
 }
 
 const made = new Map();
-export function trackOf(id) { if (!Object.hasOwn(RAW, id)) id = 'park'; if (!made.has(id)) made.set(id, build(id)); return made.get(id); }
+export function trackOf(id) { if (id !== 'arena' && !Object.hasOwn(RAW, id)) id = 'park'; if (!made.has(id)) made.set(id, build(id)); return made.get(id); }
 /** Everything about each track, built when first asked for. */
 export const TRACKS = Object.defineProperties({}, Object.fromEntries(Object.keys(RAW).map((id) => [id, { enumerable: true, get: () => trackOf(id) }])));

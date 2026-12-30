@@ -4,13 +4,16 @@ import { clockText } from '../clock.js';
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, mergeColored, pose, rng, randomAvatar, FONT } from './baseball-kit.js';
 import { painted } from './scenery.js';
 import { trackOf } from './kart-tracks.js';
-import { PAINTS, hazardOff } from './kart-core.js';
+import { PAINTS, TEAMS, hazardOff } from './kart-core.js';
+import { ART } from './kart-items.js';
+import { itemShapes, headShapes, ghostKart, teamShapes, HEART } from './kart-fun.js';
+import './kart-arena.js'; // the look of the battle
 import { WORLDS, movingThings } from './kart-worlds.js';
 import { buildWorld, strip } from './kart-scenery.js';
 
 const TAU = Math.PI * 2, SIZE = 1.22, wrap = (a) => a - TAU * Math.round(a / TAU);
 const NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'], PLACE = ['', '#ffd23f', '#e8eef7', '#ffab6b', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3'];
-const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift: 8, boost: 9, spin: 10, size: 11, shield: 12, item: 13, lap: 14, place: 15, done: 16 };
+const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift: 8, boost: 9, spin: 10, size: 11, shield: 12, item: 13, lap: 14, place: 15, done: 16, ducks: 17, gum: 18, ride: 19, rod: 20, hearts: 21, pts: 22, team: 23 };
 
 // ---- the karts: four bodies, front is +z. Wheels: [x, z, radius, width] front and back
 const WHEELS = [[[0.72, 0.8, 0.31, 0.3], [0.78, -0.72, 0.38, 0.38]], [[0.7, 0.92, 0.29, 0.26], [0.82, -0.74, 0.42, 0.44]], [[0.78, 0.78, 0.38, 0.34], [0.8, -0.74, 0.4, 0.36]], [[0.76, 0.86, 0.33, 0.24], [0.76, -0.76, 0.36, 0.28]], [[0.74, 0.84, 0.32, 0.3], [0.78, -0.78, 0.38, 0.36]], [[0.74, 0.84, 0.34, 0.32], [0.8, -0.8, 0.4, 0.4]]];
@@ -133,13 +136,6 @@ class Marks {
   update() { if (this.dirty) { this.g.attributes.position.needsUpdate = true; this.dirty = false; } }
 }
 
-// ---- small pictures of the items: soda rocket, jelly, beach ball, bubble shield, storm cloud, giant snack
-const ART = ['', `<g transform="rotate(35 32 32)"><rect x="22" y="14" width="20" height="34" rx="6" fill="#ff4f5e"/><rect x="22" y="26" width="20" height="9" fill="#fff6e3"/><rect x="25" y="8" width="14" height="8" rx="3" fill="#dfe6ee"/><path d="M22 38l-8 12h8zM42 38l8 12h-8z" fill="#5b8def"/><path d="M26 49h12l-6 13z" fill="#ffb52e"/></g>`,
-  `<path d="M8 46c0-20 12-32 24-32s24 12 24 32c0 9-48 9-48 0z" fill="#6fdc5a"/><path d="M16 36c2-9 8-14 14-15" stroke="#e6ffd9" stroke-width="5" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="48" rx="24" ry="6" fill="#4db83c"/>`,
-  `<circle cx="32" cy="32" r="24" fill="#fff6e3"/><path d="M32 8a24 24 0 0 1 21 12L32 32zM56 34a24 24 0 0 1-13 19L32 32zM32 56a24 24 0 0 1-21-12l21-12zM8 30A24 24 0 0 1 21 11l11 21z" fill="#ff5a5a"/><circle cx="32" cy="32" r="5" fill="#ffd23f"/>`,
-  `<circle cx="32" cy="32" r="24" fill="#7fdcff" fill-opacity=".45" stroke="#e8fbff" stroke-width="4"/><path d="M17 27c2-6 6-10 12-11" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="44" cy="44" r="4" fill="#fff"/>`,
-  `<path d="M16 40a11 11 0 0 1 1-22 15 15 0 0 1 28-1 12 12 0 0 1 3 23z" fill="#7b86b5"/><path d="M33 34l-9 14h7l-4 12 14-17h-8l5-9z" fill="#ffe14d"/>`,
-  `<path d="M10 30a22 17 0 0 1 44 0z" fill="#f0a54a"/><rect x="8" y="31" width="48" height="6" rx="3" fill="#6fdc5a"/><rect x="10" y="37" width="44" height="8" rx="3" fill="#a5532e"/><path d="M10 46h44c0 7-4 9-10 9H20c-6 0-10-2-10-9z" fill="#f0a54a"/><circle cx="24" cy="22" r="1.8" fill="#fff6e3"/><circle cx="33" cy="19" r="1.8" fill="#fff6e3"/><circle cx="42" cy="23" r="1.8" fill="#fff6e3"/>`];
 const CSS = `.kart-ui{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:${FONT.replaceAll('"', "'")};font-weight:800;color:#fff;--e:#1c1530;--u:1px}
 .kart-ui .pane{position:absolute;overflow:hidden;--u:1px} .kart-ui.many .pane::after{content:'';position:absolute;inset:0;border:5px solid var(--me);box-shadow:inset 0 0 0 2px #14112b}
 .kart-ui .t{paint-order:stroke fill;-webkit-text-stroke:calc(var(--u)*8) var(--e);line-height:1;white-space:nowrap}
@@ -151,10 +147,12 @@ const CSS = `.kart-ui{position:absolute;inset:0;pointer-events:none;overflow:hid
 .kart-ui .big{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:max(38px,calc(var(--u)*78));color:#ffd23f;opacity:0} .kart-ui .big.go{animation:kart-big 1.7s both} @keyframes kart-big{0%{opacity:0;transform:scale(2)}14%{opacity:1;transform:scale(1)}75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
 .kart-ui .rush{position:absolute;inset:-12%;opacity:0;background-size:100% 100%} .kart-ui .map{position:absolute} .kart-ui .count{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:min(26vh,24vw)} .kart-ui .count.t{-webkit-text-stroke-width:22px}
 .kart-ui .late{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);font-size:clamp(22px,4vh,42px);-webkit-text-stroke-width:9px!important}
+.kart-ui .hearts{display:inline-flex;gap:.12em;vertical-align:-.12em;margin-right:.35em} .kart-ui .hearts svg{height:1em;width:1.07em;display:block} .kart-ui .hearts .off{opacity:.25;filter:grayscale(1)} .kart-ui .rank .hearts{margin:0 0 0 auto}
+.kart-ui .team{bottom:9%;display:flex;gap:10px;-webkit-text-stroke-width:0!important;font-size:clamp(18px,3.4vh,34px)} .kart-ui .team span{padding:.25em .7em .3em;border-radius:1em;box-shadow:0 0 0 3px #fff;text-shadow:0 1px 3px #0008}
 .kart-ui .rank{position:absolute;margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:20px} .kart-ui .rank li{display:flex;gap:10px;align-items:center;background:#1c1530a8;border-radius:11px;padding:4px 14px 4px 9px}.kart-ui .rank.many{gap:3px;font-size:16px}.kart-ui .rank.many li{padding:1px 12px 1px 8px;border-radius:9px}.kart-ui .rank.many i{width:11px;height:11px} .kart-ui .rank i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px #fff} .kart-ui .rank li.real{background:color-mix(in srgb, var(--c, #fff6e3) 55%, #fff6e3);color:#1c1530;box-shadow:inset 6px 0 0 var(--c, #fff6e3);font-weight:900} .kart-ui .rank li.cpu{opacity:.62;background:#1c1530a8} .kart-ui .rank li em{font-style:normal;font-size:.62em;padding:1px 6px;border-radius:6px;background:#ffffff33;margin-left:auto} .kart-ui .rank .me{background:#fff6e3;color:#1c1530}
 body:has(.kart-ui) #arcadeHud:not([data-replay]) :is(.ac-title,.ac-scores,.ac-prompt){display:none} body:has(.kart-ui) #arcadeHud .ac-corner{opacity:.9;padding:7px 10px}`;
 
-export function createKartScene(canvas, { players = [], mode = 'park', racers = [] } = {}) {
+export function createKartScene(canvas, { players = [], mode = 'park', racers = [], way = 'race', note = '', next = '' } = {}) {
   const track = trackOf(mode), st = new Stage(canvas, { fov: 60, far: 1300, sky: 0x88bbee }), { scene, renderer, camera } = st, world = buildWorld(st, track), own = WORLDS[track.id] ?? null, night = mode === 'city' || Boolean(own?.dark), L = world.L;
   st.renderer.shadowMap.needsUpdate = true; let baked = 2;
   const dots = new Dots(scene), marks = new Marks(scene, night ? 0x05040f : mode === 'candy' ? 0xa8407a : own?.marks ?? 0x2a2118), r = rng(77), o = new THREE.Object3D(), v = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion(), col = new THREE.Color();
@@ -214,11 +212,16 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   const storm = kit(mergeColored([ball(0.62, 0, 0, 0), ball(0.48, 0.6, -0.08, 0.1), ball(0.46, -0.6, -0.06, 0), ball(0.42, 0.24, 0.3, -0.12), ball(0.38, -0.3, 0.26, 0.14)].map((g, i) => [g, i > 2 ? '#b4bde6' : '#8691c4']), false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x20203a, transparent: true }), 16);
   const bolt = kit(mergeColored([[box(0.13, 0.62, 0.05).rotateZ(-0.5).translate(0.04, -0.75, 0), '#ffe14d'], [box(0.4, 0.12, 0.05, 0, -1.0, 0), '#ffe14d'], [box(0.12, 0.62, 0.05).rotateZ(-0.5).translate(0, -1.3, 0), '#ffe14d']], false), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 16);
   const snack = kit(mergeColored([[at(new THREE.SphereGeometry(1, 20, 10, 0, TAU, 0, Math.PI / 2).scale(1, 0.8, 1), 0, 0.2, 0), '#f0a54a'], [cyl(1.06, 1.06, 0.18, 0, 0.12, 0), '#6fdc5a'], [cyl(1, 1, 0.26, 0, -0.1, 0), '#a5532e'], [cyl(1, 0.9, 0.36, 0, -0.4, 0), '#f0a54a']], false), st.paint, 12);
+  const trial = way === 'trial', ghost = trial ? ghostKart(scene, SIZE) : null; // the best lap of this visit, a different place in every pane
+  const teams = way === 'teams', flags = teams ? teamShapes(scene, TEAMS) : null; // a balloon in the colour of the team over every kart
+  const battle = way === 'battle', heads = battle ? headShapes(scene) : null; // hearts over the karts
+  const fun = itemShapes(scene); // the newer items
   const burning = [], floating = [], gone = new Set(), seen = new Map(); // things by id: how they move and since when
 
   // ---- overlay
   const ui = document.createElement('div'); ui.className = 'kart-ui'; const css = document.createElement('style'); css.textContent = CSS; ui.append(css); const el = (cls, parent = ui, tag = 'div') => { const e = document.createElement(tag); e.className = cls; parent.append(e); return e; }; canvas.after(ui);
   const mapBox = el('map', ui, 'canvas'), rank = el('rank', ui, 'ul'), count = el('count t'), late = el('late t'), streaks = (() => { const c = document.createElement('canvas'); c.width = 640; c.height = 400; const g = c.getContext('2d'), q = rng(5); g.translate(320, 200); for (let i = 0; i < 110; i++) { const a = q() * TAU, r0 = 0.62 + q() * 0.3, w = 0.004 + q() * 0.012; g.fillStyle = `rgba(255,255,255,${0.25 + q() * 0.5})`; g.beginPath(); g.moveTo(Math.cos(a) * r0 * 320, Math.sin(a) * r0 * 200); g.lineTo(Math.cos(a - w) * 480, Math.sin(a - w) * 330); g.lineTo(Math.cos(a + w) * 480, Math.sin(a + w) * 330); g.fill(); } return c.toDataURL(); })();
+  const score = el('late t team'); score.style.display = 'none'; let scoreText = '';
   const shop = el('late t'); shop.style.display = 'none'; shop.style.bottom = '11%'; let shopText = '';
   let panes = [], shownView = '', W = 1, H = 1, mapArt = null, lastCount = -1, lastLeft = null, rankKey = '';
   const set = (e, k, val) => { if (e[k] !== val) { e[k] = val; e.node[k] = val; } };
@@ -250,7 +253,8 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     c.pitch = lerp(c.pitch, air ? clamp(c.vy * 0.035, -0.4, 0.45) : up, jumped ? 1 : damp(air ? 5 : 14, dt)); c.steer = lerp(c.steer, k[K.steer], damp(14, dt)); c.slide = lerp(c.slide, k[K.drift] ? k[K.drift] * 0.42 : c.steer * 0.1 * Math.min(1, sp), damp(8, dt)); c.roll = lerp(c.roll, (air ? 0 : tilt) - (k[K.lean] || 0) * 0.16 - k[K.drift] * 0.05, damp(9, dt));
     c.squash = Math.max(0, c.squash - dt * 3.4); c.hurt = Math.max(0, c.hurt - dt * 4); c.yaw = dir + c.slide + (k[K.spin] || 0) + (f.ph === 'garage' ? st.time * 0.8 : 0); c.cheer = lerp(c.cheer, f.ph === 'over' || k[K.done] ? 1 : 0, damp(6, dt));
     const bump = Math.sin(st.time * 38 + c.i) * 0.008 * Math.min(1, sp) * (air ? 0 : 1), b = Math.sin(c.squash * Math.PI * 1.5) * c.squash * 0.24, s = SIZE * size;
-    c.g.position.set(x, k[K.y] + bump, z); if (c.flip > 0) { c.flip = Math.max(0, c.flip - dt / 0.62); } const spinFlip = c.flip > 0 ? (1 - c.flip) * Math.PI * 2 : 0;
+    c.lift = lerp(c.lift ?? 0, k[K.ride] ? 1.15 : k[K.gum] ? 0.75 + Math.sin(st.time * 5) * 0.12 : 0, damp(7, dt)); // carried by a flamingo or by gum
+    c.g.position.set(x, k[K.y] + bump + c.lift, z); if (c.flip > 0) { c.flip = Math.max(0, c.flip - dt / 0.62); } const spinFlip = c.flip > 0 ? (1 - c.flip) * Math.PI * 2 : 0;
     c.g.rotation.set(-c.pitch + spinFlip, Math.PI - c.yaw, c.roll, 'YXZ'); c.g.scale.set(s * (1 + b * 0.6), s * (1 - b), s * (1 + b * 0.4)); c.g.updateMatrixWorld(true);
     c.u.steer.value = clamp(c.steer + k[K.drift] * 0.25, -1.2, 1.2); c.u.cheer.value = c.cheer * (0.84 + Math.sin(st.time * 9 + c.i) * 0.16); c.u.hurt.value = c.hurt * 0.7;
     // wheels turn and steer
@@ -278,6 +282,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     for (const [id, kind, x, y, z, rad = 1] of f.things || []) { live.add(id); let a = seen.get(id); if (!a) { seen.set(id, a = { t: 0, x, z, roll: 0, dir: 0 }); dots.burst(7, { x, y: y + 0.5, z }, { colors: ['#ffffff', '#fff6c8'], speed: 2.4, rise: 2, size: 0.5, life: 0.4 }); } a.t += dt; const mx = x - a.x, mz = z - a.z, d = Math.hypot(mx, mz); if (d > 0.02) a.dir = Math.atan2(mx, mz); a.roll += d / Math.max(0.3, rad); a.x = x; a.z = z; const grow = smooth(0, 0.3, a.t), w = Math.sin(st.time * 6 + id) * 0.06;
       if (kind === 1) put(jelly, 'jelly', x, y + 0.03, z, rad * grow * (1 + w), rad * grow * (1.05 - w * 2));
       else if (kind === 2) put(beach, 'beach', x, y, z, rad * grow, rad * grow, a.dir, a.roll);
+      else if (kind === 4) fun.blob(x, y, z, rad * grow, w);
       else if (kind === 3) { const h = 0.72 * grow; put(storm, 'storm', x, y, z, h * (1 + w * 0.6), h * (1 - w)); if (Math.sin(st.time * 11 + id * 2) > 0.25) put(bolt, 'bolt', x, y, z, h, h, st.time * 3); if (r() < dt * 40) dots.add(x + (r() - 0.5) * h * 1.6, y - 0.5, z + (r() - 0.5) * h * 1.6, { color: '#9fd8ff', vy: -9, size: 0.16, life: 0.3, alpha: 0.9 }); }
       else put(snack, 'snack', x, y + Math.sin(st.time * 3) * 0.12, z, rad * grow, rad * grow, st.time * 1.6); }
     for (const id of seen.keys()) if (!live.has(id)) { const a = seen.get(id); dots.burst(10, { x: a.x, y: 1 + (track.near(a.x, a.z).d < 40 ? track.ground(track.near(a.x, a.z).s, 0) : 0), z: a.z }, { colors: ['#ffffff', '#bfe9ff', '#fff6c8'], speed: 3, rise: 2.6, size: 0.5, life: 0.45 }); seen.delete(id); }
@@ -285,6 +290,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     const open = String(f.boxes ?? ''); boxAt.forEach((p, i) => { back[i] = clamp(back[i] + (open[i] === '0' ? -dt * 9 : dt * 3), 0, 1); const s = back[i] * (1 + 0.25 * Math.sin(back[i] * Math.PI)); o.position.set(p.x, p.y + 1.05 + Math.sin(st.time * 2.4 + i) * 0.13, p.z); o.rotation.set(0.12, st.time * 1.3 + i * 0.7, 0.1); o.scale.setScalar(Math.max(0.001, s)); o.updateMatrix(); gift.setMatrixAt(i, o.matrix); }); gift.instanceMatrix.needsUpdate = true;
     let a = 0, b = 0; for (const c of cast) { const k = c.was; if (!k) continue; if (k[K.boost] > 0.03 && a < 23) burning[a >> 1] = c.i; if (k[K.boost] > 0.03 && a < 23) for (const j of [-0.34, 0.34]) { o.position.set(j, 0.5, -1.4); o.rotation.set(0, 0, 0); const q = Math.min(1, k[K.boost] + 0.35) * (0.85 + Math.sin(st.time * 60 + c.i + j * 9) * 0.2); o.scale.set(0.8 + q * 0.3, 0.8 + q * 0.3, 1.05 * q); o.updateMatrix(); flame.setMatrixAt(a++, M.multiplyMatrices(c.g.matrixWorld, o.matrix)); }
       if (k[K.shield] && b < 12) { floating[b] = c.i; o.position.set(c.x, c.y + 1.15 * SIZE * c.size, c.z); o.rotation.set(0, st.time, 0); o.scale.setScalar(2.15 * c.size * (1 + Math.sin(st.time * 5 + c.i) * 0.02)); o.updateMatrix(); bubble.setMatrixAt(b++, o.matrix); } }
+    fun.show(cast, K, st.time, SIZE);
     flame.count = a; flame.visible = a > 0; flame.instanceMatrix.needsUpdate = true; bubble.count = b; bubble.visible = b > 0; bubble.instanceMatrix.needsUpdate = true;
   }
 
@@ -309,17 +315,21 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     const ru = m.rush > 0.02 ? (m.rush * 0.62).toFixed(2) : '0'; if (p.ru !== ru) { p.ru = ru; p.rush.style.opacity = ru; } if (m.rush > 0.02) p.rush.style.transform = `scale(${1 + Math.sin(st.time * 47) * 0.03}) rotate(${Math.sin(st.time * 31) * 1.2}deg)`;
   }
   function words(p, f) {
-    const k = f.k[p.k]; if (!k) return; const laps = track.laps, place = clamp(k[K.place] || 1, 1, 12);
-    set(p.lap, 'textContent', f.ph === 'race' && !k[K.done] ? `Lap ${clamp(k[K.lap] || 1, 1, laps)}/${laps}` : k[K.done] ? 'Finished' : `${laps} laps`);
-    if (p.at !== place || p.shown !== f.ph) { if (p.at && p.at !== place && f.ph === 'race') p.place.node.animate?.([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' }); p.at = place; p.shown = f.ph; p.place.node.innerHTML = `${NTH[place].slice(0, -2)}<small>${NTH[place].slice(-2)}</small>`; p.place.node.style.color = PLACE[place]; p.place.node.style.visibility = f.ph === 'grid' || f.ph === 'garage' ? 'hidden' : ''; }
-    const it = k[K.item] || 0, idle = f.ph !== 'race' || !!k[K.done]; if (p.idle !== idle) { p.idle = idle; p.item.node.style.visibility = idle ? 'hidden' : ''; }
+    const k = f.k[p.k]; if (!k) return;
+    if (battle) { const key = `${k[K.hearts]}/${k[K.pts]}/${f.ph}`; if (p.life !== key) { p.life = key; p.lap.node.innerHTML = f.ph === 'garage' ? '' : `<span class="hearts">${[1, 2, 3].map((i) => `<svg viewBox="0 0 32 30"${i > k[K.hearts] ? ' class="off"' : ''}>${HEART}</svg>`).join('')}</span><span>${k[K.pts]} ${k[K.pts] === 1 ? 'point' : 'points'}</span>`; } } // our own drawing and whole numbers
+    const laps = track.laps, place = clamp(k[K.place] || 1, 1, 12);
+    if (trial) { const best = `${f.ph === 'race' && !k[K.done] ? `Lap ${clamp(k[K.lap] || 1, 1, laps)}/${laps}` : `${laps} laps`}${f.ghost ? ` · best: ${f.ghost}` : ''}`; set(p.lap, 'textContent', best); }
+    else if (!battle) set(p.lap, 'textContent', f.ph === 'race' && !k[K.done] ? `Lap ${clamp(k[K.lap] || 1, 1, laps)}/${laps}` : k[K.done] ? 'Finished' : `${laps} laps`);
+    if (p.at !== place || p.shown !== f.ph) { if (p.at && p.at !== place && f.ph === 'race') p.place.node.animate?.([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' }); p.at = place; p.shown = f.ph; p.place.node.innerHTML = `${NTH[place].slice(0, -2)}<small>${NTH[place].slice(-2)}</small>`; p.place.node.style.color = PLACE[place]; p.place.node.style.visibility = trial || f.ph === 'grid' || f.ph === 'garage' ? 'hidden' : ''; }
+    const it = k[K.item] || 0, idle = f.ph !== 'race' || !!k[K.done]; if (p.idle !== idle) { p.idle = idle; p.item.node.style.visibility = idle || trial ? 'hidden' : ''; }
     if (p.held !== it) { p.held = it; const n = p.item.node; n.className = it ? 'item on' : 'item'; n.innerHTML = it ? `<svg viewBox="0 0 64 64">${ART[it] ?? ART[1]}</svg>` : ''; }
   }
   function drawOverlay(f) {
-    const left = f.left >= 0 && f.ph === 'race' ? `Finish in ${clockText(f.left)}` : ''; if (left !== lastLeft) { lastLeft = left; late.textContent = left; late.style.display = left ? '' : 'none'; late.style.color = f.left < 6 ? '#ff7a6a' : '#ffe14d'; }
+    const left = f.left >= 0 && f.ph === 'race' ? (battle ? `${Math.floor(Math.ceil(f.left) / 60)}:${String(Math.ceil(f.left) % 60).padStart(2, '0')}` : `Finish in ${clockText(f.left)}`) : ''; if (left !== lastLeft) { lastLeft = left; late.textContent = left; late.style.display = left ? '' : 'none'; late.style.color = f.left < 6 ? '#ff7a6a' : '#ffe14d'; }
+    if (teams) { const now = f.ph === 'race' || f.ph === 'over' ? (f.sums ?? []).join() : ''; if (now !== scoreText) { scoreText = now; score.style.display = now ? '' : 'none'; score.replaceChildren(...[1, 2].map((t) => { const b = document.createElement('span'); b.textContent = `${TEAMS[t].name} ${Math.round(f.sums?.[t - 1] ?? 0)}`; b.style.background = TEAMS[t].color; return b; })); } }
     const g = mapBox.getContext('2d'), order = cast.slice().sort((a, b) => (f.k[b.i]?.[K.place] ?? 9) - (f.k[a.i]?.[K.place] ?? 9)), own = new Set(f.view); g.clearRect(0, 0, mapBox.width, mapBox.height); g.drawImage(mapArt, 0, 0);
     for (const c of order) { const k = f.k[c.i]; if (!k) continue; const [x, y] = onMap(k[0], k[2], mapBox), me = own.has(c.i) && racers[c.i].who >= 0, q = me ? 13 : 8; g.beginPath(); g.arc(x, y, q + 3, 0, 7); g.fillStyle = me ? '#ffffff' : '#1c1530'; g.fill(); g.beginPath(); g.arc(x, y, q, 0, 7); g.fillStyle = c.color; g.fill(); }
-    if (rank.style.display !== 'none') { const list = order.slice().reverse(), key = list.map((c) => c.i).join() + f.ph; if (key !== rankKey) { rankKey = key; rank.replaceChildren(...list.map((c, i) => { const li = document.createElement('li'), dot = document.createElement('i'); const human = racers[c.i]?.who >= 0; li.className = human ? (own.has(c.i) ? 'me real' : 'real') : 'cpu'; if (human) li.style.setProperty('--c', racers[c.i].color || c.color); dot.style.background = c.color; li.append(`${i + 1}`, dot, String(c.src.name ?? '').slice(0, 12)); if (!human) { const tag = document.createElement('em'); tag.textContent = 'CPU'; li.append(tag); } return li; })); } rank.style.visibility = f.ph === 'grid' ? 'hidden' : ''; }
+    if (rank.style.display !== 'none') { const list = order.slice().reverse(), key = list.map((c) => c.i + (battle ? `:${f.k[c.i]?.[K.hearts]}` : '')).join() + f.ph; if (key !== rankKey) { rankKey = key; rank.replaceChildren(...list.map((c, i) => { const li = document.createElement('li'), dot = document.createElement('i'); const human = racers[c.i]?.who >= 0; li.className = human ? (own.has(c.i) ? 'me real' : 'real') : 'cpu'; if (human) li.style.setProperty('--c', racers[c.i].color || c.color); dot.style.background = teams ? TEAMS[f.k[c.i]?.[K.team]]?.color ?? c.color : c.color; li.append(`${i + 1}`, dot, String(c.src.name ?? '').slice(0, 12)); if (battle) { const h = document.createElement('span'); h.className = 'hearts'; h.innerHTML = `<svg viewBox="0 0 32 30">${HEART}</svg>`.repeat(clamp(Math.floor(f.k[c.i]?.[K.hearts] || 0), 0, 3)); li.append(h); } else if (!human) { const tag = document.createElement('em'); tag.textContent = 'CPU'; li.append(tag); } return li; })); } rank.style.visibility = f.ph === 'grid' || trial ? 'hidden' : ''; }
     const n = f.ph === 'grid' ? f.count : -1; if (n !== lastCount) { const go = lastCount > 0 && f.ph === 'race'; lastCount = n; world.lights(f.ph === 'grid' ? n || 4 : 0); if (n > 0 || go) { count.textContent = go ? 'GO!' : n; count.style.color = go ? '#57f06a' : ['', '#ff5a4a', '#ffb52e', '#ffe14d'][n] ?? '#fff'; count.animate?.(go ? [{ opacity: 1, transform: 'translate(-50%,-50%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.15)', offset: 0.3 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }] : [{ opacity: 0, transform: 'translate(-50%,-50%) scale(1.9)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.95)', offset: 0.75 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }], { duration: go ? 900 : 980, fill: 'forwards' }); } }
   }
 
@@ -346,8 +356,11 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
       const own = cast[p.k], mine = own.was?.[K.place] || 1, lod = panes.length > 4 ? 0 : panes.length > 2 ? 9 : panes.length > 1 ? 14 : 22; chase.visible = false; gone.clear(); const ended = f.ph === 'over' || !!own.was?.[K.done], ax = own.x - camera.position.x, az = own.z - camera.position.z, al = Math.hypot(ax, az) || 1; storm.material.opacity = (f.things || []).some((q) => q[1] === 3 && Math.hypot(q[2] - own.x, q[4] - own.z) < 1.5) ? 0.35 : 1;
       for (const c of cast) { const d = Math.hypot(c.x - camera.position.x, c.z - camera.position.z), far = Math.max(1, d / 24), top = c.y + 2.95 * SIZE * c.size; const bx = c.x - camera.position.x, bz = c.z - camera.position.z, along = (bx * ax + bz * az) / al, inWay = c !== own && (d < (ended ? 4.8 : 3.8) || (along > 0 && along < al - (ended ? 0 : 0.9) && Math.abs(bx * az - bz * ax) / al < (ended ? 2.3 : 1.25) * c.size)); if (inWay) gone.add(c.i); c.m.visible = !inWay && (c === own || d < lod); c.far.visible = !inWay && !c.m.visible; if (c.tag) { c.tag.visible = c !== own && c.g.visible && d > 5 && d < (panes.length > 4 ? 60 : 130); c.tag.scale.set(3.2 * far, 0.8 * far, 1); c.tag.position.y = top + far * 0.2; }
         if (f.ph === 'race' && !own.was?.[K.done] && c.g.visible && c.was[K.place] === mine - 1 && d > 7) { const q = Math.max(0.9, d / 19); chase.visible = true; chase.position.set(c.x, top + (c.tag ? far * 0.9 : 0.1) + q * (0.4 + Math.abs(Math.sin(st.time * 4)) * 0.25), c.z); chase.scale.setScalar(q); chase.material.color.set(c.color).lerp(col.set('#ffffff'), 0.25); } }
+      ghost?.show(f.ghosts?.[p.k], st.time);
+      flags?.show(cast, K, gone, st.time, SIZE);
+      heads?.show(cast, K, gone, camera, st.time, SIZE);
       veil(gone); renderer.render(scene, camera); words(p, f); }
-    const want = f.ph === 'garage' ? `Make your kart on your phone · ${clockText(f.left25)}` : '';
+    const want = f.ph === 'grid' ? note : f.ph === 'garage' ? `Make your kart on your phone · ${clockText(f.left25)}` : '';
     if (want !== shopText) { shopText = want; shop.textContent = want; shop.style.display = want ? '' : 'none'; }
     drawOverlay(f);
   }
@@ -366,15 +379,20 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     if (kind === 'launch') { dots.burst(20, { ...p, y: p.y - 0.6 }, { colors: ['#ffffff', '#ffd23f', '#ff8a2e'], look: 1, speed: 5, rise: 3, size: 0.6, life: 0.5, alpha: 1, ...wind }); say(slot, 'Big jump!'); }
     if (kind === 'land') { c.squash = 1; dust(c, 12, 3); shake(slot, 0.5); }
     if (kind === 'shield') dots.burst(16, p, { colors: ['#bfe9ff', '#ffffff', '#ffc4f6'], look: 1, speed: 4, rise: 3, size: 0.5, life: 0.5, alpha: 1, ...wind });
+    if (kind === 'ride') { say(slot, 'Flamingo ride!', '#ff8ac6'); dots.burst(24, p, { colors: ['#ff8ac6', '#ffd3ea', '#ffffff'], look: 2, speed: 5, rise: 5, g: 5, size: 0.35, life: 0.9, alpha: 1, ...wind }); }
+    if (kind === 'gum') { say(slot, 'Bubble gum!', '#ff8ac6'); dots.burst(16, p, { colors: ['#ff8ac6', '#ffd3ea'], look: 1, speed: 4, rise: 3, size: 0.6, life: 0.5, alpha: 1 }); }
+    if (kind === 'best') { say(slot, 'Best lap!', '#7fe9e4'); paper(p); }
+    if (kind === 'out') { say(slot, 'You are tiny now! Keep throwing!', '#7fe9e4'); dots.burst(30, p, { colors: ['#ff6fa8', '#ffd3ea', '#ffffff'], look: 2, speed: 6, rise: 7, g: 7, size: 0.4, life: 1.1, alpha: 1 }); }
+    if (kind === 'quack') dots.burst(16, p, { colors: ['#ffd84a', '#ffffff', '#ff8f5a'], look: 2, speed: 5, rise: 5, g: 8, size: 0.3, life: 0.7, alpha: 1, ...wind });
     if (kind === 'last lap') say(slot, 'Last lap!'); if (kind === 'lap' && !/last/i.test(text || '')) world.cheer.value = Math.max(world.cheer.value, 0.6);
-    if (kind === 'finish' || kind === 'over') { world.cheer.value = 1.4; if (kind === 'finish') { say(slot, `${NTH[clamp(c.was?.[K.place] || 1, 1, 12)]} place!`); paper(p); } else cast.filter((q) => q.was?.[K.place] <= 3).forEach((q) => paper({ x: q.x, y: q.y + 2, z: q.z })); }
+    if (kind === 'finish' || kind === 'over') { world.cheer.value = 1.4; if (kind === 'finish') { if (!trial) say(slot, `${NTH[clamp(c.was?.[K.place] || 1, 1, 12)]} place!`); paper(p); } else cast.filter((q) => q.was?.[K.place] <= 3).forEach((q) => paper({ x: q.x, y: q.y + 2, z: q.z })); }
   }
   const paper = (p) => dots.burst(70, { ...p, y: p.y + 2 }, { colors: ['#ff4f6a', '#39b6ff', '#fff06a', '#9d6bff', '#ffffff', '#57f06a'], look: 2, speed: 6, rise: 8, g: 6, drag: 1.3, size: 0.32, life: 2.4, alpha: 1 });
   function resize() { st.resize(); if (panes.length > 3) { renderer.setPixelRatio(renderer.getPixelRatio() * (panes.length > 4 ? 0.8 : 0.88)); } W = canvas.clientWidth || canvas.width || 1280; H = canvas.clientHeight || canvas.height || 720; ui.style.cssText = `left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;right:auto;bottom:auto;width:${W}px;height:${H}px`; if (getComputedStyle(canvas).position === 'fixed') ui.style.position = 'fixed'; const z = getComputedStyle(canvas).zIndex; if (z !== 'auto') ui.style.zIndex = z; }
   resize(); chase.visible = false; renderer.compile(scene, camera);
   // The drivers are the slow part, so they are made a few at a time on the next frames, with the loading screen still up and its bar moving.
   const cover = document.createElement('div'); cover.className = 'ac-loading'; cover.style.cssText = 'position:fixed;inset:0;z-index:6;display:grid;place-items:center;text-align:center;align-content:center;gap:18px;color:#fffdf3;background:#14112b';
-  cover.innerHTML = '<b>Getting the karts ready</b><span class="ac-load-bar"></span><small>Next: make your kart on your phone</small>'; document.body.append(cover);
+  cover.innerHTML = '<b>Getting the karts ready</b><span class="ac-load-bar"></span><small>Next: make your kart on your phone</small>'; if (next) cover.querySelector('small').textContent = next; document.body.append(cover);
   let warming = false;
   const buildOne = (c) => { c.pending = false; c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.builtKind, c.builtCol, c.trim, c.avatar || {}); c.far.geometry = coarse(c.m.geometry, FAR); c.m.visible = c.far.visible = true; };
   const step = () => {

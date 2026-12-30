@@ -2,7 +2,7 @@
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
 import { showClock } from './clock.js';
-import { CATALOG, KART_TRACKS, cleanChoice, cleanOptions, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
+import { CATALOG, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
 import { MAX_PLAYERS } from './rules.js';
@@ -133,7 +133,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
   const release = document.querySelector?.('meta[name="version"]')?.content ?? '';
   const trackFile = (id, type) => `assets/tracks/${id}.${type}?v=${release}`;
-  trackPick.innerHTML = `<h2>Pick a track</h2><div>${KART_TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}" style="background:linear-gradient(160deg, ${b}, ${a})"><img alt="" loading="lazy" decoding="async" src="${trackFile(id, 'jpg')}"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="${trackFile(id, 'mp4')}"></video><b>${name}</b></div>`).join('')}</div><p>The host picks on their phone</p>`;
+  trackPick.innerHTML = `<h2></h2><p class="way" style="font-weight:800"></p><div>${KART_TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}" style="background:linear-gradient(160deg, ${b}, ${a})"><img alt="" loading="lazy" decoding="async" src="${trackFile(id, 'jpg')}"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="${trackFile(id, 'mp4')}"></video><b>${name}</b></div>`).join('')}</div><p>The host picks on their phone</p>`;
   for (const v of trackPick.querySelectorAll('video')) {
     v.muted = true; // the attribute alone does not count for a page made in script, and only silent films may start by themselves
     v.onplaying = () => { if (!v.paused) v.classList.add('runs'); };
@@ -141,7 +141,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
   trackPick.querySelectorAll('img').forEach((i) => { i.onerror = () => { i.hidden = true; }; }); // the colours behind it stay
   function paintTrackPick() {
-    const shown = Boolean(match?.choosing);
+    const shown = Boolean(match?.choosing), [way, name, how] = KART_WAYS.find(([id]) => id === match?.options?.way) ?? KART_WAYS[0];
+    if (shown) { trackPick.querySelector('h2').textContent = way === 'race' ? 'Pick a track' : name; trackPick.querySelector('.way').textContent = way === 'race' ? '' : how; trackPick.querySelector('div').style.display = way === 'battle' ? 'none' : ''; }
     for (const d of trackPick.querySelectorAll('.tp')) {
       const on = shown && d.dataset.mode === match.mode, v = d.querySelector('video');
       d.classList.toggle('on', on);
@@ -471,7 +472,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   function input(id, msg, leading) {
     if (msg.t === 'pick' && msg.options && typeof msg.options === 'object') { // from the lists of a sport; only what it has
       const def = sportById(msg.sport);
-      if (leading && !match && canPick() && def) { extras[def.id] = cleanOptions(def, menu.mode, { ...extras[def.id], ...msg.options }); changed(); }
+      if (leading && match?.choosing && def === match.def) { extras[def.id] = cleanOptions(def, match.mode, { ...extras[def.id], ...msg.options }); match.options = extras[def.id]; changed(); } // karts: what to play, before the track
+      else if (leading && !match && canPick() && def) { extras[def.id] = cleanOptions(def, menu.mode, { ...extras[def.id], ...msg.options }); changed(); }
       return true;
     }
     if (msg.t === 'pick') { if (leading && match?.choosing && msg.sport === 'karts') { const next = cleanChoice('karts', msg.mode); if (next) { menu = next; match.mode = next.mode; changed(); } return true; } if (leading) pick(msg.sport, msg.mode); return true; }
@@ -548,7 +550,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const play = seat && match.sport ? playOf(seat) : null;
     if (seat && play) seat.told = JSON.stringify(play);
     return {
-      menu, phase: 'sport', yourTurn: false,
+      menu, phase: 'sport', yourTurn: false, ...(match.choosing && match.options && { options: match.options }),
       sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), over: match.over, title: match.over ? match.sport?.result()?.title : '', stats: seat ? mine(seat.pid) : null, play },
     };
   }

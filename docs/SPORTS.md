@@ -69,7 +69,9 @@ How a game ends and which court are lists in `votes` of js/catalog.js; `createSp
 
 ## Karts
 `kart-tracks.js` (pure: the roads and `near`, `ground`, `spot`), `kart-scenery.js` and `kart-worlds.js` (the land and the looks). The list of tracks for the menus is `KART_TRACKS` in `catalog.js`; pictures and films are `assets/tracks/<id>.jpg` and `.mp4`, `kart-core.js` (driving, computers, items, laps; speeds in `DRIVE`, item odds in `FRONT` and `BACK`), `karts.js`, `kart-scene.js`.
-Always eight karts; computers fill the seats. On the phone `motion-kart.js` turns gravity and gyro into the wheel and `phone-kart.js` shows two thumb buttons, turned along when the page stays upright.
+Items: `ITEMS` and `FUN` in `kart-core.js`, their pictures in `kart-items.js` (screen and phone button), the newer 3D shapes in `kart-fun.js`. Catch-up items (fishing line, flamingo ride) are never for the leader.
+What to play is the option `way` (`KART_WAYS` in `catalog.js`); the host picks it on the phone (`#kartWays`), then the track. Battle: eight karts with three hearts in the arena (`ARENA` in `kart-tracks.js`, its look in `kart-arena.js`), rules in `wound` and `FIGHT`. Time trial: people only, `GHOSTS` holds the best lap per track as long as the page is open. Teams: `TEAMS` and `POINTS`. Grand prix: `createPrix` in `karts.js` plays four races one after the other, each on a canvas of its own, with the points of `kart-prix.js` between them; friends' screens follow `prix.leg` in the snapshot.
+Twelve karts in a race; computers fill the seats. On the phone `motion-kart.js` turns gravity and gyro into the wheel and `phone-kart.js` shows two thumb buttons, turned along when the page stays upright.
 Each lap place is `s` in metres; pass the last `s` to `near`, so a bridge is never taken for the road below.
 
 ## How a sport is run
