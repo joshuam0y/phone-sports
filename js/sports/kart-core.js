@@ -17,10 +17,15 @@ export const THING = { jelly: 1, ball: 2, storm: 3, gum: 4 };
 // The newer items, in seconds. rod: the line pulls you to the kart in front (at most `reach` metres away), which goes a little slower.
 // ride: a flamingo carries you along by itself and nothing can hit you. ducks: how many swim round you, each takes one hit. gum: stuck in a floating bubble.
 export const FUN = { rod: 2.4, reach: 90, pull: 1.34, tug: 0.92, ride: 3.4, fly: 1.42, ducks: 3, swim: 12, gum: 1.5, sticky: 0.45 };
-export const TIMES = { INTRO: 1.4, COUNT: 3, LAST: 20, CAP: 170 };
+export const TIMES = { INTRO: 1.4, COUNT: 3, LAST: 20, CAP: 170, BATTLE: 120 };
+// Battle: everybody drives round the arena with three hearts. A hit takes one and gives whoever threw it a point. Without hearts you are a tiny kart:
+// nothing can hurt you and you may still throw things. The last one with hearts wins, or whoever has most when the time is up.
+export const HEARTS = 3, FIGHTERS = 8;
+const FIGHT = [0, 0.4, 3, 5, 2, 0, 1.3, 0, 0, 2, 2.6]; // how likely each item is there
 // Speeds in m/s. turn: radians a second with the wheel right over. guide: how much of a bend the kart takes by itself.
 // Drifting: hold it longer for more. By hand it pays well; Automatic drift gives a little out of every bend, more than not drifting at all.
 export const DRIFT = { some: 0.75, lots: 1.5, boost: 0.7, big: 1.45, auto: 0.17, autoSmall: 0.06, least: 0.2 };
+const TINY = 0.55; // how big a kart without hearts is
 const SIDE = 0.85; // metres from the middle of a kart to its side
 export const DRIVE = { top: 25, turn: 1.12, guide: 0.42, gravity: 21, boost: 1.38, rough: 0.62, storm: 0.7, scrape: 0.8, spin: 1.15 };
 // How hard computers race, picked in the garage by the host. least and spread: their own speed. wait: how much they slow down for the best
@@ -77,13 +82,15 @@ export function tiltEffect(p) {
 }
 
 const BOT_LOOKS = Array.from({ length: RACERS }, (_, i) => ({ body: i % 4, colour: -1, wheels: (i * 3) % 4, extra: (i * 2) % 5 }));
-export function createKarts({ mode, players, random = Math.random }) {
-  const track = trackOf(mode), L = track.length, goal = track.laps * L;
-  const g = { level: 'normal', mode: track.id, track, phase: 'garage', time: 0, clock: 0, events: [], eventId: 0, lowIsBest: true, things: [], thingId: 0, left: -1,
-    players: players.slice(0, RACERS).map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', away: 0, steer: 0, pitch: 0, ready: false, look: cleanLook({}), driftAuto: true })) };
+/** way: race, battle. */
+export function createKarts({ mode, players, random = Math.random, way = 'race' }) {
+  const battle = way === 'battle', N = battle ? FIGHTERS : RACERS;
+  const track = trackOf(battle ? 'arena' : mode), L = track.length, goal = battle ? Infinity : track.laps * L;
+  const g = { level: 'normal', way, noBest: battle, mode: track.id, track, phase: 'garage', time: 0, clock: 0, events: [], eventId: 0, lowIsBest: true, things: [], thingId: 0, left: -1,
+    players: players.slice(0, N).map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', away: 0, steer: 0, pitch: 0, ready: false, look: cleanLook({}), driftAuto: true })) };
   const names = NAMES.map((n) => [random(), n]).sort((a, b) => a[0] - b[0]).map((n) => n[1]).filter((n) => !g.players.some((p) => p.name === n));
   const shuffled = PAINTS.map((_, i) => [random(), i]).sort((a, b) => a[0] - b[0]).map((n) => n[1]);
-  g.racers = Array.from({ length: RACERS }, (_, i) => (i < g.players.length ? { who: i, name: g.players[i].name, color: g.players[i].color, avatar: g.players[i].avatar }
+  g.racers = Array.from({ length: N }, (_, i) => (i < g.players.length ? { who: i, name: g.players[i].name, color: g.players[i].color, avatar: g.players[i].avatar }
     : { who: -1, name: names[i - g.players.length], color: PAINTS[0], paint: -1, avatar: { ...randomAvatar(random, { full: true }), hat: 'helmet', costume: AVATAR_OPTIONS.costume[0] } }));
   const paintOf = (p) => PAINTS[p.look.colour] ?? p.color;
   /** People choose first. A computer whose paint somebody picked, or that has none yet, takes one nobody has. */
@@ -96,14 +103,14 @@ export function createKarts({ mode, players, random = Math.random }) {
   g.taken = (id) => g.players.filter((p) => p.id !== id && p.look.colour >= 0).map((p) => p.look.colour);
   g.boxes = track.boxes.flatMap((b) => b.offs.map((off) => ({ s: b.s, off, wait: 0 })));
   // Everybody draws a place on the grid; a computer in front is no use to anyone, so people get the middle rows.
-  const spots = Array.from({ length: RACERS }, (_, i) => i), first = Math.max(0, Math.min(3, RACERS - g.players.length - 1));
+  const spots = Array.from({ length: N }, (_, i) => i), first = Math.max(0, Math.min(3, N - g.players.length - 1));
   const mine = spots.slice(first, first + g.players.length).map((n) => [random(), n]).sort((a, b) => a[0] - b[0]).map((n) => n[1]), rest = spots.filter((n) => !mine.includes(n));
   g.karts = g.racers.map((r, i) => {
     const at = track.grid[r.who >= 0 ? mine[i] : rest[i - g.players.length]], p = track.spot(at.s, at.off), bot = i - g.players.length;
     return { i, who: r.who, x: p.x, y: p.y, z: p.z, dir: p.dir, s: at.s, off: at.off, prog: at.s - L, v: 0, vy: 0, air: false, steer: 0, lean: 0, drift: 0, charge: 0, hop: false, trick: false, flip: false, flipIn: 4 + random() * 6, boost: 0, spin: 0, safe: 0,
       big: 0, shield: 0, storm: 0, rod: 0, hook: 0, tug: 0, ride: 0, ducks: 0, swim: 0, gum: 0, item: 0, lap: 1, place: 1, done: 0, bumped: 0, scrape: 0, quiet: 0, early: 0,
       // computers: skill is a share of full speed, lane is where they like to drive, wait is until they use what they hold
-      rank: ((RACERS - g.players.length - bot) / Math.max(1, RACERS - g.players.length)), luck: random() * 0.012, lane: 0, laneFor: 0, wait: 2, pal: r.who < 0 && i >= RACERS - 3, slid: false, idle: 0 };
+      rank: ((N - g.players.length - bot) / Math.max(1, N - g.players.length)), luck: random() * 0.012, lane: 0, laneFor: 0, wait: 2, pal: r.who < 0 && !battle && i >= N - 3, hearts: battle ? HEARTS : 0, pts: 0, out: 0, slid: false, idle: 0 };
   });
   // text is shown in big letters across the whole screen: only for what concerns everybody
   const COUNT = { boost: 'boosts', flip: 'flips', use: 'items', hit: 'spins', trick: 'tricks' };
@@ -114,7 +121,7 @@ export function createKarts({ mode, players, random = Math.random }) {
   g.setConnected = (id, on) => { const p = g.players.find((q) => q.id === id); if (p) { if (p.connected && !on) p.away = 0; p.connected = Boolean(on); if (!on) p.steer = 0; } };
   const human = (k) => k.who >= 0 && (g.players[k.who].connected || g.players[k.who].away < GRACE);
   const sideTo = (a, b) => { const d = b - a; return d - L * Math.round(d / L); }; // along the lap, the short way
-  const order = () => [...g.karts].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
+  const order = () => [...g.karts].sort((a, b) => battle ? b.hearts - a.hearts || b.out - a.out || b.pts - a.pts || a.i - b.i : (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
   function rank() { order().forEach((k, i) => { k.place = i + 1; }); }
   rank();
 
@@ -163,13 +170,13 @@ export function createKarts({ mode, players, random = Math.random }) {
 
   // ---------- items ----------
   function draw(k) {
-    const u = clamp((k.place - 1) / (RACERS - 1), 0, 1), odds = FRONT.map((f, i) => f + (BACK[i] - f) * u);
+    const u = clamp((k.place - 1) / (N - 1), 0, 1), odds = battle ? [...FIGHT] : FRONT.map((f, i) => f + (BACK[i] - f) * u);
     if (k.place === 1 || g.things.some((t) => t.kind === THING.storm)) odds[STORM] = 0;
     if (k.place === 1) odds[ROD] = 0; // nobody to catch
     if (u < 0.5) odds[RIDE] = 0; // only for those far behind
     let n = random() * odds.reduce((a, b) => a + b, 0), i = 1;
     while (i < ITEMS.length - 1 && (n -= odds[i]) > 0) i++;
-    k.item = i; k.wait = 1 + random() * 3.5;
+    k.item = i; k.wait = battle ? 3 + random() * 7 : 1 + random() * 3.5;
   }
   const clearOfGap = (s) => { const j = track.gapAt(s); return j ? track.mod(j.s + j.gap + 3) : s; }; // nothing can lie where there is no road
   function use(k) {
@@ -197,17 +204,24 @@ export function createKarts({ mode, players, random = Math.random }) {
     return k.big > 0;
   }
   /** Into the gum: no spin, the kart only floats along slowly in a big pink bubble. */
-  function stick(k) {
-    if (k.safe > 0 || k.spin > 0 || k.done || k.ride > 0 || k.gum > 0) return false;
+  function stick(k, by) {
+    if (k.safe > 0 || k.spin > 0 || k.done || k.ride > 0 || k.gum > 0 || k.out) return false;
     if (guarded(k)) return true;
-    k.gum = FUN.gum; k.safe = FUN.gum + 1; k.drift = k.charge = k.boost = k.rod = 0; k.v *= 0.7; g.event('gum', '', k.i); feel(k, 'bad', 'Bubble gum!');
+    k.gum = FUN.gum; k.safe = FUN.gum + 1; k.drift = k.charge = k.boost = k.rod = 0; k.v *= 0.7; g.event('gum', '', k.i); if (battle) wound(k, by); else feel(k, 'bad', 'Bubble gum!');
     return true;
   }
-  function strike(k) {
-    if (k.safe > 0 || k.spin > 0 || k.done || k.ride > 0) return false;
+  /** by: the kart whose item it was. */
+  function strike(k, by = null) {
+    if (k.safe > 0 || k.spin > 0 || k.done || k.ride > 0 || k.out) return false;
     if (guarded(k)) return true;
-    k.spin = DRIVE.spin; k.drift = k.charge = k.boost = 0; k.safe = DRIVE.spin + 1.6; k.v *= 0.55; g.event('hit', '', k.i); feel(k, 'bad', 'Spun out!');
+    k.spin = DRIVE.spin; k.drift = k.charge = k.boost = 0; k.safe = DRIVE.spin + 1.6; k.v *= 0.55; g.event('hit', '', k.i); if (battle) wound(k, by); else feel(k, 'bad', 'Spun out!');
     return true;
+  }
+  function wound(k, by) {
+    k.hearts--; k.safe = 4;
+    if (by && by !== k) { by.pts++; feel(by, 'good', 'Hit! +1 point'); }
+    if (k.hearts > 0) { feel(k, 'bad', k.hearts === 1 ? 'Ouch! 1 heart left' : `Ouch! ${k.hearts} hearts left`); return; }
+    k.out = g.clock; k.big = k.shield = k.ducks = 0; g.event('out', '', k.i); feel(k, 'bad', 'You are a tiny kart now!');
   }
   function moveThings(dt) {
     for (const t of g.things) {
@@ -227,7 +241,7 @@ export function createKarts({ mode, players, random = Math.random }) {
         if (t.age > 6) t.gone = true;
       } else if (t.age > 45) t.gone = true;
       const p = track.spot(t.s, t.off), over = track.gapAt(t.s); t.x = p.x; t.z = p.z; t.y = p.y + (over ? Math.sin(track.mod(t.s - over.s) / over.gap * Math.PI) * 5 + over.h * (1 - track.mod(t.s - over.s) / over.gap) : 0) + (t.kind === THING.ball ? t.r + Math.abs(Math.sin(t.age * 6)) * 1.1 : 0);
-      for (const k of g.karts) if (!t.gone && (k.i !== t.owner || t.age > 1.5) && Math.hypot(k.x - t.x, k.z - t.z) < t.r + 0.8 && k.y - t.y < 1 && t.y - k.y < 4) if (t.kind === THING.gum ? stick(k) : strike(k)) { t.gone = true; const by = g.karts[t.owner]; if (k.spin > 0 && by !== k && by?.who >= 0) add(g.players[by.who], 'hits'); }
+      for (const k of g.karts) if (!t.gone && (k.i !== t.owner || !battle && t.age > 1.5) && Math.hypot(k.x - t.x, k.z - t.z) < t.r + 0.8 && k.y - t.y < 1 && t.y - k.y < 4) if (t.kind === THING.gum ? stick(k, g.karts[t.owner]) : strike(k, g.karts[t.owner])) { t.gone = true; const by = g.karts[t.owner]; if (k.spin > 0 && by !== k && by?.who >= 0) add(g.players[by.who], 'hits'); }
     }
     g.things = g.things.filter((t) => !t.gone);
   }
@@ -235,7 +249,7 @@ export function createKarts({ mode, players, random = Math.random }) {
   // ---------- computers ----------
   function think(k, dt) {
     k.laneFor -= dt;
-    if (k.laneFor <= 0) { k.laneFor = 1.5 + random() * 2.5; k.lane = (random() - 0.5) * 9; }
+    if (k.laneFor <= 0) { k.laneFor = 1.5 + random() * 2.5; k.lane = (random() - 0.5) * (battle ? 20 : 9); }
     let want = k.lane;
     if (!k.item) for (const b of g.boxes) { const d = sideTo(k.s, b.s); if (b.wait <= 0 && d > 3 && d < 45 && Math.abs(b.off - k.off) < Math.abs(want - k.off) + 2.5) { want = b.off; if (Math.abs(b.off - k.lane) < 2) break; } }
     for (const p of track.pads) { const d = sideTo(k.s, p.s); if (Math.abs(p.off) < track.w && d > 0 && d < 40 && k.i % 2) want = p.off; }
@@ -313,7 +327,7 @@ export function createKarts({ mode, players, random = Math.random }) {
     let help = gap < 40 ? gap * 0.0015 : Math.min(0.18, 0.06 + (gap - 40) * 0.0011);
     if (k.idle > 4) help = Math.min(help, 0.03);
     // Most computers race the best person, a few percent faster or slower, and hard when that person gets away. The last three keep the slowest person company.
-    if (!me && best !== null) { const pal = k.pal && slow !== null, d = (pal ? slow - 14 + 22 * Math.sin(g.clock / 6 + k.i * 2.1) : best) - k.prog; help = pal ? (d < 0 ? Math.max(-1, d / 22) * 0.18 : Math.min(1, d / 120) * 0.055) : Math.max(-1, d / 140) * (d < 0 ? CPU[g.level].wait : 0) + clamp(d / 60, 0, 1) * CPU[g.level].chase + clamp((d - CPU[g.level].from) / 60, 0, 1) * CPU[g.level].hunt; }
+    if (battle) help = 0; else if (!me && best !== null) { const pal = k.pal && slow !== null, d = (pal ? slow - 14 + 22 * Math.sin(g.clock / 6 + k.i * 2.1) : best) - k.prog; help = pal ? (d < 0 ? Math.max(-1, d / 22) * 0.18 : Math.min(1, d / 120) * 0.055) : Math.max(-1, d / 140) * (d < 0 ? CPU[g.level].wait : 0) + clamp(d / 60, 0, 1) * CPU[g.level].chase + clamp((d - CPU[g.level].from) / 60, 0, 1) * CPU[g.level].hunt; }
     const rough = Math.abs(k.off) > c.w && !k.air && k.boost <= 0 && k.big <= 0 && k.ride <= 0 && track.cutAt(k.s, k.off) < 0.5;
     let top = DRIVE.top * (me ? 1 : k.done ? 0.8 : CPU[g.level].least + CPU[g.level].spread * k.rank + k.luck) * (1 + help) * (1 - 0.07 * Math.abs(k.steer));
     if (rough) top *= DRIVE.rough;
@@ -401,10 +415,10 @@ export function createKarts({ mode, players, random = Math.random }) {
 
     for (const p of track.pads) { const u = sideTo(p.s, k.s); if (!k.air && u > 0 && u < p.len && Math.abs(k.off - p.off) < p.w + 0.6) { if (k.boost < 0.5) g.event('boost', '', k.i); k.boost = Math.max(k.boost, 0.85); } }
     k.slowed = Math.max(0, (k.slowed ?? 0) - dt);
-    for (const b of g.boxes) if (b.wait <= 0 && Math.abs(sideTo(k.s, b.s)) < 1.5 && Math.abs(b.off - k.off) < 1.6 && !k.done && k.y - floor < 2.2) { b.wait = 3.5; g.event('box', '', k.i); if (!k.item) { draw(k); feel(k, 'good', `${ITEMS[k.item].name}!`); } }
+    for (const b of g.boxes) if (b.wait <= 0 && Math.abs(sideTo(k.s, b.s)) < 1.5 && Math.abs(b.off - k.off) < 1.6 && !k.done && k.y - floor < 2.2) { b.wait = battle ? 6 : 3.5; g.event('box', '', k.i); if (!k.item) { draw(k); feel(k, 'good', `${ITEMS[k.item].name}!`); } }
     k.lean += ((k.drift ? k.drift * 0.3 : k.steer * 0.16) - k.lean) * (1 - Math.exp(-dt * 9));
 
-    const lap = clamp(Math.floor(k.prog / L) + 1, 1, track.laps);
+    const lap = battle ? 1 : clamp(Math.floor(k.prog / L) + 1, 1, track.laps);
     if ((lap > k.lap || k.prog >= goal) && !k.done && k.who >= 0) { const p = g.players[k.who], took = g.clock - (k.lapAt ?? 0); k.lapAt = g.clock; (p.tally ??= {}).lap = Math.min(p.tally.lap ?? Infinity, took); }
     if (lap > k.lap && !k.done) { k.lap = lap; g.event(lap === track.laps ? 'last lap' : 'lap', '', k.i); }
     if (k.prog >= goal && !k.done) {
@@ -413,11 +427,12 @@ export function createKarts({ mode, players, random = Math.random }) {
       g.event('finish', '', k.i); feel(k, 'good', `${nth(k.place)} place!`);
     }
   }
+  const wide = (k) => (k.big ? 1.6 : k.out ? TINY : 1);
   function bumps() {
-    for (let a = 0; a < RACERS; a++) for (let b = a + 1; b < RACERS; b++) {
-      const p = g.karts[a], q = g.karts[b], dx = q.x - p.x, dz = q.z - p.z, reach = 0.95 * ((p.big ? 1.6 : 1) + (q.big ? 1.6 : 1)), d = Math.hypot(dx, dz);
+    for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
+      const p = g.karts[a], q = g.karts[b], dx = q.x - p.x, dz = q.z - p.z, reach = 0.95 * (wide(p) + wide(q)), d = Math.hypot(dx, dz);
       if (d >= reach || Math.abs(p.y - q.y) > 2 || p.ride > 0 || q.ride > 0) continue;
-      if (p.big && !q.big) strike(q); else if (q.big && !p.big) strike(p);
+      if (p.big && !q.big) strike(q, p); else if (q.big && !p.big) strike(p, q);
       const heavy = p.big && !q.big ? 0.1 : q.big && !p.big ? 0.9 : 0.5, push = (reach - d) * 0.6, nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0;
       p.x -= nx * push * heavy; p.z -= nz * push * heavy; q.x += nx * push * (1 - heavy); q.z += nz * push * (1 - heavy);
       if (!p.bumped && !q.bumped) { p.bumped = q.bumped = 0.6; g.event('bump', '', p.who >= 0 ? a : b); }
@@ -442,11 +457,17 @@ export function createKarts({ mode, players, random = Math.random }) {
     }
     if (g.phase === 'over') { for (const k of g.karts) drive(k, dt, k.prog, null, null); bumps(); return; }
     g.clock += dt;
-    const racing = g.karts.filter((k) => !k.done), people = racing.filter(human), pack = order()[3].prog;
+    const racing = g.karts.filter((k) => !k.done), people = racing.filter(human), pack = order()[Math.min(3, N - 1)].prog;
     const best = people.length ? Math.max(...people.map((k) => k.prog)) : null, awake = people.filter((k) => k.idle <= 4), slow = awake.length ? Math.min(...awake.map((k) => k.prog)) : null;
     for (const b of g.boxes) b.wait = Math.max(0, b.wait - dt);
     for (const k of g.karts) drive(k, dt, pack, best, slow);
     rocks(dt); bumps(); moveThings(dt); rank();
+    if (battle) {
+      g.left = Math.max(0, TIMES.BATTLE - g.clock); const alive = g.karts.filter((k) => k.hearts > 0);
+      if (alive.length > 1 && !alive.some((k) => k.who >= 0)) g.quiet = (g.quiet ?? 4) - dt; // only computers are left: a last look at it
+      if (alive.length < 2 || g.left <= 0 || g.quiet <= 0) finish();
+      return;
+    }
     if (g.left > 0) g.left = Math.max(0, g.left - dt);
     const someone = g.karts.some((k) => k.who >= 0 && human(k)), waiting = g.karts.some((k) => k.who >= 0 && !k.done && (human(k) || !someone));
     if (!waiting && g.quiet === undefined) g.quiet = 1.6; // everybody at a phone is home
@@ -455,6 +476,7 @@ export function createKarts({ mode, players, random = Math.random }) {
   }
   function finish() {
     // Whoever is still on the road gets the time they were heading for.
+    if (battle) for (const k of g.karts) k.final = g.clock;
     let last = Math.max(g.clock, ...g.karts.map((k) => k.done));
     for (const k of order()) { k.final = k.done || (last = Math.max(last + 0.1, g.clock + Math.max(0, goal - k.prog) / (DRIVE.top * 0.9))); }
     rank(); g.standing = order().map((k) => k.i);
@@ -469,15 +491,22 @@ export function createKarts({ mode, players, random = Math.random }) {
     ph: g.phase, t: r2(g.phase === 'race' ? g.clock : g.time), left25: g.phase === 'garage' ? Math.max(0, Math.ceil(GARAGE - g.time)) : 0, count: g.phase === 'grid' ? clamp(Math.ceil(TIMES.INTRO + TIMES.COUNT - g.time), 1, 3) : 0, left: g.phase === 'race' && g.left >= 0 ? r2(g.left) : -1,
     view: g.phase === 'garage' ? [0] : g.players.map((_, i) => i), on: g.players.map((p) => (p.connected ? 1 : 0)),
     k: g.karts.map((k) => [r2(k.x), r2(k.y), r2(k.z), Math.round(k.dir * 1000) / 1000, r2(k.lean), r2(k.steer), r2(k.v / DRIVE.top), k.air ? 1 : 0, k.drift, r2(Math.min(1, k.boost)), k.spin > 0 ? r2((1 - k.spin / DRIVE.spin) * Math.PI * 4) : 0,
-      k.big > 0 ? 1.6 : 1, k.shield > 0 ? 1 : 0, k.item, k.lap, k.place, k.done ? 1 : 0,
-      k.ducks, k.gum > 0 ? 1 : 0, k.ride > 0 ? 1 : 0, k.rod > 0 ? k.hook + 1 : 0]),
+      k.big > 0 ? 1.6 : k.out ? TINY : 1, k.shield > 0 ? 1 : 0, k.item, k.lap, k.place, k.done ? 1 : 0,
+      k.ducks, k.gum > 0 ? 1 : 0, k.ride > 0 ? 1 : 0, k.rod > 0 ? k.hook + 1 : 0, k.hearts, k.pts]),
     boxes: g.boxes.map((b) => (b.wait > 0 ? 0 : 1)).join(''), things: g.things.map((t) => [t.id, t.kind, r2(t.x ?? 0), r2(t.y ?? 0), r2(t.z ?? 0), t.r]), ev: g.events.map((e) => [...e]),
   });
   g.soloScore = () => Math.floor((g.karts[0].final ?? 0) * 10) / 10;
   g.show = clockText;
-  g.stats = () => tallies(g.players, [['Best lap', (p) => (got(p, 'lap') ? clockText(got(p, 'lap')) : '')], ['Boosts', 'boosts'], ['Flips', 'flips'], ['Items used', 'items'], ['Racers hit', 'hits'], ['Spin-outs', 'spins']]);
+  g.stats = () => tallies(g.players, [['Hearts left', (p) => (battle ? g.karts[g.slotOf(p.id)].hearts : '')], ['Points', (p) => (battle ? g.karts[g.slotOf(p.id)].pts : '')], ['Best lap', (p) => (got(p, 'lap') ? clockText(got(p, 'lap')) : '')], ['Boosts', 'boosts'], ['Flips', 'flips'], ['Items used', 'items'], ['Racers hit', 'hits'], ['Spin-outs', 'spins']]);
+  function fightResult() {
+    const top = g.racers[g.standing[0]], mine = g.standing.findIndex((i) => g.racers[i].who >= 0), many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    return { headline: true, title: top.who >= 0 ? `${top.name} wins!` : g.players.length > 1 ? `${top.name} wins! Best of you: ${g.racers[g.standing[mine]].name}, ${nth(mine + 1)}` : `You came ${nth(mine + 1)}!`,
+      places: g.standing.filter((i) => g.racers[i].who >= 0).map((i) => [g.players[g.racers[i].who].id]),
+      rows: g.standing.map((i, n) => ({ name: g.racers[i].name, text: `${many(g.karts[i].hearts, 'heart')} · ${many(g.karts[i].pts, 'point')}`, winner: n === 0, cpu: g.racers[i].who < 0, color: g.racers[i].color })) };
+  }
   g.result = () => {
     if (g.phase !== 'over' || g.time < 0.8) return null;
+    if (battle) return fightResult();
     const top = g.racers[g.standing[0]], mine = g.standing.findIndex((i) => g.racers[i].who >= 0);
     // headline: this title is said as it is, also when a computer wins. Second of eight is nothing to be sad about.
     return { lowWins: true, headline: true, title: top.who >= 0 ? `${top.name} wins!` : g.players.length > 1 ? `${top.name} wins! Best of you: ${g.racers[g.standing[mine]].name}, ${nth(mine + 1)}` : `You came ${nth(mine + 1)}!`,

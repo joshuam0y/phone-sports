@@ -6,13 +6,14 @@ import { painted } from './scenery.js';
 import { trackOf } from './kart-tracks.js';
 import { PAINTS, hazardOff } from './kart-core.js';
 import { ART } from './kart-items.js';
-import { itemShapes } from './kart-fun.js';
+import { itemShapes, headShapes, HEART } from './kart-fun.js';
+import './kart-arena.js'; // the look of the battle
 import { WORLDS, movingThings } from './kart-worlds.js';
 import { buildWorld, strip } from './kart-scenery.js';
 
 const TAU = Math.PI * 2, SIZE = 1.22, wrap = (a) => a - TAU * Math.round(a / TAU);
 const NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'], PLACE = ['', '#ffd23f', '#e8eef7', '#ffab6b', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3'];
-const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift: 8, boost: 9, spin: 10, size: 11, shield: 12, item: 13, lap: 14, place: 15, done: 16, ducks: 17, gum: 18, ride: 19, rod: 20 };
+const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift: 8, boost: 9, spin: 10, size: 11, shield: 12, item: 13, lap: 14, place: 15, done: 16, ducks: 17, gum: 18, ride: 19, rod: 20, hearts: 21, pts: 22 };
 
 // ---- the karts: four bodies, front is +z. Wheels: [x, z, radius, width] front and back
 const WHEELS = [[[0.72, 0.8, 0.31, 0.3], [0.78, -0.72, 0.38, 0.38]], [[0.7, 0.92, 0.29, 0.26], [0.82, -0.74, 0.42, 0.44]], [[0.78, 0.78, 0.38, 0.34], [0.8, -0.74, 0.4, 0.36]], [[0.76, 0.86, 0.33, 0.24], [0.76, -0.76, 0.36, 0.28]], [[0.74, 0.84, 0.32, 0.3], [0.78, -0.78, 0.38, 0.36]], [[0.74, 0.84, 0.34, 0.32], [0.8, -0.8, 0.4, 0.4]]];
@@ -146,10 +147,11 @@ const CSS = `.kart-ui{position:absolute;inset:0;pointer-events:none;overflow:hid
 .kart-ui .big{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:max(38px,calc(var(--u)*78));color:#ffd23f;opacity:0} .kart-ui .big.go{animation:kart-big 1.7s both} @keyframes kart-big{0%{opacity:0;transform:scale(2)}14%{opacity:1;transform:scale(1)}75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
 .kart-ui .rush{position:absolute;inset:-12%;opacity:0;background-size:100% 100%} .kart-ui .map{position:absolute} .kart-ui .count{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:min(26vh,24vw)} .kart-ui .count.t{-webkit-text-stroke-width:22px}
 .kart-ui .late{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);font-size:clamp(22px,4vh,42px);-webkit-text-stroke-width:9px!important}
+.kart-ui .hearts{display:inline-flex;gap:.12em;vertical-align:-.12em;margin-right:.35em} .kart-ui .hearts svg{height:1em;width:1.07em;display:block} .kart-ui .hearts .off{opacity:.25;filter:grayscale(1)} .kart-ui .rank .hearts{margin:0 0 0 auto}
 .kart-ui .rank{position:absolute;margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:20px} .kart-ui .rank li{display:flex;gap:10px;align-items:center;background:#1c1530a8;border-radius:11px;padding:4px 14px 4px 9px}.kart-ui .rank.many{gap:3px;font-size:16px}.kart-ui .rank.many li{padding:1px 12px 1px 8px;border-radius:9px}.kart-ui .rank.many i{width:11px;height:11px} .kart-ui .rank i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px #fff} .kart-ui .rank li.real{background:color-mix(in srgb, var(--c, #fff6e3) 55%, #fff6e3);color:#1c1530;box-shadow:inset 6px 0 0 var(--c, #fff6e3);font-weight:900} .kart-ui .rank li.cpu{opacity:.62;background:#1c1530a8} .kart-ui .rank li em{font-style:normal;font-size:.62em;padding:1px 6px;border-radius:6px;background:#ffffff33;margin-left:auto} .kart-ui .rank .me{background:#fff6e3;color:#1c1530}
 body:has(.kart-ui) #arcadeHud:not([data-replay]) :is(.ac-title,.ac-scores,.ac-prompt){display:none} body:has(.kart-ui) #arcadeHud .ac-corner{opacity:.9;padding:7px 10px}`;
 
-export function createKartScene(canvas, { players = [], mode = 'park', racers = [] } = {}) {
+export function createKartScene(canvas, { players = [], mode = 'park', racers = [], way = 'race', note = '' } = {}) {
   const track = trackOf(mode), st = new Stage(canvas, { fov: 60, far: 1300, sky: 0x88bbee }), { scene, renderer, camera } = st, world = buildWorld(st, track), own = WORLDS[track.id] ?? null, night = mode === 'city' || Boolean(own?.dark), L = world.L;
   st.renderer.shadowMap.needsUpdate = true; let baked = 2;
   const dots = new Dots(scene), marks = new Marks(scene, night ? 0x05040f : mode === 'candy' ? 0xa8407a : own?.marks ?? 0x2a2118), r = rng(77), o = new THREE.Object3D(), v = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion(), col = new THREE.Color();
@@ -209,6 +211,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   const storm = kit(mergeColored([ball(0.62, 0, 0, 0), ball(0.48, 0.6, -0.08, 0.1), ball(0.46, -0.6, -0.06, 0), ball(0.42, 0.24, 0.3, -0.12), ball(0.38, -0.3, 0.26, 0.14)].map((g, i) => [g, i > 2 ? '#b4bde6' : '#8691c4']), false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x20203a, transparent: true }), 16);
   const bolt = kit(mergeColored([[box(0.13, 0.62, 0.05).rotateZ(-0.5).translate(0.04, -0.75, 0), '#ffe14d'], [box(0.4, 0.12, 0.05, 0, -1.0, 0), '#ffe14d'], [box(0.12, 0.62, 0.05).rotateZ(-0.5).translate(0, -1.3, 0), '#ffe14d']], false), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 16);
   const snack = kit(mergeColored([[at(new THREE.SphereGeometry(1, 20, 10, 0, TAU, 0, Math.PI / 2).scale(1, 0.8, 1), 0, 0.2, 0), '#f0a54a'], [cyl(1.06, 1.06, 0.18, 0, 0.12, 0), '#6fdc5a'], [cyl(1, 1, 0.26, 0, -0.1, 0), '#a5532e'], [cyl(1, 0.9, 0.36, 0, -0.4, 0), '#f0a54a']], false), st.paint, 12);
+  const battle = way === 'battle', heads = battle ? headShapes(scene) : null; // hearts over the karts
   const fun = itemShapes(scene); // the newer items
   const burning = [], floating = [], gone = new Set(), seen = new Map(); // things by id: how they move and since when
 
@@ -308,17 +311,19 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     const ru = m.rush > 0.02 ? (m.rush * 0.62).toFixed(2) : '0'; if (p.ru !== ru) { p.ru = ru; p.rush.style.opacity = ru; } if (m.rush > 0.02) p.rush.style.transform = `scale(${1 + Math.sin(st.time * 47) * 0.03}) rotate(${Math.sin(st.time * 31) * 1.2}deg)`;
   }
   function words(p, f) {
-    const k = f.k[p.k]; if (!k) return; const laps = track.laps, place = clamp(k[K.place] || 1, 1, 12);
-    set(p.lap, 'textContent', f.ph === 'race' && !k[K.done] ? `Lap ${clamp(k[K.lap] || 1, 1, laps)}/${laps}` : k[K.done] ? 'Finished' : `${laps} laps`);
+    const k = f.k[p.k]; if (!k) return;
+    if (battle) { const key = `${k[K.hearts]}/${k[K.pts]}/${f.ph}`; if (p.life !== key) { p.life = key; p.lap.node.innerHTML = f.ph === 'garage' ? '' : `<span class="hearts">${[1, 2, 3].map((i) => `<svg viewBox="0 0 32 30"${i > k[K.hearts] ? ' class="off"' : ''}>${HEART}</svg>`).join('')}</span><span>${k[K.pts]} ${k[K.pts] === 1 ? 'point' : 'points'}</span>`; } } // our own drawing and whole numbers
+    const laps = track.laps, place = clamp(k[K.place] || 1, 1, 12);
+    if (!battle) set(p.lap, 'textContent', f.ph === 'race' && !k[K.done] ? `Lap ${clamp(k[K.lap] || 1, 1, laps)}/${laps}` : k[K.done] ? 'Finished' : `${laps} laps`);
     if (p.at !== place || p.shown !== f.ph) { if (p.at && p.at !== place && f.ph === 'race') p.place.node.animate?.([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' }); p.at = place; p.shown = f.ph; p.place.node.innerHTML = `${NTH[place].slice(0, -2)}<small>${NTH[place].slice(-2)}</small>`; p.place.node.style.color = PLACE[place]; p.place.node.style.visibility = f.ph === 'grid' || f.ph === 'garage' ? 'hidden' : ''; }
     const it = k[K.item] || 0, idle = f.ph !== 'race' || !!k[K.done]; if (p.idle !== idle) { p.idle = idle; p.item.node.style.visibility = idle ? 'hidden' : ''; }
     if (p.held !== it) { p.held = it; const n = p.item.node; n.className = it ? 'item on' : 'item'; n.innerHTML = it ? `<svg viewBox="0 0 64 64">${ART[it] ?? ART[1]}</svg>` : ''; }
   }
   function drawOverlay(f) {
-    const left = f.left >= 0 && f.ph === 'race' ? `Finish in ${clockText(f.left)}` : ''; if (left !== lastLeft) { lastLeft = left; late.textContent = left; late.style.display = left ? '' : 'none'; late.style.color = f.left < 6 ? '#ff7a6a' : '#ffe14d'; }
+    const left = f.left >= 0 && f.ph === 'race' ? (battle ? `${Math.floor(Math.ceil(f.left) / 60)}:${String(Math.ceil(f.left) % 60).padStart(2, '0')}` : `Finish in ${clockText(f.left)}`) : ''; if (left !== lastLeft) { lastLeft = left; late.textContent = left; late.style.display = left ? '' : 'none'; late.style.color = f.left < 6 ? '#ff7a6a' : '#ffe14d'; }
     const g = mapBox.getContext('2d'), order = cast.slice().sort((a, b) => (f.k[b.i]?.[K.place] ?? 9) - (f.k[a.i]?.[K.place] ?? 9)), own = new Set(f.view); g.clearRect(0, 0, mapBox.width, mapBox.height); g.drawImage(mapArt, 0, 0);
     for (const c of order) { const k = f.k[c.i]; if (!k) continue; const [x, y] = onMap(k[0], k[2], mapBox), me = own.has(c.i) && racers[c.i].who >= 0, q = me ? 13 : 8; g.beginPath(); g.arc(x, y, q + 3, 0, 7); g.fillStyle = me ? '#ffffff' : '#1c1530'; g.fill(); g.beginPath(); g.arc(x, y, q, 0, 7); g.fillStyle = c.color; g.fill(); }
-    if (rank.style.display !== 'none') { const list = order.slice().reverse(), key = list.map((c) => c.i).join() + f.ph; if (key !== rankKey) { rankKey = key; rank.replaceChildren(...list.map((c, i) => { const li = document.createElement('li'), dot = document.createElement('i'); const human = racers[c.i]?.who >= 0; li.className = human ? (own.has(c.i) ? 'me real' : 'real') : 'cpu'; if (human) li.style.setProperty('--c', racers[c.i].color || c.color); dot.style.background = c.color; li.append(`${i + 1}`, dot, String(c.src.name ?? '').slice(0, 12)); if (!human) { const tag = document.createElement('em'); tag.textContent = 'CPU'; li.append(tag); } return li; })); } rank.style.visibility = f.ph === 'grid' ? 'hidden' : ''; }
+    if (rank.style.display !== 'none') { const list = order.slice().reverse(), key = list.map((c) => c.i + (battle ? `:${f.k[c.i]?.[K.hearts]}` : '')).join() + f.ph; if (key !== rankKey) { rankKey = key; rank.replaceChildren(...list.map((c, i) => { const li = document.createElement('li'), dot = document.createElement('i'); const human = racers[c.i]?.who >= 0; li.className = human ? (own.has(c.i) ? 'me real' : 'real') : 'cpu'; if (human) li.style.setProperty('--c', racers[c.i].color || c.color); dot.style.background = c.color; li.append(`${i + 1}`, dot, String(c.src.name ?? '').slice(0, 12)); if (battle) { const h = document.createElement('span'); h.className = 'hearts'; h.innerHTML = `<svg viewBox="0 0 32 30">${HEART}</svg>`.repeat(clamp(Math.floor(f.k[c.i]?.[K.hearts] || 0), 0, 3)); li.append(h); } else if (!human) { const tag = document.createElement('em'); tag.textContent = 'CPU'; li.append(tag); } return li; })); } rank.style.visibility = f.ph === 'grid' ? 'hidden' : ''; }
     const n = f.ph === 'grid' ? f.count : -1; if (n !== lastCount) { const go = lastCount > 0 && f.ph === 'race'; lastCount = n; world.lights(f.ph === 'grid' ? n || 4 : 0); if (n > 0 || go) { count.textContent = go ? 'GO!' : n; count.style.color = go ? '#57f06a' : ['', '#ff5a4a', '#ffb52e', '#ffe14d'][n] ?? '#fff'; count.animate?.(go ? [{ opacity: 1, transform: 'translate(-50%,-50%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.15)', offset: 0.3 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }] : [{ opacity: 0, transform: 'translate(-50%,-50%) scale(1.9)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.95)', offset: 0.75 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }], { duration: go ? 900 : 980, fill: 'forwards' }); } }
   }
 
@@ -345,8 +350,9 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
       const own = cast[p.k], mine = own.was?.[K.place] || 1, lod = panes.length > 4 ? 0 : panes.length > 2 ? 9 : panes.length > 1 ? 14 : 22; chase.visible = false; gone.clear(); const ended = f.ph === 'over' || !!own.was?.[K.done], ax = own.x - camera.position.x, az = own.z - camera.position.z, al = Math.hypot(ax, az) || 1; storm.material.opacity = (f.things || []).some((q) => q[1] === 3 && Math.hypot(q[2] - own.x, q[4] - own.z) < 1.5) ? 0.35 : 1;
       for (const c of cast) { const d = Math.hypot(c.x - camera.position.x, c.z - camera.position.z), far = Math.max(1, d / 24), top = c.y + 2.95 * SIZE * c.size; const bx = c.x - camera.position.x, bz = c.z - camera.position.z, along = (bx * ax + bz * az) / al, inWay = c !== own && (d < (ended ? 4.8 : 3.8) || (along > 0 && along < al - (ended ? 0 : 0.9) && Math.abs(bx * az - bz * ax) / al < (ended ? 2.3 : 1.25) * c.size)); if (inWay) gone.add(c.i); c.m.visible = !inWay && (c === own || d < lod); c.far.visible = !inWay && !c.m.visible; if (c.tag) { c.tag.visible = c !== own && c.g.visible && d > 5 && d < (panes.length > 4 ? 60 : 130); c.tag.scale.set(3.2 * far, 0.8 * far, 1); c.tag.position.y = top + far * 0.2; }
         if (f.ph === 'race' && !own.was?.[K.done] && c.g.visible && c.was[K.place] === mine - 1 && d > 7) { const q = Math.max(0.9, d / 19); chase.visible = true; chase.position.set(c.x, top + (c.tag ? far * 0.9 : 0.1) + q * (0.4 + Math.abs(Math.sin(st.time * 4)) * 0.25), c.z); chase.scale.setScalar(q); chase.material.color.set(c.color).lerp(col.set('#ffffff'), 0.25); } }
+      heads?.show(cast, K, gone, camera, st.time, SIZE);
       veil(gone); renderer.render(scene, camera); words(p, f); }
-    const want = f.ph === 'garage' ? `Make your kart on your phone · ${clockText(f.left25)}` : '';
+    const want = f.ph === 'grid' ? note : f.ph === 'garage' ? `Make your kart on your phone · ${clockText(f.left25)}` : '';
     if (want !== shopText) { shopText = want; shop.textContent = want; shop.style.display = want ? '' : 'none'; }
     drawOverlay(f);
   }
@@ -367,6 +373,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     if (kind === 'shield') dots.burst(16, p, { colors: ['#bfe9ff', '#ffffff', '#ffc4f6'], look: 1, speed: 4, rise: 3, size: 0.5, life: 0.5, alpha: 1, ...wind });
     if (kind === 'ride') { say(slot, 'Flamingo ride!', '#ff8ac6'); dots.burst(24, p, { colors: ['#ff8ac6', '#ffd3ea', '#ffffff'], look: 2, speed: 5, rise: 5, g: 5, size: 0.35, life: 0.9, alpha: 1, ...wind }); }
     if (kind === 'gum') { say(slot, 'Bubble gum!', '#ff8ac6'); dots.burst(16, p, { colors: ['#ff8ac6', '#ffd3ea'], look: 1, speed: 4, rise: 3, size: 0.6, life: 0.5, alpha: 1 }); }
+    if (kind === 'out') { say(slot, 'You are tiny now! Keep throwing!', '#7fe9e4'); dots.burst(30, p, { colors: ['#ff6fa8', '#ffd3ea', '#ffffff'], look: 2, speed: 6, rise: 7, g: 7, size: 0.4, life: 1.1, alpha: 1 }); }
     if (kind === 'quack') dots.burst(16, p, { colors: ['#ffd84a', '#ffffff', '#ff8f5a'], look: 2, speed: 5, rise: 5, g: 8, size: 0.3, life: 0.7, alpha: 1, ...wind });
     if (kind === 'last lap') say(slot, 'Last lap!'); if (kind === 'lap' && !/last/i.test(text || '')) world.cheer.value = Math.max(world.cheer.value, 0.6);
     if (kind === 'finish' || kind === 'over') { world.cheer.value = 1.4; if (kind === 'finish') { say(slot, `${NTH[clamp(c.was?.[K.place] || 1, 1, 12)]} place!`); paper(p); } else cast.filter((q) => q.was?.[K.place] <= 3).forEach((q) => paper({ x: q.x, y: q.y + 2, z: q.z })); }

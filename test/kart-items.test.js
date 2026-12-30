@@ -64,5 +64,5 @@ test('who gets what: catching up is for the back, traps and ducks for the front'
 
 test('the phone gets the picture of what it holds, and a friend\'s screen sees the new items', () => {
   const g = racing(), k = g.karts[0]; Object.assign(k, { ducks: 2, swim: 5, gum: 1, ride: 1 }); g.things.push({ id: 5, owner: 1, age: 1, kind: THING.gum, s: 300, off: 0, r: 1.4 }); g.update(1 / 60);
-  const f = JSON.parse(JSON.stringify(g.frame())); assert.deepEqual(f.k[0].slice(17), [2, 1, 1, 0]); assert.ok(f.things.some((t) => t[1] === THING.gum));
+  const f = JSON.parse(JSON.stringify(g.frame())); assert.deepEqual(f.k[0].slice(17, 21), [2, 1, 1, 0]); assert.ok(f.things.some((t) => t[1] === THING.gum));
 });

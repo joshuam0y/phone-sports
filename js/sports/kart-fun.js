@@ -1,4 +1,4 @@
-// The shapes of the newer kart items: a flamingo, three ducks, bubble gum and a fishing line. One draw each, and only while somebody has one.
+// The shapes of the newer kart items, and what hangs over a kart in the other games: a flamingo, three ducks, bubble gum and a fishing line. One draw each, and only while somebody has one.
 import { THREE, at, mergeColored } from './baseball-kit.js';
 
 const TAU = Math.PI * 2, ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, a = 14, b = 10) => at(new THREE.SphereGeometry(r, a, b).scale(sx, sy, sz), x, y, z);
@@ -40,4 +40,22 @@ export function itemShapes(scene) {
       for (const m of [birds, ducks, blobs, bubbles, lines]) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
     },
   };
+}
+
+/** A heart for the words on the screen, in a box of 32 by 30. */
+export const HEART = '<path d="M16 28C6 21 2 15 2 9.5A7.5 7.5 0 0 1 16 6a7.5 7.5 0 0 1 14 3.5C30 15 26 21 16 28z" fill="#ff5f9e" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>';
+const heart = () => { const s = new THREE.Shape(); s.moveTo(0, -0.95); s.bezierCurveTo(-0.7, -0.45, -1.05, 0, -1.05, 0.4); s.bezierCurveTo(-1.05, 1.02, -0.2, 1.1, 0, 0.5); s.bezierCurveTo(0.2, 1.1, 1.05, 1.02, 1.05, 0.4); s.bezierCurveTo(1.05, 0, 0.7, -0.45, 0, -0.95); return new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelSize: 0.14, bevelThickness: 0.16, bevelSegments: 3, curveSegments: 8 }).translate(0, 0, -0.11); };
+
+/** Hearts over every kart, turned to the camera of the pane that is drawn now. gone: karts that are hidden there. */
+export function headShapes(scene) {
+  const m = new THREE.InstancedMesh(heart(), new THREE.MeshPhongMaterial({ color: 0xff5f9e, emissive: 0x7a1f48, specular: 0xffffff, shininess: 70 }), 36), o = new THREE.Object3D(); m.frustumCulled = false; m.count = 0; scene.add(m);
+  return { show(cast, K, gone, camera, time, size) {
+    m.count = 0;
+    for (const c of cast) {
+      const k = c.was, n = k ? Math.min(3, k[K.hearts] || 0) : 0; if (!n || gone.has(c.i) || !c.g.visible) continue;
+      const far = Math.min(3, Math.max(1, Math.hypot(c.x - camera.position.x, c.z - camera.position.z) / 18)), yaw = Math.atan2(camera.position.x - c.x, camera.position.z - c.z), wide = 0.5 * far;
+      for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * wide; o.position.set(c.x + Math.cos(yaw) * x, c.y + 2.5 * size * c.size + far * 0.2 + Math.sin(time * 3 + i) * 0.05, c.z - Math.sin(yaw) * x); o.rotation.set(0, yaw, 0); o.scale.setScalar(0.19 * far); o.updateMatrix(); m.setMatrixAt(m.count++, o.matrix); }
+    }
+    m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true;
+  } };
 }
