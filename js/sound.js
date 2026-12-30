@@ -171,6 +171,10 @@ export function event(name) {
     case 'kick': tone(170, 0.1, { to: 70, gain: 0.3 }); puff(0.04, 1100, 0.2); break;
     case 'step': tone(660, 0.09, { type: 'triangle', to: 780, gain: 0.16 }); break;
     case 'whistle': tone(2300, 0.16, { type: 'triangle', gain: 0.12 }); tone(2300, 0.42, { type: 'triangle', to: 2150, gain: 0.12, delay: 0.22 }); break;
+    case 'pistol': // a starter's gun: a dry crack with some weight, then the stands throw it back three times
+      puff(0.045, 2400, 1.7, { q: 0.5, attack: 0.0006, type: 'highpass' }); puff(0.15, 950, 1, { q: 0.4, attack: 0.001, to: 380 });
+      tone(1900, 0.025, { type: 'square', to: 500, gain: 0.14 }); tone(190, 0.13, { to: 55, gain: 0.45 });
+      [[0.19, 0.34, 1500], [0.37, 0.19, 1000], [0.62, 0.1, 680]].forEach(([delay, gain, freq]) => puff(0.24, freq, gain, { q: 0.5, attack: 0.004, to: freq * 0.5, delay })); break;
     case 'jump': tone(300, 0.14, { to: 620, gain: 0.1 }); break;
     case 'join': fanfare([523, 659, 784, 1047], 0.08, 0.2); break;
     case 'pick': fanfare([659, 880], 0.07, 0.12); break;

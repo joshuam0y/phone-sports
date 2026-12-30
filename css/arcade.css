@@ -264,8 +264,11 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 .ac-card[data-wide] { width:max-content; } [data-wide] table:not(.stats) td { white-space:nowrap; }
 #card table.stats { font-size:clamp(13px,1.1vw,20px); } #card table.stats :is(th,td) { padding:4px 8px; } #card:has(#cardTable tr:nth-child(6)) table { margin-bottom:12px; } #card:has(#cardTable tr:nth-child(6)) table.stats :is(th,td) { padding:1px 7px; }
 #card[data-final]:has(#cardTable tr:nth-child(6)) { padding:14px 30px; } #card[data-final]:has(#cardTable tr:nth-child(6)) h2 { font-size:32px; margin-bottom:6px; } #card[data-final] #cardTable:has(tr:nth-child(6)) :is(th,td) { padding-top:1px; padding-bottom:1px; }
-.ac-call { left:50%; top:15vh; transform:translateX(-50%); display:grid; justify-items:center; padding:.5vh 2.4vw 1vh; border-radius:24px; color:var(--ink); background:#fffafce0; text-align:center; } .ac-call[hidden], #arcadeHud[data-replay] .ac-call { display:none; }
+.ac-call { width:max-content; max-width:92vw; left:50%; top:15vh; transform:translateX(-50%); display:grid; justify-items:center; padding:.5vh 2.4vw 1vh; border-radius:24px; color:var(--ink); background:#fffafce0; text-align:center; } .ac-call[hidden], #arcadeHud[data-replay] .ac-call { display:none; }
 .ac-call b { font-size:clamp(44px,9vh,110px); line-height:1.05; } .ac-call span { font-size:clamp(16px,2.9vh,34px); } .ac-call[data-now] { color:#fff; background:#1f8f43; }
+.ac-call[data-huge] { top:20vh; padding:1vh 5vw 3vh; border-radius:5vh; background:linear-gradient(120deg,#e0408a,#12a594); animation:ac-huge .28s cubic-bezier(.2,1.6,.4,1); } .ac-call[data-huge] b { font-size:min(38vh,30vw); line-height:.95; } .ac-call[data-huge] span { font-size:clamp(20px,5vh,54px); }
+@keyframes ac-huge { from { transform:translateX(-50%) scale(.5); } }
+#acShout { position:fixed; inset:0; z-index:5; display:grid; place-items:center; pointer-events:none; color:#fff; background:var(--c); font-weight:900; font-size:min(34vw,60vh); line-height:1; } #acShout[hidden] { display:none; }
 #endConfirm #restartGame { color:var(--ink); background:#ffc36b; box-shadow:0 5px 0 #b98f12; min-height:64px; font-size:22px; }
 @media (min-width:821px) { .ac-prompt { max-width:max(260px,min(56vw,100vw - 590px)); } }
 /* In a game only what helps the game: inviting, clothes and the name wait for the park. */

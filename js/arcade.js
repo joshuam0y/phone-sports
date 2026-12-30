@@ -224,8 +224,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     info.textContent = hud.info;
     prompt.textContent = words;
     prompt.hidden = !words;
-    const [big = '', how = '', now = false] = (!match.over && hud.call) || [], text = `${big}|${how}`; // one big word for right now
-    call.hidden = !big; if (call.dataset.text !== text) { call.dataset.text = text; call.replaceChildren(el('b', '', big), el('span', '', how)); } call.toggleAttribute('data-now', Boolean(now));
+    const [big = '', how = '', now = false, huge = false] = (!match.over && hud.call) || [], text = `${big}|${how}`; // one big word for right now
+    call.hidden = !big; if (call.dataset.text !== text) { call.dataset.text = text; call.replaceChildren(el('b', '', big), el('span', '', how)); } call.toggleAttribute('data-now', Boolean(now)); call.toggleAttribute('data-huge', Boolean(huge));
     const next = match.over ? -1 : upNext(hud.scores);
     scores.toggleAttribute('data-many', hud.scores.length > 4);
     scores.replaceChildren(...hud.scores.map((s, i) => {
@@ -574,7 +574,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
           mine.ping = [...mine.seats].some((s) => here(s) && !linkOf(s.id).lag.seconds) ? 0.25 : 1;
-          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id)); }
+          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id), seenLate(s.id)); }
         }
         if ((mine.tell -= dt) <= 0) {
           mine.tell = 0.04;

@@ -11,16 +11,16 @@ export const MODES = [
 // record: men's world records. points: [a, b, c] of the men's combined events tables: track a (b - seconds)^c, field a (measure - b)^c,
 // jumps in centimetres. how: one plain line for the big screen.
 export const EVENTS = {
-  100: { name: '100 m', metres: 100, record: 9.58, points: [25.4347, 18, 1.81], how: 'Pump your arm to run. Go when you hear the bang!' },
+  100: { name: '100 m', metres: 100, record: 9.58, points: [25.4347, 18, 1.81], how: 'Pump your arm to run. Go at the bang!' },
   200: { name: '200 m', metres: 200, record: 19.19, points: [5.8425, 38, 1.81], how: 'Once round the bend, then home. Keep pumping!' },
   400: { name: '400 m', metres: 400, record: 43.03, points: [1.53775, 82, 1.81], how: 'One full lap. Find a steady rhythm and save some energy.' },
   relay: { name: '4 x 100 relay', metres: 400, record: 36.84, how: 'Pump your arm to run your leg. The baton is passed by itself.' },
-  hurdles: { name: '110 m hurdles', metres: 110, record: 12.8, points: [5.74352, 28.5, 1.92], how: 'Pump to run. Flick your hand up to jump each hurdle.' },
+  hurdles: { name: '110 m hurdles', metres: 110, record: 12.8, points: [5.74352, 28.5, 1.92], how: 'Pump to run. Flick up when you see JUMP!' },
   javelin: { name: 'Javelin', field: true, throws: true, detect: 'spear', record: 98.48, points: [10.14, 7, 1.08], how: 'Pump to run up. Throw just before the white line!' },
   discus: { name: 'Discus', field: true, throws: true, detect: 'whirl', record: 75.56, points: [12.91, 4, 1.1], how: 'Swing your arm to spin faster. Throw when the arrow is green!' },
   shot: { name: 'Shot put', field: true, throws: true, detect: 'push', record: 23.56, points: [51.39, 1.5, 1.05], how: 'One... two... PUSH! Push hard on the third beat.' },
-  long: { name: 'Long jump', field: true, record: 8.95, points: [0.14354, 220, 1.4], cm: true, how: 'Pump to run. Flick your hand up at the white board.' },
-  high: { name: 'High jump', field: true, record: 2.45, points: [0.8465, 75, 1.42], cm: true, how: 'Pump to run. Flick your hand up in front of the bar.' },
+  long: { name: 'Long jump', field: true, record: 8.95, points: [0.14354, 220, 1.4], cm: true, how: 'Pump to run. Flick up when you see JUMP!' },
+  high: { name: 'High jump', field: true, record: 2.45, points: [0.8465, 75, 1.42], cm: true, how: 'Pump to run. Flick up when you see JUMP!' },
 };
 export const HEPT = ['hurdles', 'high', 'shot', '200', 'long', 'javelin', '400'];
 /** The events of a mode, in order. */
@@ -63,10 +63,16 @@ export const tired = (energy) => { const u = clamp(energy / 0.25, 0, 1); return 
 // ---------- jumping and throwing ----------
 export const RUNWAY = { long: 10.6, high: 8, javelin: 7.5 }; // fastest approach, m/s
 const near = (off, free, wide) => clamp(1 - Math.max(0, Math.abs(off) - free) / wide, 0, 1);
+/**
+ * The moment to flick: seconds before the hurdle, the board or the bar. A ring closes on it for CLOSE seconds, then everything says JUMP! at once:
+ * the ring, the mark on the ground, the big screen and the phone. There is time after it, for people who only start moving when they see it.
+ */
+export const MOMENT = { hurdles: 0.5, long: 0.35, high: 0.5 }, CLOSE = 0.8, GO_TIME = 1.1;
+export const cueOf = (event, due) => (due < MOMENT[event] + CLOSE ? clamp((due - MOMENT[event]) / CLOSE, 0, 1) : -1);
 /** fast: share of the fastest approach; gap: metres before the board; power: of the flick. */
-export const leapFar = (fast, gap, power) => clamp(8.94 * clamp(fast, 0, 1) ** 1.5 * (0.84 + 0.16 * clamp(power, 0, 1)) - 0.35 * Math.min(Math.max(gap, 0), 1.5) - 0.8 * Math.max(0, gap - 1.5), 0.6, 8.94);
+export const leapFar = (fast, gap, power) => clamp(8.94 * clamp(fast, 0, 1) ** 1.5 * (0.84 + 0.16 * clamp(power, 0, 1)) - 0.1 * Math.min(Math.max(gap, 0), 3.5) - 0.5 * Math.max(0, gap - 3.5), 0.6, 8.94);
 export const HIGH_SPOT = 1.3; // where to take off, metres before the bar
-export const leapHigh = (fast, gap, power) => 2.44 * (0.25 + 0.5 * clamp(fast, 0, 1) ** 2 + 0.25 * (0.6 * near(gap - HIGH_SPOT, 0.7, 2.6) + 0.4 * clamp(power, 0, 1)));
+export const leapHigh = (fast, gap, power) => 2.44 * (0.25 + 0.5 * clamp(fast, 0, 1) ** 2 + 0.25 * (0.6 * near(gap - HIGH_SPOT, gap > HIGH_SPOT ? 2.7 : 1, 2.6) + 0.4 * clamp(power, 0, 1)));
 /** Shot put: one, two, push, over and over. at: seconds since the turn began. off: seconds after the push (before it: less than 0). */
 export const BEAT = { gap: 0.7, first: 0.9, round: 3 };
 export function beatOf(at) {
@@ -90,14 +96,20 @@ export function flight(far, angle, high = 1.9, g = 9.81) {
 /**
  * One big word for right now, and one small line that says how. The same on the big screen and on the phone. gap: metres to the board,
  * bar or line. The word comes a little before the best moment, because people need a moment themselves.
+ * The third part is true right now, the fourth makes it huge.
  */
-export function callFor(event, { ph, act = 0, at = 0, cue = -1, gap = 99, dir = 0, spin = 0 }) {
+export function callFor(event, { ph, act = 0, at = 0, cue = -1, gap = 99, dir = 0, spin = 0, clock = 9 }) {
   const RUN = ['RUN!', 'Pump your arm'];
-  if (ph === 'marks' || ph === 'set') return ['WAIT', 'Go when you hear the bang'];
-  if (ph === 'race') return event === 'hurdles' && cue >= 0 && cue < 0.35 ? ['JUMP!', 'Flick the phone up', true] : RUN;
+  const JUMP = ['JUMP!', 'Flick the phone up', true], READY = ['RUN!', 'Flick up when you see JUMP!'];
+  if (ph === 'again') return ['Warning: false start!', 'We start again'];
+  if (ph === 'marks') return ['On your marks', 'Hold still'];
+  if (ph === 'set') return ['Set', 'Go at the bang'];
+  if (ph === 'race' && clock < GO_TIME) return ['GO!', 'Pump your arm', true, true];
+  if (ph === 'race') return event !== 'hurdles' ? RUN : cue === 0 ? JUMP : READY;
   if (ph !== 'field' || act > 1) return null;
   if (event === 'shot') { const { n, off } = beatOf(at); return n === 3 && off < 0.5 ? ['PUSH!', 'Push the phone up and away', true] : n === 2 ? ['TWO', 'Push on three'] : n === 1 ? ['ONE', 'Push on three'] : ['GET READY', 'Push on three']; }
   if (event === 'discus') { const d = facing(dir); return act === 1 && spin > SPIN.most * 0.55 ? (d > -75 && d < SPIN.green ? ['THROW!', 'Swing the phone hard', true] : ['WAIT', 'Throw when the arrow is green']) : ['SPIN!', 'Swing your arm, again and again']; }
-  if (act === 0 || gap > (event === 'high' ? 3.6 : 4)) return RUN;
-  return event === 'javelin' ? ['THROW!', 'Throw over your shoulder', true] : ['JUMP!', 'Flick the phone up', true];
+  if (act === 0) return RUN;
+  if (event !== 'javelin') return cue === 0 ? JUMP : READY;
+  return gap > 4 ? RUN : ['THROW!', 'Throw over your shoulder', true];
 }

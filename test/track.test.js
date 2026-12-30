@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTrack, EVENTS, MODES } from '../js/sports/track-core.js';
-import { beatOf, facing } from '../js/sports/track-events.js';
+import { beatOf, facing, callFor } from '../js/sports/track-events.js';
 import { SITES } from '../js/sports/track-place.js';
 import { TrackDetector } from '../js/motion-track.js';
 import { perform, EVERYDAY } from './arm-model.js';
@@ -59,16 +59,31 @@ test('track: the 100 m takes about 12 to 13 s relaxed and about 10 to 10.5 s ver
   assert.ok(fast < relaxed);
 });
 
-test('track: moving before the bang is a false start: one warning, then a slow start', () => {
-  const g = createTrack({ mode: '100', players: people(1), random: () => 0.5 });
+/** Until the starter says "Set" and a little longer. */
+const toSet = (g) => { while (g.phase !== 'set' || g.time < 0.4) g.update(1 / 60); };
+test('track: a false start is only a warning, the start is done again, and nobody starts slower for it', () => {
+  const g = createTrack({ mode: '100', players: people(2), random: () => 0.5 });
   while (g.phase !== 'marks') g.update(1 / 60);
-  pump(g, 'p0');
-  assert.equal(g.men[0].faults, 1);
-  assert.equal(g.phase, 'marks');
-  while (g.phase !== 'set') g.update(1 / 60);
-  pump(g, 'p0');
-  assert.equal(g.men[0].faults, 2);
-  assert.equal(g.men[0].slow, true);
+  pump(g, 'p0'); assert.equal(g.phase, 'marks', 'getting into place is no false start');
+  toSet(g); pump(g, 'p0'); assert.equal(g.phase, 'again'); assert.equal(g.men[0].faults, 1);
+  assert.match(callFor('100', g.frame())[0], /^Warning: false start!$/);
+  pump(g, 'p1'); assert.equal(g.men[1].faults, 0, 'nothing counts while it is said');
+  toSet(g); while (g.phase === 'set') g.update(1 / 60);
+  assert.equal(g.phase, 'race'); assert.deepEqual(callFor('100', g.frame()).slice(0, 1), ['GO!']);
+  for (let i = 0; i < 90; i++) { if (i % 18 === 0) { pump(g, 'p0'); pump(g, 'p1'); } g.update(1 / 60); }
+  assert.ok(g.men[0].dist > 1); assert.equal(g.men[0].dist, g.men[1].dist);
+});
+
+test('track: somebody who never holds still does not keep the others waiting for ever', () => {
+  const g = createTrack({ mode: '100', players: people(2), random: () => 0.5 });
+  for (let i = 0; i < 60 * 60 && g.phase !== 'race'; i++) { if (i % 10 === 0) pump(g, 'p0'); g.update(1 / 60); }
+  assert.equal(g.phase, 'race'); assert.equal(g.men[0].faults, 3);
+});
+
+test('track: the wait for the gun is never the same', () => {
+  let a = 5; const random = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }, waits = [];
+  for (let k = 0; k < 6; k++) { const g = createTrack({ mode: '100', players: people(1), random }); while (g.phase !== 'set') g.update(1 / 60); while (g.phase === 'set') { waits[k] = g.time; g.update(1 / 60); } }
+  assert.ok(Math.max(...waits) - Math.min(...waits) > 0.4, waits.join()); assert.ok(Math.min(...waits) > 1);
 });
 
 test('track: a long jump past the board is a foul, and a jump at the board is a good one', () => {
@@ -215,11 +230,11 @@ test('relay: each player gets their leg, and waits otherwise', () => {
 
 test('relay: moving before the bang is a false start for the first runner only', () => {
   const g = createTrack({ mode: 'relay', players: people(4), random: () => 0.5 });
-  while (g.phase !== 'marks') g.update(1 / 60);
+  toSet(g);
   pump(g, 'p2');
   assert.equal(g.teams[0].faults, 0);
   pump(g, 'p0');
-  assert.equal(g.teams[0].faults, 1);
+  assert.equal(g.teams[0].faults, 1); assert.equal(g.phase, 'again');
 });
 
 // ---------- each event has a skill of its own ----------
@@ -266,4 +281,24 @@ test('javelin: a run-up and a throw near the line go farthest, and the line is n
   const at = (gap, every = 18) => solo('javelin', (g, f, t) => { if (g.phase !== 'field') return; if (Math.round(t * 60) % every === 0) pump(g, 'p0', 0.8); if (f.act === 1 && gap !== null && f.men[0][3] - SITES.javelin.z < gap) flick(g, 'p0', 0.9); });
   const best = at(1), early = at(5), slow = at(1, 60), none = at(null);
   assert.ok(best.marks[0] > early.marks[0] && best.marks[0] > slow.marks[0] * 1.1, `${best.marks} ${early.marks} ${slow.marks}`); assert.ok(none.marks[0] > 20 && none.marks[0] < best.marks[0], `${none.marks}`);
+});
+
+test('jumps: JUMP! comes once for each jump, and there is time to react to it or to go with the ring', () => {
+  for (const mode of ['hurdles', 'long', 'high']) for (const [wait, word] of [[0, 'Perfect!'], [0.12, 'Perfect!'], [0.33, 'Perfect!']]) {
+    let at = null, count = 0;
+    const { said, words, g } = solo(mode, (q, f, t) => {
+      if (!['race', 'field'].includes(q.phase) || (q.phase === 'field' && f.act > 1)) { at = null; return; }
+      steady(q, t); if (f.cues[0] === 0) { at ??= t; if (t - at >= wait - 1e-6) { flick(q, 'p0'); count++; at = null; } } else at = null;
+    });
+    const verdicts = words.filter((w) => /early|late|Perfect/.test(w)).map((w) => w.split('|')[1]);
+    assert.ok(verdicts.length >= 3, mode); assert.ok(verdicts.every((v) => v.startsWith(word)), `${mode} ${wait}: ${verdicts}`);
+    assert.equal(said.filter((e) => e[1] === 'now').length, count, mode); assert.equal(said.filter((e) => e[1] === 'perfect jump').length, verdicts.length);
+    if (mode !== 'hurdles') assert.ok(g.men[0].marks.every((v) => v !== null), mode);
+  }
+});
+
+test('jumps: too soon and too late are said in plain words', () => {
+  const words = (mode, gap) => solo(mode, (g, f, t) => { if (g.phase !== 'field') return; steady(g, t); if (f.act === 1 && f.men[0][3] - SITES[mode].z < gap) flick(g, 'p0'); }).words.map((w) => w.split('|')[1]);
+  assert.ok(words('long', 5.4).every((w) => w === 'A bit early')); assert.ok(words('high', 5.4).every((w) => w === 'A bit early'));
+  assert.ok(words('long', -1).every((w) => w === 'A bit late')); assert.ok(words('high', 0.1).every((w) => w === 'A bit late'));
 });
