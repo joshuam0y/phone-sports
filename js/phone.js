@@ -128,18 +128,29 @@ let accelAt = -Infinity;
 let sensorTimer;
 let busyUntil = 0;
 
-// Must be called directly from a tap: iOS only shows its question then.
+// Must be called directly from a tap: phones only show their question then.
 async function askForMotion() {
   if (!window.DeviceMotionEvent) return 'missing';
-  if (typeof DeviceMotionEvent.requestPermission !== 'function') return ANDROID ? 'granted' : 'missing'; // Android does not ask
+  const ask = (type) => (typeof type?.requestPermission === 'function' ? type.requestPermission() : null);
+  if (typeof DeviceMotionEvent.requestPermission !== 'function') return ANDROID ? 'granted' : 'missing'; // older Chrome does not ask
   try {
-    const motion = DeviceMotionEvent.requestPermission();
+    const motion = ask(DeviceMotionEvent);
     // Hunting points with the orientation sensor. Ask during the same tap; hunting still works with motion alone if this is refused.
-    try {
-      if (typeof window.DeviceOrientationEvent?.requestPermission === 'function') Promise.resolve(window.DeviceOrientationEvent.requestPermission()).catch(() => {});
-    } catch { /* motion alone remains */ }
-    return await motion;
-  } catch { return 'denied'; }
+    // Chrome has one question for both, so there a second request would only get in the way of the first.
+    if (!ANDROID) try { Promise.resolve(ask(window.DeviceOrientationEvent)).catch(() => {}); } catch { /* motion alone remains */ }
+    if (await motion === 'granted') return 'granted';
+  } catch { /* closed, or not allowed */ }
+  return ANDROID && await motionArrives() ? 'granted' : 'denied';
+}
+
+/** Some Android browsers say no and still pass the sensors on. What counts is whether the phone can be felt. */
+function motionArrives(ms = 1200) {
+  return new Promise((resolve) => {
+    const end = (yes) => { clearTimeout(timer); removeEventListener('devicemotion', check); resolve(yes); };
+    const check = (e) => { if (Number.isFinite(e.rotationRate?.alpha) && Number.isFinite(e.accelerationIncludingGravity?.y)) end(true); };
+    const timer = setTimeout(() => end(false), ms);
+    addEventListener('devicemotion', check);
+  });
 }
 
 function listen() {
@@ -235,8 +246,9 @@ const PROBLEMS = {
 };
 if (ANDROID) Object.assign(PROBLEMS, {
   denied: ['Motion is switched off', 'The game can’t feel your swing without it.', [
-    'Tap the icon left of the address, then Permissions or Site settings.',
-    'Allow Motion sensors, then reload this page.']],
+    'Tap Try again, and choose Allow if Chrome asks about motion.',
+    'No question? Tap the icon left of the address, then Permissions, and allow Motion sensors.',
+    'Then reload this page.']],
   missing: ['Open this in Chrome', 'This app’s built-in browser can’t feel your swing.', [
     'Open the menu and choose Open in Chrome or Open in browser.',
     'Check that the address starts with https.']],
@@ -926,12 +938,16 @@ for (const id of ['chatInput', 'nameEdit']) $(id).addEventListener('beforeinput'
 });
 
 // Full screen keeps Android's edge swipe from leaving the game mid-swing, and lets the page stay upright.
-async function holdUpright() {
-  if (!ANDROID) return;
+// Going full screen closes Chrome's motion question, so this waits until that is answered.
+async function holdUpright(again = true) {
+  if (!ANDROID || document.fullscreenElement) return;
   try {
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     await screenOrientation?.lock('portrait');
-  } catch { /* not allowed here; the game works without */ }
+  } catch {
+    // The answer took too long to still count as a tap: use the next one. The game works without it too.
+    if (again && !document.fullscreenElement) addEventListener('click', () => holdUpright(false), { once: true });
+  }
 }
 
 async function join() {
@@ -941,11 +957,11 @@ async function join() {
   document.activeElement?.blur();
   const answer = askForMotion(); // first, while this still counts as the tap
   unlockAudio();
-  holdUpright();
   $('join').disabled = true;
   const result = await answer;
   $('join').disabled = false;
   if (result !== 'granted') { problem(result === 'missing' ? 'missing' : 'denied'); return; }
+  holdUpright();
   clearProblem();
   listen();
   $('myName').textContent = myName;

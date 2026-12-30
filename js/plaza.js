@@ -155,22 +155,9 @@ function bump(p, o) {
   p.r = cx + dx / d * need; p.f = -(cz + dz / d * need);
 }
 
-/** Camera: which people the shared camera frames. Everyone, unless they are so spread out that fitting them all
- * would make people tiny; then the biggest group of people who stand within `reach` metres of each other.
- * Ties go to the group nearest the fountain. Returns the indexes of the people to frame. */
-export function cameraGroup(list, reach = 22) {
-  const all = list.map((_, i) => i);
-  if (list.length < 2) return all;
-  const span = Math.hypot(Math.max(...list.map((p) => p.x)) - Math.min(...list.map((p) => p.x)), Math.max(...list.map((p) => p.z)) - Math.min(...list.map((p) => p.z)));
-  if (span <= reach) return all;
-  // groups: people linked by being within `reach` of each other
-  const group = all.slice();
-  const find = (i) => (group[i] === i ? i : (group[i] = find(group[i])));
-  for (const i of all) for (const j of all) if (j > i && Math.hypot(list[i].x - list[j].x, list[i].z - list[j].z) <= reach) group[find(j)] = find(i);
-  const groups = new Map();
-  for (const i of all) { const g = find(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); }
-  const near = (g) => Math.min(...g.map((i) => Math.hypot(list[i].x, list[i].z)));
-  return [...groups.values()].sort((a, b) => b.length - a.length || near(a) - near(b))[0];
+/** Who the shared camera shows: everybody, however far apart they walk, so nobody loses sight of themselves. */
+export function cameraGroup(list) {
+  return list.map((_, i) => i);
 }
 
 export function createPlaza(sportIds, options) {

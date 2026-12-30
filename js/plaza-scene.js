@@ -15,7 +15,7 @@ import { Particles } from './scene-fx.js';
 import { clamp, damp, disposeTree, mergeColored, rng, roundedBox, wrapAngle } from './scene-util.js';
 
 const FOV = 38;
-const MAX_DIST = 46; // the shared camera never pulls back further, so people never get tiny
+const MAX_DIST = 150; // far enough to fit people at opposite ends of the park
 const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
 const MAP = { w: 96, d: 70, x: -48, z: -38, px: 28 }; // the painted part of the ground
 export const CONFETTI = ['#ff4b3e', '#ffd23c', '#3ea8ff', '#52d869', '#ff7ad1', '#ffffff'];

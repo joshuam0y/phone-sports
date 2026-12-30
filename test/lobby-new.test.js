@@ -83,10 +83,11 @@ test('people bump into the soccer goal posts and slide around them instead of wa
   assert.ok(after.x > px - 0.1 || Math.abs(after.z - pz) > 0.5, 'did not pass through the post');
 });
 
-test('the camera frames everybody until they spread out, then the biggest group', () => {
+test('the camera frames everybody, however far apart they are', () => {
   assert.deepEqual(cameraGroup([{ x: 0, z: 0 }, { x: 5, z: 3 }]), [0, 1]);
   const list = [{ x: -20, z: 0 }, { x: -18, z: 2 }, { x: 22, z: 0 }, { x: -19, z: -3 }];
-  assert.deepEqual(cameraGroup(list).sort(), [0, 1, 3]);
+  assert.deepEqual(cameraGroup(list), [0, 1, 2, 3]);
+  assert.deepEqual(cameraGroup([{ x: -40, z: -30 }, { x: 40, z: 25 }]), [0, 1]);
   assert.deepEqual(cameraGroup([]), []);
 });
 
