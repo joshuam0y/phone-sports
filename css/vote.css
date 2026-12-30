@@ -46,7 +46,6 @@ body:has(#lobby:not([hidden]) :is(#vote,#award):not([hidden])) :is(#tags,#parkNo
 #tourHow [data-way=random] { background:linear-gradient(#35cfcb,#0f8f96 45%) !important; box-shadow:0 6px 0 #0a5b66,inset 0 3px 0 #ffffff70 !important; } #tourHow [data-way=host] { background:linear-gradient(#ff8468,#e8442a 45%) !important; box-shadow:0 6px 0 #a02610,inset 0 3px 0 #ffffff70 !important; }
 
 /* Courts, maps and lengths under the modes, for the host who picks. */
-#pickOptions { max-height:26svh; overflow-y:auto; display:grid; gap:8px; } #pickOptions > div { display:flex; flex-wrap:wrap; align-items:center; gap:7px; } #pickOptions b { flex-basis:100%; font-size:15px; }
 #pickOptions button { flex:1 1 30%; min-height:44px; padding:5px 8px; font-size:16px; color:var(--ink); background:linear-gradient(#fff,#f8e6ee); box-shadow:0 4px 0 #cda9bf,0 0 0 2px #0000000d; } #pickOptions button[aria-pressed=true] { color:#fff; background:linear-gradient(#3bb35c,#0f8f96 50%); box-shadow:inset 0 4px 6px #0004; }
 
 /* ---------- the phone: the cards ---------- */

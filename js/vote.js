@@ -191,13 +191,15 @@ export function cleanVote(raw, find = sportById) {
 }
 
 // ---------- words and pictures, the same on every screen ----------
+/** The same question on the phone of the host and in a vote. */
+export const askMode = (id) => ASK[id] ?? 'Which one?';
 const ASK = { golf: 'Which golf game?', karts: 'Which track?', track: 'Which event?' };
 export function questionOf(v, find = sportById) {
   if (v.step === 'what') return 'One game or tournament?';
   if (v.step === 'length') return 'How many games?';
   if (v.step === 'game') return v.total ? `Game ${v.round} of ${v.total}: what do we play?` : 'What do we play?';
   if (v.step === 'option') { const o = find(v.sport).options.find((q) => q.id === v.option); return `${find(v.sport).name}: ${(o.ask ?? `Which ${o.name}?`).toLowerCase()}`; }
-  return `${find(v.sport).name}: ${(ASK[v.sport] ?? 'Which one?').toLowerCase()}`;
+  return `${find(v.sport).name}: ${askMode(v.sport).toLowerCase()}`;
 }
 const PICTURE = {
   one: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 12l30 20-30 20z" fill="#fffdf3" stroke="#fffdf3" stroke-width="8" stroke-linejoin="round"/></svg>',

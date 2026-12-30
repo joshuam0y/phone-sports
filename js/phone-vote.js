@@ -9,7 +9,7 @@ export function createPhoneVote({ make, setText, send, sound, refresh, centre })
   // Below the big Play, only for the host in the park.
   const row = make('<div id="partyRow" hidden><button type="button" id="tourGo"><b>Tournament</b><small>Great with 4 people</small></button><button type="button" id="voteGo"><b>Group vote</b><small>Everybody picks</small></button></div>');
   $('start').after(row);
-  const how = make(`<section id="tourHow" class="sheet" role="dialog" aria-modal="true" aria-labelledby="tourHowTitle" hidden><div><h2 id="tourHowTitle"></h2>
+  const how = make(`<section id="tourHow" class="sheet page" role="dialog" aria-modal="true" aria-labelledby="tourHowTitle" hidden><div><h2 id="tourHowTitle"></h2>
     <div id="tourWays"><button type="button" data-way="random"><b>Random</b><small>We pick the games for you</small></button><button type="button" data-way="vote"><b>Group vote</b><small>Everybody votes before every game</small></button><button type="button" data-way="host"><b>Host picks</b><small>You choose the games now</small></button></div>
     <div id="tourMany" hidden><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button></div>
     <button type="button" id="tourHowBack" class="quiet">Back</button></div></section>`);
