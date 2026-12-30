@@ -12,7 +12,7 @@ const VERB = { bump: 'Bump', set: 'Set', spike: 'Spike' };
 
 function beach(scene) {
   const r = rng(31), all = [], flat = [], { W, L, net } = COURT, spots = [];
-  scene.add(sky('#1f86e8', '#8fdcff', '#fff3d6')); scene.fog = new THREE.Fog('#d5f3fb', 75, 240);
+  scene.add(sky('#5a4fc8', '#ff86ba', '#ffe0b8')); scene.fog = new THREE.Fog('#ffbdb4', 75, 240);
   const sun = light(scene, { sun: 0xffefc8, sunPos: [-11, 22, 10], sky: 0xe4f6ff, ground: 0xe9c48c, hemi: 1.5, power: 2.4 }, 15);
   // Sand with soft ripples and footprints; the court is raked and a little lighter.
   const sand = canvasTexture(512, 512, (c) => { c.fillStyle = '#f3d79c'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 2600; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,245,214,.35)' : 'rgba(196,150,90,.22)'; c.fillRect(r() * 512, r() * 512, 1 + r() * 3, 1 + r() * 2); } for (let i = 0; i < 46; i++) { c.fillStyle = 'rgba(190,142,84,.3)'; c.beginPath(); c.ellipse(r() * 512, r() * 512, 5, 9, r() * 3, 0, 7); c.fill(); } });
@@ -48,7 +48,7 @@ function beach(scene) {
   for (const s of [-1, 1]) { all.push([cyl(0.06, 0.06, net + 0.15, s * (w / 2 + 0.08), net / 2, 0), '#e8eef5'], [cyl(0.14, 0.14, 1.7, s * (w / 2 + 0.08), 0.85, 0), '#1f6fe0']); for (let i = 0; i < 5; i++) all.push([cyl(0.022, 0.022, 0.18, s * W / 2, net + 0.09 + i * 0.18 - 0.2, 0.02), i % 2 ? '#ffffff' : '#e8432e']); }
   scene.add(mesh(flat), mesh(all, lambert(), { cast: true }));
   const crowd = new Crowd(spots, 12); scene.add(crowd.group);
-  return { crowd, sun, clear: 0x8fdcff };
+  return { crowd, sun, clear: 0xff86ba };
 }
 
 function makeBall() {

@@ -1,5 +1,6 @@
 // Small pieces shared by the basketball, darts, boxing and archery screens.
 import { THREE, createCharacter, mergeColored } from './baseball-kit.js';
+export { DAY, DUSK } from '../look.js';
 
 /** A painted sky behind everything: colours from top to bottom. */
 export function paintSky(st, stops) {

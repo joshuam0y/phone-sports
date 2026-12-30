@@ -1,7 +1,7 @@
 // Fishing on the big screen: a pier over a lake.
 import { clockText } from '../clock.js';
 import { THREE, Stage, pose, sign, text } from './baseball-kit.js';
-import { createCast, paintSky } from './scenery.js';
+import { createCast, DAY, paintSky } from './scenery.js';
 import { buildLake, makeFish } from './outdoors-scenery.js';
 import { FIGHT, BOOT, GIANT } from './outdoors-core.js';
 
@@ -92,7 +92,7 @@ export function createOutdoorsScene(canvas, { players }) {
     st.fx.ring(at, 0.85, '#e8f8ff', 0.8);
   }
 
-  const dropSky = paintSky(st, [[0, '#4fb0e8'], [0.42, '#a6e0f5'], [0.6, '#fdf0cc'], [1, '#fdf0cc']]); st.scene.fog = new THREE.Fog('#d3ecdf', 45, 170);
+  const dropSky = paintSky(st, DAY); st.scene.fog = new THREE.Fog('#ffe0e4', 45, 170);
 
   const banner = sign(st, 5.4, 0.8, 900, (c, w, h) => { c.fillStyle = '#fff6e0'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 30); c.fill(); text(c, banner.userData.words, w / 2, h / 2, 66, '#2b4a2a', 'center', w - 50); });
   banner.userData.words = ''; banner.renderOrder = 20; banner.material.depthTest = false; banner.material.transparent = true;

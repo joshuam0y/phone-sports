@@ -1,88 +1,88 @@
 /* The phone as a toy controller: a white shell, grips in your own colour, a small dark screen on top and chunky buttons.
    Loaded after phone.css and arcade.css, only by the phone page. Sizes and places belong to those two; this is the look. */
-:root { --ink:#23303b; --paper:#fbfaf7; --green:#1f9a45; --deep:#2b343d; --flag:#f2492b; --well:#c9c5ba; --glass:#123a5c;
+:root { --ink:#2b1b4d; --paper:#fffafc; --green:#0f8f96; --deep:#35245f; --flag:#ff3d8b; --well:#dcc3d3; --glass:#2a1a5e;
   --display:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif;
-  --shell:linear-gradient(100deg,#fff 0,#f4f3ef 30%,#eceae4 78%,#dfdcd4);
+  --shell:linear-gradient(160deg,#fff 0,#fff4f9 40%,#ffe3ee 80%,#d9f5f3);
   --sunk:inset 0 6px 11px #0004,0 2px 0 #fff; --lit:inset 0 3px 0 #ffffff70; }
-body { background:#f3f1ec; }
+body { background:#fff0f5; }
 
 /* ---------- buttons: a white key, a coloured cap, a dark pill ---------- */
 button, a.big { border-radius:18px; }
-button { background:linear-gradient(#fff,#e9e6de); box-shadow:0 5px 0 #b5b0a4,0 0 0 2px #0000000d,inset 0 2px 0 #fff; }
-button:active { transform:translateY(4px); box-shadow:0 1px 0 #b5b0a4,0 0 0 2px #0000000d; }
-button.quiet { color:var(--ink); background:linear-gradient(#fff,#e9e6de); box-shadow:0 5px 0 #b5b0a4,0 0 0 2px #0000000d,inset 0 2px 0 #fff; }
-button.big, a.big, #problemOther { color:#fff; text-shadow:0 1px 0 #0003; background:linear-gradient(#f4684c,#dd3a1c 55%); box-shadow:0 7px 0 #9c2510,var(--lit); }
-button.big:active { box-shadow:0 2px 0 #9c2510; }
+button { background:linear-gradient(#fff,#f8e6ee); box-shadow:0 5px 0 #cda9bf,0 0 0 2px #0000000d,inset 0 2px 0 #fff; }
+button:active { transform:translateY(4px); box-shadow:0 1px 0 #cda9bf,0 0 0 2px #0000000d; }
+button.quiet { color:var(--ink); background:linear-gradient(#fff,#f8e6ee); box-shadow:0 5px 0 #cda9bf,0 0 0 2px #0000000d,inset 0 2px 0 #fff; }
+button.big, a.big, #problemOther { color:#fff; text-shadow:0 1px 0 #0003; background:linear-gradient(#ff6aa6,#ee2b7b 55%); box-shadow:0 7px 0 #a81353,var(--lit); }
+button.big:active { box-shadow:0 2px 0 #a81353; }
 input { border-color:var(--deep); border-radius:18px; background:#fff; box-shadow:inset 0 3px 6px #0002; }
-#tools button, #play #bar #endGame, #ppLeave, #randomize, #kartLeave { color:#fff; background:linear-gradient(#5d6974,#434e59); border-radius:99px; box-shadow:0 4px 0 #2a333c,inset 0 2px 0 #ffffff40; }
-#tools button { padding:4px 15px; } #openVoice[aria-pressed=true] { background:linear-gradient(#35b45c,#1c8a3d); box-shadow:0 4px 0 #12632a,inset 0 2px 0 #ffffff50; }
+#tools button, #play #bar #endGame, #ppLeave, #randomize, #kartLeave { color:#fff; background:linear-gradient(#6d57a8,#523f8c); border-radius:99px; box-shadow:0 4px 0 #33265f,inset 0 2px 0 #ffffff40; }
+#tools button { padding:4px 15px; } #openVoice[aria-pressed=true] { background:linear-gradient(#2cc4c4,#0f8f96); box-shadow:0 4px 0 #0a5b66,inset 0 2px 0 #ffffff50; }
 
 /* ---------- the shell ---------- */
 #play, #home, #maker, #sorry, #tooOld { background:var(--shell); isolation:isolate; }
 #play::before, #play::after, #home::before, #home::after { content:""; position:absolute; z-index:-1; bottom:-70px; width:150px; height:calc(70px + 32svh); background:var(--me); box-shadow:inset 0 6px 0 #ffffff50; pointer-events:none; }
 :is(#play,#home)::before { left:-104px; border-radius:0 120px 0 0; } :is(#play,#home)::after { right:-104px; border-radius:120px 0 0 0; }
 #home .safety { color:var(--ink); padding-inline:44px; text-align:center; }
-#home h1 { color:var(--flag); text-shadow:0 3px 0 #a92711; padding-bottom:6px; }
+#home h1 { color:var(--flag); text-shadow:0 3px 0 #a81353; padding-bottom:6px; }
 
 /* ---------- the little screen: what you play, whose turn, the score ---------- */
 #sportCard, #acWords, #play:not([data-lobby]):not([data-sport]) #board, #stage, #garageStage, #lessonStage, #group { border:9px solid var(--deep); border-radius:26px; box-shadow:inset 0 3px 8px #0007,0 2px 0 #fff; }
 #sportCard { padding:8px 10px 8px 16px; flex-direction:row-reverse; text-shadow:0 2px 0 #0004; background:radial-gradient(120% 130% at 85% 10%,#ffffff4d,#fff0 60%),var(--c); }
 #sportCard svg { filter:drop-shadow(0 4px 0 #0003); } #sportCard:active { transform:none; }
-#acWords { color:#fff; background:var(--glass); padding:9px 14px; } #acWords #acStatus { color:#ffe08a; }
+#acWords { color:#fff; background:var(--glass); padding:9px 14px; } #acWords #acStatus { color:#ffdca8; }
 #play:not([data-lobby]):not([data-sport]) #board { color:#fff; background:var(--glass); padding:10px 14px; } #map { box-shadow:none; }
-#board #message:not(:empty) { color:#ffe08a; }
-#stage { background:radial-gradient(50% 9% at 50% 90%,#2c8f49 98%,transparent),linear-gradient(#8fd3f4,#c9ecfb 80%); } #maker { background:var(--shell); }
+#board #message:not(:empty) { color:#ffdca8; }
+#stage { background:radial-gradient(50% 9% at 50% 90%,#2c8f49 98%,transparent),linear-gradient(#ffc2d9,#c9ecfb 80%); } #maker { background:var(--shell); }
 #lesson { background:var(--shell); } #lessonStage { margin:0; background:color-mix(in srgb,var(--c) 20%,#fff); }
 
 /* ---------- stick, jump, moves ---------- */
 #play[data-walk] #grip, #play[data-lobby] #grip { background:none; color:var(--ink); }
 #stick { background:radial-gradient(circle,#b7b3a8 0 52%,#d2cec4 68%,#e6e3dc); box-shadow:var(--sunk); } #stick svg { fill:#7d796e; }
 #stick i { width:56%; height:56%; border:0; background:radial-gradient(circle,#3d4853 0 42%,#5a6672 45% 60%,#36414b 63%); box-shadow:0 9px 0 #222a32,0 15px 13px #0006,inset 0 3px 0 #ffffff50; }
-#jump { color:#fff; background:radial-gradient(circle at 36% 24%,#ff9a7c,#f2492b 62%); box-shadow:0 9px 0 #a92711,0 0 0 13px #cfcbc1,0 -3px 0 13px #b3afa4,0 14px 14px 8px #0002,var(--lit); }
-#jump:active { transform:translateY(6px); box-shadow:0 3px 0 #a92711,0 -6px 0 13px #cfcbc1,0 -9px 0 13px #b3afa4,var(--lit); }
-#play[data-lobby] #emotes button { color:var(--ink); background:linear-gradient(#fff,#e9e6de); box-shadow:0 4px 0 #b5b0a4,0 0 0 2px #0000000d; }
+#jump { color:#fff; background:radial-gradient(circle at 36% 24%,#ff9cc4,#ff3d8b 62%); box-shadow:0 9px 0 #a81353,0 0 0 13px #e2cbd9,0 -3px 0 13px #cda9bf,0 14px 14px 8px #0002,var(--lit); }
+#jump:active { transform:translateY(6px); box-shadow:0 3px 0 #a81353,0 -6px 0 13px #e2cbd9,0 -9px 0 13px #cda9bf,var(--lit); }
+#play[data-lobby] #emotes button { color:var(--ink); background:linear-gradient(#fff,#f8e6ee); box-shadow:0 4px 0 #cda9bf,0 0 0 2px #0000000d; }
 #play[data-lobby] #emotes[data-open] { background:var(--paper); border-radius:20px; box-shadow:0 6px 20px #0004; }
 
 /* ---------- golf ---------- */
-#grip { margin:0; border-radius:34px; border:9px solid var(--well); color:var(--ink); background:linear-gradient(#fff,#e9e6de); box-shadow:var(--sunk); }
+#grip { margin:0; border-radius:34px; border:9px solid var(--well); color:var(--ink); background:linear-gradient(#fff,#f8e6ee); box-shadow:var(--sunk); }
 #play[data-walk] #grip, #play[data-lobby] #grip { border:0; box-shadow:none; }
-#grip[data-look=ready] { color:#fff; background:radial-gradient(circle at 36% 20%,#7fe08f,#22a34a 62%); text-shadow:0 2px 0 #0003; }
-#grip[data-look=swing], #grip[data-look=hit] { background:radial-gradient(circle at 36% 20%,#ff9a7c,#f2492b 62%); }
+#grip[data-look=ready] { color:#fff; background:radial-gradient(circle at 36% 20%,#86ece6,#13a3a6 62%); text-shadow:0 2px 0 #0003; }
+#grip[data-look=swing], #grip[data-look=hit] { background:radial-gradient(circle at 36% 20%,#ff9cc4,#ff3d8b 62%); }
 #play:not([data-sport]) { padding-bottom:max(14px,env(safe-area-inset-bottom)); }
 
 /* ---------- the other sports ---------- */
 #acGrip { margin:0; border-radius:0; color:var(--ink); background:none; }
-#acIcon { border-radius:50%; background:radial-gradient(circle at 36% 24%,color-mix(in srgb,var(--c) 45%,#fff),var(--c) 64%); box-shadow:0 7px 0 color-mix(in srgb,var(--c) 62%,#000),0 0 0 12px #cfcbc1,0 -3px 0 12px #b3afa4,var(--lit); padding:14px; margin:14px 0 20px; }
-#acHold { border-radius:34px; background:radial-gradient(circle at 36% 20%,#ff9a7c,#f2492b 62%); box-shadow:0 9px 0 #a92711,0 0 0 9px var(--well),var(--lit); margin:9px; }
-#acHold[data-on=true] { transform:translateY(6px); background:radial-gradient(circle at 36% 20%,#7fe08f,#22a34a 62%); box-shadow:0 3px 0 #12692c,0 0 0 9px var(--well),var(--lit); }
-#reactions button, #watchCheer button, .watch-row button { background:linear-gradient(#fff,#e9e6de); box-shadow:0 4px 0 #b5b0a4,0 0 0 2px #0000000d; }
+#acIcon { border-radius:50%; background:radial-gradient(circle at 36% 24%,color-mix(in srgb,var(--c) 45%,#fff),var(--c) 64%); box-shadow:0 7px 0 color-mix(in srgb,var(--c) 62%,#000),0 0 0 12px #e2cbd9,0 -3px 0 12px #cda9bf,var(--lit); padding:14px; margin:14px 0 20px; }
+#acHold { border-radius:34px; background:radial-gradient(circle at 36% 20%,#ff9cc4,#ff3d8b 62%); box-shadow:0 9px 0 #a81353,0 0 0 9px var(--well),var(--lit); margin:9px; }
+#acHold[data-on=true] { transform:translateY(6px); background:radial-gradient(circle at 36% 20%,#86ece6,#13a3a6 62%); box-shadow:0 3px 0 #12692c,0 0 0 9px var(--well),var(--lit); }
+#reactions button, #watchCheer button, .watch-row button { background:linear-gradient(#fff,#f8e6ee); box-shadow:0 4px 0 #cda9bf,0 0 0 2px #0000000d; }
 
 /* ---------- sheets ---------- */
 .sheet { background:#1b242ccc; } .sheet > div { background:var(--shell); box-shadow:inset 0 3px 0 #fff; }
 #menuTiles button { color:#fff; text-shadow:0 1px 0 #0003; border-radius:20px; background:linear-gradient(#5aa4f2,#2878e0 45%); box-shadow:0 6px 0 #164f9c,var(--lit); }
 #menuTiles :is([data-does=rename],[data-does=editCharacter]) { background:linear-gradient(#ff8468,#e8442a 45%); box-shadow:0 6px 0 #a02610,var(--lit); }
-#menuTiles :is([data-does=howTo],[data-does=practice],[data-does=parkGuide],[data-does=tourButton]) { background:linear-gradient(#4cc46a,#1b8c3e 45%); box-shadow:0 6px 0 #10602a,var(--lit); }
+#menuTiles :is([data-does=howTo],[data-does=practice],[data-does=parkGuide],[data-does=tourButton]) { background:linear-gradient(#35cfcb,#0f8f96 45%); box-shadow:0 6px 0 #0a5b66,var(--lit); }
 #menuTiles [data-does=openSettings] { background:linear-gradient(#75828e,#53606c 45%); box-shadow:0 6px 0 #333d46,var(--lit); }
-#menuTiles #menuSitOut { color:var(--ink); text-shadow:none; background:linear-gradient(#fff,#e9e6de); box-shadow:0 5px 0 #b5b0a4,0 0 0 2px #0000000d; }
+#menuTiles #menuSitOut { color:var(--ink); text-shadow:none; background:linear-gradient(#fff,#f8e6ee); box-shadow:0 5px 0 #cda9bf,0 0 0 2px #0000000d; }
 #menuTiles button:active { transform:translateY(4px); box-shadow:none; }
-#closeMenu, #closePeople, #closeSettings, #pickDone { background:linear-gradient(#5d6974,#434e59) !important; box-shadow:0 6px 0 #2a333c,var(--lit) !important; }
-:is(#setTabs,#pickModes,#setModes,#strength,#hands,#quick,#exits,#homeHand,.pair,#sounds) button:not(.big):not([aria-pressed=true]):not([aria-selected=true]) { background:linear-gradient(#fff,#e9e6de); box-shadow:0 4px 0 #b5b0a4,0 0 0 2px #0000000d; }
-:is(#setTabs,#pickModes,#setModes,#strength,#hands,#homeHand) :is([aria-pressed=true],[aria-selected=true]) { color:#fff; background:linear-gradient(#3bb35c,#1b8c3e 50%); box-shadow:inset 0 4px 6px #0004; }
+#closeMenu, #closePeople, #closeSettings, #pickDone { background:linear-gradient(#6d57a8,#523f8c) !important; box-shadow:0 6px 0 #33265f,var(--lit) !important; }
+:is(#setTabs,#pickModes,#setModes,#strength,#hands,#quick,#exits,#homeHand,.pair,#sounds) button:not(.big):not([aria-pressed=true]):not([aria-selected=true]) { background:linear-gradient(#fff,#f8e6ee); box-shadow:0 4px 0 #cda9bf,0 0 0 2px #0000000d; }
+:is(#setTabs,#pickModes,#setModes,#strength,#hands,#homeHand) :is([aria-pressed=true],[aria-selected=true]) { color:#fff; background:linear-gradient(#3bb35c,#0f8f96 50%); box-shadow:inset 0 4px 6px #0004; }
 :is(#pickTiles,#tourTiles) button { background:linear-gradient(#ffffff40,#fff0 45%),var(--c); box-shadow:0 6px 0 color-mix(in srgb,var(--c) 62%,#000),var(--lit); border-radius:20px; }
 
 /* ---------- karts: the whole phone on its side ---------- */
 #kartPad { background:var(--shell); gap:14px; }
 #kartPad > button { color:#fff; text-shadow:0 2px 0 #0003; border:9px solid var(--well); border-radius:38px; background:radial-gradient(circle at 36% 20%,#8cc4ff,#2878e0 62%); box-shadow:inset 0 -9px 0 #164f9c,var(--sunk); }
-#kartPad > button[data-id=item] { background:radial-gradient(circle at 36% 20%,#ff9a7c,#f2492b 62%); box-shadow:inset 0 -9px 0 #a92711; }
+#kartPad > button[data-id=item] { background:radial-gradient(circle at 36% 20%,#ff9cc4,#ff3d8b 62%); box-shadow:inset 0 -9px 0 #a81353; }
 #kartPad > button[data-off=true] { color:#6d7680; text-shadow:none; background:#dedbd3; box-shadow:inset 0 -9px 0 #c4c0b6; }
-#kartPad > button[data-ready=true] { color:#3d2a00; text-shadow:none; background:radial-gradient(circle at 36% 20%,#ffe88a,#f7b500 62%); box-shadow:inset 0 -9px 0 #a87600; }
+#kartPad > button[data-ready=true] { color:#4a1f3a; text-shadow:none; background:radial-gradient(circle at 36% 20%,#ffe2b0,#f7b500 62%); box-shadow:inset 0 -9px 0 #a87600; }
 #kartMid > div { color:#fff; background:var(--glass); border:9px solid var(--deep); border-radius:26px; padding:10px 6px; }
 #garageStage, #kartGarage { color:var(--ink); } #kartGarage, #kartTracks { color:var(--ink); background:var(--shell); }
-#garageTabs button, #garageParts button, #garageDrift, #garageLevel button, #kartTracks [data-mode] { color:var(--ink); background:linear-gradient(#fff,#e9e6de); box-shadow:0 4px 0 #b5b0a4,0 0 0 2px #0000000d; }
+#garageTabs button, #garageParts button, #garageDrift, #garageLevel button, #kartTracks [data-mode] { color:var(--ink); background:linear-gradient(#fff,#f8e6ee); box-shadow:0 4px 0 #cda9bf,0 0 0 2px #0000000d; }
 #garageTabs button[aria-pressed=true], #garageLevel button[aria-pressed=true] { color:#fff; background:linear-gradient(#5aa4f2,#2878e0 45%); box-shadow:inset 0 4px 6px #0004; }
 #garageParts button[aria-pressed=true] { background:#fff; box-shadow:0 0 0 4px #2878e0,0 5px 0 4px #164f9c; } #garageParts button[aria-pressed=true]::after { color:#fff; background:#2878e0; }
 #kartTracks [data-mode][aria-pressed=true] { box-shadow:0 0 0 5px #2878e0; }
-#garageDone { background:linear-gradient(#4cc46a,#1b8c3e 50%); box-shadow:0 6px 0 #10602a,var(--lit); } #kartGarage[data-done=true] #garageDone { background:#8b959e; box-shadow:none; }
+#garageDone { background:linear-gradient(#35cfcb,#0f8f96 50%); box-shadow:0 6px 0 #0a5b66,var(--lit); } #kartGarage[data-done=true] #garageDone { background:#8b959e; box-shadow:none; }
 
 /* ---------- party games ---------- */
 #ppRing { box-shadow:var(--sunk); } #ppRing i { box-shadow:inset 0 5px 0 #ffffff50,0 7px 0 #0003; } #ppTap { box-shadow:0 5px 0 #0003; }
@@ -104,8 +104,8 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 #kartPad:is([data-side=left],[data-side=right]) #kartMid { flex:0 0 196px; min-height:0; height:196px; } #kartPlace { font-size:19px; white-space:nowrap; }
 
 /* The whole phone is the button (hunting): a huge cap that goes down when pressed. */
-#partyPad[data-fire] #ppRing { width:min(78vw,46svh); } #partyPad[data-fire] #ppRing i { background:radial-gradient(circle at 36% 22%,#ff9a7c,#f2492b 62%); box-shadow:0 14px 0 #a92711,inset 0 5px 0 #ffffff60; }
-#partyPad[data-fire][data-down=true] { filter:none; } #partyPad[data-fire][data-down=true] #ppRing i { transform:translateY(10px); box-shadow:0 4px 0 #a92711; }
+#partyPad[data-fire] #ppRing { width:min(78vw,46svh); } #partyPad[data-fire] #ppRing i { background:radial-gradient(circle at 36% 22%,#ff9cc4,#ff3d8b 62%); box-shadow:0 14px 0 #a81353,inset 0 5px 0 #ffffff60; }
+#partyPad[data-fire][data-down=true] { filter:none; } #partyPad[data-fire][data-down=true] #ppRing i { transform:translateY(10px); box-shadow:0 4px 0 #a81353; }
 #partyPad[data-fire] #ppSmall { min-height:1.3em; }
 @media (orientation:landscape) and (max-height:480px) { #partyPad[data-fire] #ppRing { width:78svh; } }
 
@@ -113,8 +113,8 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 #slidePad { --team:#12a5e8; --ice:#bfeeff; position:fixed; inset:0; z-index:3; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(8px,2.2svh,20px); padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)); color:var(--ink); background:var(--shell); touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 #slidePad[data-side="1"] { --team:#ec3a92; --ice:#ffd3e8; } #slidePad[hidden] { display:none; }
 #slidePad header { align-self:stretch; display:flex; align-items:center; justify-content:space-between; gap:12px; }
-#spScore { flex:1; padding:4px 14px; text-align:center; color:#ffe08a; background:var(--glass); border:7px solid var(--deep); border-radius:22px; font:800 clamp(28px,5svh,42px)/1.1 "DIN Condensed","Roboto Condensed","Arial Narrow",var(--display); font-variant-numeric:tabular-nums; }
-#spLeave { min-height:48px; padding:4px 18px; font-size:17px; color:#fff; background:linear-gradient(#5d6974,#434e59); border-radius:99px; box-shadow:0 4px 0 #2a333c,inset 0 2px 0 #ffffff40; }
+#spScore { flex:1; padding:4px 14px; text-align:center; color:#ffdca8; background:var(--glass); border:7px solid var(--deep); border-radius:22px; font:800 clamp(28px,5svh,42px)/1.1 "DIN Condensed","Roboto Condensed","Arial Narrow",var(--display); font-variant-numeric:tabular-nums; }
+#spLeave { min-height:48px; padding:4px 18px; font-size:17px; color:#fff; background:linear-gradient(#6d57a8,#523f8c); border-radius:99px; box-shadow:0 4px 0 #33265f,inset 0 2px 0 #ffffff40; }
 #spRink { position:relative; box-sizing:border-box; flex:none; width:min(calc(100vw - 32px),calc(100svh - 190px)); aspect-ratio:1; overflow:hidden; background:radial-gradient(circle,#5a6a9a38 0 2px,#0000 2.5px) 0 0/22px 22px,var(--ice); border:12px solid var(--deep); border-radius:34px; box-shadow:0 3px 0 #fff,inset 0 0 0 4px var(--team); }
 #spGoal { position:absolute; left:-19%; top:50%; width:38%; aspect-ratio:1; transform:translateY(-50%); border-radius:50%; border:6px solid var(--team); background:color-mix(in srgb,var(--team) 26%,#0000); } #slidePad[data-side="1"] #spGoal { left:auto; right:-19%; }
 #spLine { position:absolute; right:0; top:0; bottom:0; width:9px; background:#6a35c9; } #slidePad[data-side="1"] #spLine { right:auto; left:0; }

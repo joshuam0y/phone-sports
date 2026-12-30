@@ -153,9 +153,9 @@ export function createCourt(canvas, { board = [], place = 0 } = {}) {
   const balls = Array.from({ length: 36 }, () => { const m = new THREE.Mesh(sphere, looks[0]); m.castShadow = true; m.visible = false; scene.add(m); return m; });
   // ---- the scoreboard over the hoop: two or more numbers, and the time in between
   const panel = sign(st, 6.4, 1.9, 1024, (g, w, h) => {
-    const { time, late, rows, small } = shown; g.fillStyle = '#14191f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff30'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    const { time, late, rows, small } = shown; g.fillStyle = '#1a1040'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff30'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
     const two = rows.length === 2, n = rows.length;
-    text(g, time, w / 2, two ? h * 0.4 : h * 0.3, two ? 130 : 112, late ? '#ff6a55' : '#ffd76a', 'center', w * 0.32); if (small) text(g, small, w / 2, h * (two ? 0.78 : 0.58), 40, '#fffdf3', 'center', w * 0.3);
+    text(g, time, w / 2, two ? h * 0.4 : h * 0.3, two ? 130 : 112, late ? '#ff6a55' : '#7ff5ec', 'center', w * 0.32); if (small) text(g, small, w / 2, h * (two ? 0.78 : 0.58), 40, '#fffdf3', 'center', w * 0.3);
     if (two) rows.forEach(([name, score, color], i) => { const x = w * (i ? 0.84 : 0.16); text(g, String(score), x, h * 0.42, 170, '#fffdf3', 'center', w * 0.28); g.fillStyle = color; g.beginPath(); g.roundRect(x - w * 0.14, h * 0.71, w * 0.28, 56, 16); g.fill(); text(g, name, x, h * 0.71 + 30, 40, '#ffffff', 'center', w * 0.26); });
     else { const cell = (w - 40) / Math.max(4, n); rows.forEach(([name, score, color], i) => { const x = w / 2 + (i - (n - 1) / 2) * cell; g.fillStyle = color; g.beginPath(); g.roundRect(x - cell * 0.45, h * 0.62, cell * 0.9, h * 0.32, 14); g.fill(); text(g, String(score), x, h * 0.735, 66, '#ffffff', 'center', cell * 0.8); text(g, name, x, h * 0.88, 26, '#ffffff', 'center', cell * 0.82); }); }
   });

@@ -1,4 +1,5 @@
 // Courts and their surroundings: one distinct setting per sport. Everything is generated.
+import { keep } from '../look.js';
 import * as THREE from '../../vendor/three.module.js';
 import { SPORT } from './rally-core.js';
 import { lerp, rng, roundedBox, mergeColored } from '../scene-util.js';
@@ -30,12 +31,12 @@ class Crowd {
   constructor(spots, seed, dim = 1) {
     const r = rng(seed), shirts = ['#e8432e', '#2878e0', '#ffc928', '#8a44cf', '#1f9d55', '#f27ab0', '#f5f5ee', '#19b5b1', '#ff8a3c'], skins = ['#ffdfc4', '#f0c08d', '#d99e6a', '#b97a4b', '#8d5524', '#5c3a21'], hats = ['#2a1a14', '#4e2f1c', '#d9b45b', '#ffffff', '#e8432e', '#2878e0'];
     this.spots = spots.map((s) => ({ s, ph: r() * 6.3, sp: 5 + r() * 3, k: 0.88 + r() * 0.25 }));
-    const mat = () => new THREE.MeshLambertMaterial(), n = spots.length;
+    const mat = () => keep(new THREE.MeshLambertMaterial()), n = spots.length;
     this.parts = [
-      [new THREE.InstancedMesh(roundedBox(0.46, 0.62, 0.32, 0.09, 2).translate(0, 0.42, 0), mat(), n), shirts],
-      [new THREE.InstancedMesh(roundedBox(0.36, 0.34, 0.34, 0.09, 2).translate(0, 0.94, 0), mat(), n), skins],
-      [new THREE.InstancedMesh(roundedBox(0.4, 0.13, 0.38, 0.05, 2).translate(0, 1.1, -0.01), mat(), n), hats],
-      [new THREE.InstancedMesh(mergeColored([[box(0.05, 0.06, 0.02, -0.08, 0.96, 0.17), '#111'], [box(0.05, 0.06, 0.02, 0.08, 0.96, 0.17), '#111']], true), mat(), n), ['#14161d']],
+      [new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.23, 0.2, 3, 9).scale(1.05, 1, 0.8).translate(0, 0.4, 0), mat(), n), shirts],
+      [new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 10, 8).translate(0, 0.94, 0), mat(), n), skins],
+      [new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 10, 5, 0, Math.PI * 2, 0, 1.4).rotateX(-0.4).translate(0, 0.96, -0.01), mat(), n), hats],
+      [new THREE.InstancedMesh(mergeColored([[box(0.05, 0.06, 0.02, -0.08, 0.96, 0.21), '#111'], [box(0.05, 0.06, 0.02, 0.08, 0.96, 0.21), '#111']], true), mat(), n), ['#14161d']],
     ];
     this.group = new THREE.Group(); this.o = new THREE.Object3D(); this.frame = 0;
     const c = new THREE.Color();
@@ -89,7 +90,7 @@ function light(scene, { sun, sunPos, sky: s, ground, hemi, power }, size) {
 // ---- tennis: a stadium by the sea ------------------------------------------
 function tennis(scene, r, doubles) {
   const c = SPORT.tennis, L = c.L, all = [], flat = [];
-  scene.add(sky('#2f8fe6', '#8fd4fb', '#fff0d2')); scene.fog = new THREE.Fog('#cdeefb', 70, 230);
+  scene.add(sky('#3fb8d8', '#a4e4ea', '#ffd0de')); scene.fog = new THREE.Fog('#ffd8e2', 70, 230);
   const sun = light(scene, { sun: 0xfff0cf, sunPos: [-14, 24, 9], sky: 0xdff3ff, ground: 0xe2b48c, hemi: 1.5, power: 2.3 }, 17);
   flat.push([slab(400, 400, 0, -0.06, 0), '#f1dba4'], [slab(400, 150, 0, -0.05, -120), '#1fa6c9'], [slab(400, 150, 0, -0.05, 120), '#1fa6c9'], [slab(400, 5, 0, -0.045, -45), '#c9f4f2'], [slab(400, 5, 0, -0.045, 45), '#c9f4f2']);
   flat.push([slab(20, L + 12.5, 0, 0, 0), '#1d8a83'], [slab(c.W2, L, 0, 0.008, 0), '#e06a3f'], [slab(c.W, L, 0, 0.012, 0), '#ea7a48']);
@@ -120,7 +121,7 @@ function tennis(scene, r, doubles) {
 // ---- pickleball: an autumn park --------------------------------------------
 function pickleball(scene, r) {
   const c = SPORT.pickleball, L = c.L, all = [], flat = [], spots = [];
-  scene.add(sky('#3b9df0', '#a9e0ff', '#f3fbe4')); scene.fog = new THREE.Fog('#d8f1e4', 60, 190);
+  scene.add(sky('#5a4fc8', '#ff86ba', '#ffe0b8')); scene.fog = new THREE.Fog('#ffc4bc', 60, 190);
   const sun = light(scene, { sun: 0xfff2d0, sunPos: [12, 22, 10], sky: 0xe8f7ff, ground: 0x93c26c, hemi: 1.6, power: 2.2 }, 13);
   flat.push([slab(400, 400, 0, -0.05, 0), '#6fbf4f']);
   for (let i = -9; i <= 9; i++) if (i % 2) flat.push([slab(4, 80, i * 4, -0.04, 0), '#7bcb58']);

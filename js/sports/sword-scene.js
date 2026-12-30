@@ -7,7 +7,7 @@ import { TREES } from '../scene-trees.js';
 import { castleRoof, city, volcano } from './sword-arenas-scene.js';
 import { ARENAS } from './sword-arenas.js';
 import { createFightHud, RIVAL_COLORS } from './sword-fight-hud.js';
-import { createCast, merged, painted, paintSky, withMap } from './scenery.js';
+import { createCast, merged, painted, DAY, DUSK, paintSky, withMap } from './scenery.js';
 
 const CREAM = '#fff3da', GOLD = '#ffcf3f', CORAL = '#ff6f59', TEAL = '#1fb5a8', INK = '#26233d', WOOD = '#a9673a', SAND = '#f0d9ac', ROYAL = '#4d7fd6';
 const WATER = -2.3, TAU = Math.PI * 2, V = THREE.Vector3, BLADE = 1.02, HOLD = 0.06;
@@ -91,7 +91,7 @@ function balloons(st) {
 }
 
 function lagoon(st) {
-  const undo = paintSky(st, [[0, '#2f9be6'], [0.4, '#7fd0f4'], [0.6, '#cfeef2'], [1, '#cfeef2']]); st.scene.fog = new THREE.Fog('#cfeef2', 60, 230);
+  const undo = paintSky(st, DUSK); st.scene.fog = new THREE.Fog('#ffb3ae', 60, 230);
   st.light({ sky: 0xeaf8ff, ground: 0xd9b98a, ambient: 1.75, sun: 0xfff0cc, power: 2.3, from: [-7, 15, 8], area: 7.5, map: 2048 });
   const water = sea(st), sky = clouds(st), fly = balloons(st); isles(st);
   const floor = painted(1024, 1024, (g, w) => {
@@ -127,7 +127,7 @@ function lagoon(st) {
 
 const STEP = 16; // the walkway repeats every 16 m, so it never ends
 function castle(st) {
-  const undo = paintSky(st, [[0, '#3d8fe0'], [0.4, '#92d0f2'], [0.6, '#fbe9cf'], [1, '#fbe9cf']]), heaven = st.scene.background; st.scene.fog = new THREE.Fog('#f3e6d2', 45, 170);
+  const undo = paintSky(st, DAY), heaven = st.scene.background; st.scene.fog = new THREE.Fog('#ffe0e0', 45, 170);
   st.light({ sky: 0xf0f6ff, ground: 0xd8b48c, ambient: 1.7, sun: 0xffe9bd, power: 2.4, from: [-9, 15, 6], area: 10, map: 2048 });
   const water = sea(st, { wall: 3.6, haze: '#f3e6d2', deep: '#1c7fc0' }), far = new THREE.Group(), road = new THREE.Group(); st.scene.add(far, road);
   const sky = clouds(st, 26, 9, far); isles(st, far, 52);
@@ -174,7 +174,7 @@ function castle(st) {
 }
 
 function garden(st) {
-  const undo = paintSky(st, [[0, '#6fb9e8'], [0.4, '#bfe3ee'], [0.58, '#ffe9d2'], [1, '#ffe9d2']]); st.scene.fog = new THREE.Fog('#f7e6d6', 26, 110);
+  const undo = paintSky(st, DAY); st.scene.fog = new THREE.Fog('#ffe0e0', 26, 110);
   st.light({ sky: 0xfff4ec, ground: 0xb5a47a, ambient: 1.75, sun: 0xffe2b4, power: 2.3, from: [-8, 12, 5], area: 9, map: 2048 });
   const sky = clouds(st, 22, 6), parts = [], r = rng(31), RED = '#a14a35', SLATE = '#4c566e', PLASTER = '#fbf0de';
   const lawn = painted(1024, 1024, (g, w) => { // 24 m wide: moss and raked gravel

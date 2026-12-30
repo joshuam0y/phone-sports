@@ -1,7 +1,7 @@
 // The arenas of the fight, besides the platform over the water: a castle roof, a volcano and a city rooftop at night. Same measures everywhere:
 // the ring is at height 0 and reaches 5.2 m to both sides, losers land 2.4 m lower, about 7 m from the middle. The camera looks to -z.
 import { THREE, Crowd, at, box, cyl, roundedBox, rng } from './baseball-kit.js';
-import { painted, paintSky, withMap } from './scenery.js';
+import { painted, DUSK, paintSky, withMap } from './scenery.js';
 
 const LOW = -2.3, TAU = Math.PI * 2, SHIRTS = ['#ff6f59', '#ffcf3f', '#1fb5a8', '#5b8def', '#ff8fb8', '#ffffff', '#8a63e8'];
 const ground = (st, geo, map) => { const m = new THREE.Mesh(geo, withMap(new THREE.MeshLambertMaterial(), map)); m.receiveShadow = true; st.scene.add(m); return m; };
@@ -10,7 +10,7 @@ const still = (st) => st.shadowAt(0, 0);
 
 /** Late afternoon on top of the castle; hay carts stand on the lower roofs. */
 export function castleRoof(st, { clouds }) {
-  const undo = paintSky(st, [[0, '#4a78cf'], [0.38, '#9fb8e8'], [0.52, '#ffd9a0'], [0.6, '#ffe7bf'], [1, '#ffe7bf']]); st.scene.fog = new THREE.Fog('#ffe2b8', 40, 190);
+  const undo = paintSky(st, DUSK); st.scene.fog = new THREE.Fog('#ffc4b4', 40, 190);
   st.light({ sky: 0xfff0dd, ground: 0xc79a72, ambient: 1.7, sun: 0xffd9a0, power: 2.5, from: [-8, 13, 8], area: 7.5, map: 1024 });
   const sky = clouds(st, 22, 8), r = rng(14), parts = [], STONE = ['#e6cb9c', '#efd6a8', '#dcbf8e'], RED = '#c9403f', BLUE = '#4d7fd6', GOLD = '#ffcf3f', CREAM = '#fff3da';
   ground(st, new THREE.PlaneGeometry(10.6, 10.6).rotateX(-Math.PI / 2), painted(1024, 1024, (g, w) => {

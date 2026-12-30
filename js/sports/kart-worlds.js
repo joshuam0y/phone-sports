@@ -85,7 +85,7 @@ export const WORLDS = {
   },
   // ---------------------------------------------------------------- Coaster City: a fair on a warm afternoon, the road is a roller coaster over the roofs
   coaster: {
-    look: { sky: [0xfff0c9, 0x9fe3e6, 0x2fa3c9], sun: [-0.55, 0.55, 0.35], disc: 0xfff2b8, fog: [0xf4e6c8, 170, 720], hemi: [0xf4fbff, 0xe0b890, 1.5], light: [0xffe9bf, 2.5], ground: [0xf0dcb8, 0xfbeed2], cloud: [0xffffff, 0xd9b8a0], dust: ['#f0dcb8', '#ffffff', '#e6c79a'], road: 0xffffff, blob: 0.42 },
+    look: { sky: [0xffd0de, 0xa4e4ea, 0x3fb8d8], sun: [-0.55, 0.55, 0.35], disc: 0xfff2b8, fog: [0xf4e6c8, 170, 720], hemi: [0xf4fbff, 0xe0b890, 1.5], light: [0xffe9bf, 2.5], ground: [0xf0dcb8, 0xfbeed2], cloud: [0xffffff, 0xd9b8a0], dust: ['#f0dcb8', '#ffffff', '#e6c79a'], road: 0xffffff, blob: 0.42 },
     clouds: true, deck: true, under: 0xfff6e6, verge: 0xfff1d6, marks: 0x5a2c22, paint: 0xfff2dc, tile: 12, gloss: 0x3a2a22,
     up: (t, s) => t.at(s).y > 1, fence: [4, 0.85, '#ffffff', ['#19b5b1', '#fffaf0']], board: ['#19b5b1', '#fffaf0'], gate: ['#19b5b1', '#fffaf0'], words: ['#d8433a', '#6a1c2a', '#fff3c9'], lane: ['#f2b8a0', '#d8433a'], ramp: ['#d8433a', '#fff3c9'],
     grain: (g) => { g.strokeStyle = '#e4cdb0'; g.lineWidth = 5; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); } for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if ((x + y) % 2) { g.fillStyle = '#ffe6d6'; g.fillRect(x * 64 + 3, y * 64 + 3, 58, 58); } },

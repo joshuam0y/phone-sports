@@ -1,14 +1,14 @@
 // The Treehouse: a dartboard on a plank wall high in the leaves. Draws the plain frames made by darts-core.js.
 import { THREE, Stage, sign, text, pose, flip, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
 import { ORDER, RING, TIMES, scoreAt, strike } from './darts-core.js';
-import { createCast, fromBody, merged, painted, paintSky, withMap } from './scenery.js';
+import { createCast, fromBody, merged, painted, DAY, paintSky, withMap } from './scenery.js';
 
 const R = 0.62, MID = [0, 1.95], CREAM = '#fff3da', RED = '#e0452f', GREEN = '#2f9358', INK = '#2b2233', GOLD = '#ffd23f';
 const STAND = 2.75;
 
 export function createDartsScene(canvas, { players, mode, from = 301 }) {
   const st = new Stage(canvas, { fov: 40, far: 80 }), { scene } = st;
-  const sky = paintSky(st, [[0, '#8fd8e8'], [0.6, '#d9f3c4'], [1, '#fff0c0']]);
+  const sky = paintSky(st, DAY);
   st.light({ sky: 0xfff0d8, ground: 0x9a7a58, ambient: 2.55, sun: 0xffe6bc, power: 2.7, from: [-3.4, 5.6, 7], area: 5, map: 2048 });
 
   // ---- the room: planks, a round window full of leaves, shelves, a rug

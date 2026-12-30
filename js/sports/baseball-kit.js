@@ -6,6 +6,7 @@ import { clamp, lerp, smooth, damp, roundedBox, mergeColored, disposeTree, rng }
 import { Particles } from '../scene-fx.js';
 import { randomAvatar } from '../avatar.js';
 import { playout } from '../playout.js';
+import { keep } from '../look.js';
 export { THREE, createCharacter, clamp, lerp, smooth, damp, roundedBox, mergeColored, rng, randomAvatar };
 
 export const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => {
@@ -17,7 +18,7 @@ export const cyl = (a, b, h, x = 0, y = 0, z = 0, n = 20) => at(new THREE.Cylind
 
 const MAX_PIXELS = 1600 * 1000;
 export class Stage {
-  constructor(canvas, { fov = 45, far = 700, sky = 0x8fd3f4, exposure = 1 } = {}) {
+  constructor(canvas, { fov = 45, far = 700, sky = 0xffd0de, exposure = 1 } = {}) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
@@ -31,7 +32,7 @@ export class Stage {
     this.resize();
   }
   /** Merge [geometry, colour] pairs into one mesh. */
-  solid(parts, { cast = true, receive = true, flat = true, material = this.paint, parent = this.scene } = {}) {
+  solid(parts, { cast = true, receive = true, flat = false, material = this.paint, parent = this.scene } = {}) {
     const m = new THREE.Mesh(mergeColored(parts, flat), material); m.castShadow = cast; m.receiveShadow = receive; parent.add(m); return m;
   }
   /** Flat paint on the ground, drawn in order so that layers never flicker. */
@@ -111,7 +112,7 @@ export class Crowd {
   constructor(stage, seats, seed = 1, shirts = ['#ff7a59', '#ffd23f', '#4cc9b0', '#5b8def', '#f58fc0', '#fff6e3', '#9b6ae0', '#ff9f43']) {
     const ball = (r, y, z = 0, a = 10, b = 8) => new THREE.SphereGeometry(r, a, b).translate(0, y, z), arm = (s, y, lean, long) => new THREE.CapsuleGeometry(0.075, long, 2, 7).rotateZ(-s * lean).translate(s * 0.34, y, 0.04);
     const r = rng(seed), G = 8, skins = ['#ffdfc4', '#f0c08d', '#d99e6a', '#b97a4b', '#8d5524', '#5c3a21'], hairs = ['#1d1a1a', '#4e2f1c', '#8a5a2b', '#d9b45b', '#b3402a', '#e8432e', '#2878e0', '#fff6e3'];
-    this.groups = []; this.level = 0; this.time = 0;
+    const skin = keep(new THREE.MeshLambertMaterial({ vertexColors: true })); this.groups = []; this.level = 0; this.time = 0;
     const lists = Array.from({ length: G }, () => []); seats.forEach((s) => lists[Math.floor(r() * G)].push(s));
     const body = mergeColored([[new THREE.CapsuleGeometry(0.25, 0.22, 4, 10).scale(1.05, 1, 0.82).translate(0, 0.5, 0), '#fff'], [arm(-1, 0.6, 0.22, 0.26), '#fff'], [arm(1, 0.6, 0.22, 0.26), '#fff']], false);
     const up = mergeColored([[new THREE.CapsuleGeometry(0.25, 0.22, 4, 10).scale(1.05, 1, 0.82).translate(0, 0.5, 0), '#fff'], [arm(-1, 0.98, -0.35, 0.34), '#fff'], [arm(1, 0.98, -0.35, 0.34), '#fff']], false);
@@ -120,7 +121,7 @@ export class Crowd {
     const o = new THREE.Object3D(), c = new THREE.Color(), pick = (a) => a[Math.floor(r() * a.length)];
     lists.forEach((list, g) => {
       if (!list.length) return;
-      const group = new THREE.Group(), part = (geo, colors) => { const m = new THREE.InstancedMesh(geo, stage.paint, list.length); list.forEach((_, i) => m.setColorAt(i, c.set(pick(colors)))); m.frustumCulled = false; group.add(m); return m; };
+      const group = new THREE.Group(), part = (geo, colors) => { const m = new THREE.InstancedMesh(geo, skin, list.length); list.forEach((_, i) => m.setColorAt(i, c.set(pick(colors)))); m.frustumCulled = false; group.add(m); return m; };
       const meshes = [part(body, shirts), part(up, shirts), part(head, skins), part(hair, hairs)];
       meshes[1].instanceColor.array.set(meshes[0].instanceColor.array);
       list.forEach(([x, y, z, a], i) => { o.position.set(x, y, z); o.rotation.y = a + (r() - 0.5) * 0.4; o.scale.setScalar(0.92 + r() * 0.2); o.updateMatrix(); for (const m of meshes) m.setMatrixAt(i, o.matrix); });

@@ -1,5 +1,6 @@
 // Small shared helpers for the scene modules.
 import * as THREE from '../vendor/three.module.js';
+import './look.js';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -74,12 +75,12 @@ export function softBox(w, h, d, r = 0.04, step = 0.11) {
   return g;
 }
 
-export function mergeColored(parts, flat = true) {
+export function mergeColored(parts, flat = false) {
   const pos = [], col = [], nor = [];
   const c = new THREE.Color();
   for (const [geo, color] of parts) {
     const g = geo.index ? geo.toNonIndexed() : geo;
-    const a = g.attributes.position.array;
+    const a = g.attributes.position.array; if (!g.attributes.normal) g.computeVertexNormals();
     c.set(color);
     for (let i = 0; i < a.length; i++) pos.push(a[i]);
     for (let i = 0; i < a.length; i += 3) col.push(c.r, c.g, c.b);

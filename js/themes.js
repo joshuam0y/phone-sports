@@ -1,10 +1,10 @@
 // How a golf course looks: sky, light, ground colours, trees and the land around it. Pure data: no DOM, no Three.js.
 // land: the shape of the country outside the hole. trees: [kind, kind], see scene-trees.js. prop: scenery beyond the green.
 const BASE = {
-  horizon: 0xcdeeff, sky: [0x7fd0ff, 0x2f8df0], glow: 0xffe699, moon: 0, stars: 0, fog: [160, 860],
+  horizon: 0xffd8e2, sky: [0xa4e4ea, 0x3fb8d8], glow: 0xffe699, moon: 0, stars: 0, fog: [160, 860],
   ambient: [0xe4f4ff, 0x9dbd7c, 1.55], sun: [0xfff3d6, 2.25], cloud: [0xffffff, 0x9db6cc], shade: 0.17,
-  rough: [0x3f9a35, 0x5cb544], wild: [0x3b8a3a, 0x67a848], cut: 0x5cb544, fairway: [0x66c443, 0x86dc55],
-  green: [0x86e46a, 0xa6f584], collar: 0x68c74a, tee: [0x74d052, 0x90e468], lip: 0x4da23a,
+  rough: [0x2f9c7c, 0x4cb797], wild: [0x2b8c74, 0x4ba98c], cut: 0x4cb797, fairway: [0x52c69e, 0x78dcb6],
+  green: [0x7ce8c4, 0xa2f6d9], collar: 0x5accaa, tee: [0x62d2ad, 0x88e6c5], lip: 0x3aa384,
   sand: [0xc99f5c, 0xf7e2a4], rock: [0x8f7f6c, 0xc9b796], bank: 0xc9ab72, water: [0x52d3e8, 0x1f8fdc, 0xb5e6ff], edge: null,
   land: 'hills', trees: ['pine', 'round'], prop: 'club', blades: [0x63b848, 0x52a53d], blooms: [0xffffff, 0xffe14d, 0xff8fc0], bloomShare: 0.12,
   air: ['#ffffff', '#ffd9ea', '#fff2a8', '#ffb9d6'], falling: 0, chips: ['#4fae3c', '#8fe06a', '#3c8f33'], leaves: ['#4fb445', '#33974c', '#8fdc62'],
@@ -13,14 +13,14 @@ const BASE = {
 export const THEMES = {
   lake: BASE,
   canyon: { ...BASE,
-    horizon: 0xffe0b8, sky: [0x8fd3ee, 0x2c86cf], glow: 0xffd27a, fog: [200, 980],
+    horizon: 0xffc9a0, sky: [0xff7fb6, 0x5a4fc8], glow: 0xffd27a, fog: [200, 980],
     ambient: [0xfff0dc, 0xc98a5a, 1.5], sun: [0xffe6b8, 2.45], cloud: [0xfff6ea, 0xc9a68c],
-    rough: [0xd08a4e, 0xe3a868], wild: [0xc67a45, 0xdf9d62], cut: 0xa9b052, fairway: [0x7dbb48, 0x9bd25c], collar: 0x7fc24e, tee: [0x86c64f, 0xa3dc66], lip: 0xb5733c,
+    rough: [0xee9fb0, 0xf8bcc6], wild: [0xe58fa4, 0xf3aebb], cut: 0x8fd3b4, fairway: [0x4fc49b, 0x7bdcb6], collar: 0x58c9a2, tee: [0x5fcda6, 0x86e2bf], lip: 0xd9849b,
     sand: [0xcf9a5a, 0xffeec2], rock: [0xa8472c, 0xe08a52], bank: 0xd9a066, water: [0x46d6cf, 0x1593a8, 0xc4f5ee],
     land: 'mesa', trees: ['cactus', 'palm'], prop: 'arch', blades: [0xb9a24a, 0x9a8a3c], blooms: [0xff6f91, 0xffd23f, 0xff9a3d],
     air: ['#ffe2b0', '#f3c58a', '#ffffff', '#e6a96a'], chips: ['#d9985a', '#f0bf86', '#8fc254'], leaves: ['#5f9a4a', '#7fb85c', '#ffd23f'] },
   snow: { ...BASE,
-    horizon: 0xe9e6fb, sky: [0xa9cdf7, 0x4b86d9], glow: 0xffd9c4, fog: [170, 1000],
+    horizon: 0xffdce8, sky: [0xb9d3f7, 0x6a78d8], glow: 0xffd9c4, fog: [170, 1000],
     ambient: [0xe8efff, 0xb9c6e6, 1.5], sun: [0xffeedd, 1.9], cloud: [0xffffff, 0xb3b9da], shade: 0.12,
     rough: [0xdfe9f8, 0xf7fbff], wild: [0xd3e0f4, 0xf3f8ff], cut: 0xb9dcc4, fairway: [0x7cc48f, 0x98d8a4], green: [0x74dba0, 0x95f0b8], collar: 0x9fdcb4, tee: [0x86cf9a, 0xa4e4b4], lip: 0xc4d6ee,
     sand: [0xb39a78, 0xefdcb6], rock: [0x4d5876, 0x8791b0], bank: 0xcfe2f4, water: [0x9fe3f7, 0x4fa8dc, 0xe6f8ff],

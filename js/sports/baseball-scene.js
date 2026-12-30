@@ -22,7 +22,7 @@ function buildPark(st) {
   // Sky dome with a warm horizon.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying float h; void main(){ h=normalize(position).y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying float h; void main(){ vec3 c=mix(vec3(1.,.86,.68),vec3(.46,.8,.95),smoothstep(-.02,.2,h)); c=mix(c,vec3(.16,.5,.86),smoothstep(.15,.8,h)); gl_FragColor=vec4(c,1.); }' }));
+    fragmentShader: 'varying float h; void main(){ vec3 c=mix(vec3(1.,.74,.6),vec3(1.,.42,.6),smoothstep(-.02,.2,h)); c=mix(c,vec3(.24,.17,.66),smoothstep(.1,.6,h)); gl_FragColor=vec4(c,1.); }' }));
   sky.renderOrder = -100; scene.add(sky);
   const base = new THREE.Mesh(new THREE.PlaneGeometry(330, 260).rotateX(-Math.PI / 2).translate(0, -0.02, -60), new THREE.MeshLambertMaterial({ color: '#5fb658' }));
   base.receiveShadow = true; base.renderOrder = -60; scene.add(base);

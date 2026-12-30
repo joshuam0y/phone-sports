@@ -5,6 +5,7 @@ import { armOf, armPose } from './arm-live.js';
 import { clamp, lerp, smooth, damp, roundedBox, mergeColored } from './scene-util.js';
 import { armParts, at, headParts, legParts, torsoParts } from './scene-outfit.js';
 import { plush, soften } from './scene-round.js';
+import { keep } from './look.js';
 
 const ARM = 0.56;            // chest pivot to hands
 const SEG = 0.36;            // upper arm and forearm length
@@ -23,7 +24,7 @@ const BUILDS = { small: [0.84, 1.16, 1.14], regular: [1, 1, 1], tall: [1.16, 0.9
 
 let paint = null, shine = null; // shared by every character on the page
 const materials = () => {
-  paint ||= plush(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  paint ||= keep(plush(new THREE.MeshLambertMaterial({ vertexColors: true })));
   shine ||= new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x999999, shininess: 50 });
 };
 

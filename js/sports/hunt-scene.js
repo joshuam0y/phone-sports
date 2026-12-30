@@ -1,5 +1,6 @@
 // The hunting ride on the big screen. The camera sits still in the cart and the woods come by: a handful of merged meshes, no shadow maps.
 // The road bends in the vertex shader by the same sum the rules use (project in hunt-core.js), so a sight always points at what it shows.
+import { keep } from '../look.js';
 import { THREE, Stage, at, clamp, damp, mergeColored } from './baseball-kit.js';
 import { ASPECT, bendAt, bossAt, BALLOON, BANDIT, BOSS, CONE, DEER, DUCK, EYE, GOOSE, KINDS, placeOf, project, RABBIT, SPEED, POWERS, SPOT, TARGET, WIDE } from './hunt-core.js';
 import { buildModels, buildPiece, PIECE, SKIES } from './hunt-models.js';
@@ -19,7 +20,7 @@ export function createHuntScene(canvas, { players }) {
   const sun = new THREE.DirectionalLight('#fff1d0', 2.1), hemi = new THREE.HemisphereLight('#ffffff', '#7a9a6a', 1.75); sun.position.set(-6, 12, 9); st.scene.add(sun, hemi);
   const bend = { value: new THREE.Vector2() };
   const bent = (m) => { m.onBeforeCompile = (s) => { s.uniforms.bend = bend; s.vertexShader = `uniform vec2 bend;\n${s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xy += bend * mvPosition.z * mvPosition.z; gl_Position = projectionMatrix * mvPosition;')}`; }; m.customProgramCacheKey = () => 'hunt-bend'; return m; };
-  const paint = bent(new THREE.MeshLambertMaterial({ vertexColors: true })), glow = bent(new THREE.MeshBasicMaterial({ vertexColors: true })), hurt = bent(new THREE.MeshBasicMaterial({ color: '#ff8a7a' })), dim = bent(new THREE.MeshBasicMaterial({ color: '#0b1020', transparent: true, opacity: 0.26, depthWrite: false }));
+  const fur = bent(keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))), paint = bent(new THREE.MeshLambertMaterial({ vertexColors: true })), glow = bent(new THREE.MeshBasicMaterial({ vertexColors: true })), hurt = bent(new THREE.MeshBasicMaterial({ color: '#ff8a7a' })), dim = bent(new THREE.MeshBasicMaterial({ color: '#0b1020', transparent: true, opacity: 0.26, depthWrite: false }));
   const fog = st.scene.fog = new THREE.Fog('#cdeffa', 30, 112);
   const models = buildModels(), pieces = [0, 1, 2].map((a) => [buildPiece(a, 11 + a * 10), buildPiece(a, 14 + a * 10)]);
   const mesh = (geo, material = paint, parent = st.scene) => { const m = new THREE.Mesh(geo, material); m.frustumCulled = false; parent.add(m); return m; };
@@ -39,8 +40,8 @@ export function createHuntScene(canvas, { players }) {
   const hills = mesh(mergeColored([[-60, 34, 12], [-22, 42, 9], [24, 46, 11], [64, 36, 14]].map(([x, w, h], i) => [new THREE.SphereGeometry(1, 20, 8, 0, 7, 0, Math.PI / 2).scale(w, h, 8).translate(x, -1, -104 - i % 2 * 8), i % 2 ? '#8fb9a8' : '#7dab9c']), false), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true })); fog.far = 124;
 
   const road = Array.from({ length: SLOTS }, () => mesh(pieces[0][0]));
-  const cart = mesh(models.cart), horse = mesh(models.horse); horse.scale.setScalar(0.6);
-  const king = new THREE.Group(), body = mesh(models.king, paint, king), flap = [mesh(models.kingWing, paint, king), mesh(models.kingWing, paint, king)]; king.visible = false; st.scene.add(king);
+  const cart = mesh(models.cart), horse = mesh(models.horse, fur); horse.scale.setScalar(0.6);
+  const king = new THREE.Group(), body = mesh(models.king, fur, king), flap = [mesh(models.kingWing, fur, king), mesh(models.kingWing, fur, king)]; king.visible = false; st.scene.add(king);
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), q = x.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(0.35, '#ffffffcc'); q.addColorStop(1, '#fff0'); x.fillStyle = q; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })(); // a soft round light
   const flies = (() => { const n = 70, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([(Math.random() - 0.5) * 26, 0.4 + Math.random() * 6, -3 - Math.random() * 34], i * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: dot, color: '#ffef8a', size: 0.2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); m.frustumCulled = false; st.scene.add(m); return m; })();
   // Tree trunks for the bandits to hide behind, and a soft dark spot under whatever stands on the ground.
@@ -49,8 +50,8 @@ export function createHuntScene(canvas, { players }) {
   const free = [], shown = new Map(); // whatever leaves is used again
   function actor(a) {
     let o = free.pop();
-    if (!o) { const g = new THREE.Group(); st.scene.add(g); o = { g, main: mesh(models.kinds[0], paint, g), wings: [mesh(models.wings[0], paint, g), mesh(models.wings[0], paint, g)], heart: mesh(models.heart, glow, g), tree: mesh(trunk), dark: mesh(disc, dim) }; o.dark.renderOrder = -1; }
-    const k = a[1], fly = k === DUCK || k === GOOSE; o.main.geometry = models.kinds[k]; o.main.material = k === SPOT || k === GOOSE ? glow : paint; o.wings.forEach((w, i) => { w.visible = fly; w.geometry = models.wings[k === GOOSE ? 1 : 0]; w.scale.z = i ? -1 : 1; });
+    if (!o) { const g = new THREE.Group(); st.scene.add(g); o = { g, main: mesh(models.kinds[0], fur, g), wings: [mesh(models.wings[0], fur, g), mesh(models.wings[0], fur, g)], heart: mesh(models.heart, glow, g), tree: mesh(trunk), dark: mesh(disc, dim) }; o.dark.renderOrder = -1; }
+    const k = a[1], fly = k === DUCK || k === GOOSE; o.main.geometry = models.kinds[k]; o.main.material = k === SPOT || k === GOOSE ? glow : fur; o.wings.forEach((w, i) => { w.visible = fly; w.geometry = models.wings[k === GOOSE ? 1 : 0]; w.scale.z = i ? -1 : 1; });
     o.heart.visible = Boolean(a[2]); o.tree.visible = k === BANDIT; o.dark.visible = [RABBIT, DEER, TARGET, BANDIT].includes(k); o.g.visible = true; return o;
   }
 
@@ -105,7 +106,7 @@ export function createHuntScene(canvas, { players }) {
     const [hp, max, since, ouch] = f.boss, fight = hp >= 0; king.visible = fight; if (bar.hidden === fight) bar.hidden = !fight;
     if (fight) {
       let [x, y, d] = bossAt(since); const end = f.ph === 'over'; if (end) { if (f.won === 1) { y -= Math.min(6, f.t * f.t * 3); king.rotation.z = f.t * 2.4; } else { y += f.t * 3; d += f.t * 9; } } else king.rotation.z = Math.sin(since * 1.4) * 0.07;
-      king.position.set(x, y - 0.3, -d); king.scale.setScalar(1.08 + (ouch < 0.14 ? 0.05 : 0)); body.material = ouch < 0.1 ? hurt : paint; const w = Math.sin(since * 7) * 0.6; flap[0].position.set(1.1, 0.5, 0); flap[1].position.set(-1.1, 0.5, 0); flap[0].rotation.z = w; flap[1].rotation.set(0, Math.PI, w);
+      king.position.set(x, y - 0.3, -d); king.scale.setScalar(1.08 + (ouch < 0.14 ? 0.05 : 0)); body.material = ouch < 0.1 ? hurt : fur; const w = Math.sin(since * 7) * 0.6; flap[0].position.set(1.1, 0.5, 0); flap[1].position.set(-1.1, 0.5, 0); flap[0].rotation.z = w; flap[1].rotation.set(0, Math.PI, w);
       bar.firstElementChild.style.width = `${Math.round(hp / Math.max(1, max) * 100)}%`;
     }
 

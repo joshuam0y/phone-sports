@@ -8,11 +8,11 @@ import { WORLDS } from './kart-worlds.js';
 
 const TAU = Math.PI * 2;
 const LOOK = {
-  day: { sky: [0xd9f3ff, 0x7fd0ff, 0x2f8df0], sun: [-0.45, 0.62, 0.4], disc: 0xffe9a0, fog: [0xcdeeff, 150, 620], hemi: [0xe8f6ff, 0x9cc47a, 1.6], light: [0xfff1cf, 2.3], ground: [0x55b340, 0x7ccf55], cloud: [0xffffff, 0x9fb8d0],
+  day: { sky: [0xffd0de, 0xa4e4ea, 0x3fb8d8], sun: [-0.45, 0.62, 0.4], disc: 0xffe9a0, fog: [0xffd8e2, 150, 620], hemi: [0xe8f6ff, 0x9cc47a, 1.6], light: [0xfff1cf, 2.3], ground: [0x55b340, 0x7ccf55], cloud: [0xffffff, 0x9fb8d0],
     dust: ['#cdb98f', '#e6d7b0', '#a9cf7a'], road: 0xffffff, blob: 0.4 },
   night: { sky: [0x7a3ab8, 0x2a1b70, 0x0a0a30], sun: [0.35, 0.6, -0.5], disc: 0xfff0cf, fog: [0x3a2378, 90, 520], hemi: [0xbdb2ff, 0x5a3c9a, 1.9], light: [0xcfd0ff, 1.3], ground: [0x1d1d42, 0x25255a], cloud: [0x5a3f9e, 0x2a1d60],
     dust: ['#7f88c9', '#a9a4ff', '#5fe3ff'], road: 0xffffff, blob: 0.55, stars: 1 },
-  sunset: { sky: [0xffd9a0, 0xff9f7a, 0x4f7fd0], sun: [-0.62, 0.42, -0.3], disc: 0xfff2b0, fog: [0xffc79a, 160, 760], hemi: [0xffe6cf, 0xd99a6a, 1.55], light: [0xffd9a0, 2.4], ground: [0xf0cf8c, 0xffe6b0], cloud: [0xffe3c9, 0xd98a7a],
+  sunset: { sky: [0xffcf9e, 0xff7fb6, 0x5a4fc8], sun: [-0.62, 0.42, -0.3], disc: 0xfff2b0, fog: [0xffb3ae, 160, 760], hemi: [0xffe6cf, 0xd99a6a, 1.55], light: [0xffd9a0, 2.4], ground: [0xf0cf8c, 0xffe6b0], cloud: [0xffe3c9, 0xd98a7a],
     dust: ['#f3d9a0', '#ffe9c0', '#dcb878'], road: 0xffffff, blob: 0.42 },
   space: { sky: [0xff9fd6, 0x8a4fd0, 0x2a1566], sun: [0.4, 0.7, 0.35], disc: 0xfff6d0, fog: [0xc77adf, 170, 760], hemi: [0xffe6fb, 0xc08af0, 1.8], light: [0xfff3e0, 1.9], ground: [0xffffff, 0xffffff], cloud: [0xffc4ea, 0xb070d0],
     dust: ['#ffd1ee', '#ffffff', '#b8f4ff'], road: 0xffffff, blob: 0.35, stars: 1 },

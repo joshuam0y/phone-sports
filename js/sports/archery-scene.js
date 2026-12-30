@@ -1,14 +1,14 @@
 // Windmill Meadow: archery on a summer hill. Draws the plain frames made by archery-core.js.
 import { THREE, Stage, pose, flip, Trail, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
 import { FACE, FAR, TIMES } from './archery-core.js';
-import { createCast, fromBody, merged, painted, paintSky, withMap } from './scenery.js';
+import { createCast, fromBody, merged, painted, DUSK, paintSky, withMap } from './scenery.js';
 
 const HIGH = 1.3, CREAM = '#fff6e0', GOLD = '#ffd23f', RED = '#e8483a', BLUE = '#3b8fd6', INK = '#2b2f3a', WOOD = '#a8673a';
 
 export function createArcheryScene(canvas, { players }) {
   const st = new Stage(canvas, { fov: 40, far: 320 }), { scene } = st;
-  const sky = paintSky(st, [[0, '#4fb0e8'], [0.45, '#a6e0f5'], [0.62, '#fdf3cf'], [1, '#fdf3cf']]);
-  scene.fog = new THREE.Fog('#d5efdf', 70, 240);
+  const sky = paintSky(st, DUSK);
+  scene.fog = new THREE.Fog('#ffbdb4', 70, 240);
   st.light({ sky: 0xeafaff, ground: 0x8fbf5a, ambient: 1.85, sun: 0xfff0c8, power: 2.1, from: [-9, 15, 9], area: 7, map: 2048 });
 
   // ---- ground: stripes of mown grass, hills, a stream of flowers

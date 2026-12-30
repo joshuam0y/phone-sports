@@ -1,7 +1,7 @@
 // A sunny park: rings that hang from balloons, or a short disc golf course with trees and a pond. Draws the frames of frisbee-core.js.
 import { THREE, Stage, Trail, text, pose, flip, at, box, cyl, clamp, lerp, smooth, rng, FONT } from './baseball-kit.js';
 import { flyAt, HOLES, RINGS, RING_Y, ROWS } from './frisbee-core.js';
-import { createCast, fromBody, merged, painted, paintSky, withMap } from './scenery.js';
+import { createCast, fromBody, merged, painted, DAY, paintSky, withMap } from './scenery.js';
 
 const GOLD = '#ffc91f', KIND = ['#2f8fe8', '#ff5a36', GOLD], DOTS = 16, INK = '#1d2b3a';
 const ball = (r, x, y, z, d = 1) => at(new THREE.IcosahedronGeometry(r, d), x, y, z);
@@ -15,7 +15,7 @@ function pine(parts, x, z, r, h) { parts.push([cyl(r * 0.14, r * 0.18, h * 0.3, 
 
 export function createFrisbeeScene(canvas, { players, mode }) {
   const st = new Stage(canvas, { fov: 44, far: 260 }), { scene } = st, course = mode === 'course';
-  const sky = paintSky(st, [[0, '#4db4f2'], [0.42, '#a9e0fb'], [0.56, '#eaf8ff'], [1, '#d8f0c8']]);
+  const sky = paintSky(st, DAY);
   st.light({ sky: 0xf4fbff, ground: 0x9fce74, ambient: 2.2, sun: 0xfff0cc, power: 2.6, from: [-14, 26, 12], area: 17, map: 2048 });
   const r = rng(21);
 

@@ -114,4 +114,4 @@ export function buildPiece(area, seed) {
   if (seed % 2) { const s = seed % 4 === 1 ? 1 : -1; out.push([cyl(0.09, 0.09, 1.7, s * 3.6, 0.85, -12, 7), DARK], [roundedBox(1.7, 0.55, 0.12, 0.04, 2).translate(s * 3.6, 1.6, -11.9), '#c98a4f'], [cone(0.32, 0.5, 3).rotateZ(-Math.PI / 2).translate(s * 3.6 + 0.35, 1.6, -11.8), WHITE], [box(0.7, 0.14, 0.1, s * 3.6 - 0.2, 1.6, -11.8), WHITE]); }
   return mergeColored(out, false);
 }
-export const SKIES = [['#3f9fe6', '#cdeffa', '#fff3c4'], ['#7a6fe0', '#ffd0e4', '#fff0f7'], ['#141a48', '#4f5aa0', '#c9d6ff'], ['#3a1c55', '#e0705a', '#ffd9a0']]; // top, horizon, sun; the last one is the boss's
+export const SKIES = [['#3fb8d8', '#ffd0de', '#fff0c8'], ['#7a6fe0', '#ffd0e4', '#fff0f7'], ['#141a48', '#4f5aa0', '#c9d6ff'], ['#3a1c55', '#e0705a', '#ffd9a0']]; // top, horizon, sun; the last one is the boss's
