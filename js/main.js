@@ -1469,6 +1469,7 @@ function newCode() {
     door.clear();
     restingChoices.clear();
     practicing.clear();
+    party.forget(); // a new room starts without the old standings
     toast(`New room code: ${c}. Everyone scans it to join again.`, 3200);
     setTimeout(() => { for (const link of dropped) link.close?.(); old.close(); moving = false; }, 800);
     changed();
