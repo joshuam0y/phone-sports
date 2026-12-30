@@ -234,3 +234,6 @@ export function buildVenue(sportId, scene, { doubles = false } = {}) {
   scene.add(v.crowd.group);
   return v;
 }
+
+// for other courts (volley-scene.js)
+export { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, lines, rect, light };

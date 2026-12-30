@@ -1,0 +1,75 @@
+// Sand volleyball. See docs/SPORTS.md.
+import { MODES, RULES, createMatch, step, swing, leap, setConnected, pack, unpack, wordsFor, teamName } from './volley-core.js';
+import { armOf } from '../arm-live.js';
+import { createVolleyScene } from './volley-scene.js';
+
+export const SPORTS = [{ id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
+const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot
+
+export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
+  const m = createMatch({ mode, players, random }), scene = createVolleyScene(canvas, m), tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
+  let seen = 0, last = null, queue = []; scene.resize();
+  const me = (id) => m.players.find((p) => p.human && p.id === id), people = m.players.filter((p) => p.human);
+  const color = (t) => (m.players.find((p) => p.team === t && p.human) ?? m.players.find((p) => p.team === t)).color;
+  const HIT = {
+    bump: () => tone(210, 0.1, { to: 130, gain: 0.34 }), set: () => tone(420, 0.09, { to: 520, gain: 0.2 }), over: () => tone(260, 0.1, { to: 170, gain: 0.3 }), serve: () => { tone(240, 0.12, { to: 120, gain: 0.36 }); noise(0.05, 900, 0.4); },
+    spike: () => { noise(0.18, 700, 0.8); tone(190, 0.16, { to: 70, gain: 0.45 }); }, block: () => { noise(0.14, 500, 0.8); tone(150, 0.18, { type: 'square', to: 80, gain: 0.12 }); },
+  };
+  const ending = () => `${teamName(m, m.winner)} ${people.filter((p) => p.team === m.winner).length === 1 || !people.some((p) => p.team === m.winner) ? 'wins' : 'win'}!`;
+  function onEvent(e) {
+    scene.event(e);
+    if (e.type === 'hit') HIT[e.kind]?.();
+    if (e.type === 'net') noise(0.14, 420, 0.5);
+    if (e.type === 'sand') noise(0.2, 380, 0.55);
+    if (e.type === 'whiff') noise(0.16, 900, 0.18);
+    if (e.type === 'feel' && !watching) send(e.id2, { t: 'feel', kind: e.kind });
+    if (e.type === 'point') {
+      const loud = Math.min(1, 0.4 + e.hits * 0.05), lost = !people.some((p) => p.team === e.team); noise(1.1, 1500, 0.28 * loud); noise(0.7, 2600, 0.18 * loud);
+      if (e.over) (lost ? [523, 440, 349] : [523, 659, 784, 1047]).forEach((f, i) => tone(f, 0.35, { type: 'triangle', gain: 0.2, delay: i * 0.12 }));
+      toast(e.over ? ending() : `${e.reason}  ${m.score[0]} : ${m.score[1]}`, e.over ? 2600 : 1600);
+      if (!watching) for (const p of people) if (!p.bot) send(p.id, { t: 'feel', kind: p.team === e.team ? 'good' : 'bad' });
+    }
+  }
+  function follow(dt) {
+    if (!last) return;
+    const gap = last.t - DELAY - m.time; m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt + gap * Math.min(1, dt * 3));
+    while (queue.length && queue[0].t <= m.time) unpack(m, queue.shift());
+    for (const p of m.players) if (p.nx !== undefined) { const k = Math.hypot(p.nx - p.x, p.nz - p.z) > 3 ? 1 : 1 - Math.exp(-12 * dt); p.nx += p.vx * dt; p.nz += p.vz * dt; p.x += (p.nx - p.x) * k; p.z += (p.nz - p.z) * k; }
+  }
+  return {
+    update(dt) {
+      dt = Math.min(Math.max(dt || 0, 0), 0.1); if (watching) follow(dt); else step(m, dt);
+      for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
+      scene.render(dt);
+    },
+    input(id, msg, lagSec = 0) { if (watching) return; if (msg?.t === 'racket') swing(m, id, { ...msg, aim: armOf(id)?.turn }, lagSec); else if (msg?.t === 'leap') leap(m, id, lagSec); },
+    setConnected(id, on) { setConnected(m, id, on); },
+    setHanded(id, handed) { const p = me(id); if (p) p.left = handed === 'left'; },
+    hud() {
+      // One instruction at a time: the person whose ball it is, or the one at the net.
+      const k = m.contact, who = m.phase === 'serve' ? m.players[m.server] : k?.reach ? m.players[k.seat] : null, blocks = m.players[m.blocker], p = who?.human && !who.bot ? who : m.phase === 'rally' && blocks?.human && !blocks.bot ? blocks : null, words = p ? wordsFor(m, p) : '';
+      return {
+        title: 'Sand Volleyball', info: `First to ${RULES.target}, win by 2${m.phase === 'rally' && m.hits > 6 ? ` · ${m.hits} hits` : ''}`,
+        scores: [0, 1].map((t) => ({ name: teamName(m, t), color: color(t), text: String(m.score[t]), active: m.players[m.server].team === t, off: m.players.filter((q) => q.team === t).every((q) => q.human && q.bot) })),
+        prompt: m.winner !== null ? ending() : m.phase === 'point' ? m.message : p ? (people.length > 1 ? `${p.name}: ${words}` : words) : m.phase === 'serve' ? `${m.players[m.server].name} serves` : '',
+      };
+    },
+    phoneState(id) {
+      const p = me(id), out = { yourTurn: false, detect: null, prompt: 'Watch the big screen', status: '', buttons: [] }; if (!p) return out;
+      out.handed = p.left ? 'left' : 'right'; out.status = `${m.score[p.team]} : ${m.score[1 - p.team]}`;
+      if (m.phase === 'over') { out.prompt = m.winner === p.team ? 'You won!' : 'You lost this one'; return out; }
+      const k = m.contact?.seat === p.seat && m.contact.reach ? m.contact : null;
+      out.detect = 'racket'; out.leap = m.phase === 'rally'; out.yourTurn = Boolean(k) || (m.phase === 'serve' && m.server === p.seat);
+      out.stroke = k ? (k.kind === 'spike' ? 'over' : 'under') : null; out.prompt = wordsFor(m, p); return out;
+    },
+    result: () => (m.phase !== 'over' ? null : { title: ending(), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: `${m.score[t]} points`, winner: m.winner === t })) }),
+    snapshot: () => pack(m),
+    applySnapshot(s) {
+      if (!watching || !s || (last && s.t === last.t)) return;
+      if (last && s.t < last.t - 1) { queue = []; m.time = s.t - DELAY; m.eventId = seen = 0; } // the host started again
+      if (!last) { m.time = s.t - DELAY; seen = m.eventId = s.ev.length ? s.ev.at(-1).id : 0; unpack(m, s); for (const p of m.players) { p.x = p.nx ?? p.x; p.z = p.nz ?? p.z; } }
+      last = s; queue.push(s); if (queue.length > 60) queue.shift();
+    },
+    resize: scene.resize, dispose: scene.dispose, debug: m,
+  };
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ArmTracker, armOf, armPose, cleanArm, setArm } from '../js/arm-live.js';
+import { ArmTracker, armOf, armPose, bodyTurn, cleanArm, seenFrom, setArm } from '../js/arm-live.js';
 import { perform } from './arm-model.js';
 
 const ready = { elev: 30, elbow: 95, grip: 75 }, level = { elev: 25, elbow: 65, grip: 0 };
@@ -28,4 +28,15 @@ test('arm: the hand is in front, high or at the side as the phone is, and mirror
   const at = (x, y, f, hand) => armPose({ x, y, f }, hand).pos;
   assert.ok(at(0, 1, 0)[1] > at(0, 0, 1)[1] + 0.4); assert.ok(at(0, -1, 0)[1] < at(0, 0, 1)[1] - 0.3); assert.ok(at(0, 0, 1)[2] > 0.4);
   assert.ok(at(1, 0, 0)[0] < at(0, 0, 1)[0], 'its right is -x'); assert.ok(Math.abs(at(0, 0, 1, 1)[0] + at(0, 0, 1, -1)[0]) < 1e-9);
+});
+
+test('arm: turning the whole body turns the character that way, and standing still there becomes straight ahead', () => {
+  const right = after([[500, { trunk: 60 }]], { after: 60 }), left = after([[500, { trunk: -60 }]], { after: 60 });
+  assert.ok(right.turn * left.turn < 0 && Math.abs(right.turn) > 0.7 && Math.abs(left.turn) > 0.7, `${right.turn} ${left.turn}`);
+  const out = after([[350, { plane: 80, rot: -10 }]], { after: 60 }); assert.ok(out.turn > 0.3, `taken back on the right: ${out.turn}`);
+  assert.ok(Math.abs(after([[500, { trunk: 60 }], [6000, {}]]).turn) < 0.25);
+  assert.ok(Math.abs(after([[2500, {}]]).turn) < 0.05);
+  assert.ok(bodyTurn(out) > 0.2 && bodyTurn({ x: 0, y: 0, f: -1 }, 1) > 0.4 && bodyTurn({ x: 0, y: 0, f: -1 }, -1) < -0.4);
+  const seen = seenFrom({ x: 1, y: 0, f: 0 }, Math.PI / 2); assert.ok(seen.f > 0.99, 'turned toward it, it is straight ahead');
+  assert.equal(cleanArm({ x: 1, y: 0, f: 0, turn: 9 }).turn, 2); assert.ok(!('turn' in cleanArm({ x: 1, y: 0, f: 0, turn: 'x' })));
 });

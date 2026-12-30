@@ -19,6 +19,9 @@ export const CATALOG = [
     icon: '<path d="M22 40L8 8h48L42 40z" fill="#fffdf3"/><path d="M24 40L20 8M32 40V8M40 40L44 8M13 21h38" stroke="#b99ad6" stroke-width="3"/><path d="M20 38h24v6a12 14 0 0 1-24 0z" fill="#ff5a36"/>' },
   { id: 'tabletennis', name: 'Table tennis', blurb: 'Quick hands on the rooftop. First to 7.', color: '#0b7371', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY,
     icon: '<path d="M38 40l13 16" stroke="#f2c886" stroke-width="10" stroke-linecap="round"/><circle cx="27" cy="27" r="21" fill="#e8432e"/><path d="M29 47q12-3 17-13" stroke="#fffdf3" stroke-width="4" fill="none"/><circle cx="53" cy="17" r="7" fill="#fffdf3"/>' },
+  { id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', color: '#c98a12', file: 'volley', inputs: ['racket'], crowd: 'versus',
+    modes: [{ id: 'normal', name: 'Same team: normal' }, { id: 'easy', name: 'Same team: easy' }, { id: 'hard', name: 'Same team: hard' }, { id: 'versus', name: 'Against each other' }],
+    icon: '<circle cx="32" cy="32" r="26" fill="#fffdf3"/><path d="M32 32Q18 24 20 9A26 26 0 0 0 7 25Q18 38 32 32z" fill="#ffd23f"/><path d="M32 32Q46 24 58 32A26 26 0 0 0 45 10Q30 14 32 32z" fill="#3b8de0"/><path d="M32 32Q32 48 19 54A26 26 0 0 0 41 56Q50 42 32 32z" fill="#ff5a36"/>' },
   { id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', color: '#17496f', file: 'baseball', inputs: ['bat', 'throw'],
     modes: [{ id: 'derby', name: 'Home Run Derby' }, { id: 'game', name: 'Quick Game' }],
     icon: '<path d="M9 55L38 26" stroke="#f2c886" stroke-width="7" stroke-linecap="round"/><path d="M30 34L51 13" stroke="#f2c886" stroke-width="14" stroke-linecap="round"/><circle cx="20" cy="19" r="14" fill="#fffdf3"/><path d="M12 10q7 9 0 18M28 10q-7 9 0 18" fill="none" stroke="#e8432e" stroke-width="3"/>' },
@@ -81,7 +84,7 @@ export function groupMode(sportId, players) {
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'outdoors', 'track'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'outdoors', 'track', 'volleyball'].includes(sportId);
 
 /** A menu choice that is certain to exist, or null for an unknown sport. */
 export function cleanChoice(sportId, mode) {
@@ -95,6 +98,7 @@ export function cleanChoice(sportId, mode) {
 export const HOLD = {
   golf: 'Hold it by the bottom edge, top pointing at the floor, like a golf club.',
   racket: 'Hold it by the bottom edge, like a racket handle, with the top pointing up. Swing through the ball when the ring closes.',
+  volley: 'Hold it by the bottom edge, top pointing up. Scoop up to bump, push up to set. Flick up to jump, then swing down to spike. Keep hold of it!',
   bat: 'Both hands round the bottom edge, top pointing up by your back shoulder, like a bat. Swing level, right across.',
   throw: 'Hold it by the bottom edge with the top pointing up. Throw forward with a quick flick, and keep hold of it!',
   bowl: 'Lay it along your palm, top pointing at the screen, thumb on the button. Swing your arm back, then forward, and lift your thumb at the bottom.',
@@ -109,4 +113,4 @@ export const HOLD = {
   hunt: 'Point your phone at the screen. Flick up to shoot.',
   box: 'Hold tight! Use a strap or a grippy case and clear two big steps of space all round. Stand the phone up in your fist, like a torch, in front of your chest. Still is your guard; punch forward, swing round or drive up.',
 };
-export const holdFor = (sport) => HOLD[sport?.inputs[0] ?? 'golf'];
+export const holdFor = (sport) => HOLD[sport?.id === 'volleyball' ? 'volley' : sport?.inputs[0] ?? 'golf'];

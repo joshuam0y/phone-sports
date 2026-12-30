@@ -16,6 +16,7 @@ export const TIPS = {
   pickleball: ['Serve from below, like tossing a ball underhand.', 'Soft shots near the net are hard to attack.', 'Backhands are quick here. Keep your wrist relaxed.'],
   badminton: ['Flick up to jump, then swing down: a jump smash!', 'Reach up and smash when the shuttle floats high.', 'It slows down a lot in the air, so wait for it.', 'A light flick is enough near the net.'],
   tabletennis: ['Small swings. This is all in the wrist.', 'Get back to ready right after every hit.', 'Swing across the ball from the side it comes to.'],
+  volleyball: ['Spike: flick up to jump, then swing down.', 'Swing as the ring closes. Too early? Just swing again.', 'At the net? Flick up to block their spike.', 'Swinging without a jump still sends it over.'],
   baseball: ['Swing when the ring closes on the ball.', 'Swing a little upward for a home run.', 'Not every pitch is worth a swing.'],
   bowling: ['Let go at the bottom of your swing.', 'Turn your wrist as you let go to curve the ball.', 'Smooth beats hard. Watch where the first ball goes.'],
   basketball: ['Three in a row: double points. Six in a row: triple!', 'A harder flick goes farther. A softer one falls short.', 'Flick when the dotted line turns green.', 'Gold balls count double. Take your time with those.', 'The last five seconds count double.'],

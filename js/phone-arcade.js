@@ -238,7 +238,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     const active = ready();
     const event = active?.push(active?.kind === 'hunt' && orientation ? { ...s, orientation } : s);
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
-    if (active?.leapt?.() && play?.leap) { send({ t: 'leap' }); say('Jump!'); navigator.vibrate?.(20); }
+    if (active?.leapt?.() && play?.leap) { send({ t: 'leap' }); say(play.stroke === 'under' ? 'Up!' : 'Jump!'); navigator.vibrate?.(20); }
     if (event) swung(event);
     if (detector?.kind === 'steer') pad.moved(detector, performance.now());
     if (detector?.point && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); const p = detector.point, key = p.x.toFixed(3) + p.y.toFixed(3); if (key !== pointed || aimAt - pointedAt > 500) { pointed = key; pointedAt = aimAt; send({ t: 'aim', on: true, x: round(p.x), y: round(p.y) }); } }

@@ -80,11 +80,13 @@ export const TUNING = {
 
 // The same detector, set for each racket game: how fast a full stroke is, and how small one may be.
 // leap: m/s upward from which a lift of the hand is a jump, if it also starts with a push of `sharp` m/s^2.
+// scoop: m/s upward from which any lift counts while a ball is there to be bumped or set, however gentle.
 // over: does the game have overhead strokes? A table tennis bat held up is not one.
 export const RACKETS = {
   tennis: { fullRate: 1100, solo: 650 },
   pickleball: { fullRate: 880, min: 90, solo: 580, windLight: 1.08, carry: 60 },
   badminton: { leap: 1.5, sharp: 26, fullRate: 1000, solo: 680, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
+  volleyball: { leap: 1.3, sharp: 24, scoop: 0.5, fullRate: 900, min: 80, solo: 520, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
   tabletennis: { fullRate: 950, min: 80, solo: 700, refractory: 220, over: false, minArc: 7, windArc: 7, windRatio: 1, windLight: 1.08, carry: 60 },
 };
 
@@ -237,6 +239,11 @@ export class MotionDetector {
     // A flick up starts sharply; the arm going back for a smash rises just as fast, but gently.
     this.push1 = (this.push1 ?? 0) + (pull[1] - (this.push1 ?? 0)) * Math.min(1, dt / 30);
     if (this.push1 > this.limits.sharp) this.sharpAt = t;
+    if (this.limits.scoop && this.stroke === 'under') {
+      if (this.rising < this.limits.scoop * 0.5) this.scoopReady = true;
+      if (this.rising >= this.limits.scoop && this.scoopReady && t - (this.leapAt ?? -Infinity) > 300) { this.leap = true; this.scoopReady = this.leapReady = false; this.leapAt = t; }
+      return;
+    }
     if (this.rising < 0.6) this.leapReady = true;
     if (this.rising >= this.limits.leap && t - (this.sharpAt ?? -Infinity) < 150 && this.leapReady !== false && t - (this.leapAt ?? -Infinity) > 900) { this.leap = true; this.leapReady = false; this.leapAt = t; }
   }
@@ -359,6 +366,7 @@ export class MotionDetector {
       const ratio = rate < TUNING.lightRate ? limits.windLight ?? TUNING.windLight : limits.windRatio ?? TUNING.windRatio;
       need = Math.min(limits.solo, Math.max(least, wind.peak * ratio));
     }
+    if (this.limits.scoop && top.t - (this.leapAt ?? -Infinity) < 1200) need = Math.min(need, TUNING.askedRate * 0.6); // in the air: any swing down is the spike
     // The way the ball asks for: after getting ready on that side, or resting there since the last stroke, a relaxed swing is enough.
     if (this.kind === 'racket' && this.side && this.stroke === null && (wind || follow?.rested) && m.turned[1] * this.hand * (this.side === 'fore' ? 1 : -1) > 0.35 * size(m.turned)) need = Math.min(need, TUNING.askedRate);
     if (this.kind === 'shoot' && Math.abs(m.turned[1]) > 0.75 * size(m.turned)) return false; // up and over, not round

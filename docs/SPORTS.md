@@ -1,6 +1,6 @@
 # Sports collection: contract for every sport
 
-The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, baseball, bowling, basketball, darts, boxing, archery.
+The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery.
 One lobby, one avatar per player, one phone page. Read DESIGN.md first (static site, ES modules, relative URLs, no build, iPhone-only controllers,
 host is authoritative, watchers mirror). Original names and art only: nothing from Nintendo or Golden Tee.
 
@@ -89,3 +89,9 @@ Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
 
 Phone -> host: `{t:'move',x,y}` `{t:'jump'}` `{t:'emote',name}` (lobby); `{t:'tour',act:'plan'|'toggle'|'surprise'|'stop',sport}` and `{t:'start'}` = the lobby's big button (leader); `{t:'skip'}` (replay); `{t:'mute',on}` (leader).
 State for phones adds `tour`, `action {label, ready}`, `sound`, `replay`; snapshots for watching screens add `plaza` (people by public id, see `cleanPeople`), `tour` (see `cleanView`) and `replay`.
+
+## Sand volleyball (`volley-core.js`, `volley-scene.js`, `volley-players.js`, `volley.js`)
+Two a side (more with more than 4 people), first to 7, computers fill the empty places. The player runs by themselves; the phone plays bump and set (`stroke: 'under'`, any lift counts, see `scoop` in `js/motion.js`) and spike (`'over'`, a flick up is the jump, the swing down the hit). Too early never costs anything. After 14 hits a rally heats up so that it ends.
+
+## Bodies follow the phone (`js/arm-live.js`)
+The phone sends where it points and how far its player has turned (`turn`, radians to the right). `bodyTurn` and `seenFrom` turn a character's hips and shoulders with it. In badminton and volleyball a serve also goes where the player is turned to.

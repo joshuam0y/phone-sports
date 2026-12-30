@@ -53,6 +53,11 @@ export const PIECES = {
     build(add) { add(box(1.7, 0.1, 2.5, 0, 0.86, -1.75, Math.PI / 2), '#0b7371'); for (const z of [-0.83, 0, 0.83]) add(box(2.5, 0.012, 0.05, 0, 0.915, -1.75 + z), WHITE); for (const s of [-1, 1]) { add(box(0.05, 0.012, 1.7, s * 1.23, 0.915, -1.75), WHITE); for (const z of [-0.65, 0.65]) add(box(0.09, 0.82, 0.09, s * 1, 0.41, -1.75 + z), '#23262f'); } add(box(0.03, 0.2, 1.9, 0, 1.0, -1.75), '#e9f1f5');
       add(at(disc(0.24, 0.05, 0, 0, 0), 0.65, 1.05, -1.5, -1.2), '#e8432e'); add(ball(0.1).translate(-0.6, 1.02, -1.7), WHITE); },
   },
+  volleyball: {
+    paint(c) { rect(c, 0, -0.3, 4.6, 5.2, '#f3d79c'); c.save(); c.translate(0, -0.3); lines(c, 3.8, 4.5, '#1f6fe0'); c.restore(); },
+    build(add) { for (const s of [-1, 1]) add(rod(0.06, 2, s * 1.85, 1, -1.7), '#1f6fe0'); for (const y of [1.2, 1.95]) add(box(3.7, 0.08, 0.04, 0, y, -1.7), '#ffd23f'); for (let y = 1.32; y < 1.9; y += 0.14) add(box(3.7, 0.016, 0.016, 0, y, -1.7), '#5b6577'); for (let x = -1.75; x < 1.8; x += 0.2) add(box(0.016, 0.7, 0.016, x, 1.57, -1.7), '#5b6577');
+      add(ball(0.4).translate(1.1, 0.4, -2.4), '#ffd23f'); add(at(new THREE.TorusGeometry(0.39, 0.035, 6, 24), 1.1, 0.4, -2.4, 0.3, 0.5), '#2878e0'); add(rod(0.04, 1.7, -1.1, 0.85, -2.5), WHITE); add(at(new THREE.ConeGeometry(0.85, 0.42, 8), -1.1, 1.8, -2.5), '#ff5a36'); },
+  },
   baseball: {
     paint(c) { c.save(); c.translate(0, 0.6); c.rotate(Math.PI / 4); rect(c, -1.0, -1.0, 3.5, 3.5, '#c98a55'); rect(c, -1.0, -1.0, 2.3, 2.3, '#6cc24a'); for (const [x, z] of [[0.45, -2.45], [-2.45, 0.45], [-2.45, -2.45]]) rect(c, x, z, 0.42, 0.42, WHITE); c.restore(); circle(c, 0, -0.85, 0.42, '#c98a55'); c.fillStyle = WHITE; c.beginPath(); c.moveTo(-0.25, 0.8); c.lineTo(0.25, 0.8); c.lineTo(0.25, 1.05); c.lineTo(0, 1.3); c.lineTo(-0.25, 1.05); c.fill(); },
     build(add) { add(ball(0.42).translate(-0.8, 0.42, -2.2), WHITE); add(at(new THREE.TorusGeometry(0.4, 0.022, 6, 22), -0.78, 0.44, -2.15, 0.2, 0.7), '#e8432e'); add(at(new THREE.CylinderGeometry(0.17, 0.07, 1.9, 14), 0.75, 0.98, -2.15, -0.1, 0, -0.28), '#e2ad67'); add(ball(0.11).translate(0.5, 0.08, -2.05), '#a8672f');

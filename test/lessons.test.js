@@ -8,7 +8,7 @@ test('every sport and mode has a lesson for everything the phone listens for', (
     const kinds = lessonsFor(sport.id, mode.id);
     assert.ok(kinds.length, sport.id);
     for (const kind of kinds) { assert.ok(LESSONS[kind], kind); assert.ok(HOLD[kind], kind); }
-    if (mode.id !== 'derby') for (const kind of sport.inputs) assert.ok(kinds.includes(kind), `${sport.id} ${kind}`);
+    if (mode.id !== 'derby') for (const kind of sport.inputs) assert.ok(kinds.some((k) => k === kind || LESSONS[k].teaches === kind), `${sport.id} ${kind}`);
   }
   assert.deepEqual(lessonsFor('nonsense'), []);
 });

@@ -1,4 +1,5 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
+import { armOf } from '../arm-live.js';
 import { SPORT, RALLY_MODES, serveWords, createMatch, step, swing, leap, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
 import { createRallyScene } from './rally-scene.js';
 import { createCup } from '../bracket.js';
@@ -106,7 +107,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
       scene.render(dt);
     },
-    input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, msg, lagSec); if (!watching && msg?.t === 'leap') leap(m, playerId, lagSec); },
+    input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, { ...msg, aim: armOf(playerId)?.turn }, lagSec); if (!watching && msg?.t === 'leap') leap(m, playerId, lagSec); },
     setConnected(playerId, on) { setConnected(m, playerId, on); },
     setHanded(playerId, handed) { for (const q of roster) if (q.id === playerId) q.handed = handed; const p = me(playerId); if (p) p.left = handed === 'left'; },
     setView: scene.setView,

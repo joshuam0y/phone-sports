@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { createCharacter } from '../scene-character.js';
 import { leapHeight } from './rally-core.js';
-import { armOf, armPose } from '../arm-live.js';
+import { armOf, armPose, bodyTurn, seenFrom } from '../arm-live.js';
 import { clamp, damp, lerp, smooth, roundedBox, mergeColored } from '../scene-util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -81,13 +81,17 @@ export class RacketPlayer {
     let turn = 0, lean = 0.12 + 0.1 * run, crouch = 0.0;
 
     // The racket is where the player's phone is, all the time; only the hit itself is the game's.
-    const live = p.human && !p.bot ? armOf(p.id) : null, held = live && armPose(live, this.hand);
+    // The body turns with the phone: the hips most of the way, the shoulders the rest.
+    const live = p.human && !p.bot && Math.abs(mood) < 0.3 ? armOf(p.id) : null, by = live ? bodyTurn(live, this.hand) : 0;
+    this.by = (this.by ?? 0) + (by - (this.by ?? 0)) * damp(16, dt);
+    const held = live && armPose(seenFrom(live, this.by * 0.65), this.hand);
     const ready = held ? P(...held.pos, ...held.axis) : P(h3 * 0.2, 1.0, 0.46, h3 * -0.35, 0.85, 0.35);
     let goal = ready, sharp = held ? 24 : 14;
     if (joy > 0.3) { goal = P(h3 * 0.5, 1.85, 0.05, h3 * 0.2 + Math.sin(time * 12) * 0.3, 1, 0); }
     else if (sad > 0.3) { goal = P(h3 * 0.42, 0.62, 0.1, 0, -1, 0.35); lean = 0.32; }
     const back = high ? P(h3 * 0.4, 1.62, -0.22, h3 * 0.1, -0.35, -0.9) : P(side3 * 0.55, 0.98, -0.2, side3 * 0.75, 0.55, -0.5);
-    if (held && !swinging) { turn = clamp(-live.x, -1, 1) * 0.35 - h3 * Math.max(0, -live.f) * 0.4; if (!high && ball && ball.y < 0.7) crouch = prep * (0.7 - ball.y) * 0.45; }
+    if (held) { turn = -this.by * 0.35; lean += live.f * 0.08 - Math.max(0, -live.f) * 0.14; crouch = Math.max(0, -live.y - 0.2) * 0.45; }
+    if (held && !swinging) { if (!high && ball && ball.y < 0.7) crouch = Math.max(crouch, prep * (0.7 - ball.y) * 0.45); }
     else if (serving && !swinging) goal = this.sportId === 'tennis' ? mixP(P(0, 0, 0, 0, 0, 0), ready, P(h3 * 0.42, 1.55, -0.2, h3 * 0.1, 0.4, -0.8), prep) : P(h3 * 0.52, 0.85, -0.1, h3 * 0.3, -0.35, -0.6);
     else if (prep > 0 && !swinging) { goal = mixP(P(0, 0, 0, 0, 0, 0), ready, back, prep); turn = (high ? h3 : side3) * 0.55 * prep; if (!high && ball && ball.y < 0.7) crouch = prep * (0.7 - ball.y) * 0.45; }
 
@@ -96,9 +100,9 @@ export class RacketPlayer {
       const hit = this.hitPose(sw, dir);
       const follow = sw.high ? P(-h3 * 0.25, 0.75, 0.42, -h3 * 0.4, -0.75, 0.35) : P(-dir * 0.4, 1.42, 0.34, -dir * 0.65, 0.6, -0.35);
       const b2 = sw.under ? P(h3 * 0.46, 0.72, -0.3, h3 * 0.15, -0.75, -0.6) : sw.high ? P(h3 * 0.4, 1.62, -0.22, h3 * 0.1, -0.35, -0.9) : P(dir * 0.55, 0.98, -0.2, dir * 0.75, 0.55, -0.5);
-      goal = P(0, 0, 0, 0, 0, 0);
-      mixP(goal, b2, hit, k); mixP(goal, goal, follow, f); mixP(goal, goal, ready, out);
-      turn = dir * lerp(0.55, -0.5, Math.max(k * 0.6, f)) * (1 - out); sharp = 60;
+      goal = P(0, 0, 0, 0, 0, 0); sharp = 60;
+      if (held) mixP(goal, ready, hit, k * (1 - smooth(0.05, 0.2, since))); // the player's own swing: the racket only finds the ball on its way
+      else { mixP(goal, b2, hit, k); mixP(goal, goal, follow, f); mixP(goal, goal, ready, out); turn = dir * lerp(0.55, -0.5, Math.max(k * 0.6, f)) * (1 - out); }
       if (sw.high && !leap) jump += Math.max(0, (this.hitY || 0) - 2.2) * (1 - smooth(0.05, 0.3, since));
       else if ((this.hitY || 1) < 0.7) crouch = (0.7 - this.hitY) * 0.45 * (1 - out);
     }
@@ -106,11 +110,11 @@ export class RacketPlayer {
     mixP(this.cur, this.cur, goal, a);
 
     // Turn into the run a little, but keep facing the net.
-    const vx = p.vx * s, yaw = (s > 0 ? Math.PI : 0) - clamp(vx * 0.12, -0.6, 0.6) * run * (swinging ? 0.3 : 1);
-    this.yaw += (yaw - this.yaw) * damp(10, dt); this.group.rotation.y = this.yaw;
+    const vx = p.vx * s, yaw = (s > 0 ? Math.PI : 0) - clamp(vx * 0.12, -0.6, 0.6) * run * (swinging ? 0.3 : 1) - this.by * 0.65;
+    this.yaw += (yaw - this.yaw) * damp(live ? 18 : 10, dt); this.group.rotation.y = this.yaw;
     const hip = 0.74 - crouch * 0.4;
     this.body.position.y = jump;
-    c.upper.position.set(0, hip, 0); c.upper.rotation.set(lean + crouch * 0.9, turn, 0);
+    c.upper.position.set(0, hip, 0); c.upper.rotation.set(lean + crouch * 0.9, turn, held ? live.x * 0.12 : 0);
     c.head.rotation.set(-lean * 0.6 - (high ? 0.35 * prep : 0) + sad * 0.35 - crouch * 0.5, -turn * 0.8, 0);
     c.m.legs.forEach((l, i) => {
       const k = i ? 1 : -1;

@@ -6,7 +6,7 @@ import { MORE_PRACTICE, isMorePractice, createExtraDrill, createExtraDetector, e
 /** Sports where practicing right in the park works: the phone's usual swing, shot, flick or release, scored simply. */
 export const PRACTICE = {
   golf: 'swing', basketball: 'shoot', darts: 'dart', archery: 'bow',
-  tennis: 'racket', pickleball: 'racket', badminton: 'racket', tabletennis: 'racket',
+  tennis: 'racket', pickleball: 'racket', badminton: 'racket', tabletennis: 'racket', volleyball: 'racket',
   ...MORE_PRACTICE,
 };
 const between = (v, low, high, otherwise = 0) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : otherwise);

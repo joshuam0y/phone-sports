@@ -386,7 +386,7 @@ function serveBall(m, p, { power = 0.6, side = 'fore', spin = 0, q = 0.75, aim =
   let near = 0, far = c.L / 2, T = lerp(c.slow, c.fast, pw), depth = 0.7;
   if (id === 'tennis') { far = c.service; depth = 0.72; T = lerp(1.25, 0.62, pw * (0.45 + 0.55 * q)); }
   if (id === 'pickleball') { near = c.kitchen; depth = lerp(0.35, 0.82, pw); T = lerp(1.4, 1.0, pw); }
-  if (id === 'badminton') { near = c.short; far -= m.doubles ? c.longDoubles : 0; const short = pw < (m.doubles ? 0.75 : 0.4); depth = short ? 0.22 : 0.8; T = short ? 0.95 : 1.9; }
+  if (id === 'badminton') { near = c.short; far -= m.doubles ? c.longDoubles : 0; const k = clamp((pw - 0.25) / 0.6, 0, 1); depth = lerp(0.2, 0.84, k); T = lerp(0.95, 1.95, k); } // a soft push is short, a full swing goes deep
   let lx = -sd * half * clamp(across, 0.14, 0.86), lz = lerp(near, far, depth), plan;
   const noise = (1 - q) * 0.5;
   lx += gauss(m) * noise * half * 0.22; lz += gauss(m) * noise * (far - near) * 0.24;
@@ -519,6 +519,7 @@ export function swing(m, id, msg, lagSec = 0) {
       q = Math.abs(e) < TOSS.window ? 1 - 0.5 * (e / TOSS.window) ** 2 : 0.45;
       if (q > 0.5) aim = clamp(e / TOSS.window, -1, 1) * 0.45 * hand;
     }
+    if (m.sportId === 'badminton' && Number.isFinite(msg.aim)) aim = clamp(msg.aim * 0.6, -0.45, 0.45); // where the player is turned to
     show(m.time, hand, m.sportId === 'tennis'); p.swing.under = m.sportId === 'pickleball' || m.sportId === 'badminton';
     serveBall(m, p, { power: +msg.power || 0, side: msg.side, spin: +msg.spin || 0, q, aim });
     emit(m, 'feel', { id2: p.id, kind: q > 0.9 ? 'good' : 'hit' });

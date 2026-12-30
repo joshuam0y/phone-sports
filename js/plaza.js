@@ -22,7 +22,7 @@ const STICK = 0.15;
 
 /** The four neighbourhoods. Sports not named here (new ones) join the back neighbourhood, or the right one when it is full. */
 export const HOODS = [
-  { id: 'rackets', name: 'Racket sports', sports: ['tennis', 'pickleball', 'badminton', 'tabletennis'] },
+  { id: 'rackets', name: 'Racket sports', sports: ['tennis', 'pickleball', 'badminton', 'tabletennis', 'volleyball'] },
   { id: 'games', name: 'Balls & targets', sports: ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'golf'] },
   { id: 'track', name: 'Track & party games', sports: ['track', 'donkey', 'outdoors', 'fishing', 'hunting', 'party'] },
   { id: 'racing', name: 'Racing', sports: ['karts'] },
@@ -38,8 +38,8 @@ const gate = (id, degrees, distance = 11) => {
   const a = degrees * Math.PI / 180, x = Math.round(Math.sin(a) * distance * 100) / 100, z = Math.round(-Math.cos(a) * distance * 100) / 100;
   return [id, x, z, Math.atan2(-x, -z)];
 };
-export const HOOD_GATES = [gate('rackets', -74.6, 17), gate('games', 48, 17), gate('track', -16.7, 16), gate('racing', -100.5, 18)];
-export const LAMPS = [[-11.08, -10.11], [0.05, -15.0], [-7.5, 6.5], [7.5, 6.5]];
+export const HOOD_GATES = [gate('rackets', -64.2, 17), gate('games', 51.7, 17), gate('track', -23.2, 16), gate('racing', -100.9, 18)];
+export const LAMPS = [[-9.19, -11.85], [2.09, -14.85], [-7.5, 6.5], [7.5, 6.5]];
 export const BENCHES = [[-10, 9.5], [12, 9.5]];
 export const hoodOf = (id) => HOODS.find((h) => h.sports.includes(id))?.id ?? null;
 
@@ -52,7 +52,7 @@ function arcPlaces(count) {
   let length = 0, prev = null;
   for (let i = 0; i <= 600; i++) {
     const a = (-112 + 224 * i / 600) * Math.PI / 180;
-    const x = 33 * Math.sin(a), z = -25 * Math.cos(a);
+    const x = 35 * Math.sin(a), z = -26.5 * Math.cos(a);
     if (prev) length += Math.hypot(x - prev[0], z - prev[1]);
     const p = [x, z];
     samples.push({ length, p }); prev = p;
@@ -112,7 +112,7 @@ export function solidsOf(spots) {
     const post = (lx, lz, r = POST) => out.push({ ...at(lx, lz), r });
     const wall = (ax, az, bx, bz, r = 0.08) => { const a = at(ax, az), b = at(bx, bz); out.push({ x0: a.x, z0: a.z, x1: b.x, z1: b.z, r }); };
     switch (s.id) {
-      case 'tennis': case 'pickleball': case 'badminton': wall(-1.9, -1.7, 1.9, -1.7); break;
+      case 'tennis': case 'pickleball': case 'badminton': case 'volleyball': wall(-1.9, -1.7, 1.9, -1.7); break;
       case 'tabletennis': out.push({ ...at(0, -1.75), box: [1.25, 0.85], c, n }); break;
       case 'basketball': post(0, -2.35, 0.14); break;
       case 'golf': post(0, -1.9, 0.08); break;

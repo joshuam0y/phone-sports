@@ -503,9 +503,9 @@ function followArm(sample) {
   tracker.push(sample);
   const now = performance.now(), arm = now - armAt >= ARM_MS && !document.hidden && (state?.phase === 'lobby' || arcade.on) && !arcade.driving ? tracker.arm : null;
   if (!arm) return;
-  const [x, y, f] = [arm.x, arm.y, arm.f].map((v) => Math.round(v * 50) / 50), key = `${x},${y},${f}`;
+  const [x, y, f, turn] = [arm.x, arm.y, arm.f, arm.turn].map((v) => Math.round(v * 50) / 50), key = `${x},${y},${f},${turn}`;
   if (key === armWas && now - armAt < 500) return;
-  armAt = now; armWas = key; sendFast({ t: 'arm', x, y, f });
+  armAt = now; armWas = key; sendFast({ t: 'arm', x, y, f, turn });
 }
 
 const canSwing = () => screen === 'play' && !(state?.sitting && (state.phase !== 'lobby' || state.starting)) && !problemKind && $('endConfirm').hidden && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;

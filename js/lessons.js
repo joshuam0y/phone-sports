@@ -30,6 +30,16 @@ export const LESSONS = {
       F(7.3, 2, [-0.3, 1.2, 0.62], [0, 0.9, 0.4], [0, 0, -1], { turn: 0.15 }), F(7.6, 2, [-0.88, 1.36, 0.2], [-0.7, 0.7, 0], [0.5, 0, -0.9], { turn: -0.3 }), F(8.6, 2, [-0.88, 1.36, 0.2], [-0.7, 0.7, 0], [0.5, 0, -0.9], { turn: -0.3 }),
     ],
   },
+  volley: {
+    title: 'Bump, set, spike', view: 'back', tv: true, teaches: 'racket',
+    steps: ['Bump: scoop the phone up from low.', 'Set: push it up over your head.', 'Spike: flick it up to jump, then swing down.'],
+    frames: [
+      F(0, 0, [-0.3, 0.8, 0.45], [0, 0.4, 1], [0, 1, -0.4]), F(1.4, 0, [-0.3, 0.8, 0.45], [0, 0.4, 1], [0, 1, -0.4]), F(1.75, 0, [-0.28, 1.3, 0.6], [0, 0.95, 0.3], [0, 0.3, -1]), F(2.8, 0, [-0.28, 1.3, 0.6], [0, 0.95, 0.3], [0, 0.3, -1]),
+      F(3.5, 1, [-0.36, 1.35, 0.35], [0, 1, 0.1], [0, 0, -1]), F(4.3, 1, [-0.36, 1.35, 0.35], [0, 1, 0.1], [0, 0, -1]), F(4.65, 1, [-0.34, 1.86, 0.3], [0, 1, 0.15], [0, 0, -1]), F(5.7, 1, [-0.34, 1.86, 0.3], [0, 1, 0.15], [0, 0, -1]),
+      F(6.4, 2, [-0.36, 1.1, 0.42], [0, 1, 0.1], [0, 0, -1]), F(7, 2, [-0.36, 1.1, 0.42], [0, 1, 0.1], [0, 0, -1]), F(7.25, 2, [-0.42, 1.84, 0.05], [0, 1, -0.2], [0, 0, -1]), F(7.65, 2, [-0.42, 1.84, 0.05], [0, 1, -0.2], [0, 0, -1]),
+      F(7.9, 2, [-0.25, 1.35, 0.7], [0, 0.3, 1], [0, 1, -0.3]), F(8.1, 2, [-0.15, 0.95, 0.6], [0, -0.3, 1], [0, 1, 0.3]), F(9.3, 2, [-0.15, 0.95, 0.6], [0, -0.3, 1], [0, 1, 0.3]),
+    ],
+  },
   bat: {
     title: 'Batting', view: 'front',
     steps: ['Both hands round the bottom edge, like a bat.', 'Bring it up by your back shoulder, top pointing up.', 'Swing level, right across, when the ring closes.'],
@@ -158,6 +168,7 @@ export function lessonsFor(sportId, mode) {
   const sport = sportById(sportId);
   if (!sport) return [];
   if (sportId === 'baseball') return mode === 'derby' ? ['bat'] : ['bat', 'throw'];
+  if (sportId === 'volleyball') return ['volley'];
   if (sportId === 'outdoors') return ['rod', 'hunt'];
   return [sport.inputs[0] ?? 'golf'];
 }

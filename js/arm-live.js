@@ -8,10 +8,12 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** On the phone: push(sample) as every detector; `arm` is where its top points: x right, y up, f ahead (toward the screen), as one length. */
 export class ArmTracker extends MotionDetector {
   constructor() { super({ kind: 'racket' }); }
-  reset() { super.reset(); this.front = null; this.long = null; this.calmFor = 0; }
-  handle({ dt, v, twist, long }) {
+  reset() { super.reset(); this.front = null; this.long = null; this.calmFor = 0; this.turn = 0; }
+  handle({ dt, v, twist, long, pure }) {
     this.long = long;
     this.calmFor = v < 40 && Math.abs(twist) < 60 ? this.calmFor + dt : 0;
+    // How far the player has turned to the right, body and arm together, in radians. Standing still in the new way becomes straight ahead again.
+    this.turn = clamp((this.turn - (pure[1] + long[1] * twist) * Math.PI / 180 * dt / 1000) * Math.exp(-dt / (this.calmFor > 150 ? 2500 : 9000)), -2, 2);
     // Ahead is where the phone points while it is held still: people face the screen. Turned right away, it learns the new way within seconds.
     const ahead = Math.abs(long[1]) < 0.96 ? flat(long) : null;
     if (ahead && this.calmFor > 150) {
@@ -27,7 +29,7 @@ export class ArmTracker extends MotionDetector {
   get arm() {
     if (!this.long) return null;
     const f = this.front ?? [0, 0, -1], l = this.long;
-    return { x: l[2] * f[0] - l[0] * f[2], y: l[1], f: dot(l, f) };
+    return { x: l[2] * f[0] - l[0] * f[2], y: l[1], f: dot(l, f), turn: this.turn };
   }
 }
 
@@ -35,12 +37,17 @@ export class ArmTracker extends MotionDetector {
 export function cleanArm(msg) {
   const v = [msg?.x, msg?.y, msg?.f]; if (!v.every(num)) return null;
   const c = v.map((n) => clamp(n, -1, 1)), n = Math.hypot(...c); if (n < 0.3) return null;
-  return { x: c[0] / n, y: c[1] / n, f: c[2] / n };
+  return { x: c[0] / n, y: c[1] / n, f: c[2] / n, ...(num(msg.turn) && { turn: clamp(msg.turn, -2, 2) }) };
 }
 
 const FRESH = 1500, arms = new Map(); // ms without news before the hand goes back to what it did by itself
 export const setArm = (id, arm, now = performance.now()) => { arms.set(id, { ...arm, at: now }); };
 export const armOf = (id, now = performance.now()) => { const a = arms.get(id); if (a && now - a.at > FRESH) { arms.delete(id); return null; } return a ?? null; };
+
+/** How far the body of a character turns with the phone, to its right, in radians. Taken back to hit, it turns to the side of the racket. */
+export const bodyTurn = (arm, hand = 1) => clamp((arm.turn ?? arm.x * 0.8 + hand * Math.max(0, -arm.f) * 0.7) * 0.75, -1.1, 1.1);
+/** The same arm, seen by a character that has turned that far to its right. */
+export const seenFrom = (arm, by) => { const c = Math.cos(by), s = Math.sin(by); return { ...arm, x: arm.x * c - arm.f * s, f: arm.f * c + arm.x * s }; };
 
 /**
  * The hand of a character that looks along +z (its right is -x), for a phone that points along `arm`: {pos, axis}.
