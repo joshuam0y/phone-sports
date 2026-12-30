@@ -17,6 +17,22 @@ const SONGS = {
   candy: { bpm: 144, voice: 'sine', bass: 'triangle', drums: 'pop', chords: [[53, 60, 65, 69], [50, 62, 65, 69], [46, 62, 65, 70], [48, 60, 64, 67], [53, 60, 65, 69], [45, 60, 64, 69], [46, 62, 65, 70], [48, 60, 64, 67]],
     scale: [72, 74, 76, 77, 79, 81, 82, 84, 86, 88], tune: [7, 6, 7, 9, 7, null, 4, null, 5, 6, 5, 4, 2, null, null, null, 4, 5, 4, 2, 4, null, 7, null, 6, 7, 6, 4, 2, null, null, null,
       9, 8, 9, 7, 6, 7, 9, null, 8, 7, 6, 5, 4, null, null, null, 5, 6, 7, 8, 9, null, 7, null, 6, 4, 2, 4, 0, null, null, null] },
+  // floating, with a lot of air between the notes
+  moon: { bpm: 122, voice: 'sine', bass: 'triangle', drums: 'electro', chords: [[50, 62, 66, 69], [52, 64, 68, 71], [47, 62, 66, 71], [43, 62, 67, 71], [50, 62, 66, 69], [52, 64, 68, 71], [43, 62, 67, 71], [45, 61, 64, 69]],
+    scale: [74, 76, 78, 80, 81, 83, 85, 86, 88, 90], tune: [4, null, null, 7, null, null, 5, null, 6, null, 5, null, 3, null, null, null, 5, null, null, 7, null, null, 9, null, 7, null, 5, null, 4, null, null, null,
+      4, null, 5, 7, null, 9, null, null, 8, null, 6, 5, null, 3, null, null, 5, null, 4, 3, null, 2, null, 5, 4, null, 2, null, 1, null, null, null] },
+  // fast and low, always climbing
+  crater: { bpm: 150, voice: 'sawtooth', bass: 'sawtooth', drums: 'pop', chords: [[40, 59, 64, 67], [40, 59, 64, 67], [43, 59, 62, 67], [45, 57, 60, 64], [40, 59, 64, 67], [48, 60, 64, 67], [45, 57, 60, 64], [47, 59, 63, 66]],
+    scale: [64, 66, 67, 69, 71, 72, 74, 76, 78, 79], tune: [0, 0, 2, 0, 3, 0, 4, 3, 2, 0, 2, 3, 0, null, null, null, 2, 2, 4, 2, 6, 4, 5, 4, 3, 2, 3, 4, 5, null, 5, 6,
+      7, 7, 9, 7, 6, 4, 6, 7, 5, 4, 5, 7, 5, 4, 2, null, 3, 3, 5, 3, 7, 5, 6, 5, 4, null, 4, 5, 6, null, 8, null] },
+  // tiptoes and an old clock
+  castle: { bpm: 126, voice: 'square', bass: 'triangle', drums: 'tropical', chords: [[45, 57, 60, 64], [45, 57, 60, 64], [50, 57, 62, 65], [40, 56, 59, 64], [45, 57, 60, 64], [41, 57, 60, 65], [50, 57, 62, 65], [40, 56, 59, 64]],
+    scale: [69, 71, 72, 74, 76, 77, 80, 81, 83, 84], tune: [0, null, 2, null, 4, null, 2, null, 0, 2, 4, 7, 6, null, 4, null, 5, null, 3, null, 5, 4, 3, null, 4, 3, 2, 1, 1, null, null, null,
+      7, null, 6, 7, 4, null, 2, null, 5, 4, 5, 7, 5, null, null, null, 3, 4, 5, 3, 7, null, 5, 3, 4, null, 6, null, 7, null, null, null] },
+  // a fair organ in a hurry
+  coaster: { bpm: 148, voice: 'triangle', bass: 'triangle', drums: 'pop', chords: [[43, 59, 62, 67], [43, 59, 62, 67], [50, 57, 60, 66], [50, 57, 60, 66], [43, 59, 62, 67], [48, 60, 64, 67], [50, 57, 60, 66], [43, 59, 62, 67]],
+    scale: [74, 76, 78, 79, 81, 83, 84, 86, 88, 90], tune: [5, 4, 5, 3, null, 3, 5, 7, 8, 7, 5, null, 5, null, 3, null, 4, 3, 4, 2, null, 2, 4, 6, 7, 6, 4, null, 2, 3, 4, null,
+      5, 4, 5, 3, null, 3, 5, 7, 6, 7, 8, 6, null, 8, 7, 6, 4, 5, 6, 4, 2, 3, 4, 2, 3, null, 5, null, 3, null, null, null] },
 };
 export const TRACK_SONGS = Object.keys(SONGS);
 

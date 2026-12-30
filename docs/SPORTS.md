@@ -63,7 +63,7 @@ Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and 
 `great` = worth a replay) are shared, so such a sport is a core, a scene and a short module with `hud`, `phoneState`, `react` and `replay`. `js/motion-more.js` has their detectors; `createDetector` picks the right one.
 
 ## Karts
-`kart-tracks.js` (pure: the roads and `near`, `ground`, `spot`), `kart-core.js` (driving, computers, items, laps; speeds in `DRIVE`, item odds in `FRONT` and `BACK`), `karts.js`, `kart-scene.js`.
+`kart-tracks.js` (pure: the roads and `near`, `ground`, `spot`), `kart-scenery.js` and `kart-worlds.js` (the land and the looks). The list of tracks for the menus is `KART_TRACKS` in `catalog.js`; pictures and films are `assets/tracks/<id>.jpg` and `.mp4`, `kart-core.js` (driving, computers, items, laps; speeds in `DRIVE`, item odds in `FRONT` and `BACK`), `karts.js`, `kart-scene.js`.
 Always eight karts; computers fill the seats. On the phone `motion-kart.js` turns gravity and gyro into the wheel and `phone-kart.js` shows two thumb buttons, turned along when the page stays upright.
 Each lap place is `s` in metres; pass the last `s` to `near`, so a bridge is never taken for the road below.
 

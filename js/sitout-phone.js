@@ -1,5 +1,6 @@
 // "Sit out" switches on the phone, and the plain screen shown while watching.
 import { NOBODY_PLAYING } from './sitout.js';
+import { KART_TRACKS } from './catalog.js';
 import { REACTIONS } from './chat.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,8 +60,7 @@ export function createPhoneSitOut({ send, refresh }) {
     return b;
   };
   const trackBox = make('div', 'sitOutTracks');
-  const tracks = [['park', 'Sunny Park'], ['city', 'Neon City'], ['volcano', 'Lava Beach'], ['candy', 'Candy Cosmos']];
-  for (const [mode, name] of tracks) {
+  for (const [mode, name] of KART_TRACKS) {
     const b = make('button', '', name, 'quiet');
     b.type = 'button';
     b.dataset.mode = mode;

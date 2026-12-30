@@ -287,7 +287,7 @@ function playAmbience() {
 // ---------- kart race music: loud, and louder and busier when it gets exciting ----------
 let kartBus = null, kart = null, kartWant = null, kartLoading = null;
 const kartSongs = new Map();
-/** Play the race music for a track ('park', 'city', 'volcano', 'candy'), or stop it with null. */
+/** Play the race music for a track (its id, as in kart-tracks.js), or stop it with null. */
 export function kartMusic(mode) {
   kartWant = mode;
   if (!ready()) return;

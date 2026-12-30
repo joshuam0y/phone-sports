@@ -1,6 +1,6 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
-import { CATALOG, HOLD, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
+import { CATALOG, HOLD, KART_TRACKS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
@@ -335,9 +335,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('acButtons').after(make('<button type="button" id="acDrive" class="big" hidden>Back to the wheel</button>'));
   $('acDrive').onclick = () => { pad.back(); paint(); };
   // ---------- karts: pick a track before the race ----------
-  const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   const release = document.querySelector('meta[name="version"]')?.content ?? '';
-  const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:url('assets/tracks/${id}.jpg?v=${release}') center/cover, linear-gradient(160deg, ${b}, ${a})"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="assets/tracks/${id}.mp4?v=${release}"></video></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
+  const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${KART_TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:url('assets/tracks/${id}.jpg?v=${release}') center/cover, linear-gradient(160deg, ${b}, ${a})"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="assets/tracks/${id}.mp4?v=${release}"></video></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
   document.body.append(trackPick);
   // The chosen track plays a short silent film of itself, over its picture. Without a film the picture stays.
   const films = [...trackPick.querySelectorAll('video')];

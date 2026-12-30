@@ -1,4 +1,4 @@
-// Kart racing: eight karts, four tracks, silly items. See docs/SPORTS.md.
+// Kart racing: twelve karts, eight tracks, silly items. See docs/SPORTS.md.
 import { createKarts, ITEMS, MODES, nth, TIMES, GARAGE, DRIFT, garageButtons } from './kart-core.js';
 import { createKartScene } from './kart-scene.js';
 import { createShell } from './shell.js';

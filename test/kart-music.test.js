@@ -6,8 +6,8 @@ import { createKarts } from '../js/sports/kart-core.js';
 const row = (lap, place, done = 0) => [0, 0, 0, 0, 0, 0, 0.8, 0, 0, 0, 0, 1, 0, 0, lap, place, done];
 const frame = (ph, rows, run, t = 20) => ({ ph, t, k: rows, run, view: [0], left: -1 });
 
-test('kart music: one song for each of the four tracks', () => {
-  assert.deepEqual([...TRACK_SONGS].sort(), ['candy', 'city', 'park', 'volcano']);
+test('kart music: one song for each of the eight tracks', () => {
+  assert.deepEqual([...TRACK_SONGS].sort(), ['candy', 'castle', 'city', 'coaster', 'crater', 'moon', 'park', 'volcano']);
 });
 
 test('kart music: loud in the race, louder and more intense on the last lap and the countdown', () => {

@@ -2,7 +2,7 @@
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
 import { showClock } from './clock.js';
-import { CATALOG, cleanChoice, cleanOptions, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
+import { CATALOG, KART_TRACKS, cleanChoice, cleanOptions, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
 import { MAX_PLAYERS } from './rules.js';
@@ -128,11 +128,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   tables.append(table, statsTable); card.append(cardTitle, tables, cardWait);
   const call = el('div', 'ac-call'), time = el('div', 'clock ac-clock'); call.hidden = time.hidden = true; const whoHere = el('div', 'ac-here'); whoHere.hidden = true;
   const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
-  const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
   const release = document.querySelector?.('meta[name="version"]')?.content ?? '';
   const trackFile = (id, type) => `assets/tracks/${id}.${type}?v=${release}`;
-  trackPick.innerHTML = `<h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}" style="background:linear-gradient(160deg, ${b}, ${a})"><img alt="" loading="lazy" decoding="async" src="${trackFile(id, 'jpg')}"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="${trackFile(id, 'mp4')}"></video><b>${name}</b></div>`).join('')}</div><p>The host picks on their phone</p>`;
+  trackPick.innerHTML = `<h2>Pick a track</h2><div>${KART_TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}" style="background:linear-gradient(160deg, ${b}, ${a})"><img alt="" loading="lazy" decoding="async" src="${trackFile(id, 'jpg')}"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="${trackFile(id, 'mp4')}"></video><b>${name}</b></div>`).join('')}</div><p>The host picks on their phone</p>`;
   for (const v of trackPick.querySelectorAll('video')) {
     v.muted = true; // the attribute alone does not count for a page made in script, and only silent films may start by themselves
     v.onplaying = () => { if (!v.paused) v.classList.add('runs'); };

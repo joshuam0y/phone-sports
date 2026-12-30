@@ -122,3 +122,9 @@ test('every new track has a shortcut and a big jump, and a flip in that jump giv
     assert.ok(air > 1.2, `${mode}: ${air.toFixed(2)} s in the air`); assert.ok(boosted, `${mode}: a boost for it`);
   }
 });
+
+test('every track has its name in the menus, its music and its pictures', async () => {
+  const { KART_TRACKS } = await import('../js/catalog.js'), { TRACK_SONGS } = await import('../js/kart-music.js'), { statSync } = await import('node:fs');
+  assert.deepEqual(KART_TRACKS.map(([id, name]) => ({ id, name })), MODES); assert.deepEqual([...TRACK_SONGS].sort(), MODES.map((m) => m.id).sort());
+  for (const { id } of MODES) for (const [type, most] of [['jpg', 90000], ['mp4', 700000]]) { const n = statSync(new URL(`../assets/tracks/${id}.${type}`, import.meta.url)).size; assert.ok(n > 9000 && n < most, `${id}.${type}: ${n}`); }
+});

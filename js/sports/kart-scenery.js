@@ -37,7 +37,10 @@ export function buildWorld(st, track) {
   const deck = id === 'city' || floats || Boolean(own?.deck), up = own ? (s) => Boolean(own.up?.(track, s)) : (s) => id === 'city' && track.at(s).y > 1, isGap = (s, t = s) => track.jumps.length > 0 && Boolean(track.gapAt(track.mod(s)) || track.gapAt(track.mod(t)));
   const X = pts.map((p) => p.x), Z = pts.map((p) => p.z), box0 = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)], mid = [(box0[0] + box0[1]) / 2, (box0[2] + box0[3]) / 2];
   /** Metres to the soft fence of the nearest road (negative: on the road). */
-  const clear = (x, z) => { let b = 1e9; for (let i = 0; i < pts.length; i += 2) { const d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < b) b = d; } return Math.sqrt(b) - EDGE; };
+  const lane = []; if (own && track.cut) for (let u = 6; u < track.cut.len - 6; u += 4) { const p = track.spot(track.cut.s0 + u, track.cut.side * (W + track.cut.extra - 3)); lane.push([p.x, p.z]); } // the shortcut is road as well
+  /** Metres from the middle of the road to its fence on this side; wider where the shortcut runs. */
+  const rim = (s, k) => EDGE + (own ? track.cutRoom(track.mod(s), k * EDGE) : 0);
+  const clear = (x, z) => { let b = 1e9; for (const [lx, lz] of lane) b = Math.min(b, (lx - x) ** 2 + (lz - z) ** 2); for (let i = 0; i < pts.length; i += 2) { const d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < b) b = d; } return Math.sqrt(b) - EDGE; };
   const updates = [], keep = (tex) => { extra.push(tex); return tex; }, extra = [];
   const pickOf = (a) => a[Math.floor(r() * a.length)];
 
@@ -94,7 +97,7 @@ export function buildWorld(st, track) {
   const land = (x, z) => {
     if (floats) return -0.06;
     let b = 1e9, i = 0; for (let k = 0; k < pts.length; k++) { if (high[k]) continue; const d = (X[k] - x) ** 2 + (Z[k] - z) ** 2; if (d < b) { b = d; i = k; } }
-    const s = i * track.length / pts.length, c = track.at(s), off = (x - c.x) * Math.cos(c.dir) + (z - c.z) * Math.sin(c.dir), d = Math.sqrt(b) - EDGE;
+    const s = i * track.length / pts.length, c = track.at(s), off = (x - c.x) * Math.cos(c.dir) + (z - c.z) * Math.sin(c.dir), d = Math.sqrt(b) - rim(s, Math.sign(off) || 1);
     const road = c.y + track.lift(s) - Math.sin(c.bank) * clamp(off, -W - 1, W + 1);
     if (base) return base(x, z, d, road, i);
     if (id === 'city') { const y = d < 0.6 ? road - (d < -3.4 ? 0.6 : 0.14) : lerp(road - 0.14, -0.06, smooth(0.6, 7, d)); return c.y > 0.7 ? Math.min(y, -0.06) : y; }
@@ -164,21 +167,21 @@ export function buildWorld(st, track) {
     const under = own ? own.under : id === 'city' ? 0x3d3f74 : floats ? 0xd9945a : 0x9a7a52, frost = 0xffffff;
     for (let i = 0; i < n; i++) { const s = i / n * track.length, t = (i + 1) / n * track.length, c = (i >> 1) % 2 ? white : hot; if (isGap(s, t)) continue; const free = own && up(s);
       for (const k of [-1, 1]) {
-        const e = (a, b, y0, y1, color, to) => { const p = [side(s, k * a, y0), side(s, k * b, y1), side(t, k * a, y0), side(t, k * b, y1)]; to.push(k > 0 ? [...p, color] : [p[1], p[0], p[3], p[2], color]); };
+        const more = rim(s, k) - EDGE, next = rim(t, k) - EDGE, e = (a, b, y0, y1, color, to) => { const p = [side(s, k * (a >= EDGE ? a + more : a), y0), side(s, k * (b >= EDGE ? b + more : b), y1), side(t, k * (a >= EDGE ? a + next : a), y0), side(t, k * (b >= EDGE ? b + next : b), y1)]; to.push(k > 0 ? [...p, color] : [p[1], p[0], p[3], p[2], color]); };
         e(W, W + 0.12, 0, 0.13, c, kerb); e(W + 0.12, W + KW, 0.13, 0.1, c, kerb);
         const g0 = side(s, k * EDGE), col0 = own?.verge ? new THREE.Color(own.verge) : floats ? new THREE.Color(0xfff3fb) : id === 'city' ? new THREE.Color(0x4a4c8a) : shade(g0[0], g0[1], g0[2], 0).clone();
-        e(W + KW, EDGE + 0.5, 0.05, 0.03, '#' + col0.getHexString(), verge);
+        if (own) { e(W + KW, W + 1, 0.05, 0.04, '#' + col0.getHexString(), verge); e(W + 1, EDGE + 0.5, 0.04, 0.03, '#' + col0.getHexString(), verge); } else e(W + KW, EDGE + 0.5, 0.05, 0.03, '#' + col0.getHexString(), verge);
         const deep = id === 'city' && track.at(s).y < 0.4 ? 0.2 : floats ? 1.1 : id === 'city' ? 0.9 : free ? 1 : 0.5;
         if (floats) { const drip = 0.45 + 0.35 * Math.abs(Math.sin(i * 0.9)) + 0.2 * Math.sin(i * 2.3); e(EDGE + 0.5, EDGE + 0.52, 0.03, -drip, frost, skirt); e(EDGE + 0.4, EDGE + 0.1, -0.2, -deep - 0.3, under, skirt); } else e(EDGE + 0.5, EDGE + 0.35, 0.03, -deep, under, skirt);
       } }
     quads(kerb, id === 'city' || own?.glowKerb ? glow : solid); { const plain = floats || id === 'city' || own?.verge; quads(verge, plain ? solid : dirt, { uv: !plain }); } quads(skirt, solid, { cast: true });
-    if (deck) { const belly = []; for (let i = 0; i < n; i++) { const s = i / n * track.length, t = (i + 1) / n * track.length, q = floats ? 1.4 : id === 'city' ? 0.9 : 1; if (!floats && !up(s) || isGap(s, t)) continue; belly.push([side(s, EDGE + 0.3, -q), side(s, -EDGE - 0.3, -q), side(t, EDGE + 0.3, -q), side(t, -EDGE - 0.3, -q), under]); } if (belly.length) quads(belly, solid); }
+    if (deck) { const belly = []; for (let i = 0; i < n; i++) { const s = i / n * track.length, t = (i + 1) / n * track.length, q = floats ? 1.4 : id === 'city' ? 0.9 : 1; if (!floats && !up(s) || isGap(s, t)) continue; belly.push([side(s, rim(s, 1) + 0.3, -q), side(s, -rim(s, -1) - 0.3, -q), side(t, rim(t, 1) + 0.3, -q), side(t, -rim(t, -1) - 0.3, -q), under]); } if (belly.length) quads(belly, solid); }
   }
 
   // ---- the soft fence: posts and a round rail
   { const F = { park: [2.6, 0.95, '#ffffff', '#ff5a36'], city: [6, 0.85, '#3a3c78', '#29e6ff'], volcano: [3.4, 0.95, '#a8743f', '#fff1c9'], candy: [4, 0.95, '#ffffff', '#ff4f8b'] }[id] ?? own.fence;
     const [gap, tall, post, rail] = F, n = Math.round(track.length / gap), sides = 6, rad = id === 'candy' ? 0.17 : id === 'park' ? 0.12 : 0.1, rails = [];
-    for (let i = 0; i < n; i++) for (const k of [-1, 1]) { const s = i / n * track.length; if (isGap(s)) continue; const p = side(s, k * (EDGE + 0.1)), add = kit(p[0], p[1], p[2], -track.at(s).dir);
+    for (let i = 0; i < n; i++) for (const k of [-1, 1]) { const s = i / n * track.length; if (isGap(s)) continue; const p = side(s, k * (rim(s, k) + 0.1)), add = kit(p[0], p[1], p[2], -track.at(s).dir);
       if (own) own.post(add, i, tall);
       else if (id === 'park') { add(box(0.3, tall + 0.25, 0.16, 0, tall / 2, 0), post); add(at(new THREE.SphereGeometry(0.17, 8, 6), 0, tall + 0.24, 0), i % 2 ? rail : '#ffcf3f'); }
       else if (id === 'city') { add(box(0.18, tall, 0.18, 0, tall / 2, 0), post); }
@@ -188,7 +191,7 @@ export function buildWorld(st, track) {
     for (const h of heights) for (const k of [-1, 1]) for (let i = 0; i < m; i++) { const s = i / m * track.length, t = (i + 1) / m * track.length, c0 = 0, sag = id === 'volcano' ? (u) => -0.16 * Math.sin((u / gap % 1) * Math.PI) : () => 0;
       void c0; if (isGap(s, t)) continue;
       const c = own ? (Array.isArray(rail) ? rail[(i >> 1) % rail.length] : rail) : id === 'candy' ? ((i % 2) ? '#ffffff' : '#ff4f8b') : id === 'city' ? (k < 0 ? '#29e6ff' : '#ff3fb4') : id === 'park' ? '#ffffff' : rail;
-      for (let q = 0; q < sides; q++) { const a = q / sides * TAU, b = (q + 1) / sides * TAU, f = (u, g) => side(u, k * (EDGE + 0.1) + Math.cos(g) * rad, h + sag(u) + Math.sin(g) * rad); rails.push([f(s, b), f(s, a), f(t, b), f(t, a), c]); } }
+      for (let q = 0; q < sides; q++) { const a = q / sides * TAU, b = (q + 1) / sides * TAU, f = (u, g) => side(u, k * (rim(u, k) + 0.1) + Math.cos(g) * rad, h + sag(u) + Math.sin(g) * rad); rails.push([f(s, b), f(s, a), f(t, b), f(t, a), c]); } }
     quads(rails, id === 'city' || own?.glowRail ? glow : solid);
   }
 
@@ -196,7 +199,7 @@ export function buildWorld(st, track) {
   { const art = keep(painted(256, 128, (g, w, h) => { const c = { park: ['#ff5a36', '#fff'], city: ['#120f33', '#ffe96b'], volcano: ['#7a4a2a', '#ffd23f'], candy: ['#7af0ff', '#ff4f8b'] }[id] ?? own.board; g.fillStyle = c[1]; g.fillRect(0, 0, w, h); g.fillStyle = c[0]; g.fillRect(6, 6, w - 12, h - 12); g.strokeStyle = c[1]; g.lineWidth = 22; g.lineJoin = 'miter'; for (const x of [46, 118, 190]) { g.beginPath(); g.moveTo(x - 14, 26); g.lineTo(x + 24, 64); g.lineTo(x - 14, 102); g.stroke(); } }));
     const pos = [], uv = [], step = 11; let quiet = 0;
     for (let s = 20; s < track.length - 20; s += step) { if (isGap(s)) continue; const c = track.at(s), b = c.bend ?? 0; if (Math.abs(b) < 0.021) { quiet = 0; continue; } if (quiet++ % 5 === 4) continue;
-      const k = b > 0 ? -1 : 1, o = side(s, k * (EDGE + 0.9), 0), a = c.dir - k * 0.55, cx = Math.cos(a), sx = Math.sin(a), w = 1.75, y0 = o[1] + 0.75, y1 = y0 + 1.7, flipIt = k > 0; // facing the drivers who arrive
+      const k = b > 0 ? -1 : 1, o = side(s, k * (rim(s, k) + 0.9), 0), a = c.dir - k * 0.55, cx = Math.cos(a), sx = Math.sin(a), w = 1.75, y0 = o[1] + 0.75, y1 = y0 + 1.7, flipIt = k > 0; // facing the drivers who arrive
       const L0 = [o[0] - cx * w, o[2] - sx * w], R0 = [o[0] + cx * w, o[2] + sx * w], u0 = flipIt ? 1 : 0, u1 = 1 - u0;
       for (const [q, y, u, v] of [[L0, y0, u0, 0], [R0, y0, u1, 0], [L0, y1, u0, 1], [R0, y0, u1, 0], [R0, y1, u1, 1], [L0, y1, u0, 1]]) { pos.push(q[0], y, q[1]); uv.push(u, v); }
       for (const q of [-1.2, 1.2]) put(o[0], o[2], cyl(0.09, 0.09, 1.8, o[0] + cx * q - sx * -0.12, o[1] + 0.7, o[2] + sx * q + cx * -0.12 * -1, 6), id === 'candy' ? '#ffffff' : '#5a4a48'); }
@@ -226,12 +229,12 @@ export function buildWorld(st, track) {
     if (!floats) { stand(12, 1, 22, 4); stand(track.length - 26, -1, 18, 3); }
     else { stand(12, 1, 18, 3); }
     // Small groups along the way.
-    for (let i = 1; i < 12; i++) { const s = i / 12 * track.length + r() * 20, k = r() < 0.5 ? -1 : 1, o = side(s, k * (EDGE + 2)); if (own ? up(s) || isGap(s) || up(s + 6) || up(track.mod(s - 6)) : id === 'city' ? track.at(s).y > 0.5 : floats) continue; for (let q = 0; q < 5; q++) { const z = (q - 2) * 1 + r() * 0.3, c = track.at(s), x = o[0] - Math.sin(c.dir) * z + Math.cos(c.dir) * k * r(), y = o[2] + Math.cos(c.dir) * z + Math.sin(c.dir) * k * r(); person(x, land(x, y) - 0.05, y, -c.dir - k * Math.PI / 2); } }
+    for (let i = 1; i < 12; i++) { const s = i / 12 * track.length + r() * 20, k = r() < 0.5 ? -1 : 1, o = side(s, k * (rim(s, k) + 2)); if (own ? up(s) || isGap(s) || up(s + 6) || up(track.mod(s - 6)) : id === 'city' ? track.at(s).y > 0.5 : floats) continue; for (let q = 0; q < 5; q++) { const z = (q - 2) * 1 + r() * 0.3, c = track.at(s), x = o[0] - Math.sin(c.dir) * z + Math.cos(c.dir) * k * r(), y = o[2] + Math.cos(c.dir) * z + Math.sin(c.dir) * k * r(); person(x, land(x, y) - 0.05, y, -c.dir - k * Math.PI / 2); } }
     const g = mergeColored(parts, false); g.setAttribute('hop', new THREE.Float32BufferAttribute(hop, 1)); const m = new THREE.Mesh(g, jump); m.receiveShadow = true; scene.add(m); people.push(m);
   }
 
   // ---- what makes each world itself
-  const ctx = { st, scene, track, L, r, put, kit, scatter, land, clear, side, spots, P, updates, time, glow, soft, solid, keep, pickOf, EDGE, W, box0, mid, peak, quads, cheer, up, high, isGap, tools: { clouds, sow, tinted, puff, balloons, bunting } };
+  const ctx = { st, scene, track, L, r, rim, put, kit, scatter, land, clear, side, spots, P, updates, time, glow, soft, solid, keep, pickOf, EDGE, W, box0, mid, peak, quads, cheer, up, high, isGap, tools: { clouds, sow, tinted, puff, balloons, bunting } };
   (own?.build ?? { park, city, volcano, candy }[id])?.(ctx); if (own ? own.clouds : id !== 'candy') clouds(ctx); flush();
   st.renderer.shadowMap.needsUpdate = true;
   return { L, lamps, land, updates, time, cheer, spots,
