@@ -17,6 +17,7 @@ import { ArmTracker } from './arm-live.js';
 import { GyroZero } from './gyro-zero.js';
 import { createStream } from './stream.js';
 import { createPhoneSitOut } from './sitout-phone.js';
+import { createJoinPhone, joinWords } from './join-phone.js';
 import { createDetector as createMoreDetector } from './motion-more.js';
 import { createDrillDetector, practiceWords } from './plaza-practice.js';
 import { isMorePractice } from './plaza-drills.js';
@@ -332,7 +333,7 @@ function connect() {
   connected = synced = false;
   wanted = true;
   connectingSince = performance.now();
-  setLink(failures || state ? 'Reconnecting…' : 'Finding the big screen…');
+  setLink(state ? 'Getting you back in…' : 'Connecting…');
   const current = () => mine === attempt;
   try {
     session = joinAsPhone(room, {
@@ -371,7 +372,7 @@ function lost(reason) {
   failures++; lostWhy = reason;
   shutSince = reason === 'not-found' ? shutSince || Date.now() : 0;
   if (shutSince && Date.now() - shutSince > 25000) return roomOver(); // a big screen that only refreshed is back long before this
-  setLink(reason === 'not-found' ? `Room ${room} isn’t open. Still trying…` : 'Connection lost. Reconnecting…', reason === 'not-found');
+  setLink(reason === 'not-found' ? `Room ${room} isn’t open. Still trying…` : 'Connection lost. Getting you back in…', reason === 'not-found');
   clearTimeout(retryTimer);
   // A hidden page stays quiet, so two tabs on one phone don't keep pushing each other out.
   retryTimer = setTimeout(() => { if (document.visibilityState === 'visible') connect(); }, Math.min(5000, 700 * failures));
@@ -410,24 +411,28 @@ addEventListener('online', wakeUp);
 
 function send(msg) { if (connected) session?.send(msg); }
 const voice = startPhoneVoice({ getSession: () => session, send });
+const joining = createJoinPhone({ send });
 const sitOut = createPhoneSitOut({ send, refresh: () => refresh() });
 function sendFast(msg) { if (connected) session?.sendFast(msg); }
 
 function setLink(text, canChange = false) {
   $('link').hidden = !text;
   $('linkText').textContent = text;
-  // Never been in: the controller must not look as if it works. Over the whole screen, with the reason and what helps.
-  const out = Boolean(text) && !state, slow = out && failures > 0;
+  // Never been in: the controller must not look as if it works. Over the whole screen, with what is going on and one button.
+  const out = Boolean(text) && !state, w = out ? joinWords({ room, tries: failures, why: lostWhy, online: navigator.onLine !== false, asked }) : null;
   $('link').toggleAttribute('data-out', out);
-  $('linkTitle').hidden = !out; $('linkTitle').textContent = slow ? 'Not in the room yet' : `Joining room ${room}…`;
-  $('linkHelp').hidden = !slow;
-  if (slow) $('linkHelp').textContent = `Is ${room} the code on your big screen? If not, close this page and scan it again. ${lostWhy === 'not-found' ? '' : 'If it is, turn off Wi-Fi on this phone and use mobile data.'}`;
-  $('linkWhy').hidden = !slow; $('linkWhy').textContent = `Version ${VERSION} · ${lostWhy || 'waiting'} · try ${failures}`;
-  $('changeCode').hidden = !canChange && !slow;
+  $('link').toggleAttribute('data-busy', out && (!w.button || asked));
+  $('linkTitle').hidden = $('linkHelp').hidden = !out; $('linkText').hidden = out;
+  if (out) { $('linkTitle').textContent = w.title; $('linkHelp').textContent = w.text; $('changeCode').textContent = w.button === 'retry' ? 'Change code' : w.label; }
+  $('linkWhy').hidden = !out || !failures; $('linkWhy').textContent = `Version ${VERSION} · ${lostWhy || 'waiting'} · try ${failures}`;
+  $('changeCode').hidden = out ? !['code', 'back'].includes(w.button) : !canChange;
+  $('tryNow').hidden = !out || w.button !== 'retry';
 }
+let asked = false; // removed by the host, who has been asked to let us back in
 let lostWhy = ''; // why the last try did not work
 
 function hangUp() {
+  asked = false;
   if (connected) session?.send({ t: 'leaveRoom' });
   voice.unlinked();
   wanted = false;
@@ -452,6 +457,7 @@ let clubSentAt = -Infinity, clubPhase = '';
 
 const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 120) : '');
 
+let removed = ''; // the room whose host removed us
 let screenVersion = '';
 function paintVersion() {
   const mismatch = screenVersion && screenVersion !== VERSION;
@@ -469,6 +475,8 @@ function onMessage(msg) {
   if (arcade.message(msg)) return;
   switch (msg.t) {
     case 'you':
+      asked = false; removed = '';
+      if (!state) joining.welcome(msg.in);
       if (/^#[0-9a-f]{3,8}$/i.test(msg.color)) document.documentElement.style.setProperty('--me', msg.color);
       $('myName').textContent = text(msg.name) || myName;
       screenVersion = text(msg.version) || 'old';
@@ -503,10 +511,13 @@ drawIcons(document);
       roomOver();
       break;
     case 'kicked':
+      if (msg.asked) { asked = true; state = null; setLink('asked'); break; }
       hangUp();
-      show('home');
-      $('homeError').textContent = 'The host removed you from this game.';
+      removed = room;
+      show('home'); paintHome();
+      $('homeError').textContent = msg.no ? 'The host said not now. You can ask again in a minute.' : 'The host removed you from this game.';
       break;
+    case 'again': asked = false; connect(); break; // the host let us back in
     case 'full':
       hangUp();
       show('home');
@@ -676,7 +687,8 @@ function paintSeats() {
   $('openPeople').hidden = !all.length;
   setText($('openPeople').lastElementChild, String(all.length));
   setText($('peopleTitle'), `In the room: ${all.length} of 8`);
-  const key = JSON.stringify([all, confirming, leading]);
+  const gone = leading && Array.isArray(state.removed) ? state.removed.filter((p) => p && Number.isInteger(p.n)).slice(0, 8) : [];
+  const key = JSON.stringify([all, confirming, leading, gone]);
   if ($('seats').dataset.key === key) return;
   $('seats').dataset.key = key;
   $('seats').replaceChildren(...all.map((s) => {
@@ -697,6 +709,12 @@ function paintSeats() {
       };
       li.append(b);
     }
+    return li;
+  }), ...gone.map((p) => {
+    const li = Object.assign(document.createElement('li'), { className: 'out' }), who = document.createElement('span'), b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Let back in' });
+    who.append(Object.assign(document.createElement('b'), { textContent: text(p.name) }), Object.assign(document.createElement('small'), { textContent: 'removed' }));
+    b.onclick = () => send({ t: 'letIn', n: p.n });
+    li.append(who, b);
     return li;
   }));
 }
@@ -786,6 +804,7 @@ function refresh() {
   arcade.paint();
   sitOut.update(state);
   sitOut.paint(screen === 'play');
+  joining.question(state?.ask, screen === 'play' && Boolean(state));
 }
 
 // ---------- the character ----------
@@ -949,7 +968,7 @@ for (const button of ['homeAvatar', 'editCharacter', 'settingsAvatar']) $(button
 function paintHome() {
   $('codeRow').hidden = Boolean(room) && roomFromLink;
   $('homeAvatar').hidden = !hasAvatar;
-  $('join').textContent = hasAvatar ? 'Tap to join' : 'Make your character';
+  $('join').textContent = removed && removed === room ? 'Ask to come back' : hasAvatar ? 'Tap to join' : 'Make your character';
 }
 
 function readHome() {
@@ -1321,6 +1340,8 @@ $('strength').addEventListener('click', (e) => {
   store.set('fullRate', b.dataset.rate);
   refresh();
 });
+$('tryNow').onclick = () => connect();
+addEventListener('offline', () => { if (wanted && !state) setLink('offline'); });
 $('changeCode').onclick = () => {
   hangUp();
   roomFromLink = false;

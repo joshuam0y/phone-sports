@@ -257,8 +257,8 @@ function onPhone(link) {
       const previous = phones.get(id);
       phones.set(id, { link, at: String(msg.at ?? '').slice(0, 4), lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayDress: previous?.mayDress ?? createLimiter() });
       if (previous && previous.link !== link) previous.link.close();
-      link.send({ t: 'you', color: player.color, name: player.name, version: VERSION, in: hadSeat ? 'back' : 'new' });
-      if (!hadSeat && !moving) { // somebody new: a chime, and what happens next for them
+      link.send({ t: 'you', color: player.color, name: player.name, version: VERSION, in: hadSeat || arcade.seatOf(id) ? 'back' : 'new' });
+      if (!hadSeat && !moving && !arcade.seatOf(id)) { // somebody new: a chime, and what happens next for them
         sound.event('join');
         toast(!arcade.active && game.phase !== 'lobby' && !player.golfOut ? `${player.name} joined! Playing from ${['ready', 'flight', 'result'].includes(game.phase) ? 'this hole' : 'the next hole'} on` : `${player.name} joined!`, 2000); // the other games say themselves when they come in
       }

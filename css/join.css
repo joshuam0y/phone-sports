@@ -1,0 +1,14 @@
+/* Getting in: the whole screen until it worked, a short "You're in!", and the question on the host's phone. */
+#link[data-out] { color:var(--ink); background:var(--shell); gap:18px; font-size:24px; }
+#link[data-out] b { font-size:clamp(38px,11vw,52px); color:var(--flag); }
+#link[data-out] :is(#changeCode,#tryNow) { min-height:76px; padding:12px 34px; font-size:26px; color:#fff; text-shadow:0 1px 0 #0003; background:linear-gradient(#ff6aa6,#ee2b7b 55%); box-shadow:0 7px 0 #a81353,var(--lit); }
+#link[data-out] small { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); left:0; right:0; }
+#link i { display:none; } #link[data-out][data-busy] i { display:block; width:64px; height:64px; border-radius:50%; border:9px solid #f3c9dc; border-top-color:var(--flag); animation:joining 1s linear infinite; }
+@keyframes joining { to { transform:rotate(1turn); } }
+@media (prefers-reduced-motion:reduce) { #link[data-out][data-busy] i { animation-duration:3s; } }
+#joined { position:fixed; z-index:46; top:calc(max(14px,env(safe-area-inset-top)) + 70px); left:50%; transform:translateX(-50%); margin:0; padding:14px 30px; border-radius:99px; font-size:30px; font-weight:800; white-space:nowrap; color:#fff; background:linear-gradient(#2cc4c4,#0f8f96); box-shadow:0 6px 0 #0a5b66,0 12px 30px #0004; pointer-events:none; }
+#hostAsk { position:fixed; z-index:45; top:calc(max(10px,env(safe-area-inset-top)) + 58px); left:12px; right:12px; max-width:520px; margin:auto; padding:18px 16px 20px; border:7px solid var(--deep); border-radius:28px; color:var(--ink); background:var(--paper); box-shadow:0 18px 40px #0006; text-align:center; }
+#hostAsk p { margin:0 0 16px; font-size:25px; line-height:1.2; font-weight:800; }
+#hostAsk div { display:grid; grid-template-columns:1fr 1.25fr; gap:12px; } #hostAsk button { min-height:68px; padding:6px 8px; font-size:22px; }
+:is(#joined,#hostAsk)[hidden] { display:none; }
+#seats li.out { opacity:.85; }
