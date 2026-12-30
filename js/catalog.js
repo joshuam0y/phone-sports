@@ -13,8 +13,8 @@ const RALLY = [
 export const KART_TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8'],
   ['moon', 'Moon Station', '#c2c6d4', '#101a3a'], ['crater', 'Fire Mountain', '#ff5a14', '#3a1c2a'], ['castle', 'Spooky Castle', '#3d7350', '#3a2a66'], ['coaster', 'Coaster City', '#d8433a', '#9fe3e6']];
 export const CATALOG = [
-  { id: 'golf', name: 'Golf', blurb: 'Five courses, or a quick game: closest to the pin and long drive.', color: '#1f7a3b', file: null, inputs: [], crowd: 'one',
-    modes: [{ id: 'any', name: 'Surprise course' }, { id: 'pin', name: 'Closest to the pin' }, { id: 'drive', name: 'Long drive' }, { id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'one', name: 'One hole' }],
+  { id: 'golf', name: 'Golf', blurb: 'Five courses, mini golf, closest to the pin and long drive.', color: '#1f7a3b', file: null, inputs: [], crowd: 'one',
+    modes: [{ id: 'any', name: 'Surprise course' }, { id: 'pin', name: 'Closest to the pin' }, { id: 'drive', name: 'Long drive' }, { id: 'mini', name: 'Mini golf' }, { id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'one', name: 'One hole' }],
     icon: '<path d="M4 54q28-20 56 0v10H4z" fill="#8be06a"/><path d="M34 50V8l20 9-20 9" fill="#ff5a36" stroke="#fffdf3" stroke-width="4" stroke-linejoin="round"/><circle cx="19" cy="48" r="5" fill="#fffdf3"/>' },
   { id: 'tennis', name: 'Tennis', blurb: 'Big swings by the sea. First to 2 games.', color: '#c4501f', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY,
     icon: '<circle cx="32" cy="32" r="25" fill="#dff53a"/><path d="M13 16q15 16 0 32M51 16q-15 16 0 32" fill="none" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/>' },

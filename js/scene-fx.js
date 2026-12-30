@@ -229,7 +229,7 @@ export class Slopes {
     const shape = new THREE.Shape(); // a soft arrow head pointing at +z
     shape.moveTo(0, -0.17); shape.quadraticCurveTo(0.02, -0.17, 0.13, 0.06); shape.quadraticCurveTo(0.14, 0.12, 0.08, 0.1); shape.quadraticCurveTo(0, 0.02, -0.08, 0.1); shape.quadraticCurveTo(-0.14, 0.12, -0.13, 0.06); shape.quadraticCurveTo(-0.02, -0.17, 0, -0.17);
     const flat = (color, opacity) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
-    this.mesh = new THREE.InstancedMesh(new THREE.ShapeGeometry(shape, 6).rotateX(-Math.PI / 2).rotateY(Math.PI), flat(0xffffff, 0.95), ARROWS);
+    this.mesh = new THREE.InstancedMesh(new THREE.ShapeGeometry(shape, 6).rotateX(-Math.PI / 2), flat(0xffffff, 0.95), ARROWS);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ARROWS * 3).fill(1), 3);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(CATCH - 0.07, CATCH, 56).rotateX(-Math.PI / 2), flat(0xffffff, 0.75));
     for (const m of [this.mesh, this.ring]) { m.frustumCulled = false; m.renderOrder = 3; m.visible = false; scene.add(m); }

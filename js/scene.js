@@ -89,6 +89,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
 
   // ---- camera state ----
   const cam = { offset: V(), look: V(), az: 0, snap: true, intro: 1, blend: 0, from: V(), fromLook: V() };
+  const eyeOn = V(); let looped = 0; // what the camera follows: the ball, or the middle of a loop while the ball runs round it
   const tmp = V(), tmp2 = V(), want = V(), wantLook = V();
 
   function inTree(x, y, z, pad) {
@@ -153,6 +154,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     if (falling && dc > 2) az = past ? cam.az : cupAngle(pos);
     else if (falling) az = cam.az;
     if (mode === 'holed') az = cam.az + 0.9;
+    if (act.loop) az = act.loop.dir + 0.75; // seen from the side
     const turn = wrapAngle(az - cam.az);
     cam.az += clamp(turn * damp(putt ? 1.2 : 2.2, dt), -1.6 * dt, 1.6 * dt);
 
@@ -161,11 +163,16 @@ export function createScene(canvas, { adaptive = true } = {}) {
     if (falling && !putt) { const near = smooth(14, 2, speed); dist = lerp(dist, 5.4, near); up = lerp(up, 2.2, near); }
     if (past && !putt && mode !== 'fly') { dist += dc * 0.9; up += dc * 0.22; } // back off until the flag is in the picture
     if (mode === 'holed') { dist = 4.2; up = 1.9; }
+    if (act.loop) { dist = 5.6; up = 0.7; }
     const fx = Math.sin(cam.az), fz = -Math.cos(cam.az);
-    want.set(pos.x - fx * dist + Math.cos(cam.az) * 0.5, pos.y + up, pos.z - fz * dist + Math.sin(cam.az) * 0.5);
-    clearView(want, pos);
+    looped = act.loop ? 1.2 : Math.max(0, looped - dt);
+    if (act.loop) tmp.set(act.loop.x, world.ground(act.loop.x, act.loop.z) + act.loop.r, act.loop.z); else tmp.copy(pos);
+    if (looped > 0 && hadBall) eyeOn.lerp(tmp, damp(act.loop ? 7 : 5 + (1.2 - looped) * 30, dt)); else eyeOn.copy(tmp);
+    want.set(eyeOn.x - fx * dist + Math.cos(cam.az) * 0.5, eyeOn.y + up, eyeOn.z - fz * dist + Math.sin(cam.az) * 0.5);
+    clearView(want, eyeOn);
     const reach = falling ? Math.min(dc * 0.45, 9) : 3 + size * 5;
-    wantLook.set(pos.x + fx * reach, pos.y + (falling ? 0.5 : 0.3 - height * 0.05), pos.z + fz * reach);
+    if (act.loop) wantLook.copy(eyeOn);
+    else wantLook.set(eyeOn.x + fx * reach, eyeOn.y + (falling ? 0.5 : 0.3 - height * 0.05), eyeOn.z + fz * reach);
     if (falling && mode === 'fly' && comesDown) { // on the way down the spot where it lands is in the picture too
       const dx = comesDown.x - pos.x, dz = comesDown.z - pos.z, far = Math.hypot(dx, dz) || 1, k = Math.min(far, 30) / far * 0.8, low = smooth(3, 25, far);
       want.y += low * 2.5; wantLook.lerp(tmp.set(pos.x + dx * k, lerp(pos.y, world.ground(comesDown.x, comesDown.z), 0.4), pos.z + dz * k), low);
@@ -192,13 +199,13 @@ export function createScene(canvas, { adaptive = true } = {}) {
     } else {
       flightView(dt);
       // Smooth relative to the ball, so the camera never lags behind a fast drive.
-      want.sub(pos); wantLook.sub(pos);
+      want.sub(eyeOn); wantLook.sub(eyeOn);
       if (cam.blend === 0) { cam.offset.copy(want); cam.lookOff = wantLook.clone(); }
       const k = damp(3.6, dt); cam.offset.lerp(want, k); cam.lookOff.lerp(wantLook, k);
       cam.blend = Math.min(1, cam.blend + dt / (act.club === 'putter' ? 1.6 : 1.5));
       const wait = smooth(0.2, 1, cam.blend);
-      camera.position.lerpVectors(cam.from, tmp.addVectors(pos, cam.offset), wait);
-      cam.look.lerpVectors(tmp2.lerpVectors(cam.fromLook, pos, smooth(0, 0.25, cam.blend) * 0.6), tmp.addVectors(pos, cam.lookOff), wait);
+      camera.position.lerpVectors(cam.from, tmp.addVectors(eyeOn, cam.offset), wait);
+      cam.look.lerpVectors(tmp2.lerpVectors(cam.fromLook, pos, smooth(0, 0.25, cam.blend) * 0.6), tmp.addVectors(eyeOn, cam.lookOff), wait);
       if (cam.snap) { cam.blend = 1; cam.snap = false; }
     }
     // Hard limits, whatever the smoothing did.
@@ -369,7 +376,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
         if (!hadBall) { prev.copy(pos); apex = 0; flightTime = 0; doneTime = 0; launchSpeed = Math.hypot(ball.vx || 0, ball.vy || 0, ball.vz || 0) || 20; comesDown = landsAt(ball); }
         if (Number.isFinite(ball.vx)) vel.set(ball.vx, ball.vy || 0, ball.vz);
         else if (dt > 0) vel.lerp(tmp.subVectors(pos, prev).divideScalar(dt), 0.4);
-        act.flying = true; act.mode = ball.mode; flightTime += dt;
+        act.flying = true; act.mode = ball.mode; act.loop = ball.loop ?? null; flightTime += dt;
         if (!MOVING[ball.mode]) doneTime += dt;
         apex = Math.max(apex, pos.y - world.ground(pos.x, pos.z));
         for (const e of watcher.poll(ball, vel.y)) { effect(e); if (e === 'bounce' || e === 'tree') comesDown = null; }

@@ -635,7 +635,7 @@ function aidFor(p) {
 }
 /** On a friend's computer it comes with the picture. */
 const aidNow = (p) => (!watching ? aidFor(p) : p && game.phase === 'ready' && Number.isFinite(aidSeen?.need) ? { need: aidSeen.need, land: Number.isFinite(aidSeen.land?.x) && Number.isFinite(aidSeen.land?.z) ? aidSeen.land : null, slope: String(aidSeen.slope ?? '').slice(0, 60) } : null);
-let aidSeen = null;
+let aidSeen = null, swung = null; // swung: the last swing, for the panel of a friend's computer
 function markPower(need) {
   $('powerWords').hidden = need == null;
   if (need != null) $('powerWords').textContent = swingWords(need);
@@ -666,7 +666,8 @@ function swing(id, power, faceDeg) {
   const quality = face >= 16 ? (faceDeg > 0 ? 'Pushed right' : 'Pulled left') : off > close ? 'Too strong' : off < -close ? 'Too soft' : face < 6 ? 'Pure!' : 'Good contact';
   const shape = shapeOf(faceDeg, handed), tip = tipFor({ power, need, faceDeg, club, handed });
   toast(quality, 1100);
-  $('swingNote').textContent = `${Math.round(power * 100)}% power · ${shape}. ${tip}`;
+  swung = { power, note: `${Math.round(power * 100)}% power · ${shape}. ${tip}` };
+  $('swingNote').textContent = swung.note;
   $('swingNote').hidden = false;
   phones.get(id)?.link.send({ t: 'impact', quality, need, shape, tip });
   changed();
@@ -749,7 +750,7 @@ function keepSending(dt) {
 function sendSnapshot(must = true) {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, swung: game.phase === 'ready' ? null : swung, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) w.frames.push(snap, performance.now(), must);
 }
@@ -902,6 +903,7 @@ function paint() {
   }));
   const wind = game.wind ?? { x: 0, z: 0 };
   $('windArrow').style.transform = `rotate(${Math.atan2(wind.x, -wind.z)}rad)`;
+  $('wind').hidden = mph(Math.hypot(wind.x, wind.z)) === 0;
   $('windSpeed').textContent = `Wind ${mph(Math.hypot(wind.x, wind.z))} mph`;
   $('turn').hidden = !active;
   if (game.phase === 'ready' || !golfing) markPower(aidNow(active)?.need ?? null);
@@ -1361,6 +1363,8 @@ function watch() {
       practice = msg.practice;
       const aidChanged = JSON.stringify(aidSeen) !== JSON.stringify(msg.aid ?? null);
       aidSeen = msg.aid ?? null;
+      if (Number.isFinite(msg.swung?.power) && msg.swung.note !== swung?.note && msg.game.phase !== 'ready') { showPower(msg.swung.power); $('swingNote').textContent = String(msg.swung.note).slice(0, 160); $('swingNote').hidden = false; }
+      swung = msg.swung ?? null;
       spots = msg.spots ?? {};
       homes = cleanHomes(msg.homes);
       stands.apply(msg.watch);

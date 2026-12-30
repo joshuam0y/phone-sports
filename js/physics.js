@@ -346,6 +346,35 @@ function flyStep(hole, ball, dt) {
   if (up < 1.2) { ball.mode = 'roll'; ball.vy = 0; }
 }
 
+const LOOP_PULL = 1.5; // gentle: a loop is easy to get round
+export const loopSpeed = (loop) => 2 * Math.sqrt(LOOP_PULL * loop.r); // the slowest ball that gets round
+/** Rolling past the foot of a loop: up it goes. */
+function enterLoop(hole, ball, px, pz) {
+  for (const loop of hole.loops ?? []) {
+    const fx = Math.sin(loop.dir), fz = -Math.cos(loop.dir), was = (px - loop.x) * fx + (pz - loop.z) * fz, now = (ball.x - loop.x) * fx + (ball.z - loop.z) * fz;
+    const side = -(ball.x - loop.x) * fz + (ball.z - loop.z) * fx, v = ball.vx * fx + ball.vz * fz;
+    if (was > 0 || now <= 0 || v <= 0 || Math.abs(side) > hole.width) continue;
+    ball.loop = { ...loop, turn: 0, speed: v, side }; ball.events.push('loop');
+    return;
+  }
+}
+/** Round the loop: slower towards the top. Too slow, and it rolls back out the way it came. */
+function loopStep(hole, ball, dt) {
+  const l = ball.loop, fx = Math.sin(l.dir), fz = -Math.cos(l.dir);
+  l.speed -= LOOP_PULL * Math.sin(l.turn) * dt;
+  if (Math.abs(l.speed) < 0.05 && Math.abs(l.turn - Math.PI) < 0.3) l.speed = 0.1; // never stuck at the top
+  l.turn += l.speed / l.r * dt;
+  const out = l.turn >= 2 * Math.PI, back = l.turn <= 0, t = clamp(l.turn, 0, 2 * Math.PI), ease = (v) => clamp(v, 0, 1);
+  const track = LOOP_SHIFT * (t / Math.PI - 1), side = t < 1 ? l.side + (track - l.side) * ease(t) : track * ease((2 * Math.PI - t) / 0.8);
+  const ahead = out ? 0.02 : back ? -0.02 : Math.sin(t) * l.r;
+  ball.x = l.x + fx * ahead - fz * side; ball.z = l.z + fz * ahead + fx * side;
+  ball.y = heightAt(hole, l.x, l.z) + l.r * (1 - Math.cos(t));
+  ball.vx = fx * l.speed * Math.cos(t); ball.vz = fz * l.speed * Math.cos(t); ball.vy = l.speed * Math.sin(t);
+  if (out || back) { ball.vy = 0; ball.loop = null; }
+}
+/** How far the track of a loop leans to the side, so that the way out lies beside the way in. */
+export const LOOP_SHIFT = 0.3;
+
 function rollStep(hole, ball, dt) {
   const surface = surfaceAt(hole, ball.x, ball.z);
   if (surface === 'water') return finish(ball, 'water', 'splash');
@@ -367,6 +396,7 @@ function rollStep(hole, ball, dt) {
   if (left <= 0.02 && Math.hypot(ax, az) <= friction) return finish(ball, 'rest');
   const k = v > 0 ? Math.max(left, 0) / v : 0;
   vx *= k; vz *= k;
+  const px = ball.x, pz = ball.z;
   ball.x += (ball.vx + vx) / 2 * dt;
   ball.z += (ball.vz + vz) / 2 * dt;
   ball.vx = vx; ball.vz = vz; ball.vy = 0;
@@ -379,6 +409,7 @@ function rollStep(hole, ball, dt) {
     }
   }
   ball.y = heightAt(hole, ball.x, ball.z);
+  if (hole.loops?.length) enterLoop(hole, ball, px, pz);
 }
 
 /** Back to `far` from `from` along (nx, nz), with the speed across it turned around. */
@@ -395,6 +426,7 @@ export function stepBall(hole, ball, dt) {
   for (let i = 0; i < n; i++) {
     if (ball.mode !== 'fly' && ball.mode !== 'roll') return ball;
     if (ball.drop) { dropStep(hole, ball, h); continue; }
+    if (ball.loop) { loopStep(hole, ball, h); continue; }
     if (ball.ride) { rideStep(hole, ball, h); continue; }
     const px = ball.x, py = ball.y, pz = ball.z, heard = ball.events.length, flying = ball.mode === 'fly';
     if (flying) flyStep(hole, ball, h); else rollStep(hole, ball, h);

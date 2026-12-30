@@ -119,3 +119,10 @@ Two a side (more with more than 4 people), first to 7, computers fill the empty 
 
 ## Bodies follow the phone (`js/arm-live.js`)
 The phone sends where it points and how far its player has turned (`turn`, radians to the right). `bodyTurn` and `seenFrom` turn a character's hips and shoulders with it. In badminton and volleyball a serve also goes where the player is turned to.
+
+## Golf: the shot, the quick games and mini golf
+
+- `js/advice.js` works out the help before a shot: `powerNeeded` (the green mark), `puttLine` (the way a putt rolls), `slopeWords` and `swingWords`. main.js sends it as `aid` to friends' computers and as `need` and `slope` to the phone, so all of them show the same words.
+- A slow putt within `CATCH` (js/physics.js) of the hole curls in. Chips and quick putts do not.
+- `js/golf-games.js`: closest to the pin (`pin`) and long drive (`drive`). The course is one hole, `p.tries` holds the metres of each shot (null: does not count), `p.mark` the best ball, `game.shots` how many each. rules.js runs the turns, `quickPlaces` says who won.
+- `ALL_COURSES` (js/course.js) has mini golf and the two quick games; `COURSES` only the rounds that a surprise may draw. A mini golf hole can have `posts` (bumpers, or windmill legs with `mill`), `bumps` (`h` below 0 is a bowl), `loops` and `decor`.
