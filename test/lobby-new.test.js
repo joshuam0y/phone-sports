@@ -120,6 +120,7 @@ test('with friends each sport starts in its standard mode; karts keep their trac
   assert.equal(groupMode('sword', 2), 'duel');
   assert.equal(groupMode('sword', 3), 'melee');
   assert.equal(groupMode('karts', 4), null);
+  assert.equal(groupMode('outdoors', 2), 'both');
   assert.equal(groupMode('bowling', 3), 'quick');
 });
 

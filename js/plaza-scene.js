@@ -30,14 +30,28 @@ function paintGround(spots) {
   c.fillStyle = '#74c657'; c.fillRect(MAP.x, MAP.z, MAP.w, MAP.d);
   for (let i = -30; i < 30; i++) { c.fillStyle = i % 2 ? '#7bcd5d' : '#70c153'; c.fillRect(i * 2, MAP.z, 2, MAP.d); } // mown stripes
   for (let i = 0; i < 1500; i++) { c.fillStyle = r() < 0.5 ? '#5fb14740' : '#9be07a50'; c.beginPath(); c.ellipse(MAP.x + r() * MAP.w, MAP.z + r() * MAP.d, 0.1 + r() * 0.3, 0.05 + r() * 0.12, 0, 0, 7); c.fill(); }
-  // paving: a wide, straight path from the fountain plaza to every sport
+  // paving: four wide paths from the fountain, a promenade, and a short path to every sport
   const edge = '#c9ab7c', stone = '#f0dcb4';
+  const inner = 0.76;
   const roads = (width, color) => {
-    c.strokeStyle = color; c.fillStyle = color; c.lineCap = 'round'; c.lineWidth = width;
-    for (const s of spots) { c.beginPath(); c.moveTo(0, 0); c.lineTo(s.x, s.z); c.stroke(); }
+    c.strokeStyle = color; c.fillStyle = color; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.lineWidth = width;
+    for (const sp of spots) { c.beginPath(); c.moveTo(sp.x * inner, sp.z * inner); c.lineTo(sp.x, sp.z); c.stroke(); }
+    c.lineWidth = width + 0.6;
+    c.beginPath();
+    c.ellipse(0, 0, 33 * inner, 25 * inner, 0, (-112 - 90) * Math.PI / 180, (112 - 90) * Math.PI / 180);
+    c.stroke();
     c.lineWidth = width + 1.4;
+    for (const h of HOODS) {
+      const group = spots.filter((sp) => sp.hood === h.id);
+      if (!group.length) continue;
+      let x = 0, z = 0;
+      for (const sp of group) { x += sp.x / 33; z += sp.z / 25; }
+      const a = Math.atan2(x, -z);
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(33 * inner * Math.sin(a), -25 * inner * Math.cos(a)); c.stroke();
+    }
     c.beginPath(); c.moveTo(0, 3); c.lineTo(0, 30); c.stroke();
-    c.beginPath(); c.arc(0, 0, 5.2 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(0, 0, 4.5 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
   };
   roads(3.3, edge); roads(3, stone);
   // a soft patch of the neighbourhood colour under each sport

@@ -172,7 +172,6 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     $('setModes').hidden = !free || !alone || s.id === 'karts';
     $('setSport').hidden = !free || s.id === 'karts';
     $('pickModes').hidden = !alone;
-    if (!alone) fightModes.hidden = true;
     setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the sports.' : `${text(state?.leader) || 'The leader'} picks the sport.`);
     $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
     $('practice').hidden = lobby && (s.id !== 'golf' || Boolean(tour)); // the driving range is golf's

@@ -74,6 +74,7 @@ export const usualMode = (sportId, players) => { const s = sportById(sportId); r
 export function groupMode(sportId, players) {
   const s = sportById(sportId);
   if (!s || players < 2 || sportId === 'karts') return null;
+  if (sportId === 'outdoors') return 'both'; // friends fish and hunt together
   const tour = typeof s.tour === 'object' ? s.tour[players] ?? s.tour[String(players)] : null;
   const head = s.modes.find((m) => m.id === 'versus' || m.id === 'duel')?.id;
   return tour ?? crowdMode(s, players) ?? head ?? usualMode(sportId, players);
