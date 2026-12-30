@@ -12,6 +12,8 @@ export function createMatch({ mode, players, random = Math.random }, extra) {
     mode, random, phase: 'intro', time: 0, clock: 0, turn: 0, events: [], eventId: 0, lowIsBest: false,
     players: players.slice(0, 8).map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', away: 0, ...extra() })),
   };
+  /** Somebody new while it runs (g.join of a sport): they start with nothing, the sport gives them their place. */
+  g.add = (p) => { const q = { ...p, connected: true, left: p.handed === 'left', away: 0, ...extra() }; g.players.push(q); g.joined = true; return q; };
   g.event = (kind, text = '', who = null) => { g.events.push([++g.eventId, kind, text, who]); if (g.events.length > 12) g.events.shift(); };
   g.go = (phase) => { g.phase = phase; g.time = 0; };
   g.here = (p) => Boolean(p) && (p.connected || p.away < GRACE);

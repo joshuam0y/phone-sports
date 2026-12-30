@@ -6,8 +6,8 @@ import { createShell } from './shell.js';
 export const SPORTS = [{ id: 'archery', name: 'Archery', controller: 'bow', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const windy = (v) => (Math.abs(v) < 0.3 ? 'No wind' : `Wind ${v < 0 ? '←' : '→'} ${Math.abs(v).toFixed(1)}`);
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createArchery({ mode, players, random }), view = createArcheryScene(canvas, { players: g.players });
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
+  const g = game ?? createArchery({ mode, players, random, started }), view = createArcheryScene(canvas, { players: g.players });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   return createShell({
     id: 'archery', g, view, watching, send, toast, sound, plain: ['t', 'aim', 'arrow'], rows: { stuck: 4 }, loose: { aim: 4, arrow: 3, last: 3 },

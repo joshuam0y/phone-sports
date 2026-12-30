@@ -6,8 +6,8 @@ import { withWaiting } from '../cup-stage.js';
 
 export const SPORTS = [{ id: 'darts', name: 'Darts', controller: 'dart', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createDarts({ mode, players, random }), view = createDartsScene(canvas, { players: g.players, mode: g.mode, from: g.from });
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
+  const g = game ?? createDarts({ mode, players, random, started }), view = createDartsScene(canvas, { players: g.players, mode: g.mode, from: g.from });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), down = g.mode === '301', party = g.mode === 'party';
   /** What a flick would hit now. */
   const under = (f) => { if (!f.aim) return ''; if (party) { const s = strike(f.goal, ...f.aim); return s ? `${s.points} points` : ''; } const s = scoreAt(...f.aim); return s.points ? `${s.text}${s.n === f.lucky ? ', double' : ''}` : ''; };

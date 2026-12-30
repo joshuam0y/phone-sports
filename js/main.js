@@ -31,6 +31,7 @@ import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
 import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, voiceNet, voiceNetOf, SCREEN } from './voice-screen.js';
 import { createWatch, createFanRow } from './watch.js';
+import { createDoor, hostQuestion } from './door.js';
 import { createVoteRoom } from './vote-room.js';
 import { cleanRecords, createRecordBoard, createRecords } from './records.js';
 import { drawAvatar } from './avatar-flat.js';
@@ -55,7 +56,8 @@ const view = createScene($('view'));
 const phones = new Map(); // player id -> {link, lastSeq}
 const watchers = new Set();
 const LEADER_WAIT = window.__leaderWait ?? 30000; // (tests shorten it) how long a leader who drops out keeps the role
-const kicked = new Set();
+const door = createDoor(); // who the host removed, and whether they ask to come back
+const notNow = new Set(); // 'game/player': the host does not want to restart for them
 let leader = null; // player id: starts, moves on and ends the game, and can remove people
 let leaderGoneAt = 0;
 const restingChoices = new Set(); // sitting out survives a dropped connection in the park
@@ -158,7 +160,7 @@ const golfFinish = () => rules.quickPlaces(game, game.players.filter((p) => p.go
 // ---------- saving, so a refresh of the big screen does not end the round ----------
 function save() {
   if (watching || leaving || game.phase === 'flight') return;
-  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked], resting: [...restingChoices], taught: [...taught].map(([id, keys]) => [id, [...keys]]), menu: arcade.menu, party: party.save() }));
+  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: door.save(), resting: [...restingChoices], taught: [...taught].map(([id, keys]) => [id, [...keys]]), menu: arcade.menu, party: party.save() }));
 }
 function restore() {
   try {
@@ -167,7 +169,7 @@ function restore() {
     code = saved.code;
     game = saved.game;
     leader = typeof saved.leader === 'string' ? saved.leader : null;
-    for (const id of saved.kicked ?? []) kicked.add(id);
+    door.restore(saved.kicked);
     for (const id of saved.resting ?? []) restingChoices.add(id);
     for (const [id, keys] of saved.taught ?? []) taught.set(id, new Set(keys));
     arcade.restore(saved.menu);
@@ -240,7 +242,7 @@ function onPhone(link) {
   link.on((msg) => {
     if (msg.t === 'hello') {
       id = link.id;
-      if (kicked.has(id)) { link.send({ t: 'kicked' }); return; }
+      if (door.has(id)) { const how = door.knock(id, cleanName(msg.name), link, Date.now()); link.send({ t: 'kicked', [how]: true }); if (how === 'asked') { sound.event('join'); changed(); } return; }
       const hadSeat = game.players.some((p) => p.id === id);
       const player = seat(id, msg.name, msg.avatar, msg.color);
       if (player && !hadSeat && restingChoices.has(id)) {
@@ -255,10 +257,10 @@ function onPhone(link) {
       const previous = phones.get(id);
       phones.set(id, { link, at: String(msg.at ?? '').slice(0, 4), lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayDress: previous?.mayDress ?? createLimiter() });
       if (previous && previous.link !== link) previous.link.close();
-      link.send({ t: 'you', color: player.color, name: player.name, version: VERSION });
-      if (!hadSeat && !moving) { // somebody new: a chime, and what happens next for them
+      link.send({ t: 'you', color: player.color, name: player.name, version: VERSION, in: hadSeat || arcade.seatOf(id) ? 'back' : 'new' });
+      if (!hadSeat && !moving && !arcade.seatOf(id)) { // somebody new: a chime, and what happens next for them
         sound.event('join');
-        if (arcade.active) toast(`${player.name} joined! Playing in the next game`, 2400); else toast(`${player.name} joined!`, 1500);
+        toast(!arcade.active && game.phase !== 'lobby' && !player.golfOut ? `${player.name} joined! Playing from ${['ready', 'flight', 'result'].includes(game.phase) ? 'this hole' : 'the next hole'} on` : `${player.name} joined!`, 2000); // the other games say themselves when they come in
       }
       changed();
       return;
@@ -268,6 +270,7 @@ function onPhone(link) {
     handleInput(id, msg, link);
   });
   link.onClose(() => {
+    if (id && door.gone(id, link)) changed();
     if (!id || phones.get(id)?.link !== link) return;
     voiceLeft(id); for (const w of watchers) w.send({ t: 'voice', id, on: false });
     phones.delete(id);
@@ -324,6 +327,8 @@ function handleInput(id, msg, link) {
     if (msg.t === 'watch') { stands.pick(id, at); changed(); return; }
     if (msg.t === 'guess') { if (at && arcade.round() !== null && stands.guess(id, at, Date.now())) changed(); return; }
   }
+  if (msg.t === 'letIn') { if (id === leader) letBackIn(msg.n); return; }
+  if (msg.t === 'notNow') { if (id === leader) sayNotNow(msg); return; }
   if (arcade.input(id, msg, id === leader)) return;
   const mine = rules.currentPlayer(game)?.id === id;
   switch (msg.t) {
@@ -455,7 +460,7 @@ setInterval(() => { if (!watching && checkLeader()) changed(); }, 1000);
 function kick(seatNumber) {
   const player = Number.isInteger(seatNumber) ? game.players[seatNumber] : null;
   if (!player || player.id === leader) return;
-  kicked.add(player.id);
+  door.remove(player.id, player.name);
   const phone = phones.get(player.id);
   phone?.link.send({ t: 'kicked' });
   setTimeout(() => phone?.link.close(), 300);
@@ -464,6 +469,20 @@ function kick(seatNumber) {
   if (game.phase === 'lobby') game.players = game.players.filter((p) => p !== player);
   else golfConnect(game, player.id, false);
   toast(`${player.name} was removed`, 1800);
+  changed();
+}
+
+// ---------- the questions on the host's phone ----------
+/** Somebody waits for the next game, or somebody who was removed asks to come back. One question at a time. */
+const askHost = () => hostQuestion({ removed: door.list(), canRestart: arcade.canRestart(), waiting: arcade.waiting().filter((p) => p.id !== leader && !notNow.has(`${arcade.round()}/${p.id}`)).map((p) => p.name) });
+function letBackIn(n) {
+  const who = door.letIn(n); if (!who) return;
+  toast(`${who.name} can come back in`, 1800);
+  who.link?.send({ t: 'again' }); // their phone says hello once more
+  changed();
+}
+function sayNotNow(msg) {
+  if (msg.kind === 'back') { const who = door.notNow(msg.n, Date.now()); who?.link?.send({ t: 'kicked', no: true }); setTimeout(() => who?.link?.close(), 300); } else for (const p of arcade.waiting()) notNow.add(`${arcade.round()}/${p.id}`);
   changed();
 }
 
@@ -718,6 +737,7 @@ function changed() {
       leader: game.players.find((p) => p.id === leader)?.name ?? '',
       seats: game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected, host: p.id === leader, out: Boolean(p.sitOut) })),
       message: game.message ?? '',
+      ...(id === leader && { ask: askHost(), removed: door.list().map(({ n, name }) => ({ n, name })) }),
       tour: tourForPhones,
       action: blocked && (game.phase === 'lobby' || game.phase === 'gameOver') && tour?.stage !== 'trophy' ? { ...myAction, ready: false } : myAction,
       sitOut: Boolean(me.sitOut),
@@ -1446,7 +1466,7 @@ function newCode() {
     phones.clear();
     game.players = [];
     leader = null;
-    kicked.clear();
+    door.clear();
     restingChoices.clear();
     practicing.clear();
     toast(`New room code: ${c}. Everyone scans it to join again.`, 3200);

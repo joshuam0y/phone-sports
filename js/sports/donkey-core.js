@@ -51,6 +51,8 @@ export function createDonkey(options) {
     g.round++; begin();
   }
 
+  /** Somebody new: from the next look at an animal on. */
+  g.join = (p) => { if (g.phase === 'over' || (g.round >= ROUNDS && !['intro', 'look'].includes(g.phase))) return null; if (g.phase !== 'intro' && g.phase !== 'look') return false; const q = g.add(p); q.was = dist(q); return true; };
   g.input = (id, msg) => {
     const p = players.find((q) => q.id === id);
     if (!p || !msg || msg.t !== 'aim' || g.phase !== 'blind' || p.stuck) return;

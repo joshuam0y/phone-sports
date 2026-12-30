@@ -5,6 +5,7 @@ import { add, most, got, of, tallies } from '../tally.js';
 
 export const MODES = [{ id: 'points', name: 'Most points' }, { id: 'team', name: 'Beat the boss together' }, { id: 'sides', name: 'Two teams' }, { id: 'hearts', name: 'Last one standing' }, { id: 'draw', name: 'Quick draw' }];
 export const HEARTS = 3, SIDES = ['Red team', 'Blue team'], ROUNDS = 7; // quick draw: rounds
+const LAST_IN = 12; // seconds: with less than this left nobody new comes in
 export const RIDE = 62, BOSS = 34, INTRO = 3; // seconds
 export const EYE = 2.3, WIDE = Math.tan(27 * Math.PI / 180), ASPECT = 16 / 9, SPEED = 6;
 // points; r: metres; v: how fast it comes closer, a share of the cart's speed
@@ -110,7 +111,7 @@ export function createHunt(options) {
     g.prey = []; for (const p of players) p.early = 0;
     g.duel = { round, at: g.clock + 2.2 + random() * 3.2, id: -1, over: 0 }; g.event('steady', '', null);
   }
-  const tied = () => { const top = Math.max(...players.map((p) => p.wins)); return n > 1 && players.filter((p) => p.wins === top).length > 1 && (g.duel?.round ?? 0) < ROUNDS + 4; };
+  const tied = () => { const top = Math.max(...players.map((p) => p.wins)); return players.length > 1 && players.filter((p) => p.wins === top).length > 1 && (g.duel?.round ?? 0) < ROUNDS + 4; };
   function drawShot(p, best, when) {
     const d = g.duel; if (!d || d.over || p.early) { if (best) best[9] = 0; return; }
     if (!best) { if (d.id < 0) { p.early = 1; p.oops++; say(p, 'Too soon! Wait for it', 'no'); g.event('early', `${p.name} was too quick!`, p.id); if (players.every((q) => q.early || !g.here(q))) d.over = g.clock; } else say(p, 'Missed! Again!', 'no'); return; }
@@ -136,6 +137,13 @@ export function createHunt(options) {
     else if (s >= BOSS) { g.won = false; g.event('over', 'The Goose King got away!', null); g.go('over'); }
   }
 
+  /** Somebody new: straight away with points of their own, in quick draw from the next round on. Teams and hearts are not fair to join late. */
+  g.join = (p) => {
+    if (g.phase === 'over' || mode === 'sides' || mode === 'hearts' || (g.boss && g.left() < LAST_IN)) return null;
+    if (mode === 'draw' && g.duel && !g.duel.over) return false;
+    if (mode === 'draw' && g.duel?.round >= ROUNDS) return null;
+    g.add(p); return true;
+  };
   g.input = (id, msg, lag = 0) => {
     const p = players.find((q) => q.id === id); if (!p || !msg) return;
     if (msg.t === 'aim' || msg.t === 'hunt') { if (msg.on !== false) { p.sx = clamp(num(msg.x, p.sx), -1, 1); p.sy = clamp(num(msg.y, p.sy), -1, 1); } }

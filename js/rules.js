@@ -30,6 +30,8 @@ const shortHole = (game) => COURSES[game.short?.course]?.[game.short.hole] ?? CO
 /** The holes of this round. */
 export const courseOf = (game) => (game.course === 'one' ? [shortHole(game)] : Object.hasOwn(ALL_COURSES, game.course ?? '') ? ALL_COURSES[game.course] : COURSES.lake);
 export const holeOf = (game) => courseOf(game)[game.holeIndex];
+/** Where a ball is picked up: the most strokes one hole can cost. */
+export const mostStrokes = (game, i = game.holeIndex) => courseOf(game)[i].par + (game.course === 'one' || game.course === 'mini' ? SHORT_LIMIT : OVER_PAR_LIMIT);
 const byId = (game, id) => game.players.find((p) => p.id === id);
 const playable = (p) => Boolean(p && p.connected && !p.done);
 const distance = (hole, p) => Math.hypot(p.pos.x - hole.cup.x, p.pos.z - hole.cup.z);
@@ -287,7 +289,7 @@ function finishTry(game, hole, p, ball) {
 
 export function finishShot(game, ball) {
   if (game.phase !== 'flight') return;
-  const hole = holeOf(game), p = game.players[game.turn], limit = hole.par + (game.course === 'one' || game.course === 'mini' ? SHORT_LIMIT : OVER_PAR_LIMIT);
+  const hole = holeOf(game), p = game.players[game.turn], limit = mostStrokes(game);
   if (contestOf(game)) return finishTry(game, hole, p, ball);
   count(hole, p, ball);
   if (ball.mode === 'holed') {

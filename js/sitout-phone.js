@@ -2,6 +2,7 @@
 import { NOBODY_PLAYING } from './sitout.js';
 import { KART_TRACKS } from './catalog.js';
 import { REACTIONS } from './chat.js';
+import { waitWords } from './join-phone.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -156,10 +157,10 @@ export function createPhoneSitOut({ send, refresh }) {
       const over = sport ? Boolean(sport.over) : state.phase === 'gameOver';
       words.textContent = state.sitOut
         ? (lobby ? "You're sitting out." : "You're watching")
-        : "You're watching";
+        : over ? 'The game is over' : waitWords(sport?.wait)[0];
       paintWatch(lobby ? null : state.watch, over);
       let text = '';
-      if (!state.sitOut) text = 'This one started without you. You play in the next game.';
+      if (!state.sitOut) text = over ? 'You play in the next one.' : waitWords(sport?.wait)[1];
       else if (lobby) text = 'The others are getting ready.';
       else if (over) text = 'The game is over.';
       if (nobody && (over || lobby || sport?.choosing) && !trophy) text = NOBODY_PLAYING;

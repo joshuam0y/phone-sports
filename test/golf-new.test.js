@@ -5,6 +5,7 @@ import * as R from '../js/rules.js';
 import { ALL_COURSES, COURSES, onPath, surfaceAt } from '../js/course.js';
 import { launch, stepBall, suggestAim, suggestClub } from '../js/physics.js';
 import { contestBoard } from '../js/golf-games.js';
+import { golfAdd } from '../js/sitout.js';
 import { powerNeeded, puttLine, slopeWords, swingWords } from '../js/advice.js';
 import { fliesWords, readShot, shotParts, stopsWords } from '../js/units.js';
 
@@ -150,4 +151,18 @@ test('mini golf: whoever follows the green mark gets round close to par, and a w
     const mean = ALL_COURSES.mini.map((_, k) => all.reduce((t, r) => t + r[k], 0) / all.length); console.log('mini', skill, mean.map((m) => m.toFixed(2)).join(' '));
     mean.forEach((m, k) => assert.ok(m <= ALL_COURSES.mini[k].par + most, `hole ${k + 1}: ${m}`));
   }
+});
+
+test('somebody who joins mini golf or a quick game late plays along, and the round still ends', () => {
+  const rest = (g) => { const c = R.holeOf(g).cup; return { mode: 'rest', x: c.x, y: 0, z: c.z + 6 }; };
+  for (const course of ['mini', 'pin', 'drive']) {
+    const g = R.createGame(people(2)); R.startGame(g, course);
+    const shoot = () => { R.applySwing(g, g.players[g.turn].id, { power: 0.6, faceDeg: 0 }); R.finishShot(g, course === 'mini' && g.players[g.turn].strokes > 1 ? { mode: 'holed', ...R.holeOf(g).cup } : rest(g)); };
+    if (course === 'mini') { for (let i = 0; i < 80 && g.holeIndex < 1; i++) { if (g.phase === 'ready') shoot(); else R.advance(g); } assert.equal(g.holeIndex, 1); } else shoot();
+    const late = golfAdd(g, { id: 'late', name: 'Gran', color: '#fff' });
+    if (course === 'mini') assert.equal(late.scores[0], R.mostStrokes(g, 0)); else assert.deepEqual(late.tries, []);
+    let turns = 0; for (let i = 0; i < 400 && g.phase !== 'gameOver'; i++) { if (g.phase === 'ready') { if (g.players[g.turn].id === 'late') turns++; shoot(); } else R.advance(g); }
+    assert.equal(g.phase, 'gameOver', course); assert.ok(turns >= 2, `${course}: ${turns} turns`);
+  }
+  const m = R.createGame(people(1)); R.startGame(m, 'mini'); assert.equal(R.mostStrokes(m), R.holeOf(m).par + 3, 'mini golf keeps its short limit');
 });

@@ -48,7 +48,7 @@ export const holesFor = (n) => (n > 5 ? 3 : HOLES.length);
 export function createFrisbee(options) {
   const g = createMatch({ ...options, mode: MODES.some((m) => m.id === options.mode) ? options.mode : 'rings' }, () => ({ score: 0, bank: 0, shown: 0, disc: null, line: null, on: 0, holed: false, wait: 0, combo: 0, last: '', card: [] }));
   const { players, random } = g, course = g.mode === 'course';
-  g.turn = -1; g.lowIsBest = course; g.stage = 0; g.stages = course ? holesFor(players.length) : STAGES.length; g.left = course ? 0 : ROUND; g.wind = 0; g.rings = []; let nextId = 1;
+  g.turn = -1; g.lowIsBest = course; g.stage = 0; g.stages = course ? holesFor(options.started ?? players.length) : STAGES.length; g.left = course ? 0 : ROUND; g.wind = 0; g.rings = []; let nextId = 1;
   const hole = () => HOLES[g.stage], double = () => (g.stage === 2 ? 2 : 1);
 
   // ---------- rings ----------
@@ -116,6 +116,15 @@ export function createFrisbee(options) {
   const toThrow = (p) => (course ? g.phase === 'play' && active(p) && p.on === 1 : g.phase === 'play' && p.on !== 2 && p.wait <= 0);
   g.ready = toThrow;
 
+  /** Somebody new: rings at once, disc golf from the next hole on, with the most throws for each hole they missed. */
+  g.join = (p) => {
+    if (g.phase === 'over') return null;
+    if (course ? g.phase !== 'intro' : g.phase !== 'intro' && g.phase !== 'play') return (g.stage + 1 >= g.stages ? null : false);
+    const q = g.add(p), i = players.length - 1;
+    if (course) { q.card = Array(g.stage).fill(MOST + 1); q.score = g.stage * (MOST + 1); q.card[g.stage] = 0; place(q, (i - (players.length - 1) / 2) * 1.3, 0); }
+    else { players.forEach((o, k) => { o.line = lineUp(k); }); q.on = g.phase === 'play' ? 1 : 0; }
+    return true;
+  };
   g.input = (id, msg, lag = 0) => {
     const p = players.find((q) => q.id === id); if (!p || !msg || g.phase === 'over') return false;
     if (msg.t === 'aim') { p.bank = msg.on === false ? p.bank : clamp(num(msg.x, 0), -1, 1); return true; }

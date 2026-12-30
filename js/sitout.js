@@ -56,7 +56,9 @@ export function golfSitOut(game, id) {
 }
 
 export function golfAdd(game, raw) {
-  const added = rules.addPlayer(game, raw);
+  const known = game.players.some((p) => p.id === raw.id), added = rules.addPlayer(game, raw);
+  // Somebody new gets the most strokes a hole can cost for each one they missed, so that joining late never wins.
+  if (added && !known && game.phase !== 'lobby') added.scores = added.scores.map((s, i) => s ?? rules.mostStrokes(game, i));
   golfSettle(game);
   return added;
 }

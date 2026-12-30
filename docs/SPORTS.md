@@ -94,6 +94,16 @@ Rings: three rounds of 30 seconds, each further ring of one throw counts once mo
 `airhockey-core.js` (table, pucks, paddles, computers, teams), `airhockey.js`, `airhockey-scene.js`, and on the phone `phone-slide.js`: `phoneState().rink = {side, color, big, status}` opens the thumb pad.
 One against one with two people, two a side from three on; with more than four the rest wait on the bench and change in every 15 seconds and after each goal. A paddle nobody holds guards its goal by itself. First to 7 or the lead after 3 minutes; the last 45 seconds have two pucks, and a tie is settled by the next goal.
 
+## Somebody new while a game is running
+A sport lets them in with one function, `join(player)`, on the sport object (in `createShell` sports: `g.join` in the core, the shell passes it on). player: as in `players`, with the next public id.
+It answers `true` (they are in: `g.players` has them now), `false` (not at this moment, ask again; the big screen asks in every frame) or `null` (this match goes on without them). Without `join` they always wait for the next game.
+- In turns: from the round that is going on, with 0 for what they missed; where fewer is better, the most one round can cost (golf `mostStrokes`, disc golf 6 a hole). Say `true` only between two turns, never while somebody aims or a ball moves.
+- Everybody at once with scores of their own: at once, or from the next round. Not in the last seconds. One against one, teams, hearts and races: `null`.
+- After `true` the arcade throws the picture away and calls `createSport({ ..., players, game, started })` again: `game` is the match that is going on (`sport.game`), so write `const g = game ?? createX(...)`. Scenes never have to grow. `g.add(player)` in `match.js` makes the new entry and keeps old events quiet.
+- `started`: how many people the match began with. Everything that depends on the number of people (rounds, arrows, frames) uses it, so the length stays the same and a friend's computer shows the same.
+- Let in now: golf, bowling, darts, archery, home run derby, pin the tail, fishing, frisbee, three point contest (next group), hunting (most points, together, quick draw), sword "Slice it" and "Beat the crowd" (next stage).
+- Three different people: somebody new (above); somebody who dropped keeps their seat and score (`setConnected`); somebody the host removed can only ask (`js/door.js`), the host's phone has "Let back in". The question on the host's phone is `hostQuestion` in `js/door.js`, the words on phones are in `js/join-phone.js`.
+
 ## Cups, and people who wait
 - **Cup**: a sport for two becomes a knockout cup when 3 to 8 people play it one against one (racket sports, boxing). `js/bracket.js` (pure) has the draw, byes, places and the flow
   (`createCup`: `tick(dt)` answers `'start'`, `'walkover'` or `'forfeit'`; the sport plays `pair()` and calls `finish(side, score)`). `js/cup-stage.js` `withCup` wraps the sport object: board, phones, snapshots.

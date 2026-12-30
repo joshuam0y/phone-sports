@@ -509,7 +509,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('holeLine').textContent = def?.name ?? '';
     const prompt = sport.loading ? 'Getting ready…' : !sport.playing ? 'You’re in the next game' : sport.over && !play ? 'Game over' : text(play?.prompt);
     setText($('acPrompt'), prompt);
-    setText($('acStatus'), sport.over ? text(sport.title) : sport.playing ? text(play?.status) : 'This one started without you. Watch the big screen.');
+    setText($('acStatus'), sport.over ? text(sport.title) : sport.playing ? text(play?.status) : 'You play in the next game. Watch the big screen.');
     panel.dataset.cue = /^(Backhand|Forehand|Overhead)/.exec(prompt)?.[1] ?? ''; // told in colour too, there is little time to read
     panel.dataset.turn = String(Boolean(play?.yourTurn && !sport.over));
     paintButtons();

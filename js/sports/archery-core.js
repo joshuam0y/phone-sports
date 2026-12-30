@@ -26,11 +26,11 @@ export function wander(t, steady, held) {
 
 export function createArchery(options) {
   const g = createMatch({ ...options, mode: options.mode === 'three' ? 'three' : 'six' }, () => ({ score: 0, shot: 0, tens: 0, best: 0, idle: false }));
-  const { players, random } = g, n = players.length, each = EACH[g.mode][n - 1], stages = g.mode === 'three' ? 3 : 1, hurry = n > 4 ? 0.7 : 1; // shorter pauses when many wait
+  const { players, random } = g, n = options.started ?? players.length, each = EACH[g.mode][n - 1], stages = g.mode === 'three' ? 3 : 1, hurry = n > 4 ? 0.7 : 1; // shorter pauses when many wait
   g.total = each * stages; g.stage = 0; g.stuck = []; g.arrow = null; g.aim = null; g.wind = 0; g.last = null; g.note = '';
   g.far = () => (g.mode === 'three' ? FAR[g.stage] : 28);
   const breeze = () => { const most = 2 + 1.6 * g.stage + (g.mode === 'six' ? g.current.shot * 0.35 : 0); g.wind = Math.round((random() * 2 - 1) * most * 10) / 10; };
-  const intro = (text = '') => { breeze(); g.aim = null; g.event('turn', text || (n > 1 ? `${g.current.name} to shoot` : '')); g.go('intro'); };
+  const intro = (text = '') => { breeze(); g.aim = null; g.event('turn', text || (players.length > 1 ? `${g.current.name} to shoot` : '')); g.go('intro'); };
 
   function loose(x, y) {
     const d = g.far();
@@ -56,7 +56,7 @@ export function createArchery(options) {
   function next() {
     const quota = each * (g.stage + 1), open = (p) => p.shot < quota && (g.here(p) || !players.some(g.here));
     let k = g.turn, found = false;
-    for (let i = 0; i < n; i++) { k = (k + 1) % n; if (open(players[k])) { found = true; break; } }
+    for (let i = 0; i < players.length; i++) { k = (k + 1) % players.length; if (open(players[k])) { found = true; break; } }
     if (found) { g.turn = k; return intro(); }
     if (g.stage + 1 >= stages) { g.event('over'); return g.go('over'); }
     g.stage++; g.stuck = [];
@@ -65,6 +65,8 @@ export function createArchery(options) {
     intro(`Next target: ${g.far()} metres`);
   }
 
+  /** Somebody new: they shoot from this arrow on. What they missed counts 0. */
+  g.join = (p) => { if (g.phase === 'over') return null; if (g.phase !== 'intro') return false; g.add(p).shot = g.current.shot; return true; };
   g.input = (id, msg, lag = 0) => {
     const p = g.current;
     if (!p || p.id !== id || !msg || g.phase !== 'ready') return false;

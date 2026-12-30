@@ -253,7 +253,7 @@ const MERCY = 7;
 /** [pitches for everybody in the derby, how many before the next one is up]: fewer when many wait. */
 export const pitchesFor = (n) => (n > 6 ? [4, 1] : n > 5 ? [5, 1] : n > 2 ? [6, 2] : [10, 5]);
 
-export function createBaseball({ mode = 'derby', players, random = Math.random }) {
+export function createBaseball({ mode = 'derby', players, random = Math.random, started = players.length }) {
   const derby = !Object.hasOwn(INNINGS, mode), innings = INNINGS[mode] ?? 3;
   const g = {
     mode: derby ? 'derby' : mode, derby, innings, line: [[], []], phase: 'intro', time: 0, clock: 0, pitchNo: 0, events: [], eventId: 0,
@@ -261,7 +261,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     turn: 0, inning: 1, half: 0, outs: 0, balls: 0, strikes: 0, bases: [null, null, null], teams: [], lineup: [0, 0], order: [0, 0],
     pitch: null, swing: null, play: null, note: null, bot: null, hold: 0, mind: [], seatOf: [{}, {}], last: null,
   };
-  [g.each, g.row] = pitchesFor(g.players.length);
+  [g.each, g.row] = pitchesFor(started);
   const half = Math.ceil(g.players.length / 2);
   g.teams = (derby ? [] : [g.players.slice(0, half), g.players.slice(half)]).map((list, i) => {
     const members = list.map((p) => g.players.indexOf(p));
@@ -359,6 +359,14 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
   const winner = () => { const t = g.teams[1]; return `${t.short} ${t.members.length === 2 ? 'win' : 'wins'} it!`; };
   const score = (n) => { const t = g.teams[g.half]; t.runs += n; g.line[g.half][g.inning - 1] = (g.line[g.half][g.inning - 1] || 0) + n; g.halfRuns = (g.halfRuns || 0) + n; };
 
+  /** Somebody new, in the derby only: they bat from this turn on. What they missed counts as no home run. */
+  g.join = (p) => {
+    if (!derby || g.phase === 'over') return null;
+    if (!['intro', 'change'].includes(g.phase) && !(g.phase === 'ready' && g.time < 0.3)) return false;
+    g.players.push({ ...p, connected: true, away: 0, side: p.handed === 'left' ? -1 : 1, left: p.handed === 'left', late: 0, pitches: Math.floor(g.players[g.turn].pitches / g.row) * g.row, homers: 0, best: 0, total: 0, choice: 'fast', spot: [0, 0], aim: null });
+    g.joined = true;
+    return true;
+  };
   const batter = () => g.players[derby ? g.turn : g.seat.bat];
   function meet() {
     const h = g.swing.hit, f = flight(h, pitchAt(g.pitch, g.swing.meet).map((v, i) => (i === 2 ? clamp(v, -0.9, -0.1) : v)));

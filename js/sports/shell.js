@@ -35,7 +35,7 @@ export function fits(raw, own, loose = {}, rows = {}) {
  */
 export function createShell({ id, g, view, watching, send, toast, sound, react, tick, plain, lists = [], whole = false, loose = {}, rows = {}, great = () => false, hud, phoneState }) {
   const mirror = watching ? new Mirror(plain, lists, whole) : null, key = `${id}/${g.bestKey ?? g.mode}`, solo = g.players.length === 1 && !g.noBest;
-  let frame = null, seen = 0, final = null, started = false, record = null, encore = 0;
+  let frame = null, seen = g.joined ? g.eventId : 0, final = null, started = false, record = null, encore = 0;
   const now = () => {
     if (g.phase === 'over' && !record) {
       const score = solo ? g.soloScore() : null, before = best.get(key) ?? null;
@@ -67,6 +67,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       tick?.(frame, dt);
       if (encore > 0 && (encore -= dt) <= 0) view.event('encore', '', null, frame);
     },
+    ...(g.join && { join: (player) => g.join(player), game: g }), // somebody new while it runs, see docs/SPORTS.md
     input(pid, msg, lag = 0) { if (!watching) g.input(pid, msg, Math.min(Math.max(Number(lag) || 0, 0), 0.5)); },
     setConnected(pid, on) { g.setConnected(pid, on); },
     setHanded(pid, handed) { const p = find(pid); if (p) p.left = handed === 'left'; },
