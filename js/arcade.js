@@ -119,7 +119,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
-  const release = document.querySelector('meta[name="version"]')?.content ?? '';
+  const release = document.querySelector?.('meta[name="version"]')?.content ?? '';
   const trackFile = (id, type) => `assets/tracks/${id}.${type}?v=${release}`;
   trackPick.innerHTML = `<h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}" style="background:linear-gradient(160deg, ${b}, ${a})"><img alt="" loading="lazy" decoding="async" src="${trackFile(id, 'jpg')}"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="${trackFile(id, 'mp4')}"></video><b>${name}</b></div>`).join('')}</div><p>The leader picks on their phone</p>`;
   for (const v of trackPick.querySelectorAll('video')) {
