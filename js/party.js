@@ -158,7 +158,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
   function paintHint(leaderName) {
     const planning = view()?.stage === 'plan';
     $('tourHint').hidden = !planning;
-    $('tourHint').textContent = `${leaderName ?? 'The host'} is picking ${MIN_SPORTS} to ${MAX_SPORTS} sports for the tournament. Points for every finish: ${prizesFor(players().length).join(', ')}.`;
+    $('tourHint').textContent = `${leaderName ?? 'The host'} is picking ${MIN_SPORTS} to ${MAX_SPORTS} games for the tournament. Points for every finish: ${prizesFor(players().length).join(', ')}.`;
   }
 
   return {

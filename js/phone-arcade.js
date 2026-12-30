@@ -1,9 +1,10 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
-import { CATALOG, HOLD, KART_TRACKS, KART_WAYS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
+import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
+import { colorOf, createGameMenu, createGrid, pageBefore } from './phone-menu.js';
 import { createLineUp } from './line-up.js';
 import { createKartPad } from './phone-kart.js';
 import { createPartyPad } from './phone-party.js';
@@ -71,13 +72,15 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <button type="button" id="acHold" hidden><b>Hold</b><small>swing, then let go</small></button>
     <div id="acGrip"><div><i id="acIcon" aria-hidden="true"></i><p id="acLast"></p><p id="acHow"></p></div></div></section>`);
   $('board').after(panel);
-  const sheet = make(`<section id="sports" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sportsTitle" hidden><div>
-    <h2 id="sportsTitle">Pick a sport</h2><div id="pickTiles" role="group" aria-label="Sport"></div>
-    <div id="pickModes" role="group" aria-label="Mode"></div><div id="pickOptions" hidden></div><button type="button" id="pickDone" class="big">Done</button></div></section>`);
+  let wayAsked = false; // karts: what to play was answered in the menu, so it is not asked again before the race
+  const picker = createGameMenu({ make, setText, choose, closed: () => refresh(),
+    option(list, choice) { if (state) state.options = { ...state.options, [list]: choice }; send({ t: 'pick', sport: menu.sport, options: { [list]: choice } }); paintOptions(); paintPicker(); },
+    play() { wayAsked = menu.sport === 'karts'; send({ t: 'start' }); } });
+  const sheet = picker.sheet;
   $('settings').before(sheet);
-  const tourSheet = make(`<section id="tourSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden><div>
-    <h2 id="tourTitle">Tournament night</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Sports"></div>
-    <div class="pair"><button type="button" id="tourSurprise">Surprise me</button><button type="button" id="tourCancel">Cancel</button></div><button type="button" id="tourStart" class="big"></button></div></section>`);
+  const tourSheet = make(`<section id="tourSheet" class="sheet page" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden><div>
+    <h2 id="tourTitle">Tournament</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Games"></div>
+    <button type="button" id="tourSurprise">Surprise me</button><footer><button type="button" id="tourCancel" class="quiet">Back</button><button type="button" id="tourStart" class="big"></button></footer></div></section>`);
   $('settings').before(tourSheet);
   const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => send({ t: 'ready', n }), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h) });
   const vote = createPhoneVote({ make, setText, send, sound, refresh, centre: () => { if (!voteLiner) return; lined = null; voteLiner.lined = null; voteLiner.expect(`centre${++lines}`); navigator.vibrate?.(30); sound.tone(660, 990, 0.12, 0.25); } });
@@ -91,31 +94,21 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   const flash = make('<div id="acFlash" aria-hidden="true"></div>');
   document.body.append(flash);
 
-  for (const s of CATALOG) {
-    const b = make(`<button type="button">${iconOf(s)}<span></span></button>`);
-    b.dataset.sport = s.id;
-    b.style.setProperty('--c', s.color);
-    b.lastElementChild.textContent = s.name;
-    $('pickTiles').append(b);
-    $('tourTiles').append(b.cloneNode(true));
-  }
-
   // ---------- choosing ----------
   function choose(id, mode) {
     menu = cleanChoice(id, mode) ?? menu; // shown at once; the big screen confirms
     send({ t: 'pick', sport: menu.sport, ...(mode && { mode: menu.mode }) }); // no mode: the big screen knows the usual one
-    paintMenu();
+    paintMenu(); paintOptions(); paintPicker();
   }
-  $('pickTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.sport); });
+  const paintPicker = () => picker.paint(menu, state);
   $('setModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
   $('setSport').onclick = () => { $('settings').hidden = true; $('sportCard').click(); };
-  $('pickModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
-  card.onclick = () => { if (state?.leading) { sheet.hidden = false; $('pickTiles').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'center' }); refresh(); } };
+  card.onclick = () => { if (state?.leading) { picker.open(); refresh(); } };
   const plan = (act, sport) => send({ t: 'tour', act, sport });
   $('tourButton').onclick = () => vote.choose();
-  $('tourTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) plan('toggle', b.dataset.sport); });
+  const tourGrid = createGrid($('tourTiles'), { onSport: (id) => plan('toggle', id) });
   $('tourSurprise').onclick = () => plan('surprise');
-  $('tourCancel').onclick = () => plan('stop');
+  $('tourCancel').onclick = () => { const to = pageBefore(tourGrid.page); if (to) tourGrid.show(to); else plan('stop'); };
   $('tourStart').onclick = () => send({ t: 'start' });
 
   function paintTour(lobby) {
@@ -123,12 +116,10 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     tourSheet.hidden = !planning || !state.leading;
     $('tourButton').hidden = !lobby || !state.leading || Boolean(tour);
     tourBox.hidden = !lobby || !tour || planning;
+    if (!planning && tourGrid.page !== 'front') tourGrid.show('front');
     if (planning) {
-      setText($('tourWords'), 'Pick 3 to 5 sports. The better you finish, the more points. On your own it is a tour of best scores.');
-      for (const b of $('tourTiles').children) {
-        b.setAttribute('aria-pressed', String(tour.sports.includes(b.dataset.sport)));
-        b.dataset.order = tour.sports.includes(b.dataset.sport) ? tour.sports.indexOf(b.dataset.sport) + 1 : '';
-      }
+      setText($('tourWords'), 'Pick 3 to 5 games.');
+      tourGrid.mark(tour.sports, true);
       setText($('tourStart'), text(action?.label));
       $('tourStart').disabled = !action?.ready;
     }
@@ -144,9 +135,6 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     }
     return tour;
   }
-  $('pickDone').onclick = () => { sheet.hidden = true; refresh(); };
-
-  $('pickOptions').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) send({ t: 'pick', sport: menu.sport, options: { [b.dataset.list]: b.dataset.choice } }); });
   /** Courts, maps, how long: a row of buttons for every list of the sport. */
   function paintOptions() {
     const lists = optionsFor(sportById(menu.sport), menu.mode).filter((o) => o.choices.length > 1), box = $('pickOptions'), key = lists.map((o) => `${menu.sport}/${o.id}`).join();
@@ -155,7 +143,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       box.dataset.key = key;
       box.replaceChildren(...lists.map((o) => {
         const row = document.createElement('div'), name = Object.assign(document.createElement('b'), { textContent: o.name });
-        row.append(name, ...o.choices.map((c) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: c.name }); b.dataset.list = o.id; b.dataset.choice = c.id; return b; }));
+        row.dataset.list = o.id; row.append(name, ...o.choices.map((c) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: c.name }); b.dataset.list = o.id; b.dataset.choice = c.id; return b; }));
         return row;
       }));
     }
@@ -169,14 +157,13 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     if (!lobby || !state.leading) sheet.hidden = true;
     if (card.dataset.sport !== s.id) {
       card.dataset.sport = s.id;
-      card.style.setProperty('--c', s.color);
+      card.style.setProperty('--c', `color-mix(in srgb, ${colorOf(s)} 74%, #2b1b4d)`);
       card.firstElementChild.innerHTML = iconOf(s);
     }
     card.disabled = !state?.leading;
     card.lastElementChild.hidden = !state?.leading;
     setText(card.querySelector('b'), s.name);
     setText(card.querySelector('small'), mode?.name ?? s.blurb);
-    for (const b of $('pickTiles').children) b.setAttribute('aria-pressed', String(b.dataset.sport === s.id));
     if ($('pickModes').dataset.sport !== s.id) {
       $('pickModes').dataset.sport = s.id;
       $('pickModes').replaceChildren(...s.modes.map((m) => {
@@ -485,11 +472,13 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   function paint() {
     paintMenu();
     paintOptions();
+    paintPicker();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
     if (state?.phase === 'lobby' && state.brief?.x && !state.brief.done && !asked) startLine(); // before the first game of a visit
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
     const choosing = Boolean(sport?.choosing);
+    if (choosing && wayAsked) { wayAsked = false; if (state?.leading) { wayFor = sport.n; if (wayNow() === 'battle') send({ t: 'start' }); } }
     const asking = choosing && Boolean(state?.leading) && wayFor !== sport.n;
     wayPick.hidden = !asking; for (const b of wayPick.querySelectorAll('[data-way]')) b.setAttribute('aria-pressed', String(b.dataset.way === wayNow()));
     trackPick.hidden = !choosing || asking;

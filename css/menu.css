@@ -1,0 +1,35 @@
+/* Picking a game: round pictures, one question a page, Back always at the bottom left. Loaded last; markup in js/phone-menu.js. */
+.sheet:is(.page,#tourHow) > div { height:100%; display:flex; flex-direction:column; gap:12px; overflow:hidden; border-radius:0; padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); }
+.sheet:is(.page,#tourHow) > div > * { flex:none; } .sheet:is(.page,#tourHow) h2 { text-align:center; font-size:28px; }
+.page footer { display:flex; gap:12px; margin-top:auto; } .page footer .quiet, #tourHow #tourHowBack { flex:none; width:104px; min-height:60px; padding:4px 8px; font-size:20px; } .page footer .big { flex:1; min-width:0; min-height:60px; font-size:25px; line-height:1.1; padding:4px 10px; }
+#tourHow #tourHowBack { margin-top:auto; align-self:flex-start; }
+
+/* The discs take the room there is: the box is measured, so nine fit on every phone. */
+.sheet.page .games { --cols:3; --rows:3; container-type:size; flex:1 1 0; min-height:0; margin:0; padding:0; overflow:hidden; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:repeat(var(--rows),minmax(0,1fr)); gap:0; }
+.sheet.page .games[data-count=few] { --cols:2; --rows:2; }
+.sheet.page .games button { --size:min(100cqw / var(--cols) - 14px, 100cqh / var(--rows) - 50px, 132px); position:relative; grid-column:auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-width:0; min-height:48px; padding:0; text-align:center; font-size:16px; line-height:1.08; color:var(--ink); background:none; box-shadow:none; border-radius:18px; }
+.games button > i { display:grid; place-items:center; flex:none; width:var(--size); height:var(--size); border-radius:50%; background:linear-gradient(#ffffff4d,#fff0 55%),var(--c); box-shadow:0 5px 0 color-mix(in srgb,var(--c) 68%,#2b1b4d),inset 0 0 0 4px #ffffff8c; }
+.sheet.page .games svg { width:60%; height:60%; } .games button > span { display:grid; align-content:center; min-height:2.16em; max-width:100%; padding:2px 6px 0; }
+.sheet.page .games button:active { transform:translateY(3px); }
+.sheet.page .games [aria-pressed=true] { box-shadow:none; } .games :is([aria-pressed=true],[data-inside]) > i { box-shadow:0 0 0 4px #fffafc,0 0 0 9px #ff3d8b; } #sports .games [data-inside] > i { box-shadow:0 5px 0 color-mix(in srgb,var(--c) 68%,#2b1b4d),inset 0 0 0 4px #ffffff8c; }
+.sheet.page .games [data-order]:not([data-order=""])::after { content:attr(data-order); position:absolute; top:0; left:50%; margin:0 0 0 calc(var(--size) * .24); min-width:30px; line-height:30px; border-radius:99px; font-size:18px; color:#fff; background:#ff3d8b; box-shadow:0 0 0 3px #fffafc; }
+
+/* One game: its picture, one question, Play. */
+#pickGame { flex:1 1 0 !important; min-height:0; display:flex; flex-direction:column; align-items:center; gap:12px; } #pickGame > div { width:100%; min-height:0; overflow-y:auto; display:grid; align-content:start; gap:12px; padding:2px 2px 6px; }
+#pickGame, #pickGame * { touch-action:pan-y; }
+#pickIcon { display:grid; place-items:center; flex:none; width:clamp(84px,19vh,150px); aspect-ratio:1; border-radius:50%; background:linear-gradient(#ffffff4d,#fff0 55%),var(--c); box-shadow:0 5px 0 color-mix(in srgb,var(--c) 68%,#2b1b4d),inset 0 0 0 5px #ffffff8c; } #pickIcon svg { width:60%; height:60%; }
+#pickGame[data-step=ask] #pickIcon { display:none; } #pickWords { text-align:center; font-size:20px; } #pickWords:empty { display:none; }
+#pickModes, #pickOptions > div { display:grid; grid-template-columns:1fr 1fr; gap:10px; } #pickOptions { max-height:none; overflow:visible; } #pickOptions b { display:none; }
+:is(#pickModes,#pickOptions) button { min-height:56px; font-size:18px; line-height:1.12; border-radius:18px; }
+#pickMore { justify-self:center; min-height:48px; min-width:132px; font-size:18px; } #pickAsks { display:grid; gap:10px; } #pickAsks button { min-height:68px; text-align:left; } #pickAsks b, #pickAsks small { display:block; } #pickAsks small { font-size:16px; color:#0b6f76; }
+
+#tourSheet p { text-align:center; } #tourSurprise { align-self:center; min-height:48px; padding:4px 22px; font-size:18px; } #tourSheet footer .big { font-size:20px; }
+
+@media (orientation:landscape) and (max-height:560px) {
+  .sheet:is(.page,#tourHow) > div { gap:6px; padding-top:max(10px,env(safe-area-inset-top)); padding-bottom:max(12px,env(safe-area-inset-bottom)); } .sheet:is(.page,#tourHow) h2 { font-size:23px; }
+  .sheet.page .games { --cols:5; --rows:2; } .sheet.page .games[data-count=few] { --cols:4; --rows:1; }
+  .page footer :is(.quiet,.big), #tourHow #tourHowBack { min-height:52px; }
+  .sheet.page .games button { --size:min(100cqw / var(--cols) - 14px, 100cqh / var(--rows) - 32px, 132px); gap:4px; font-size:15px; } .games button > span { min-height:1.1em; white-space:nowrap; padding:0; }
+  #pickGame { flex-direction:row; align-items:center; gap:20px; } #pickIcon { width:min(30vh,130px); } :is(#pickModes,#pickOptions) button { min-height:48px; } #pickModes, #pickOptions > div { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+  #tourWays { grid-auto-flow:column; grid-auto-columns:1fr; }
+}
