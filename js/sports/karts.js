@@ -15,7 +15,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), row = (n) => (n ? Math.floor(n) : 0);
   const person = (who) => row(who) < g.players.length && who !== null; // only what happens to people is heard, or it is one long din
   const shell = createShell({
-    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k'], lists: ['things'], rows: { k: 17, things: 6 },
+    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k'], lists: ['things'], whole: true, rows: { k: 17, things: 6, looks: 5, view: 0 },
     // 'good:Boost!' is a flash with words of its own
     send: (id, msg) => { const [kind, say] = msg.t === 'feel' ? String(msg.kind).split(':') : []; send(id, kind ? { ...msg, kind, ...(say && { say }) } : msg); },
     tick(f, dt) {

@@ -28,6 +28,8 @@ import { REACTIONS, cleanText, createLimiter } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
 import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, voiceNet, voiceNetOf, SCREEN } from './voice-screen.js';
+import { createWatch, createFanRow } from './watch.js';
+import { drawAvatar } from './avatar-flat.js';
 import { homesFor, peopleHere, cleanHomes, loudness } from './homes.js';
 import { sameHome } from './voice.js';
 import { createBubbles } from './bubbles.js';
@@ -81,13 +83,16 @@ const arcade = createArcade({
   room: () => code || watchCode,
   leaderName: () => game.players.find((p) => p.id === leader)?.name,
   playersHere: () => playersHere(),
+  follow: (ids) => stands.follow(ids),
   canPick: () => game.phase === 'lobby' && !brief,
   onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
   onEnd(winners) { game.players = game.players.filter((p) => phones.has(p.id)); view.resize(); backInPark(winners); },
   onResult(result, seats, humanWon) {
     celebrate(humanWon);
-    if (watching || !party.running) return;
-    const list = seats.map((s) => ({ id: s.id, name: s.info.name }));
+    if (watching) return;
+    const list = seats.map((s) => ({ id: s.id, name: s.info.name })), right = stands.settle(placesFrom(result, list)[0] ?? []);
+    if (right.length) setTimeout(() => toast(`${game.players.filter((p) => right.includes(p.id)).map((p) => p.name).join(' and ')} guessed right!`, 3200), 1200);
+    if (!party.running) return;
     party.score(placesFrom(result, list), result.rows.find((r) => String(r.name).includes(list[0].name))?.text, result.lowWins === true);
   },
   party: () => party,
@@ -176,7 +181,7 @@ function seat(id, name, rawAvatar, wish) {
     return existing;
   }
   if (game.players.length >= rules.MAX_PLAYERS && !rules.freeSeat(game)) return null;
-  const free = (c) => !game.players.some((p) => p.color === c), color = rules.COLORS.includes(wish) && free(wish) ? wish : rules.COLORS.find(free);
+  const free = (c) => !game.players.some((p) => p.color === c), color = rules.ALL_COLORS.includes(wish) && free(wish) ? wish : rules.COLORS.find(free);
   golfAdd(game, { id, name: freeName(name, id), color, avatar });
   return game.players.find((p) => p.id === id);
 }
@@ -194,6 +199,16 @@ function findHomes() {
 }
 if (!watching) setInterval(findHomes, 1000);
 /** The players at this computer, or null when that makes no difference. */
+const stands = createWatch(), fanRow = createFanRow($('fans'), { player: (id) => game.players.find((p) => p.id === id), draw: (a) => drawAvatar(cleanAvatar(a)) });
+/** In the room while others play: sitting out, or came in later. */
+const isFan = (id) => { const p = game.players.find((q) => q.id === id), on = arcade.playing(); return Boolean(p && on && p.connected !== false && !on.includes(id)); };
+/** What a waiting person's phone shows. Whom to follow can only be picked when nobody at their computer plays. */
+function watchView(id) {
+  const on = arcade.playing(), seatOf = (who) => game.players.findIndex((p) => p.id === who), near = (a, b) => homes[a]?.some((k) => homes[b]?.includes(k)), g = stands.guessed(id), pick = stands.picked(id);
+  return { seats: on.map((who) => { const seat = seatOf(who), p = game.players[seat]; return p && { seat, name: p.name, color: p.color }; }).filter(Boolean),
+    canPick: on.length > 1 && Boolean(homes[id]?.length) && !on.some((who) => near(who, id)), pick: pick ? seatOf(pick) : null,
+    guess: g && { seat: seatOf(g.who), right: g.right }, points: stands.points(id), left: arcade.round() === null ? 0 : Math.ceil(stands.left(Date.now())) };
+}
 const playersHere = () => peopleHere(homes, SCREEN, game.players.map((p) => p.id));
 
 function onPhone(link) {
@@ -276,6 +291,13 @@ function handleInput(id, msg, link) {
     return;
   }
   if (game.phase === 'lobby' && party.view() && (msg.t === 'practice' || (msg.t === 'range' && msg.on))) return; // the evening has its own order
+  if (arcade.active && isFan(id)) { // waiting, not playing
+    const who = game.players[msg.seat], at = arcade.playing().includes(who?.id) && who.name === msg.name ? who.id : null;
+    if (msg.t === 'move') return stands.move(id, msg.x);
+    if (msg.t === 'jump') return stands.jump(id);
+    if (msg.t === 'watch') { stands.pick(id, at); changed(); return; }
+    if (msg.t === 'guess') { if (at && arcade.round() !== null && stands.guess(id, at, Date.now())) changed(); return; }
+  }
   if (arcade.input(id, msg, id === leader)) return;
   const mine = rules.currentPlayer(game)?.id === id;
   switch (msg.t) {
@@ -326,7 +348,7 @@ function handleInput(id, msg, link) {
     }
     case 'color': { // in the park only: during a game everybody is known by their colour
       const player = game.players.find((p) => p.id === id);
-      if (player && game.phase === 'lobby' && !arcade.active && rules.COLORS.includes(msg.color) && !game.players.some((p) => p !== player && p.color === msg.color)) player.color = msg.color;
+      if (player && game.phase === 'lobby' && !arcade.active && rules.ALL_COLORS.includes(msg.color) && !game.players.some((p) => p !== player && p.color === msg.color)) player.color = msg.color;
       if (player) { phones.get(id)?.link.send({ t: 'you', color: player.color, name: player.name, version: VERSION }); changed(); }
       break;
     }
@@ -617,6 +639,7 @@ function distanceFor(player) {
 function changed() {
   if (!watching) { checkLeader(); settleBrief(); }
   arcade.sync();
+  if (!watching) { stands.sync(arcade.active ? game.players.filter((p) => isFan(p.id)).map((p) => p.id) : []); if (arcade.round() !== null) stands.round(arcade.round(), Date.now()); }
   lobby.sync();
   save();
   paint();
@@ -627,7 +650,7 @@ function changed() {
   for (const [id, { link }] of phones) {
     const me = game.players.find((p) => p.id === id);
     if (!me) continue;
-    const sitting = Boolean(me.sitOut || (arcade.active ? arcade.satOut(id) : game.phase !== 'lobby' && me.golfOut));
+    const sitting = Boolean(me.sitOut || (arcade.active ? arcade.satOut(id) || isFan(id) && !arcade.choosing() : game.phase !== 'lobby' && me.golfOut));
     const blocked = game.players.some((p) => p.sitOut) && nobodyPlaying(game.players);
     const myAction = brief ? { label: 'Start now', ready: true } : action;
     link.send({
@@ -655,6 +678,7 @@ function changed() {
       sitOut: Boolean(me.sitOut),
       starting: Boolean(brief),
       sitting,
+      watch: arcade.active && isFan(id) ? watchView(id) : null,
       nobodyPlaying: blocked,
       brief: lesson && !me.sitOut ? { ...lesson, done: brief.ready.has(id), short: brief.known.has(id) } : null,
       sound: sound.state(),
@@ -676,7 +700,7 @@ function withoutIds() {
 function sendSnapshot() {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), brief: briefView(), replay: Boolean(golfReplay?.on), ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), brief: briefView(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) if (!w.busy) w.send(snap);
 }
@@ -700,7 +724,7 @@ function toast(text, ms = 2200) {
 const bubbles = createBubbles($('bubbles'));
 /** Where somebody's head is right now; null when they are not in the picture. */
 function headOf(id) {
-  if (arcade.active) return null;
+  if (arcade.active) return fanRow.above(id, stands.fans());
   const at = lobby.open ? lobby.above(id) : game.phase !== 'lobby' && !golfReplay ? view.above(id) : null;
   return at && { ...at, up: lobby.open ? at.up : $('nameTag').hidden ? 0 : $('nameTag').offsetHeight };
 }
@@ -876,6 +900,7 @@ let previous = performance.now();
 let resting = false;
 function frame(now) {
   bubbles.frame(now, headOf);
+  fanRow.paint(arcade.active ? stands.fans() : []);
   // When everybody in the plaza stands still, half the frames are enough.
   const inPlaza = !arcade.active && game.phase === 'lobby' && !practice && !onRange(range);
   const tour = inPlaza ? party.view() : null, trophy = tour?.stage === 'trophy';
@@ -887,6 +912,7 @@ function frame(now) {
   if (arcade.active) { // golf rests: no physics, no drawing
     $('nameTag').hidden = true;
     arcade.frame(dt);
+    if (!watching) stands.frame(dt);
     if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
     requestAnimationFrame(frame);
     return;
@@ -1144,7 +1170,7 @@ async function copyInvite() {
 }
 $('copyWatch').onclick = copyInvite;
 $('newCode').hidden = watching;
-$('newCode').onclick = () => { if (watching) return location.assign('./'); newCode(); $('newCode').blur(); };
+$('newCode').onclick = () => { newCode(); $('newCode').blur(); };
 $('roomTag').onclick = () => { copyInvite(); $('roomTag').blur(); };
 $('joinRoom').onsubmit = (e) => {
   e.preventDefault();
@@ -1154,10 +1180,14 @@ $('joinRoom').onsubmit = (e) => {
   if (!wrong) { leaveRoom(); setTimeout(() => location.assign(`./?room=${wanted}`), 250); } // a moment, so everybody here hears that this room closed
 };
 // Every computer opens a room of its own. To play with somebody at another house, one of the two goes to the other's room.
-if (watching) $('newCode').textContent = 'Leave and start my own room';
+// The same button is the way back: Cancel while typing or connecting, Leave once in, and then this computer opens its own room again.
+function joinButton(words, back = true) { $('joinFriend').textContent = words; $('joinFriend').dataset.back = String(back); }
+if (watching) { joinButton('Cancel'); $('roomMore').hidden = true; }
 $('joinFriend').onclick = () => {
+  if (watching) return location.assign('./');
   const open = $('joinRoom').hidden;
-  $('joinRoom').hidden = !open; $('joinFriend').setAttribute('aria-expanded', String(open));
+  $('joinRoom').hidden = !open; $('joinFriend').setAttribute('aria-expanded', String(open)); $('joinError').hidden = true;
+  if (open) joinButton('Cancel'); else { joinButton('Join a friend’s room', false); $('roomInput').value = ''; }
   if (open) $('roomInput').focus(); else $('joinFriend').blur();
 };
 
@@ -1180,7 +1210,7 @@ async function showRoom(roomCode) {
 /** How many friends' computers are in this room. */
 function paintScreens() {
   const n = watchers.size;
-  $('screens').hidden = !n; $('screens').textContent = n === 1 ? '💻 A friend’s computer is connected' : `💻 ${n} friends’ computers are connected`;
+  $('screens').hidden = !n; $('screens').textContent = n === 1 ? 'A friend’s computer is connected' : `${n} friends’ computers are connected`;
 }
 let shut = 0, gone = false; // how often in a row nobody was at that code, and whether it is over
 /** Not in the room (yet): no code to scan, so nobody thinks they are in. */
@@ -1194,7 +1224,7 @@ function roomClosed() {
   gone = true;
   waitingFor('This room closed.');
   $('roomWhose').textContent = 'Type your friend’s new code'; $('code').textContent = ''; // the old one is dead
-  $('joinRoom').hidden = false; $('joinFriend').hidden = true; $('roomMore').hidden = false; $('roomMore').open = true;
+  $('joinRoom').hidden = false; joinButton('Start my own room');
   $('help').textContent = 'This room closed. Join another one, or start your own.';
   if (game.phase !== 'lobby' || arcade.active) location.replace('./');
 }
@@ -1214,7 +1244,7 @@ function watch() {
   joinAsWatcher(watchCode, {
     screen: SCREEN,
     onCall: answerVoice,
-    onOpen: () => { shut = 0; $('qr').dataset.off = 'false'; $('copyWatch').hidden = false; showRoom(watchCode); $('help').textContent = 'You’re in your friend’s room. Scan the code to play too.'; $('roomWhose').textContent = 'Your friend’s room'; },
+    onOpen: () => { shut = 0; joinButton('Leave this room'); $('qr').dataset.off = 'false'; $('copyWatch').hidden = false; showRoom(watchCode); $('help').textContent = 'You’re in your friend’s room. Scan the code to play too.'; $('roomWhose').textContent = 'Your friend’s room'; },
     onMessage(msg) {
       if (msg.t === 'closed' || msg.t === 'room') return roomClosed();
       if (msg.t === 'voice') { voiceWho.set(String(msg.id), String(msg.who ?? '')); return voiceMessage(String(msg.id), msg); }
@@ -1234,6 +1264,7 @@ function watch() {
       practice = msg.practice;
       spots = msg.spots ?? {};
       homes = cleanHomes(msg.homes);
+      stands.apply(msg.watch);
       pen = msg.pen ?? null;
       target = msg.ball;
       if (msg.replay) hostReplayed = true; else if (hostReplayed && golfReplay?.on && golfReplay.left > 0.6) stopGolfReplay();

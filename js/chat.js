@@ -1,5 +1,5 @@
 // Reactions and short messages between players. Shared by the phone page and the big screen.
-export const REACTIONS = ['👏', '😂', '🔥', '😮', '😭', '🐐'];
+export const REACTIONS = ['Nice!', 'Wow!', 'Haha', 'Let’s go!', 'Oh no', 'So good'];
 export const QUICK = ['Nice shot!', 'So close!', 'Oops', 'Hurry up!', 'My turn next', 'Good game!'];
 export const MAX_TEXT = 60;
 

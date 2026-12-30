@@ -20,7 +20,7 @@ export function startPhoneVoice({ getSession, send }) {
   tile.type = 'button';
   tile.dataset.does = 'voiceChat';
   tile.dataset.always = '';
-  tile.innerHTML = '<b>🎙️</b><span>Voice chat: Off</span>';
+  tile.innerHTML = '<b data-icon="mic"></b><span>Voice chat: Off</span>';
   $('menuTiles')?.append(tile);
 
   const note = document.createElement('p');
@@ -60,7 +60,7 @@ export function startPhoneVoice({ getSession, send }) {
     tile.querySelector('span').textContent = state.on ? 'Voice chat: On' : 'Voice chat: Off';
     tile.setAttribute('aria-pressed', String(state.on));
     tile.classList.toggle('on', state.on);
-    setting.textContent = state.on ? '🎙️ Voice chat: On' : '🎙️ Voice chat: Off';
+    setting.textContent = state.on ? 'Voice chat: On' : 'Voice chat: Off';
     setting.setAttribute('aria-pressed', String(state.on));
     setting.classList.toggle('on', state.on);
     for (const n of [note, settingNote]) {

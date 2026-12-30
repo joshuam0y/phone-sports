@@ -15,11 +15,13 @@ export function tidy(v, depth = 0) {
   return Object.fromEntries(Object.entries(v).slice(0, 40).map(([k, x]) => [k, tidy(x, depth + 1)]));
 }
 const numbers = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number');
-/** Does it have the shape of our own frame? loose: { aim: 4 } may be null or four numbers. rows: { balls: 5 } any number of rows of five. */
+/** Does it have the shape of our own frame? loose: { aim: 4 } may be null or four numbers. rows: { balls: 5 } any number of rows of five.
+ * rows: { view: 0 } plain numbers, as many as there are right now. */
 export function fits(raw, own, loose = {}, rows = {}) {
   return Object.keys(own).every((k) => {
     const v = raw[k], o = own[k];
     if (k in loose) { if (v === undefined) raw[k] = null; return v == null || numbers(v, loose[k]); }
+    if (k in rows && !rows[k]) return Array.isArray(v) && v.every((x) => typeof x === 'number');
     if (k in rows) { if (!Array.isArray(v)) return false; raw[k] = v.filter((r) => numbers(r, rows[k])); return true; }
     if (k === 'ev') return Array.isArray(v);
     return Array.isArray(o) ? numbers(v, o.length) : typeof v === typeof o && v !== null;
@@ -31,8 +33,8 @@ export function fits(raw, own, loose = {}, rows = {}) {
  * plain, lists: what a watching screen glides between (see Mirror). loose, rows: see fits.
  * great(kind, text, who, frame): worth a replay. The scene hears 'encore' a moment later, when its last frames are on the tape.
  */
-export function createShell({ id, g, view, watching, send, toast, sound, react, tick, plain, lists = [], loose = {}, rows = {}, great = () => false, hud, phoneState }) {
-  const mirror = watching ? new Mirror(plain, lists) : null, key = `${id}/${g.mode}`, solo = g.players.length === 1;
+export function createShell({ id, g, view, watching, send, toast, sound, react, tick, plain, lists = [], whole = false, loose = {}, rows = {}, great = () => false, hud, phoneState }) {
+  const mirror = watching ? new Mirror(plain, lists, whole) : null, key = `${id}/${g.mode}`, solo = g.players.length === 1;
   let frame = null, seen = 0, final = null, started = false, record = null, encore = 0;
   const now = () => {
     if (g.phase === 'over' && !record) {

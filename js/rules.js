@@ -7,6 +7,9 @@ import { add, most, got, tallies } from './tally.js';
 export const MAX_PLAYERS = 8;
 /** One for everybody, in the order people join. Picked to stay apart for colour-blind eyes too; white text reads on all. */
 export const COLORS = ['#e8432e', '#2878e0', '#e39a00', '#780078', '#28a078', '#6b3f1d', '#28a0c8', '#5000c8'];
+// Anybody may also pick one of these. The eight above are handed out first: they stay apart for colour-blind eyes too.
+export const ALL_COLORS = [...COLORS, '#ff5fa8', '#c4ab00', '#6cb51f', '#14562b', '#ff8a72', '#7a1430', '#a88be8', '#b3936a', '#8792a0', '#23262f'];
+export const COLOR_NAMES = ['Red', 'Blue', 'Orange', 'Purple', 'Teal', 'Brown', 'Sky', 'Violet', 'Pink', 'Yellow', 'Lime', 'Forest', 'Coral', 'Maroon', 'Lilac', 'Tan', 'Gray', 'Black'];
 const MAX_WIND = 7;
 const OVER_PAR_LIMIT = 5, SHORT_LIMIT = 3; // the short game picks up sooner
 // Kept outside the game so it stays plain JSON; a restored game falls back to Math.random.

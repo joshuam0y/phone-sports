@@ -8,9 +8,9 @@ import { PITCH } from './playground.js';
 export { PARK };
 
 export const EMOTES = [
-  { id: 'wave', name: 'Wave', icon: '👋', seconds: 2.6 }, { id: 'dance', name: 'Dance', icon: '🕺', seconds: 6 },
-  { id: 'cheer', name: 'Cheer', icon: '🙌', seconds: 2.4 }, { id: 'laugh', name: 'Laugh', icon: '😂', seconds: 2.8 },
-  { id: 'flex', name: 'Flex', icon: '💪', seconds: 3.2 }, { id: 'sit', name: 'Sit', icon: '🧘', seconds: Infinity },
+  { id: 'wave', name: 'Wave', seconds: 2.6 }, { id: 'dance', name: 'Dance', seconds: 6 },
+  { id: 'cheer', name: 'Cheer', seconds: 2.4 }, { id: 'laugh', name: 'Laugh', seconds: 2.8 },
+  { id: 'flex', name: 'Flex', seconds: 3.2 }, { id: 'sit', name: 'Sit', seconds: Infinity },
 ];
 export const FOUNTAIN = 2.5;                 // radius nobody can enter
 const RADIUS = 0.42;

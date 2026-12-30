@@ -38,8 +38,8 @@ th,td { padding:9px 16px; text-align:center; } th:first-child,td:first-child { t
 #chatFeed p { margin:0; background:rgba(255,253,243,.95); color:var(--ink); padding:8px 14px; border-radius:16px 16px 4px 16px; overflow-wrap:anywhere; animation:pop .2s ease-out; }
 #chatFeed b { color:var(--c); margin-right:8px; }
 #floaters { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:3; }
-#floaters span { position:absolute; bottom:12vh; display:grid; justify-items:center; font-size:clamp(48px,6vw,92px); line-height:1; animation:float 2.6s ease-out forwards; }
-#floaters small { font-size:16px; line-height:1.3; margin-top:6px; padding:2px 12px; border-radius:99px; color:#fff; text-shadow:0 1px 2px #0008; background:var(--c); }
+#floaters span { position:absolute; bottom:12vh; display:grid; justify-items:center; font-size:clamp(28px,3.4vw,60px); font-weight:800; color:#fff; -webkit-text-stroke:.16em #12321f; paint-order:stroke fill; line-height:1; animation:float 2.6s ease-out forwards; }
+#floaters small { -webkit-text-stroke:0; font-size:16px; line-height:1.3; margin-top:6px; padding:2px 12px; border-radius:99px; color:#fff; text-shadow:0 1px 2px #0008; background:var(--c); }
 @keyframes float { 0% { transform:translateY(40px) scale(.4); opacity:0; } 12% { transform:none; opacity:1; } 75% { opacity:1; } 100% { transform:translateY(-46vh) rotate(var(--tilt)); opacity:0; } }
 @keyframes pop { from { transform:translateY(10px); opacity:0; } }
 @media (prefers-reduced-motion:reduce) { #chatFeed p { animation:none; } @keyframes float { 0%,80% { opacity:1; } 100% { opacity:0; } } }
@@ -129,21 +129,26 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #sportNow { cursor:default; padding:7px 18px 7px 10px; border-radius:14px; box-shadow:none; } .sport-tile { cursor:default; } .sport-tile:not([data-in]) { opacity:.55; }
 #lobby[data-brief] .dock { display:none; }
 .ticket { max-height:calc(100vh - 32px); overflow-y:auto; z-index:1; } .ticket #joinLink { display:none; }
-.ticket:has(#roomMore[open],#joinRoom:not([hidden])) #qr { width:62%; margin:0 auto; }
+/* The QR code never changes size; what is not needed while typing a code makes room instead. */
+.ticket:has(#joinRoom:not([hidden])) :is(#copyWatch,#roomMore,#screens) { display:none; }
 #cardWait, .ac-wait { margin:14px 0 0; opacity:.8; }
 #tvMap { position:static; width:clamp(170px,16vw,300px); height:clamp(190px,40vh,460px); margin-top:10px; border-radius:14px; }
 #turnFar { margin:2px 0; display:flex; align-items:baseline; gap:10px; } #turnFar b { font-size:clamp(44px,5vw,88px); line-height:1; font-variant-numeric:tabular-nums; } #turnFar span { font-size:clamp(18px,1.6vw,28px); }
 .spot-count { position:absolute; left:0; top:0; padding:3px 14px; border-radius:99px; font-size:clamp(15px,1.5vw,26px); color:#fff; background:var(--ink); white-space:nowrap; } .spot-count[data-picked] { color:var(--ink); background:var(--sun); box-shadow:0 0 0 3px var(--ink); }
 .host-tag { display:inline-block; margin-left:7px; padding:1px 9px; border-radius:99px; font-size:13px; line-height:1.4; color:var(--ink); background:var(--sun); text-shadow:none; } .host-tag::before { content:"👑 "; }
 #joinFriend { margin-top:8px; color:#fff; background:var(--green); box-shadow:0 4px 0 #0e3d20; font-size:16px !important; } .ticket #copyWatch { margin-top:2px; }
+#joinFriend[data-back=true] { color:var(--ink); background:#e9e4cb; box-shadow:0 4px 0 #b9b293; }
 #joinRoom { display:grid; grid-template-columns:1fr auto; gap:6px 8px; margin-top:12px; text-align:left; } #joinRoom :is(label,p) { grid-column:1/-1; } #joinRoom p { color:#c23a1b; }
 #joinRoom input { min-width:0; font:inherit; font-size:18px; padding:8px 12px; border:3px solid var(--ink); border-radius:12px; background:#fff; color:var(--ink); }
 
 #screens { margin:2px 0 8px; font-weight:bold; color:var(--green); } #screens[hidden] { display:none; }
-#qr[data-off=true] { display:grid; place-items:center; aspect-ratio:1.6; font-size:clamp(18px,1.7vw,28px); font-weight:bold; line-height:1.25; }
+#qr[data-off=true] { display:grid; place-items:center; font-size:clamp(18px,1.7vw,28px); font-weight:bold; line-height:1.25; }
 
 /* What people type, over their heads */
+/* People who wait walk along the bottom edge, behind the panels. */
+#fans { position:fixed; inset:0; overflow:hidden; pointer-events:none; } .fan { position:absolute; left:0; bottom:0; display:grid; justify-items:center; } .fan svg { display:block; height:9vh; width:auto; overflow:visible; filter:drop-shadow(0 2px 3px #0006); } .fan b { padding:0 8px; border-radius:8px; font-size:clamp(11px,1.7vh,18px); color:#fff; background:var(--c); text-shadow:0 1px 2px #0009; }
+body[data-replay] #fans { visibility:hidden; }
 #bubbles { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:3; }
 .bubble { position:absolute; left:0; top:0; max-width:min(320px,34vw); width:max-content; padding:8px 14px; border-radius:16px; background:var(--paper); color:var(--ink); border:3px solid var(--c); font-weight:bold; font-size:clamp(16px,1.5vw,26px); line-height:1.2; overflow-wrap:anywhere; }
 .bubble::after { content:""; position:absolute; left:50%; top:100%; margin-left:-8px; border:8px solid transparent; border-bottom:0; border-top-color:var(--c); }
-.bubble.big { padding:4px 10px; font-size:clamp(28px,3vw,52px); }
+.bubble.big { font-size:clamp(20px,2.1vw,38px); }

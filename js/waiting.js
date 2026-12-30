@@ -47,4 +47,4 @@ export function createWaiting({ n, random = Math.random }) {
 
 /** The buttons of somebody who waits. pair: [[slot, name, color], ...] while a guess is still to be made, then the things to throw. */
 export const waitingButtons = (pair) => (pair ? pair.map(([slot, name, color]) => ({ id: `guess:${slot}`, label: name, group: 'guess', color }))
-  : [['cheer', '📣 Cheer'], ['confetti', '🎉 Confetti'], ['tomato', '🍅 Tomato'], ['duck', '🦆 Duck']].map(([id, label]) => ({ id, label, group: 'fun' })));
+  : [['cheer', 'Cheer'], ['confetti', 'Confetti'], ['tomato', 'Tomato'], ['duck', 'Duck']].map(([id, label]) => ({ id, label, group: 'fun' })));

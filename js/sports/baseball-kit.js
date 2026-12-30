@@ -191,9 +191,9 @@ export function runPose(ch, t, speed = 1) {
 export const teamAvatar = (seed, color) => ({ ...randomAvatar(rng(seed * 7919 + 13)), shirt: color, hat: 'cap', pants: '#f5f5ee' });
 
 /** Interpolates two snapshots for a watching screen. `lists` are keys with rows matched by their first number. */
-export function blend(a, b, u, plain, lists) {
+export function blend(a, b, u, plain, lists, whole = false) {
   if (!a || a.ph !== b.ph) return b;
-  const mix = (x, y) => (typeof x === 'number' && typeof y === 'number' ? x + (y - x) * u : Array.isArray(x) && Array.isArray(y) && x.length === y.length ? y.map((v, i) => mix(x[i], v)) : y);
+  const mix = (x, y) => (typeof x === 'number' && typeof y === 'number' ? (whole && Number.isInteger(x) && Number.isInteger(y) ? y : x + (y - x) * u) : Array.isArray(x) && Array.isArray(y) && x.length === y.length ? y.map((v, i) => mix(x[i], v)) : y);
   const out = { ...b };
   for (const k of plain) if (b[k] != null && a[k] != null) out[k] = mix(a[k], b[k]);
   for (const k of lists) if (b[k] && a[k]) out[k] = b[k].map((row) => { const o = a[k].find((q) => q[0] === row[0]); return o ? [row[0], ...mix(o.slice(1), row.slice(1))] : row; });
@@ -201,7 +201,8 @@ export function blend(a, b, u, plain, lists) {
 }
 /** Shared watcher clock: keeps the last two snapshots and plays them slightly late. */
 export class Mirror {
-  constructor(plain, lists) { this.keys = [plain, lists]; this.a = this.b = null; this.at = 0; this.gap = 0.05; }
+  /** whole: places, laps and other counts jump from one to the next instead of being 3.5 for a moment. */
+  constructor(plain, lists, whole) { this.keys = [plain, lists, whole]; this.a = this.b = null; this.at = 0; this.gap = 0.05; }
   push(s) { this.a = this.now() || s; this.b = s; if (this.at) this.gap = clamp(lerp(this.gap, this.at, 0.2), 0.03, 0.2); this.at = 0; }
   tick(dt) { this.at += dt; }
   now() { return this.b && blend(this.a, this.b, clamp(this.at / (this.gap * 1.1), 0, 1), ...this.keys); }

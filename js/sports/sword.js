@@ -28,7 +28,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   const duel = g.mode === 'duel', crowd = g.mode === 'crowd', slice = g.mode === 'slice';
   const shell = createShell({
-    id: 'sword', g, view, watching, send, toast, sound, plain: ['t', 'left', 'dist', 'blade'], lists: ['men', 'things'], rows: { men: 13, blade: 2, things: 9 },
+    id: 'sword', g, view, watching, send, toast, sound, plain: ['t', 'left', 'dist', 'blade'], lists: ['men', 'things'], rows: { men: 13, blade: 2, things: 9, view: 0 },
     great: (kind, text, who, f) => kind === 'fall' && (duel ? /wins the duel/.test(text) && f.men.some((m) => m[5] < -1) : crowd && /beat them all/.test(text)),
     react(kind) {
       if (kind === 'slash') { noise(0.13, 2300, 0.32); noise(0.09, 900, 0.2); }

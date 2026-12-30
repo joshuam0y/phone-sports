@@ -11,7 +11,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), versus = g.mode === 'versus';
   const { cup } = g;
   const sport = createShell({
-    id: 'boxing', g, view, watching, send, toast, sound, plain: ['t', 'left'], rows: {}, lists: ['box'],
+    id: 'boxing', g, view, watching, send, toast, sound, plain: ['t', 'left'], rows: { box: 13 }, lists: ['box'], whole: true,
     great: (kind) => kind === 'down',
     react(kind) {
       if (kind === 'swing') noise(0.12, 800, 0.35);

@@ -143,7 +143,7 @@ export function createOutdoorsScene(canvas, { players }) {
   let puffKey = '';
 
   const banner = sign(st, 5.4, 0.8, 900, (c, w, h) => { c.fillStyle = '#fff6e0'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 30); c.fill(); text(c, banner.userData.words, w / 2, h / 2, 66, '#2b4a2a', 'center', w - 50); });
-  banner.userData.words = '';
+  banner.userData.words = ''; banner.renderOrder = 20; banner.material.depthTest = false; banner.material.transparent = true;
 
   /** Everybody stands on the pier with the rod in both hands, winds while reeling, and turns round to show a catch. */
   function angler(i, state, s, x, dt) {
@@ -229,7 +229,6 @@ export function createOutdoorsScene(canvas, { players }) {
       }
       card.hidden = !(state === 'reel' || state === 'show');
     });
-    banner.position.set(0, 5.0, 1);
     const span = n === 1 ? 0 : (n - 1) * gap + 2.4;
     const narrow = Math.max(1, 16 / 9 / Math.max(0.5, st.camera.aspect));
     const k = Math.max(1, narrow, span / 8.6 * narrow);
@@ -273,15 +272,21 @@ export function createOutdoorsScene(canvas, { players }) {
       for (const q of f.puffs ?? []) if (!puffKey.includes(q.join(','))) { const [fx, fy] = field(q[1], q[2]); st.fx.emit(26, { x: fx, y: fy, z: 0.6 }, { colors: q[3] === -1 ? ['#ff4fa0', '#ffffff'] : q[3] === 1 || q[3] === 2 ? ['#8fdc6a', '#d8b35a', '#6cb04a'] : ['#ffffff', '#d8ecff', '#ffd23f'], speed: 1.6, up: 1.2, size: 0.12, life: 1, gravity: 2.2 }); }
       puffKey = key;
     }
-    banner.position.set(0, 6.4, 1);
     st.shot([0, 3.5, 12.5], [0, 3.4, 0], 3, dt, 45);
+  }
+
+  /** The words hang in front of the camera, at the top in the middle, whatever shape the window has. */
+  function holdUp() {
+    const cam = st.camera, far = 6, h = Math.tan(cam.fov * Math.PI / 360) * far, size = Math.min(h * cam.aspect * 0.86 / 5.4, h * 0.3 / 0.8);
+    cam.updateMatrixWorld(); banner.quaternion.copy(cam.quaternion); banner.scale.setScalar(size); banner.position.set(0, h * 0.79, -far).applyMatrix4(cam.matrixWorld);
   }
 
   function render(f, dt) {
     if (f.part === 'hunt') renderHunt(f, dt); else renderFish(f, dt);
     const words = f.ph === 'intro' ? (f.part === 'hunt' ? 'Point at the screen. Flick up to shoot' : 'Fishing! Flick to cast') : f.ph === 'over' ? "Time's up!" : `${Math.ceil(f.left ?? 0)} s`;
     if (banner.userData.words !== words) { banner.userData.words = words; banner.userData.set(words); }
-    banner.visible = f.ph !== 'play' || Math.ceil(f.left ?? 0) <= 10;
+    banner.visible = f.ph !== 'play' || Math.ceil(f.left ?? 0) <= 10 && overlay.hidden;
+    holdUp();
     st.render(dt);
   }
   function event(kind, words, who) {

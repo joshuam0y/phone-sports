@@ -109,8 +109,8 @@
 #play[data-lobby] #sportCard { min-height:clamp(60px,17svh,150px); } #play[data-lobby] #start { min-height:clamp(54px,13svh,112px); }
 /* The moves wait behind one face, above Jump, so the joystick has the whole green part. */
 #play[data-lobby] #grip { position:relative; } #play[data-lobby] #emotes { position:absolute; z-index:2; top:12px; right:18px; display:flex; justify-content:flex-end; gap:5px; } #play[data-lobby] #emotes[hidden] { display:none; }
-#play[data-lobby] #emotes button { width:52px; min-height:52px; font-size:26px; border-radius:16px; } #play[data-lobby] #emotes small, #emotes:not([data-open]) button:not(#emoteOpen) { display:none; }
-#play[data-lobby] #emotes[data-open] button { flex:1 1 0; width:auto; padding:0; font-size:clamp(20px,6.5vw,26px); } #play[data-lobby] #emotes[data-open] { left:12px; right:12px; padding:8px; border-radius:22px; background:#0e2418f2; } #emotes[data-open] #emoteOpen { order:9; }
+#play[data-lobby] #emotes button { min-height:46px; padding:4px 16px; font-size:17px; border-radius:14px; } #emotes:not([data-open]) button:not(#emoteOpen) { display:none; }
+#play[data-lobby] #emotes[data-open] { flex-wrap:wrap; } #play[data-lobby] #emotes[data-open] button { flex:1 1 22%; padding:4px 0; } #play[data-lobby] #emotes[data-open] { left:12px; right:12px; padding:8px; border-radius:22px; background:#0e2418f2; } #play[data-lobby] #emotes[data-open] #emoteOpen { order:9; flex-basis:46%; background:#fffdf3; color:var(--ink); }
 #endGame[data-unread]::after { content:""; display:inline-block; width:12px; height:12px; margin-left:7px; border-radius:50%; background:#ffd23f; }
 #play[data-lobby] #grip { padding-inline:18px; } #play[data-lobby] #walk { --stick:min(57cqw,100cqh - 24px,236px); justify-content:space-between; gap:10px; margin:auto 0; }
 #play[data-lobby] #jump { width:min(37cqw,calc(var(--stick)*.72)); height:min(37cqw,calc(var(--stick)*.72)); font-size:22px; align-self:flex-end; }

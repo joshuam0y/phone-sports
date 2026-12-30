@@ -35,7 +35,7 @@ test('lobby to first tee', () => {
   assert.equal(g.phase, 'ready');
   assert.equal(turn(g), 'a');
   const p = currentPlayer(g);
-  assert.equal(p.club, suggestClub(HOLES[0], p.pos));
+  assert.equal(p.club, suggestClub(HOLES[0], p.pos, g.wind)); // the wind counts: a strong tailwind asks for a shorter club
   assert.equal(p.aim, suggestAim(HOLES[0], p.pos));
   assert.deepEqual([p.pos.x, p.pos.z, p.strokes, p.done], [0, 0, 0, false]);
 });
@@ -80,7 +80,7 @@ test('club and aim are suggested afresh each turn', () => {
   setClub(g, 'a', 'putter'); nudgeAim(g, 'a', 1);
   go(g, 'rest', 50);
   const p = currentPlayer(g);
-  assert.equal(p.club, suggestClub(HOLES[0], p.pos));
+  assert.equal(p.club, suggestClub(HOLES[0], p.pos, g.wind)); // the wind counts: a strong tailwind asks for a shorter club
   assert.equal(p.aim, suggestAim(HOLES[0], p.pos));
 });
 

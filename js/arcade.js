@@ -96,7 +96,7 @@ function el(tag, className, text) {
  * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(winners): back in the lobby.
  * party: the tournament (party.js). onResult(result, seats, humanWon): a match has just been decided, on every screen.
  */
-export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null }) {
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, follow = () => null }) {
   const $ = (id) => document.getElementById(id);
   let menu = { sport: 'golf', mode: 'any' };
   const lastMode = {};    // sport -> mode chosen last
@@ -293,6 +293,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const mine = playersHere(), idOf = (s) => s.id ?? players().find((p) => p.name === s.info.name && p.color === s.info.color)?.id; // a friend's computer only knows public names
     if (!mine) return null;
     const list = m.seats.flatMap((s, i) => (mine.has(idOf(s)) ? [i] : []));
+    if (!list.length && m.seats.length > 1) { const who = follow(mine), i = who ? m.seats.findIndex((s) => idOf(s) === who) : -1; if (i >= 0) return new Set([i]); } // only people who watch: the one they picked
     return list.length && list.length < m.seats.length ? new Set(list) : null;
   }
   /** Loads the sport and puts it on a new canvas. `mine.info` holds public ids only. */
@@ -605,6 +606,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     pick,
     start() { if (menu.sport === 'golf') return false; if (match?.choosing) { if (!prepareKarts()) return true; match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; open(match); changed(); return true; } if (!match) begin(); return true; },
     end: () => end(match?.over ? '' : 'Game ended'),
+    /** The people in this game, or null. */
+    playing: () => (match ? match.seats.filter((s) => !s.out && s.id).map((s) => s.id) : null),
+    choosing: () => Boolean(match?.choosing),
+    round: () => (match?.sport && !match.over ? match.n : null),
     seatOf: (id) => match?.seats.find((s) => s.id === id)?.pid ?? null,
     input, sync, frame, paint, stateFor, snapshot, applySnapshot,
     debug: () => match?.sport?.debug, // for the end-to-end tests
