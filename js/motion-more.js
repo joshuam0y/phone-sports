@@ -126,8 +126,16 @@ export class BoxDetector extends MotionDetector {
 
   get guard() { return this.up_; }
 
+  /** 'shake': knocked down in boxing. Any shake or swing counts now, however the phone is held. */
+  expect(stroke, side) { super.expect(stroke, side); this.shaking = stroke === 'shake'; }
+
   handle(now) {
     const { limits } = this, { t, pull } = now, step = now.dt / 1000;
+    if (this.shaking) {
+      const wild = Math.max(size(pull) / 14, now.v / 700); this.up_ = false;
+      if (!step || wild < 0.35 || t - (this.shookAt ?? -Infinity) < 190) return null;
+      this.shookAt = t; return { t: 'box', punch: 'jab', power: clamp(wild, 0, 1) };
+    }
     if (!step) { this.v = [0, 0, 0]; this.best = null; this.up_ = false; this.stillAt = null; return null; }
     const force = size(pull), turn = plus(now.pure, now.long, now.twist);
     // Speed of the fist, forgotten within a third of a second so that errors cannot pile up.

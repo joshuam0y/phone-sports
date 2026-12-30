@@ -77,14 +77,16 @@ export const humanShot = (r) => ({ power: clamp(0.7 + 0.15 * gauss(r), 0.2, 1.1)
 export const botShot = (g, r) => ({ power: clamp(0.72 + 0.1 * gauss(r), 0.3, 1.1), spin: clamp(0.2 * gauss(r), -1, 1), angle: clamp(0.3 * gauss(r), -1, 1) });
 
 const START = 0.42, INTRO = 1.5, THROW = 0.5, IDLE = 75, GRACE = 3;
-export const RESULT = 2.6;
+export const RESULT = 2.6, PARTY = 1.1; // a strike is celebrated that much longer
+/** What happens around the bowler after a strike; never the same one twice in a row. */
+export const FUN = ['parade', 'flamingo', 'hop', 'spin'];
 export const TIMES = { INTRO, THROW, RESULT };
 
-export function createBowling({ mode = 'full', players, random = Math.random, pinfall = null }) {
+export function createBowling({ mode = 'full', players, random = Math.random, pinfall = null, guards = false }) {
   const g = {
     frames: mode === 'short' ? (players.length > 6 ? 3 : 4) : mode === 'quick' ? 5 : 10, mode, phase: 'intro', time: 0, turn: 0, events: [], eventId: 0,
     players: players.map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', rolls: [], away: 9 })),
-    pins: rackPins(), aim: suggestAim(rackPins()), lane: null, shot: null, last: null, fresh: true, rest: 0,
+    pins: rackPins(), aim: suggestAim(rackPins()), lane: null, shot: null, last: null, fresh: true, rest: 0, guards: Boolean(guards), parties: -1,
   };
   const hurry = players.length > 4 ? 0.7 : 1; // shorter pauses when many wait
   const event = (k, text) => { g.events.push({ id: ++g.eventId, k, text }); if (g.events.length > 6) g.events.shift(); };
@@ -117,7 +119,8 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     else if (mode !== 'short' && before.fresh && isSplit(left.map((q) => q.n))) { kind = 'split'; text = `Split! ${left.map((q) => q.n).join(' - ')}`; }
     if (strike || spare || !down || kind === 'split') add(p, strike ? 'strikes' : spare ? 'spares' : !down ? 'gutters' : 'splits');
     add(p, 'pins', down); if (strike) most(p, 'row', row); if (before.fresh) { add(p, 'firsts'); add(p, 'firstPins', down); }
-    g.last = { kind, text, down, up: left.map((q) => q.n) };
+    if (strike) g.parties = g.parties < 0 ? Math.floor(random() * FUN.length) : g.parties + 1;
+    g.last = { kind, text, down, up: left.map((q) => q.n), fun: strike ? FUN[g.parties % FUN.length] : '' };
     event(kind, text);
     // A new rack after a strike or spare and for the next player, otherwise the same pins again.
     g.same = !after.done && after.index === before.index;
@@ -161,7 +164,7 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
       if (p.away > GRACE && g.time > 0.8 || g.time > IDLE) roll(botShot(g, random));
     } else if (g.phase === 'throw') {
       if (g.time >= THROW) {
-        g.lane = createLane(Math.floor(random() * 4294967296), g.pins);
+        g.lane = createLane(Math.floor(random() * 4294967296), g.pins, g.guards);
         throwBall(g.lane, g.shot); g.rest = 0; event('release'); go('roll');
       }
     } else if (g.phase === 'roll') {
@@ -170,7 +173,7 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
       while (g.rest >= LANE_STEP && !g.lane.done) { stepLane(g.lane); g.rest -= LANE_STEP; }
       for (const e of g.lane.events.splice(0, 40).filter((e, i, a) => a.indexOf(e) === i)) event(e);
       if (g.lane.done) score();
-    } else if (g.phase === 'result') { if (g.time >= RESULT * hurry) advance(); }
+    } else if (g.phase === 'result') { if (g.time >= (RESULT + (g.last?.fun ? PARTY : 0)) * hurry) advance(); }
   };
 
   g.setHanded = (id, handed) => { const p = g.players.find((q) => q.id === id); if (p) p.left = handed === 'left'; };
@@ -183,7 +186,7 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
       ph: g.phase, t: r(g.time), turn: g.turn, aim: [r(g.aim.x), r(g.aim.target)],
       ball: l ? [...l.ball.p.map(r), r(l.ball.roll), l.ball.gone ? 1 : 0] : null, hook: g.shot ? r(g.shot.hook) : 0, hit: l?.hitAt ? 1 : 0,
       pins: l ? l.pins.filter((p) => !p.gone).map((p) => [p.n, ...p.p.map(r), ...p.q.map(r)]) : g.pins.map((p) => [p.n, r(p.x), 0.148, r(p.z), 0, 0, 0, 1]),
-      up: g.last ? g.last.up : [], last: g.last ? [g.last.kind, g.last.text] : null, fresh: g.fresh ? 1 : 0, rolls: g.players.map((p) => p.rolls.slice()),
+      up: g.last ? g.last.up : [], last: g.last ? [g.last.kind, g.last.text, g.last.fun] : null, guards: g.guards ? 1 : 0, fresh: g.fresh ? 1 : 0, rolls: g.players.map((p) => p.rolls.slice()),
       on: g.players.map((p) => (p.connected ? 1 : 0)), ev: g.events.map((e) => [e.id, e.k, e.text || '']),
     };
   };

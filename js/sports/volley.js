@@ -1,5 +1,5 @@
 // Sand volleyball. See docs/SPORTS.md.
-import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, pack, unpack, wordsFor, teamName } from './volley-core.js';
+import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, paceOf, pack, unpack, wordsFor, teamName } from './volley-core.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
 import { createVolleyScene } from './volley-scene.js';
@@ -20,11 +20,11 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   const ending = () => `${teamName(m, m.winner)} ${people.filter((p) => p.team === m.winner).length === 1 || !people.some((p) => p.team === m.winner) ? 'wins' : 'win'}!`;
   function onEvent(e) {
     scene.event(e);
-    if (e.type === 'hit') HIT[e.kind]?.();
+    if (e.type === 'hit') { HIT[e.kind]?.(); if (e.step === 'hard') { noise(0.24, 420, 1); tone(120, 0.26, { to: 45, gain: 0.5 }); } }
     if (e.type === 'net') noise(0.14, 420, 0.5);
     if (e.type === 'sand') noise(0.2, 380, 0.55);
     if (e.type === 'whiff') noise(0.16, 900, 0.18);
-    if (e.type === 'feel' && !watching) send(e.id2, { t: 'feel', kind: e.kind });
+    if (e.type === 'feel' && !watching) send(e.id2, { t: 'feel', kind: e.kind, ...(e.say && { say: e.say }) });
     if (e.type === 'point') {
       const loud = Math.min(1, 0.4 + e.hits * 0.05), lost = !people.some((p) => p.team === e.team); noise(1.1, 1500, 0.28 * loud); noise(0.7, 2600, 0.18 * loud);
       if (e.over) (lost ? [523, 440, 349] : [523, 659, 784, 1047]).forEach((f, i) => tone(f, 0.35, { type: 'triangle', gain: 0.2, delay: i * 0.12 }));
@@ -34,7 +34,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   }
   function follow(dt) {
     if (!last) return;
-    const gap = last.t - wait(last) - m.time; m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt + gap * Math.min(1, dt * 3));
+    const pace = paceOf(m), gap = last.t - wait(last) * pace - m.time; m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt * pace + gap * Math.min(1, dt * 3));
     while (queue.length && queue[0].t <= m.time) unpack(m, queue.shift());
     for (const p of m.players) if (p.nx !== undefined) { const k = Math.hypot(p.nx - p.x, p.nz - p.z) > 3 ? 1 : 1 - Math.exp(-12 * dt); p.nx += p.vx * dt; p.nz += p.vz * dt; p.x += (p.nx - p.x) * k; p.z += (p.nz - p.z) * k; }
   }
@@ -52,7 +52,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
       // One instruction at a time: the person whose ball it is, or the one at the net.
       const k = m.contact, who = m.phase === 'serve' ? m.players[m.server] : k?.reach ? m.players[k.seat] : null, blocks = m.players[m.blocker], p = who?.human && !who.bot ? who : m.phase === 'rally' && blocks?.human && !blocks.bot ? blocks : null, words = p ? wordsFor(m, p) : '';
       return {
-        title: 'Sand Volleyball', info: `First to ${RULES.target}, win by 2${m.phase === 'rally' && m.hits > 6 ? ` · ${m.hits} hits` : ''}`,
+        title: 'Sand Volleyball', info: `${m.together ? `${{ easy: 'Easy', normal: 'Normal', hard: 'Hard' }[m.mode] ?? 'Normal'} · ` : ''}First to ${RULES.target}, win by 2${m.phase === 'rally' && m.hits > 6 ? ` · ${m.hits} hits` : ''}`,
         scores: [0, 1].map((t) => ({ name: teamName(m, t), color: color(t), text: String(m.score[t]), active: m.players[m.server].team === t, off: m.players.filter((q) => q.team === t).every((q) => q.human && q.bot) })),
         prompt: m.winner !== null ? ending() : m.phase === 'point' ? m.message : p ? (people.length > 1 ? `${p.name}: ${words}` : words) : m.phase === 'serve' ? `${m.players[m.server].name} serves` : '',
       };
@@ -62,8 +62,8 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
       out.handed = p.left ? 'left' : 'right'; out.status = `${m.score[p.team]} : ${m.score[1 - p.team]}`;
       if (m.phase === 'over') { out.prompt = m.winner === p.team ? 'You won!' : 'You lost this one'; return out; }
       const k = m.contact?.seat === p.seat && m.contact.reach ? m.contact : null;
-      out.detect = 'racket'; out.leap = m.phase === 'rally'; out.yourTurn = Boolean(k) || (m.phase === 'serve' && m.server === p.seat);
-      out.stroke = k ? (k.kind === 'spike' ? 'over' : 'under') : null; out.prompt = wordsFor(m, p); return out;
+      out.detect = 'racket'; const serves = m.phase === 'serve' && m.server === p.seat; out.leap = m.phase === 'rally' || serves; out.yourTurn = Boolean(k) || serves;
+      out.stroke = k ? (k.kind === 'spike' ? 'over' : 'under') : serves ? 'serve' : null; out.prompt = wordsFor(m, p); return out;
     },
     stats: () => (watching ? null : statsOf(m)),
     result: () => (m.phase !== 'over' ? null : { title: ending(), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: `${m.score[t]} points`, winner: m.winner === t })) }),

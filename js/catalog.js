@@ -31,6 +31,7 @@ export const CATALOG = [
     modes: [{ id: 'derby', name: 'Home Run Derby' }, { id: 'inning', name: 'One inning' }, { id: 'game', name: 'Quick Game' }, { id: 'long', name: 'Five innings' }],
     icon: '<path d="M9 55L38 26" stroke="#f2c886" stroke-width="7" stroke-linecap="round"/><path d="M30 34L51 13" stroke="#f2c886" stroke-width="14" stroke-linecap="round"/><circle cx="20" cy="19" r="14" fill="#fffdf3"/><path d="M12 10q7 9 0 18M28 10q-7 9 0 18" fill="none" stroke="#e8432e" stroke-width="3"/>' },
   { id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', color: '#3a2f7d', file: 'bowling', inputs: ['bowl'], crowd: { 3: 'quick', 4: 'quick', 5: 'short' },
+    options: [{ id: 'guards', name: 'Gutter guards', ask: 'Gutter guards?', choices: [{ id: 'off', name: 'No guards' }, { id: 'on', name: 'Guards up' }] }],
     modes: [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }, { id: 'short', name: 'Short game' }],
     icon: '<path d="M34 60q-7-14 1-27 4-6 1-13a9 9 0 1 1 16 0q-3 7 1 13 8 13 1 27z" fill="#fffdf3"/><path d="M36 25h16" stroke="#e8432e" stroke-width="5"/><circle cx="21" cy="44" r="17" fill="#ff5a36"/><path d="M16 37h.1M24 35h.1M21 43h.1" stroke="#3a2f7d" stroke-width="5" stroke-linecap="round"/>' },
   { id: 'basketball', name: 'Basketball', blurb: 'The three point contest, or a real game: 1 on 1 and 2 on 2.', color: '#b8431f', file: 'basketball', inputs: ['shoot'],

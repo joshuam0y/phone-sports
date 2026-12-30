@@ -1,6 +1,6 @@
 // The Big Top: a boxing ring under a striped circus tent. Draws the plain frames made by boxing-core.js.
 import { THREE, Stage, Crowd, createCharacter, sign, text, pose, flip, at, box, cyl, clamp, lerp, smooth, roundedBox } from './baseball-kit.js';
-import { KINDS, PUNCH, RIVALS, TIMES } from './boxing-core.js';
+import { KINDS, PUNCH, RIVALS, TIMES, countAt } from './boxing-core.js';
 import { createCast, fromBody, merged, meter, painted, withMap } from './scenery.js';
 
 const RED = '#d93a45', CREAM = '#fff0d2', NAVY = '#26305c', GOLD = '#ffcf3f', TEAL = '#2aa39a';
@@ -61,26 +61,30 @@ export function createBoxingScene(canvas, { players, mode, cup = false }) {
   const names = [0, 1].map(() => { const s = sign(st, 1.15, 0.24, 320, () => {}); s.material.transparent = true; s.material.depthTest = false; s.renderOrder = 62; return s; });
   const label = (s, words, color) => { const key = words + color; if (s.userData.k === key) return; s.userData.k = key; const tex = s.material.map, g = tex.image.getContext('2d'), w = tex.image.width, h = tex.image.height; g.clearRect(0, 0, w, h); g.lineWidth = 9; g.lineJoin = 'round'; g.font = '800 40px "Arial Rounded MT Bold","Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#1c1530'; g.strokeText(words, w / 2, h / 2, w - 16); text(g, words, w / 2, h / 2, 40, color, 'center', w - 16); tex.needsUpdate = true; };
 
+  const number = sign(st, 1.15, 1.15, 256, () => {}); number.material.transparent = true; number.material.depthTest = false; number.renderOrder = 80; number.visible = false; let counted = 0, said = 0;
+  const showCount = (n) => { if (n !== said) { said = n; counted = 0; const tex = number.material.map, g = tex.image.getContext('2d'); g.clearRect(0, 0, 256, 256); g.font = '900 190px "Arial Rounded MT Bold","Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 30; g.strokeStyle = n > 7 ? '#d6246e' : '#3a2476'; g.strokeText(n, 128, 134, 220); g.fillStyle = '#ffffff'; g.fillText(n, 128, 134, 220); tex.needsUpdate = true; } };
   const v = new THREE.Vector3(), spot = [[0, 0], [0, 0]], hurt = [0, 0];
   let last = '', first = true, orbit = 0;
   const side = mode === 'versus';
   function render(f, dt) {
     const t = st.time, enter = f.ph !== last; last = f.ph;
     for (const c of all) c.group.visible = false;
+    const low = f.ph === 'fight' ? f.box.findIndex((q) => q[11] > 0) : -1, ko = f.ph === 'break' ? f.ko - 1 : -1; number.visible = false;
     const bounce = f.ph === 'over' ? 0 : 1, done = f.ph === 'break' || f.ph === 'over' || f.ph === 'draw'; orbit += dt * 0.12;
     const drift = side ? 0 : Math.sin(orbit * 2.2) * 0.25; // the pair wanders round the ring by itself
     f.box.forEach((b, i) => {
-      const [who, level, hp, , guard, shield, punch, pt, plan, tell, stun, down] = b, foe = f.box[1 - i];
+      const [who, level, hp, , guard, shield, punch, pt, plan, tell, stun, down, , rise, rising] = b, foe = f.box[1 - i];
       const c = who >= 0 ? cast.list[who] && cast.keep(who) : rivals[level] ?? rivals[0]; if (!c) return;
       c.group.visible = true; hurt[i] = Math.max(0, hurt[i] - dt * 4);
       const sgn = i ? -1 : 1, lefty = who >= 0 && f.lefty[who], kind = KINDS[punch] || '', p = PUNCH[kind];
       // Slot 0 stands on the +z side and looks along -z.
       const step = Math.sin(t * 2.1 + i * 2) * 0.05 * bounce, reach = p ? smooth(0, p.hit, pt) * (1 - smooth(p.hit + 0.06, p.end, pt)) : 0;
-      const gap = 0.7 - reach * 0.17 + hurt[i] * 0.14 + (down ? 0.25 : 0), x = (side ? 0 : i ? 0.16 : -0.36) + drift + Math.sin(t * 1.3 + i) * 0.05 * bounce;
-      const lay = down ? smooth(0, 0.35, TIMES.DOWN - down) * (1 - smooth(TIMES.DOWN - 0.6, TIMES.DOWN - 0.05, TIMES.DOWN - down)) : 0;
+      const gap = 0.7 - reach * 0.17 + hurt[i] * 0.14 + (down ? 0.25 : low >= 0 ? 0.55 : 0), x = (side ? 0 : i ? 0.16 : -0.36) + drift + Math.sin(t * 1.3 + i) * 0.05 * bounce;
+      const lay = ko === i ? 1 : down ? smooth(0, 0.3, down) * (rising ? smooth(0, TIMES.RISE, rising) : 1 - 0.3 * rise - 0.05 * rise * Math.sin(t * 14)) : 0; // the more they shake, the further up
       c.group.position.set(x, lay * 0.22, sgn * (gap + step)); c.group.rotation.set(0, i ? 0 : Math.PI, 0); c.body.rotation.set(-lay * 1.45, 0, 0); spot[i] = [x, sgn * gap];
+      if (done && ko === i) { pose(c, { right: [-0.62, 0.95, 0.05], left: [0.62, 0.95, 0.05], lean: 0, turn: 0, head: [0, Math.sin(t * 2) * 0.2], lift: 0, drop: 0, legs: [[-0.12, -0.16], [0.12, 0.16]] }); c.group.position.z = sgn * 1.05; c.gloves.forEach((g, k) => { g.position.copy(c.arms[k].pos); g.rotation.set(0, 0, 0); g.scale.set(k ? -1 : 1, 1, 1); }); dizzy[i].visible = true; dizzy[i].position.set(x, 0.62, sgn * 2.1); dizzy[i].rotation.y = t * 5; return; }
       if (done) {
-        const won = f.ph === 'draw' ? false : f.ph === 'over' && !cup ? who >= 0 && f.score[who] === Math.max(...f.score) : b[12] >= foe[12]; c.group.position.z = sgn * 0.95; c.group.rotation.y = side ? Math.PI / 2 : i ? 0.35 : 0.5; c.animate(won ? 'cheer' : 'idle', t, dt); c.gloves.forEach((g, k) => { g.position.copy(c.arms[k].pos); g.rotation.set(0, 0, 0); g.scale.set(k ? -1 : 1, 1, 1); }); return;
+        const won = f.ph === 'draw' ? false : f.ph === 'over' && !cup ? who >= 0 && f.score[who] === Math.max(...f.score) : b[12] >= foe[12]; c.group.position.z = sgn * 0.95; c.group.rotation.y = side || ko >= 0 ? Math.PI / 2 : i ? 0.35 : 0.5; c.animate(won ? 'cheer' : 'idle', t, dt); c.gloves.forEach((g, k) => { g.position.copy(c.arms[k].pos); g.rotation.set(0, 0, 0); g.scale.set(k ? -1 : 1, 1, 1); }); return;
       }
       // Which way round: a right-hander stands with the left foot forward and the phone hand strikes.
       const set = (q) => pose(c, lefty ? flip(q) : q);
@@ -97,17 +101,21 @@ export function createBoxingScene(canvas, { players, mode, cup = false }) {
       c.shieldFx = guard ? shield : 0;
       // meters
       const bar = plates[i]; bar.group.visible = names[i].visible = f.ph !== 'over'; fromBody(c, 0, 1.95, 0, v); if (down) v.set(x, 1.3, sgn * gap);
-      if (side || i) { bar.group.position.set(v.x, 2.22, sgn * 0.75); names[i].position.set(v.x, 2.4, sgn * 0.75); } else { bar.group.position.set(x - 0.72, 1.0, 0.7); names[i].position.set(x - 0.72, 1.12, 0.7); bar.group.scale.setScalar(0.6); names[i].scale.setScalar(0.6); } bar.face(); names[i].quaternion.copy(st.camera.quaternion);
-      bar.bars[0].set(hp / 100); bar.bars[0].mesh.material.color.set(hp > 55 ? '#5fe36a' : hp > 25 ? GOLD : '#ff5a4a'); bar.bars[1].set(guard ? shield : b[3]); bar.bars[1].mesh.material.color.set(guard ? '#ffffff' : '#7fc8ff');
+      if (side || i) { bar.group.position.set(v.x, 2.22, sgn * 0.75); names[i].position.set(v.x, 2.4, sgn * 0.75); } else { bar.group.position.set(x - 0.72, 1.0, 0.7); names[i].position.set(x - 0.72, 1.12, 0.7); bar.group.scale.setScalar(0.6); names[i].scale.setScalar(0.6); } if (down) { bar.group.position.set(x, 1.12, sgn * (gap + 0.45)); names[i].position.set(x, 1.3, sgn * (gap + 0.45)); bar.group.scale.setScalar(0.9); names[i].scale.setScalar(0.9); } else if (side || i) { bar.group.scale.setScalar(1); names[i].scale.setScalar(1); }
+      bar.face(); names[i].quaternion.copy(st.camera.quaternion);
+      bar.bars[0].set(down ? rise : hp / 100); bar.bars[0].mesh.material.color.set(down ? '#ff6fb5' : hp > 55 ? '#5fe36a' : hp > 25 ? GOLD : '#ff5a4a'); bar.bars[1].set(guard ? shield : b[3]); bar.bars[1].mesh.material.color.set(guard ? '#ffffff' : '#7fc8ff');
       label(names[i], who >= 0 ? players[who]?.name ?? '' : (RIVALS[level] ?? RIVALS[0]).name, who >= 0 ? players[who]?.color ?? CREAM : CREAM);
+      if (down && !rising && countAt(down)) { showCount(countAt(down)); counted += dt; number.visible = true; number.position.set(x, 1.95, sgn * (gap + 0.45)); number.quaternion.copy(st.camera.quaternion); number.scale.setScalar(1 + 0.5 * smooth(0.16, 0, counted)); }
       dizzy[i].visible = down > 0 || stun > 0.25; if (dizzy[i].visible) { fromBody(c, 0, 1.9, 0, v); dizzy[i].position.set(v.x, v.y + 0.12, v.z); dizzy[i].rotation.y = t * 5; }
     });
-    if (done) for (const p of [...plates.map((q) => q.group), ...names, ...dizzy]) p.visible = false;
+    if (done) { for (const p of [...plates.map((q) => q.group), ...names]) p.visible = false; dizzy.forEach((d, i) => { if (i !== ko) d.visible = false; }); }
     const foe = f.box[1]; alarm.visible = f.ph === 'fight' && foe[0] < 0 && foe[8] > 0 && foe[9] < 0.55;
     if (alarm.visible) { alarm.position.set(spot[1][0] + 0.62, 1.75, spot[1][1]); alarm.quaternion.copy(st.camera.quaternion); alarm.scale.setScalar(1.25 + Math.sin(t * 22) * 0.18); }
 
     // ---- camera: over the shoulder against the computer, from the side for two people
-    if (f.ph === 'over') st.shot([1.6, 1.75, 4.6], [0, 1.05, 0], enter ? 0 : 2, dt, 40);
+    if (ko >= 0) { const w = ko ? 1 : -1; st.shot([2.5, 1.3, w * -0.1], [0, 0.98, w * -0.15], enter ? 0 : 2, dt, lerp(50, 62, smooth(0, 1.4, f.t))); } // inside the ropes, close to the winner, then wider
+    else if (low >= 0) { const s = low ? -1 : 1; st.shot(side ? [3.7, 1.7, s * 0.3] : low ? [1.3, 2.2, 3] : [1.9, 2.6, 3.6], [0, 1.35, side ? s * 0.6 : low ? -1 : -0.1], 4, dt, 42); }
+    else if (f.ph === 'over') st.shot([1.6, 1.75, 4.6], [0, 1.05, 0], enter ? 0 : 2, dt, 40);
     else if (f.ph === 'break' || f.ph === 'draw') st.shot(side ? [4, 1.8, 0.4] : [2.3, 1.7, 3.1], [0, 1.05, 0], 3, dt, 38);
     else if (f.ph === 'intro') { const u = smooth(0, TIMES.INTRO, f.t); st.shot([lerp(3.8, side ? 4.3 : 1.5, u), lerp(3.2, 2.1, u), lerp(4.4, side ? 0.2 : 3.1, u)], [0, 1.1, 0], first ? 0 : 4, dt, 40); }
     else if (side) st.shot([4.1, 1.95, Math.sin(t * 0.25) * 0.5], [0, 1.18, 0], 4, dt, 37);
@@ -119,6 +127,7 @@ export function createBoxingScene(canvas, { players, mode, cup = false }) {
     if (kind === 'hit' || kind === 'heavy' || kind === 'break') { hurt[i] = kind === 'hit' ? 0.6 : 1; st.shake = Math.max(st.shake, kind === 'hit' ? 0.22 : 0.5); st.fx.emit(kind === 'hit' ? 9 : 22, at0, { colors: [GOLD, '#ffffff', '#ff9f43'], speed: kind === 'hit' ? 1.4 : 2.3, up: 1.6, size: kind === 'hit' ? 0.08 : 0.11, life: 0.45, gravity: 2 }); crowd.cheer(kind === 'hit' ? 0.15 : 0.5); }
     if (kind === 'block') st.fx.emit(6, { ...at0, y: 1.45 }, { colors: ['#bfe6ff', '#ffffff'], speed: 1.1, up: 0.8, size: 0.06, life: 0.3, gravity: 1 });
     if (kind === 'down') { st.shake = 0.8; crowd.cheer(1.5); st.fx.emit(26, { ...at0, y: 0.1 }, { colors: ['#efe3c8', '#ffffff'], speed: 1.8, up: 0.9, size: 0.16, life: 0.7, gravity: 1, drag: 2 }); }
+    if (kind === 'ko') { st.shake = 0.6; crowd.cheer(1.9); for (const x of [-1.2, 1.2]) st.fx.emit(45, { x, y: 2.8, z: 0 }, { colors: ['#ff6fb5', '#5fe0d8', '#ffffff', '#ffb38a', '#a98bff'], speed: 2.2, up: 2.4, size: 0.09, life: 2.2, gravity: 2, drag: 1.4, flat: 0.25 }); }
     if (kind === 'over') { crowd.cheer(1.9); for (const x of [-1.5, 0, 1.5]) st.fx.emit(50, { x, y: 3, z: 0.5 }, { colors: [GOLD, RED, TEAL, '#ffffff', '#ff9fa8'], speed: 2, up: 2.6, size: 0.08, life: 2.6, gravity: 2, drag: 1.4, flat: 0.25, delay: 0.8 }); }
 
   }

@@ -7,8 +7,8 @@ import { withWaiting } from '../cup-stage.js';
 export const SPORTS = [{ id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', controller: 'bowl', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const BUTTONS = [{ id: 'left', label: 'Step left' }, { id: 'right', label: 'Step right' }, { id: 'aimLeft', label: 'Aim left' }, { id: 'aimRight', label: 'Aim right' }];
 
-export function createSport({ mode = 'full', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createBowling({ mode, players, random }), card = cardFor(mode), short = mode === 'short';
+export function createSport({ mode = 'full', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, guards = 'off' }) {
+  const g = createBowling({ mode, players, random, guards: guards === 'on' }), card = cardFor(mode), short = mode === 'short';
   const view = createBowlingScene(canvas, { players: g.players, frames: g.frames, card, short });
   const mirror = watching ? new Mirror(['ball', 't', 'aim'], ['pins']) : null;
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
@@ -20,6 +20,8 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
     if (kind === 'crash') { noise(0.35, 1500, 1); [900, 1180, 760, 1020].forEach((f, i) => tone(f, 0.08, { type: 'triangle', to: f * 0.5, gain: 0.25, delay: i * 0.035 })); }
     if (kind === 'pin') tone(700 + (seen % 5) * 110, 0.06, { type: 'triangle', to: 380, gain: 0.12 });
     if (kind === 'gutter' && !text) noise(0.4, 220, 0.7);
+    if (kind === 'rail') { tone(180, 0.1, { type: 'triangle', to: 120, gain: 0.3 }); noise(0.05, 700, 0.4); }
+    if (kind === 'strike') ({ parade: [392, 494, 392, 494, 587, 494], flamingo: [330, 440, 554, 440, 659, 554], hop: [220, 220, 330, 880, 330, 220], spin: [523, 587, 659, 740, 831, 932] }[frame.last?.[2]] ?? []).forEach((f, i) => tone(f, 0.14, { type: 'square', gain: 0.05, delay: 1.2 + i * 0.17 }));
     if (kind === 'pit') noise(0.25, 160, 0.8);
     if (kind === 'strike' || kind === 'spare' || kind === 'over') { [523, 659, 784, 1047].slice(kind === 'spare' ? 1 : 0).forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.2, delay: i * 0.1 })); noise(1.3, 1500, 0.3); noise(0.8, 2700, 0.18); }
     if (kind === 'split') tone(300, 0.35, { type: 'triangle', to: 220, gain: 0.15 });
