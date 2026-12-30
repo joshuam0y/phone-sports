@@ -33,7 +33,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       return {
         title: `${hunt ? 'Hunting' : 'Fishing'}${g.mode === 'both' ? ' · Both' : ''}`, clock: f.left, info: hunt ? 'Leave the ones with a ribbon alone' : 'Heaviest catch wins',
         scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: g.mode === 'fish' ? pounds(f.kg[i]) : g.mode === 'hunt' ? `${f.huntPts[i]}` : `${pounds(f.kg[i])} + ${f.huntPts[i]}`, active: false, off: !f.on[i] })),
-        prompt: f.ph !== 'play' ? '' : hunt ? HUNT_HELP : f.t < 9 ? 'Flick your phone forward to cast' : '',
+        prompt: f.ph !== 'play' ? '' : hunt ? HUNT_HELP : f.t < 9 && f.fish.some((q) => q[0] === 0) ? 'Flick your phone forward to cast' : '',
       };
     },
     phoneState(p) {
