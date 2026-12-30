@@ -14,7 +14,17 @@ const FOES = { // colour, clothes, size
   2: ['#3f86e0', { skin: '#d99e6a', hair: 'none', hat: 'none', face: 'determined', costume: 'knight' }, 1.04],
   3: ['#8a4fd6', { skin: '#b97a4b', hair: 'none', hat: 'viking', hairColor: '#b3402a', beard: 'long beard', face: 'determined', shirt: '#8a44cf', pants: '#22262e', top: 'vest', shoes: 'boots', build: 'tall' }, 1.22],
   4: ['#ffb52e', { skin: '#ffdfc4', hair: 'none', hat: 'crown', hairColor: '#1d1a1a', beard: 'beard', face: 'cool', shirt: '#7b1f3a', pants: '#22262e', top: 'jacket', shoes: 'gold', extra: 'cape', build: 'tall' }, 1.6],
+  5: ['#23b58a', { skin: '#e3ab78', hair: 'none', hat: 'none', face: 'determined', costume: 'bee' }, 0.88], // quick
+  6: ['#ff6fa5', { skin: '#c98a58', hair: 'none', hat: 'pirate', hairColor: '#1d1a1a', beard: 'mustache', face: 'determined', shirt: '#1f3f6b', pants: '#22262e', top: 'jacket', shoes: 'boots', extra: 'cape', build: 'tall' }, 1.4], // a captain
 };
+const TALL = [2.14, 2.14, 2.14, 2.75, 3.35, 2, 3], LONG = [0.85, 0.85, 0.85, 1.05, 1.7, 0.75, 1.4]; // where the bar over a head is, and how long
+// The day on the way to the castle: morning, sunset, night, dawn. Sky from the top down to the horizon.
+const SKIES = [
+  { top: '#3d8fe0', mid: '#92d0f2', low: '#fbe9cf', fog: '#f3e6d2', sky: '#f0f6ff', ground: '#d8b48c', ambient: 1.7, sun: '#ffe9bd', power: 2.4, deep: '#1c7fc0', shallow: '#4fdccf', cloud: '#ffffff' },
+  { top: '#5a4fa8', mid: '#f08a6b', low: '#ffd08a', fog: '#f7bf8f', sky: '#ffe0cc', ground: '#c98a6b', ambient: 1.55, sun: '#ffb56b', power: 2.5, deep: '#3b5fa0', shallow: '#f0a58a', cloud: '#ffd2b8' },
+  { top: '#0f1740', mid: '#26357a', low: '#5667b0', fog: '#46569c', sky: '#a9bcff', ground: '#6b6fa8', ambient: 1.75, sun: '#cfdcff', power: 1.7, deep: '#142a66', shallow: '#3f7fc4', cloud: '#7f8fc8' },
+  { top: '#6fa0e6', mid: '#f7b6c2', low: '#ffe6b0', fog: '#fbd3c0', sky: '#fff0ee', ground: '#d8a88c', ambient: 1.7, sun: '#ffd9a0', power: 2.3, deep: '#3f79c0', shallow: '#8fdcd0', cloud: '#fff0ee' },
+];
 const sizeOf = (kind) => FOES[kind]?.[2] ?? 1;
 
 // ---- places ---------------------------------------------------------------
@@ -39,7 +49,7 @@ function sea(st, { wall = 0, deep = '#1787c4', shallow = '#4fdccf', haze = '#cfe
         #include <colorspace_fragment>
       }` });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), mat); m.position.y = WATER; m.renderOrder = 5; st.scene.add(m);
-  return (dt, z = 0) => { mat.uniforms.t.value = (mat.uniforms.t.value + dt) % 1000; m.position.z = z; };
+  const move = (dt, z = 0) => { mat.uniforms.t.value = (mat.uniforms.t.value + dt) % 1000; m.position.z = z; }; move.colors = mat.uniforms; return move;
 }
 function trees(st, kind, list, parent = st.scene) {
   const m = new THREE.InstancedMesh(TREES[kind](), st.paint, list.length), o = new THREE.Object3D();
@@ -106,7 +116,7 @@ function lagoon(st) {
 
 const STEP = 16; // the walkway repeats every 16 m, so it never ends
 function castle(st) {
-  const undo = paintSky(st, [[0, '#3d8fe0'], [0.4, '#92d0f2'], [0.6, '#fbe9cf'], [1, '#fbe9cf']]); st.scene.fog = new THREE.Fog('#f3e6d2', 45, 170);
+  const undo = paintSky(st, [[0, '#3d8fe0'], [0.4, '#92d0f2'], [0.6, '#fbe9cf'], [1, '#fbe9cf']]), heaven = st.scene.background; st.scene.fog = new THREE.Fog('#f3e6d2', 45, 170);
   st.light({ sky: 0xf0f6ff, ground: 0xd8b48c, ambient: 1.7, sun: 0xffe9bd, power: 2.4, from: [-9, 15, 6], area: 10, map: 2048 });
   const water = sea(st, { wall: 3.6, haze: '#f3e6d2', deep: '#1c7fc0' }), far = new THREE.Group(), road = new THREE.Group(); st.scene.add(far, road);
   const sky = clouds(st, 26, 9, far); isles(st, far, 52);
@@ -135,8 +145,21 @@ function castle(st) {
   const keep = [[at(new THREE.SphereGeometry(1, 24, 10).scale(34, 9, 20), 0, WATER, -12), '#86c66a'], [box(26, 12, 8, 0, 6, 0), '#e6cb9c'], [box(27, 1, 9, 0, 12, 0), '#f6e3bf'], [box(5, 7, 1, 0, 4, 4), '#7a4b39'], [at(new THREE.CylinderGeometry(2.5, 2.5, 1, 20).rotateX(Math.PI / 2), 0, 7.4, 4), '#7a4b39']];
   for (let i = -6; i <= 6; i++) keep.push([box(1.1, 1.3, 1.1, i * 2.1, 13, 3.8), '#efd6a8']);
   for (const [x, h, q, c, z] of [[-13, 19, 3, CORAL, 0], [13, 19, 3, CORAL, 0], [-6, 25, 2.6, ROYAL, -4], [6, 23, 2.6, ROYAL, -4], [0, 32, 3.4, CORAL, -5]]) keep.push([cyl(q, q * 1.12, h, x, h / 2, z, 16), '#edd4a6'], [cyl(q * 1.2, q, 1, x, h, z, 16), '#f6e3bf'], [at(new THREE.ConeGeometry(q * 1.4, q * 2.3, 16), x, h + q * 1.5, z), c], [box(0.15, 3, 0.15, x, h + q * 2.9, z), CREAM], [box(1.9, 1.1, 0.1, x + 1, h + q * 3.1, z), GOLD]);
-  st.solid(keep, { cast: false, receive: false, parent: far }).position.z = -92;
-  return { crowd: null, undo, update(dt, z = 0) { water(dt, z); far.position.z = z; road.position.z = Math.round(z / STEP) * STEP; sky.rotation.y += dt * 0.004; st.shadowAt(0, z - 3); } };
+  const home = st.solid(keep, { cast: false, receive: false, parent: far }); home.position.z = -92;
+  const now = {}, aim = SKIES.map((q) => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, typeof v === 'string' ? new THREE.Color(v) : v]))); for (const k in aim[0]) now[k] = aim[0][k].clone?.() ?? aim[0][k];
+  let at0 = 0, fresh = true;
+  function day(which, dt) { // the light glides from one time of day to the next
+    const to = aim[which] ?? aim[0]; if (which !== at0) { at0 = which; fresh = true; } if (!fresh) return;
+    let off = 0; const k = damp(1.1, dt); for (const q in to) { if (to[q].isColor) { const c = now[q]; off += Math.abs(to[q].r - c.r) + Math.abs(to[q].g - c.g) + Math.abs(to[q].b - c.b); c.lerp(to[q], k); } else now[q] = lerp(now[q], to[q], k); }
+    if (off < 0.01) fresh = false;
+    const c = heaven.image, g = c.getContext('2d'), n = g.createLinearGradient(0, 0, 0, c.height); for (const [y, q] of [[0, now.top], [0.4, now.mid], [0.6, now.low], [1, now.low]]) n.addColorStop(y, q.getStyle()); g.fillStyle = n; g.fillRect(0, 0, c.width, c.height); heaven.needsUpdate = true;
+    st.scene.fog.color.copy(now.fog); st.hemi.color.copy(now.sky); st.hemi.groundColor.copy(now.ground); st.hemi.intensity = now.ambient; st.sun.color.copy(now.sun); st.sun.intensity = now.power;
+    water.colors.deep.value.copy(now.deep); water.colors.shallow.value.copy(now.shallow); water.colors.haze.value.copy(now.fog); sky.children.forEach((m) => m.material?.color?.copy(now.cloud));
+  }
+  return { crowd: null, undo, update(dt, z = 0, f = {}) {
+    day(f.sky ?? 0, dt); home.position.z = lerp(home.position.z, -92 + 44 * clamp(((f.wave ?? 1) - 1) / Math.max(1, (f.waves ?? 1) - 1), 0, 1), damp(0.9, dt)); // the castle comes closer with every stage
+    water(dt, z); far.position.z = z; road.position.z = Math.round(z / STEP) * STEP; sky.rotation.y += dt * 0.004; st.shadowAt(0, z - 3);
+  } };
 }
 
 function garden(st) {
@@ -238,7 +261,7 @@ export function createSwordScene(canvas, { players, mode }) {
   const teach = mode !== 'slice' && ++games < 2;
   const st = new Stage(canvas, { fov: 42, far: 420 }), { scene, camera, renderer } = st;
   const slice = mode === 'slice', crowdMode = mode === 'crowd', place = crowdMode ? castle(st) : slice ? garden(st) : lagoon(st);
-  const cast = createCast(st, players), actors = new Map(), pool = [[], [], [], [], []], own = [], blades = {}, skins = {};
+  const cast = createCast(st, players), actors = new Map(), pool = [[], [], [], [], [], [], []], own = [], blades = {}, skins = {};
   const halo = roundedBox(0.36, 1.12, 0.22, 0.1).translate(0, 0.6, 0), shield = shieldGeometry();
 
   /** One draw for a whole fighter: the parts of the figure become the bones of a single mesh. */
@@ -255,7 +278,7 @@ export function createSwordScene(canvas, { players, mode }) {
   }
   function equip(c, color, kind = 0) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), edge = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const sword = new THREE.Mesh(blades[color + kind] ||= swordGeometry(color, kind > 2 ? 1.35 : 1), edge); sword.castShadow = true; c.body.add(sword);
+    const sword = new THREE.Mesh(blades[color + kind] ||= swordGeometry(color, kind > 2 && kind !== 5 ? 1.35 : 1), edge); sword.castShadow = true; c.body.add(sword);
     const glow = new THREE.Mesh(halo, new THREE.MeshBasicMaterial({ color: '#d8f6ff', transparent: true, opacity: 0, depthWrite: false })); glow.visible = false; glow.renderOrder = 21; sword.add(glow);
     let plate = null; if (kind === 2) { plate = new THREE.Mesh(shield, st.paint); plate.castShadow = true; c.body.add(plate); }
     c.group.visible = false;
@@ -265,7 +288,7 @@ export function createSwordScene(canvas, { players, mode }) {
   const people = cast.list.map((c, i) => equip(c, players[i].color));
   const extra = (color, avatar, kind) => { const c = createCharacter(avatar, color); scene.add(c.group); return equip(c, color, kind); };
   const recruit = (kind) => extra((FOES[kind] ?? FOES[1])[0], (FOES[kind] ?? FOES[1])[1], kind);
-  if (crowdMode) for (const [kind, n] of [[1, 6], [2, 3], [3, 2], [4, 1]]) for (let i = 0; i < n; i++) pool[kind].push(recruit(kind));
+  if (crowdMode) for (const [kind, n] of [[1, 6], [2, 4], [3, 2], [4, 1], [5, 3], [6, 1]]) for (let i = 0; i < n; i++) pool[kind].push(recruit(kind));
   const drop = (slot, a) => { a.c.group.visible = a.skin.visible = false; actors.delete(slot); pool[a.kind].push(a); };
   /** The figure for one row of f.men; foes come from a pool. */
   function actorOf(row) {
@@ -348,8 +371,8 @@ export function createSwordScene(canvas, { players, mode }) {
     let n = 0; names.forEach((s) => { s.visible = false; });
     if (f.ph !== 'over' && f.ph !== 'intro') for (const row of f.men) {
       const [slot, who, x, z, , h, hp, act, , , , , kind] = row, a = figure(row); if (n >= BARS || h < -0.5 || !a?.c.group.visible || (kind && act === 4)) continue;
-      const mine = slot === me, tall = kind === 4 ? 3.35 : kind === 3 ? 2.75 : 2.14, far = Math.max(1, Math.hypot(x - st.eye.x, z - st.eye.z) / zoom);
-      let spot = h + tall; if (!slice && (!kind || kind > 2 || (a.lag < 0.99 && hp > 0))) { const long = kind === 4 ? 1.7 : kind === 3 ? 1.05 : mine ? 0.55 : 0.85; P.set(x, h + tall, z).applyMatrix4(camera.matrixWorldInverse); if (P.z < -0.5) { const room = -P.z / camera.projectionMatrix.elements[0] * 0.95 - long / 2, high = -P.z / camera.projectionMatrix.elements[5] * (zoom === 6 ? 0.58 : 0.74); if (mine) P.x = clamp(P.x, -room, room); P.y = Math.min(P.y, high); } P.applyMatrix4(camera.matrixWorld); spot = P.y; iPos.setXYZW(n, P.x, P.y, P.z, long); iVal.setXY(n++, hp, a.lag); }
+      const mine = slot === me, tall = TALL[kind] ?? 2.14, far = Math.max(1, Math.hypot(x - st.eye.x, z - st.eye.z) / zoom);
+      let spot = h + tall; if (!slice && (!kind || kind > 2 || (a.lag < 0.99 && hp > 0))) { const long = mine ? 0.55 : LONG[kind] ?? 0.85; P.set(x, h + tall, z).applyMatrix4(camera.matrixWorldInverse); if (P.z < -0.5) { const room = -P.z / camera.projectionMatrix.elements[0] * 0.95 - long / 2, high = -P.z / camera.projectionMatrix.elements[5] * (zoom === 6 ? 0.58 : 0.74); if (mine) P.x = clamp(P.x, -room, room); P.y = Math.min(P.y, high); } P.applyMatrix4(camera.matrixWorld); spot = P.y; iPos.setXYZW(n, P.x, P.y, P.z, long); iVal.setXY(n++, hp, a.lag); }
       if (who >= 0 && !mine && names[who]) { const s = names[who]; s.visible = true; s.position.set(x, spot + (slice ? 0 : 0.24 * far), z); s.scale.set(1.25 * far, 0.26 * far, 1); }
     }
     quad.instanceCount = n; bars.visible = n > 0; iPos.needsUpdate = iVal.needsUpdate = true;
@@ -468,8 +491,8 @@ export function createSwordScene(canvas, { players, mode }) {
     if (slice) for (const [id, kind, x, y, z, , , cut] of f.things ?? []) if (cut > 0 && !cutSeen.has(id)) { cutSeen.set(id, st.time); const p = new V(x, y, z); if (kind === 4) boom(p); else { st.fx.emit(16, p, { colors: JUICE[kind] ?? JUICE[0], speed: 2.3, up: 2.4, size: 0.11, life: 0.6, gravity: 7 }); flash(p, 1, '#ffffff', 0.14); } }
     if (cutSeen.size > 40) for (const [id, t] of cutSeen) if (st.time - t > 5) cutSeen.delete(id);
     const zs = f.men.filter((m) => m[1] >= 0); if (zs.length) middle = middleOf(zs)[1];
-    if (crowdMode) giant = lerp(giant, f.men.some((m) => m[12] === 4 && m[7] !== 4 && Math.abs(m[3] - middle) < 7) ? 1 : 0, damp(2.5, dt));
-    const list = shots(f, dt, enter || first); place.update(dt, middle); last = f.ph; first = false; frame = f; draw(f, list, dt); if (late > 0) { held = late; late = 0; }
+    if (crowdMode) giant = lerp(giant, f.men.some((m) => (m[12] === 4 || m[12] === 6) && m[7] !== 4 && Math.abs(m[3] - middle) < 7) ? 1 : 0, damp(2.5, dt));
+    const list = shots(f, dt, enter || first); place.update(dt, middle, f); last = f.ph; first = false; frame = f; draw(f, list, dt); if (late > 0) { held = late; late = 0; }
   }
   function boom(p) { if (st.time - boomed < 0.3) return; boomed = st.time; st.shake = 0.7; flash(p, 2.6, '#ffdf6b', 0.3); st.fx.emit(26, p, { colors: ['#ffcf3f', '#ff7a2f', '#ffffff'], speed: 4, up: 3, size: 0.17, life: 0.5, gravity: 3 }); st.fx.emit(18, p, { colors: ['#6b687d', '#8d8a9e'], speed: 1.6, up: 2, size: 0.34, life: 1, gravity: -0.6, drag: 2 }); }
   /** A point in front of a fighter, where swords meet. */

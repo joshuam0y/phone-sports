@@ -4,7 +4,7 @@ import { clamp, createMatch, num, round } from './match.js';
 import { add, tallies } from '../tally.js';
 
 export const MODES = [{ id: 'duel', name: 'Duel' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }];
-export const RADIUS = 5, HALF = 3, PLATFORM = 4, WAVES = 4; // metres: the round platform, half the walkway; people on one platform
+export const RADIUS = 5, HALF = 3, PLATFORM = 4; // metres: the round platform, half the walkway; people on one platform
 export const FOLLOW = 0.62, FEINT = 0.6; // seconds of warning before a second cut, and after a feint has changed its mind
 // plain: only straight cuts. double: often a second cut from the other side, with its own warning. feint: may change direction once
 export const RIVALS = [
@@ -17,9 +17,28 @@ const FOES = [null, // hp: slashes, pts: for the last one, hurt: share of a pers
   { hp: 1, pts: 2, hurt: 0.14, tell: 1, gap: [1.8, 3.2], guard: 1, smart: 0, reach: 1.7, speed: 2 },
   { hp: 3, pts: 4, hurt: 0.2, tell: 1.2, gap: [1.5, 2.6], guard: 0.25, smart: 0.3, reach: 2, speed: 1.6 },
   { hp: 8, pts: 10, hurt: 0.24, tell: 1.15, gap: [1.1, 2], guard: 0.6, smart: 0.5, reach: 2.3, speed: 1.6 },
+  { hp: 2, pts: 3, hurt: 0.1, tell: 0.9, gap: [1.4, 2.6], guard: 0.1, smart: 0, reach: 1.7, speed: 3, style: 'double' }, // quick: often cuts twice
+  { hp: 6, pts: 8, hurt: 0.2, tell: 1.15, gap: [1.2, 2.2], guard: 0.45, smart: 0.3, reach: 2.1, speed: 1.7 }, // a captain
+];
+const BIG = [4, 6], some = (kind, count) => Array(Math.round(count)).fill(kind);
+const lots = (kind, count) => some(kind, count * 1.8);
+/** Several kinds, spread evenly through one another. */
+const mix = (...lists) => lists.flatMap((l) => l.map((kind, i) => [(i + 0.5) / l.length, kind])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+/** The road to the castle: who comes for n people, and the time of day (0 morning, 1 sunset, 2 night, 3 dawn). `short`: also played when groups take turns. */
+export const STAGES = [
+  { name: 'The bridge', sky: 0, short: true, foes: (n) => lots(1, 6 + 2 * n) },
+  { name: 'Shields', sky: 0, short: true, foes: (n) => mix(lots(1, 6 + 2 * n), lots(2, 2 + n)) },
+  { name: 'The quick ones', sky: 0, foes: (n) => mix(lots(1, 6 + 2 * n), lots(5, 3 + n)) },
+  { name: 'The captain', sky: 1, boss: 'Here comes the captain!', foes: (n) => [6, ...lots(1, 5 + 2 * n)] },
+  { name: 'The big ones', sky: 1, short: true, foes: (n) => mix(lots(1, 7 + 2 * n), lots(3, 2 + n / 2), lots(2, 2)) },
+  { name: 'The shield wall', sky: 1, foes: (n) => mix(lots(2, 6 + 2 * n), lots(1, 4 + n), lots(3, 1 + n / 2)) },
+  { name: 'Night watch', sky: 2, foes: (n) => mix(lots(5, 6 + 2 * n), lots(1, 5 + n), lots(2, 2 + n / 2)) },
+  { name: 'Two captains', sky: 2, boss: 'Two captains at once!', foes: (n) => [6, 1, 1, 6, ...lots(1, 4 + 2 * n), ...lots(5, 2)] },
+  { name: 'Everybody', sky: 3, foes: (n) => mix(lots(1, 8 + 2 * n), lots(2, 3 + n), lots(5, 4 + n), lots(3, 2 + n / 2)) },
+  { name: 'The king', sky: 3, short: true, boss: 'Here comes the king!', foes: (n) => [4, ...lots(1, 5 + 2 * n)] },
 ];
 export const SLASH = { hit: 0.1, end: 0.4 }, CROSS = 0.75; // seconds; radians from which a blade lies across a slash
-export const TIMES = { INTRO: 3, BETWEEN: 2.6, DUEL: 40, SLICE: 60, MELEE: 70, CROWD: 150, SHORT: 28, KEEP: 0.18 }; // SHORT: a duel when four or more wait; KEEP: how long a slash that comes too early is remembered
+export const TIMES = { INTRO: 3, BETWEEN: 2.6, DUEL: 40, SLICE: 60, MELEE: 70, CROWD: 120, EXTRA: 30, SHORT: 28, KEEP: 0.18 }; // CROWD: for each stage, EXTRA: more of it for one chance; SHORT: a duel when four or more wait; KEEP: how long a slash that comes too early is remembered
 export const FLY = 1.7, EARLY = 0.42, LATE = 0.28, TURN = 0.9; // slice: seconds in the air, the moment to cut, radians off the arrow
 const NEAR = 1.8, LANE = 1.5, STEP = 8, STALL = 2.8, HURT = 0.45, DOWN = 4, BACK = 2.2, QUARTER = Math.PI / 2, TAU = Math.PI * 2;
 const WAYS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i > 4 ? i - 8 : i) * Math.PI / 4), STRAIGHT = WAYS.filter((w, i) => i % 2 === 0);
@@ -48,7 +67,9 @@ export function createSword(options) {
   g.heats = !duel ? groupsOf(n) : alone ? RIVALS.map(() => [0, -1]) : n === 2 ? [[0, 1]] : n === 3 ? [[0, 1], [1, 2], [2, 0]] : Array.from({ length: Math.ceil(n / 2) }, (_, i) => [i * 2, (i * 2 + 1) % n]);
   g.need = duel && n < 3 ? 2 : 1; // falls to win a duel
   g.heat = 0; g.men = []; g.falls = [0, 0]; g.wave = 0; g.dist = 0; g.lives = 0; g.cleared = false; g.onward = false; g.both = false; g.left = 0; g.note = '';
-  g.length = (slice ? TIMES.SLICE : crowd ? TIMES.CROWD : melee ? TIMES.MELEE : n > 3 ? TIMES.SHORT : TIMES.DUEL) * (g.heats.length > 1 && !duel ? 0.75 : 1);
+  g.length = (slice ? TIMES.SLICE : crowd ? TIMES.CROWD : melee ? TIMES.MELEE : n > 3 ? TIMES.SHORT : TIMES.DUEL) * (g.heats.length > 1 && (slice || melee) ? 0.75 : 1);
+  g.stages = STAGES.filter((s) => g.heats.length < 2 || s.short); // shorter while others wait for their turn
+  const stage = () => g.stages[g.wave - 1] ?? g.stages[0];
   let nextId = 0, spare = [], belt = [], born = 0;
 
   const make = (who, more = {}) => ({
@@ -57,7 +78,9 @@ export function createSword(options) {
     plan: 0, tell: 0, long: 1, wait: 1.2, cover: 0, hits: 0, pushed: 0, by: null, target: null, points: 0, when: 0, next: null, again: false, feint: false, clash: 0, ...more,
   });
   const human = (m) => m.who >= 0 && g.here(players[m.who]);
-  const skill = (m) => (m.kind ? FOES[m.kind] : RIVALS[m.level] ?? RIVALS[0]);
+  // Further along the road the foes are a little quicker and hit harder.
+  const foe = (kind) => { const f = FOES[kind], u = clamp((g.wave - 1) / (g.stages.length - 1), 0, 1); return { ...f, hurt: f.hurt * (1 + 0.9 * u), tell: f.tell * (1 - 0.22 * u), gap: f.gap.map((v) => v * (1 - 0.45 * u)) }; };
+  const skill = (m) => (m.kind ? m.skill : RIVALS[m.level] ?? RIVALS[0]);
   const able = (m) => m.fall < 0 && !m.down && !m.gone;
   const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const toward = (m, x, z) => Math.atan2(x - m.x, -(z - m.z)); // 0 looks along -z, more is to the right
@@ -156,13 +179,13 @@ export function createSword(options) {
       if (!t.hp) { t.down = DOWN; t.stun = 0; }
     } else {
       t.life -= weak || bonus === 2 ? 2 : 1; t.hp = clamp(t.life / t.most, 0, 1);
-      shove(t, m, t.kind === 4 ? 0.3 : t.kind === 3 ? 0.7 : 1.9);
+      shove(t, m, t.kind === 4 ? 0.3 : t.kind === 3 || t.kind === 6 ? 0.7 : 1.9);
       if (t.life > 0) earn(m, 1); else { t.gone = 0.001; earn(m, skill(t).pts); }
     }
   }
   function land(m) {
     const sweeping = human(m) && Math.abs(Math.cos(m.dir)) > 0.7;
-    const reach = m.kind === 4 ? 2.9 : sweeping ? 2.8 : 2.5;
+    const reach = BIG.includes(m.kind) ? 2.9 : sweeping ? 2.8 : 2.5;
     const all = rivals(m).filter((o) => !o.safe && apart(m, o) < reach && Math.abs(wrap(toward(m, o.x, o.z) - m.face)) < (sweeping ? 1.5 : 1.25)).sort((a, b) => apart(m, a) - apart(m, b));
     for (const t of all.slice(0, m.kind || duel ? 1 : 3)) {
       if (t.guard && stops(t.held, m.dir)) { parried(m, t); return; }
@@ -192,7 +215,7 @@ export function createSword(options) {
     m.cover = Math.max(0, m.cover - dt);
     m.guard = m.kind === 2 || (m.cover > 0 && m.shield > 0.05); // a shield is always up
     if (m.guard && m.kind !== 2) return;
-    if (!foe || !may || apart(m, foe) > (m.kind === 4 ? 2.8 : 2.4)) return;
+    if (!foe || !may || apart(m, foe) > (BIG.includes(m.kind) ? 2.8 : 2.4)) return;
     if ((m.wait -= dt) > 0) return;
     if (m.kind !== 2 && !m.again && random() < s.guard * 0.5) { m.cover = between(0.7, 1.3); m.held = pickOf([0, QUARTER]); m.wait = 0.2; return; }
     if (m.again) { m.long = m.tell = FOLLOW; return; } // the second cut of two
@@ -287,17 +310,16 @@ export function createSword(options) {
 
   // ---------- the crowd ----------
   function call() { // the foes of this wave, one after another
-    const n = g.men.filter((m) => !m.kind).length, w = g.wave, some = (kind, count) => Array(count).fill(kind);
-    const list = w === 1 ? some(1, 3 + n) : w === 2 ? [...some(1, 2 + n), ...some(2, 1 + Math.ceil(n / 2))] : w === 3 ? [...some(1, 2 + n), 2, ...some(3, Math.ceil(n / 2))] : [4, ...some(1, 1 + n)];
-    spare = list.map((kind, i) => ({ kind, at: i * 0.7 }));
-    g.event(w >= WAVES ? 'boss' : 'wave', w >= WAVES ? 'Here comes the boss!' : `Wave ${w} of ${WAVES}`);
+    const n = g.men.filter((m) => !m.kind).length, s = stage();
+    spare = s.foes(n).map((kind, i) => ({ kind, at: i * 0.7 })); g.left = g.length; g.helped = false;
+    g.event(s.boss ? 'boss' : 'wave', s.boss ?? `Stage ${g.wave}: ${s.name}`);
   }
   function enter(dt) {
     for (const s of spare) s.at -= dt;
     const n = g.men.filter((m) => !m.kind).length;
-    while (spare.length && spare[0].at <= 0 && g.men.length < 5 + 2 * n) {
-      const { kind } = spare.shift(), life = FOES[kind].hp + (kind === 4 ? 4 * (n - 1) : 0);
-      g.men.push(make(-1, { kind, name: 'Foe', life, most: life, x: between(-2.2, 2.2), z: -g.dist - 10, face: Math.PI, wait: between(0.6, 1.8), held: pickOf([0, QUARTER]) }));
+    while (spare.length && spare[0].at <= 0 && g.men.length < 4 + 3 * n && g.men.length < 15) {
+      const { kind } = spare.shift(), life = FOES[kind].hp + (kind === 4 ? 4 : kind === 6 ? 3 : 0) * (n - 1);
+      g.men.push(make(-1, { kind, skill: foe(kind), name: 'Foe', life, most: life, x: between(-2.2, 2.2), z: -g.dist - 10, face: Math.PI, wait: between(0.6, 1.8), held: pickOf([0, QUARTER]) }));
     }
   }
   function mob(dt, fighting) {
@@ -330,6 +352,8 @@ export function createSword(options) {
     g.men = g.men.filter((m) => !m.kind || !(m.gone > 1.1 || m.fall > 1.3));
     if (!fighting) return;
     enter(dt);
+    const king = foes.find((f) => f.kind === 4 && able(f) && f.life <= f.most / 2);
+    if (king && !g.helped) { g.helped = true; spare = some(1, 1 + people.length).map((kind, i) => ({ kind, at: i * 0.7 })); g.event('wave', 'The king calls for help!'); }
     if (people.every((m) => m.down)) {
       if (g.lives > 0) {
         g.lives--; for (const m of people) m.down = 0.001;
@@ -337,10 +361,14 @@ export function createSword(options) {
         g.event('big', g.lives ? 'Get up! One more chance' : 'Get up! Last chance');
       } else { g.event('fall', 'The crowd wins this time'); pause('The crowd wins'); }
     } else if (!spare.length && !g.men.some((m) => m.kind && able(m))) {
-      if (g.wave >= WAVES) {
+      if (g.wave >= g.stages.length) {
         g.cleared = true; g.event('fall', 'You beat them all!'); pause('You beat them all');
         for (const m of people) { m.cheer = able(m); if (m.who >= 0) players[m.who].score += 10 + 5 * g.lives; }
-      } else { g.wave++; g.dist += STEP; pause('Onward!'); g.onward = true; }
+      } else { // a rest on the way: health comes back, and a whole chance after a captain
+        const more = Boolean(stage().boss) && g.lives < 2; if (more) g.lives++;
+        for (const m of people) { m.hp = stage().boss ? 1 : Math.min(1, m.hp + 0.4); if (m.down) m.down = 0.001; }
+        g.wave++; g.dist += STEP; pause(more ? 'Onward! You get an extra chance' : `Onward! Next: ${stage().name}`); g.onward = true;
+      }
     }
   }
 
@@ -425,7 +453,8 @@ export function createSword(options) {
       if (duel) { // whoever was pushed back further loses this one
         if (g.men.some((m) => m.fall >= 0)) return;
         const [a, b] = g.men.map((m) => Math.hypot(m.x, m.z)); const [p, q] = g.men.map((m) => m.points); drop(Math.abs(a - b) > 0.05 ? (a < b ? 0 : 1) : p !== q ? (p > q ? 0 : 1) : Math.floor(random() * 2), 'Time! Nearest to the middle wins');
-      } else { g.event('fall', 'Time!'); pause('Time!'); for (const m of g.men) m.cheer = able(m); }
+      } else if (crowd && g.lives > 0) { g.lives--; g.left = TIMES.EXTRA; g.event('big', g.lives ? 'Hurry! One more chance' : 'Hurry! Last chance'); }
+      else { g.event('fall', 'Time!'); pause('Time!'); for (const m of g.men) m.cheer = able(m); }
     }
   };
 
@@ -442,7 +471,7 @@ export function createSword(options) {
       return { title: won ? 'Champion of the lake!' : `${RIVALS[g.heat].name} is still standing. ${p.wins} of ${RIVALS.length} beaten`, rows: won ? [row] : [{ name: RIVALS[g.heat].name, text: 'Ready for another try?', winner: true }, row] };
     }
     const r = g.table((p) => p.score, { crowd: (p) => s(p.score, 'point'), slice: (p) => `${s(p.score, 'point')}, best run ${p.longest}`, melee: (p) => `${s(p.score, 'point')}, ${s(p.falls, 'splash')}` }[mode], (v) => s(v, 'point'));
-    if (crowd && g.heats.length < 2) r.title = g.cleared ? 'You beat them all!' : `You reached wave ${g.wave} of ${WAVES}`;
+    if (crowd && g.heats.length < 2) r.title = g.cleared ? 'You beat them all!' : `You reached stage ${g.wave} of ${g.stages.length}`;
     const extra = melee ? g.men.filter((m) => m.who < 0) : []; // the computers were in it too
     if (extra.length) {
       const top = Math.max(...g.men.map((m) => m.points));
@@ -457,7 +486,7 @@ export function createSword(options) {
   // The bar over a head: health in the crowd, otherwise how much platform is left behind you.
   const bar = (m) => (crowd || slice ? m.hp : clamp((RADIUS - Math.hypot(m.x, m.z)) / (RADIUS - (duel ? 1 : 2.6)), 0, 1));
   g.frame = () => ({
-    ...g.common(), left: round(g.left), wave: g.wave, waves: crowd ? WAVES : g.heats.length, heat: g.heat, lives: g.lives, dist: round(g.dist), note: g.note,
+    ...g.common(), left: round(g.left), wave: g.wave, sky: crowd ? stage().sky : 0, waves: crowd ? g.stages.length : g.heats.length, heat: g.heat, lives: g.lives, dist: round(g.dist), note: g.note,
     // the crowd shares one picture; otherwise everybody sees over their own shoulder
     view: crowd ? [0] : g.men.filter((m) => m.who >= 0).map((m) => m.slot),
     men: g.men.map((m) => { const [a, u] = act(m); return [m.slot, m.who, round(m.x), round(m.z), round(m.face), round(m.h), round(bar(m)), a, round(u), round(a === 7 ? m.plan : a === 1 ? m.dir : m.held), round(m.up * (0.3 + 0.7 * m.shield)), round(clamp(m.hurt ? 0 : m.stun, 0, 1)), m.kind]; }),

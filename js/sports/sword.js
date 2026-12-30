@@ -46,7 +46,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     },
     hud(f) {
       const here = f.men.filter((m) => m[1] >= 0).map((m) => m[1]), many = f.waves > 1, first = f.wave === 1 && f.falls[0] + f.falls[1] === 0 && f.t < 9;
-      const tell = f.men.some((m) => m[7] === 7), title = duel ? (many ? `Duel ${f.heat + 1} of ${f.waves}` : 'Duel') : crowd ? `Wave ${f.wave} of ${f.waves}` : `${MODES.find((m) => m.id === g.mode).name}${many ? `, group ${f.heat + 1}` : ''}`;
+      const tell = f.men.some((m) => m[7] === 7), title = duel ? (many ? `Duel ${f.heat + 1} of ${f.waves}` : 'Duel') : crowd ? `Stage ${f.wave} of ${f.waves}` : `${MODES.find((m) => m.id === g.mode).name}${many ? `, group ${f.heat + 1}` : ''}`;
       const falls = (i) => { const at = f.men.findIndex((m) => m[1] === i); return at === 0 || at === 1 ? f.falls[at] : 0; };
       return {
         title, info: f.ph === 'fight' ? `${Math.ceil(f.left)} s${crowd && f.lives < 2 ? `, ${f.lives ? 'one chance left' : 'last chance'}` : ''}` : '',

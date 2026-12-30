@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CROSS, MODES, SLASH, TIMES, createSword, crossing, groupsOf, stops } from '../js/sports/sword-core.js';
+import { CROSS, MODES, SLASH, STAGES, TIMES, createSword, crossing, groupsOf, stops } from '../js/sports/sword-core.js';
 import { fits, tidy } from '../js/sports/shell.js';
 import { placesFrom } from '../js/tournament.js';
 
@@ -105,10 +105,21 @@ test('sword: every mode, from one person to eight, ends in good time and says wh
   for (const { id: mode } of MODES) for (const n of [1, 2, 3, 5, 8]) {
     const r = random(n + 20), g = make(mode, n, n), time = play(g, mode === 'slice' ? slicer(r) : all(reader(r))), result = g.result();
     t.diagnostic(`${mode} ${n}: ${time.toFixed(0)} s, ${result.title} | ${result.rows.map((x) => `${x.name} ${x.text}`).join(' | ')}`);
-    assert.ok(time > 20 && time < (mode === 'duel' ? (n === 1 ? 240 : 160) : mode === 'crowd' ? 300 : 165), `${mode} ${n}: ${time}`);
+    assert.ok(time > 20 && time < (mode === 'duel' ? (n === 1 ? 240 : 160) : mode === 'crowd' ? (n > 4 ? 300 : 480) : 165), `${mode} ${n}: ${time}`);
     if (n > 1) assert.equal(placesFrom(result, g.players.map((p) => ({ id: p.id, name: p.name }))).flat().length, n);
   }
   assert.deepEqual(groupsOf(5).map((x) => x.length), [3, 2]); assert.deepEqual(groupsOf(8).flat(), [0, 1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('sword: the story has ten stages, each with its own fight; groups that take turns play a shorter one', (t) => {
+  assert.equal(STAGES.length, 10); assert.equal(make('crowd', 5).stages.length, 4); assert.equal(make('crowd', 4).stages.length, 10);
+  for (const s of STAGES) for (const n of [1, 2, 3, 4]) for (const kind of s.foes(n)) assert.ok(kind >= 1 && kind <= 6, `${s.name} ${kind}`);
+  const r = random(3), g = make('crowd', 1, 3), bot = all(reader(r)), seen = [], health = []; let ph = '', helped = false;
+  const time = play(g, () => { if (g.phase === 'fight' && ph !== 'fight') { seen.push(g.wave); health.push(g.men[0].hp); assert.ok(g.lives >= 0 && g.lives <= 2); assert.equal(g.left > TIMES.CROWD - 1, true, 'a fresh clock'); } ph = g.phase; helped ||= g.events.some((e) => /calls for help/.test(e[2])); bot(g); });
+  t.diagnostic(`${time.toFixed(0)} s, health at the start of each stage ${health.map((h) => h.toFixed(2)).join(' ')}`);
+  assert.deepEqual(seen, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); assert.ok(g.cleared && helped); assert.equal(health[4], 1, 'whole again after the captain'); assert.ok(time > 180, `${time}`);
+  // Standing still when the time is up costs a chance before it ends the game.
+  const h = make('crowd', 1, 1); fight(h); h.update(DT); h.left = 0.01; h.update(DT); assert.equal(h.phase, 'fight'); assert.equal(h.lives, 1); assert.ok(h.left > 20);
 });
 
 test('sword: nobody moving still gets to the end; idle people do not beat the computer', () => {
