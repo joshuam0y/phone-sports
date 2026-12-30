@@ -1,4 +1,5 @@
 import { showClock } from './clock.js';
+import { ART } from './sports/kart-items.js';
 import { BODIES, COLOURS, WHEEL_KINDS, EXTRAS } from './sports/kart-core.js';
 
 const LOOK_KEY = 'pocket-kart-look';
@@ -16,10 +17,10 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
     <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a bend</small></span></button>
     <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><small id="kartFlipHint">Flick phone toward you to flip!</small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
-    <button type="button" data-id="item"><span><b>Item</b><small></small></span></button></section>`);
+    <button type="button" data-id="item"><span><i class="kartPic" aria-hidden="true"></i><b>Item</b><small></small></span></button></section>`);
   document.body.append(pad);
   const [drift, , item] = pad.children, mid = pad.children[1], wheel = pad.querySelector('#kartWheel'), place = pad.querySelector('#kartPlace'), tip = pad.querySelector('#kartTip');
-  const word = item.querySelector('b'), more = item.querySelector('small'), set = (n, v) => { if (n.textContent !== v) n.textContent = v; };
+  const word = item.querySelector('b'), more = item.querySelector('small'), pic = item.querySelector('.kartPic'), set = (n, v) => { if (n.textContent !== v) n.textContent = v; };
   const slide = drift.querySelector('b'), how = drift.querySelector('small'), buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhones have none */ } };
   /** A button lights up, with a sound of its own: there is no time to read while driving. */
   const light = (b, on, low, high) => { if ((b.dataset.ready === 'true') === on) return; b.dataset.ready = String(on); if (on) { sound.tone(low, high, 0.14, 0.3); buzz(40); } };
@@ -158,7 +159,9 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
       }
       pad.hidden = false;
       const held = play.buttons?.find((b) => b.id === 'item');
+      item.style.display = play.buttons?.some((b) => b.id === 'noitem') ? 'none' : ''; // a time trial has none
       item.dataset.off = String(!held); set(word, held ? 'Use' : 'Item'); set(more, held ? String(held.label).slice(0, 30) : 'drive into a box');
+      const n = held && ART[held.pic] ? held.pic : 0; if (pic.dataset.n !== String(n)) { pic.dataset.n = String(n); pic.innerHTML = n ? `<svg viewBox="0 0 64 64">${ART[n]}</svg>` : ''; } // our own drawing
       const d = String(play.buttons?.find((b) => b.id === 'drift')?.label ?? 'Drift').slice(0, 12), now = d !== 'Drift';
       set(slide, d); set(how, d === 'Boost!' || d === 'Big boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a bend');
       light(item, Boolean(held), 660, 1320); light(drift, now, 520, 1040);

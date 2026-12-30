@@ -5,6 +5,8 @@ import * as darts from '../js/sports/darts-core.js';
 import * as bow from '../js/sports/archery-core.js';
 import { placesFrom } from '../js/tournament.js';
 import * as box from '../js/sports/boxing-core.js';
+import { createDetector } from '../js/motion-more.js';
+import { perform } from './arm-model.js';
 
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const DT = 1 / 60, people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i + 1}`, connected: true }));
@@ -176,4 +178,29 @@ test('the tournament reads who came where from every result', () => {
     assert.deepEqual(groups[0].slice().sort(), result.rows.filter((x) => x.winner).flatMap((x) => x.name.split(' & ')).map((name) => `real-${g.players.find((p) => p.name === name).id}`).sort());
     assert.equal(result.lowWins === true, mode === '301');
   }
+});
+
+/** Two people in the ring; p1 is knocked down by p0. */
+function floored() {
+  const g = box.createBoxing({ mode: 'versus', players: people(2), random: random(3) }); while (g.phase !== 'fight') g.update(DT);
+  g.floor = () => { g.box[1].hp = 1; for (let i = 0; i < 90 && !g.box[1].down; i++) { g.input('p0', { t: 'box', punch: 'hook', power: 1 }); g.update(DT); } assert.ok(g.box[1].down); };
+  g.shake = (n) => { for (let i = 0; i < n; i++) { g.input('p1', { t: 'box', punch: 'jab', power: 0.6 }); for (let k = 0; k < 15; k++) g.update(DT); } };
+  g.floor(); return g;
+}
+test('boxing: a count to ten while the clock stands still; shaking the phone gets you up, harder the second time', () => {
+  const g = floored(), left = g.left; for (let i = 0; i < 80; i++) g.update(DT); assert.equal(g.left, left); assert.ok(box.countAt(g.box[1].down) >= 1);
+  const hp = g.box[1].hp; g.input('p0', { t: 'box', punch: 'jab', power: 1 }); for (let i = 0; i < 20; i++) g.update(DT); assert.equal(g.box[1].hp, hp, 'nobody hits somebody on the floor');
+  g.shake(8); for (let i = 0; i < 60; i++) g.update(DT); assert.equal(g.box[1].down, 0); assert.equal(g.phase, 'fight'); assert.ok(g.box[1].hp > 50); assert.ok(g.left < left);
+  g.floor(); for (let i = 0; i < 30; i++) g.update(DT); g.shake(5); assert.ok(g.box[1].down > 0 && g.box[1].rise < 1, 'more shaking is needed now'); g.shake(6); for (let i = 0; i < 60; i++) g.update(DT); assert.equal(g.box[1].down, 0);
+  g.floor(); for (let i = 0; i < 120; i++) g.update(DT); assert.equal(g.phase, 'break', 'the third time is a knockout'); assert.equal(g.ko, 2);
+});
+test('boxing: ten is a knockout, the one who stands has won the round, and the count reaches ten', () => {
+  const g = floored(), counts = new Set(); let t = 0; g.box[1].points = 500;
+  while (g.phase === 'fight') { g.update(DT); t += DT; for (const e of g.events) if (e[1] === 'count') counts.add(e[3]); }
+  assert.deepEqual([...counts], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); assert.ok(t < 9, `${t} s`); assert.match(g.note, /P?.*knockout/i); assert.equal(g.players[0].wins, 1); assert.equal(g.players[0].kos, 1); assert.ok(g.box[0].points > g.box[1].points);
+  assert.equal(g.frame().ko, 2);
+});
+test('boxing: on the floor any shake of the phone counts, holding it still does not', () => {
+  const count = (waves) => { const d = createDetector({ kind: 'box' }); d.expect('shake'); let n = 0; for (const s of perform({ elev: 10, elbow: 40, grip: 40 }, [[2000, {}]], { waves, after: 0 }).samples) if (d.push(s)) n++; return n; };
+  assert.ok(count([{ joint: 'elbow', size: 18, hz: 3 }]) >= 6); assert.equal(count([{ joint: 'elbow', size: 1, hz: 0.5 }]), 0);
 });

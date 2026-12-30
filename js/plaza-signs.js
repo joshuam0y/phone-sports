@@ -5,7 +5,7 @@ import { HOODS, HOOD_GATES } from './plaza.js';
 const FONT = '"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const INK = '#101827', PAPER = '#fffdf3';
 const USUAL_CAMERA = { x: 0, z: 38 };
-const WOOD = '#8a5a34';
+const WOOD = '#ff8fb8';
 
 export const SPORT_SIGN = { w: 3.6, h: 2.25, bottom: 2.45 };
 export const HOOD_SIGN = { w: 5.6, h: 2.1, bottom: 2.8 };
@@ -27,8 +27,9 @@ const LIP = 0.085; // the thick lower edge, as a share of the height
 function background(c, W, H, color, radius) {
   const lip = Math.round(H * LIP), b = Math.round(H * 0.045), face = H - lip;
   const plate = (fill, x, y, w, h, r) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
-  plate('#5d3a1f', 2, lip, W - 4, H - lip - 2, radius);
-  plate(PAPER, 2, 2, W - 4, face - 2, radius);
+  plate('#3a2470', 2, lip, W - 4, H - lip - 2, radius);
+  plate('#2a1a5e', 2, 2, W - 4, face - 2, radius);
+  const tube = Math.round(b * 0.4); plate('#8ffbf3', tube, tube, W - 2 * tube, face - 2 * tube, radius * 0.9); // a neon line round the edge
   plate(color || INK, b, b, W - 2 * b, face - 2 * b, radius * 0.72);
   plate('#ffffff24', b, b, W - 2 * b, (face - 2 * b) * 0.46, radius * 0.72);
   plate('#00000030', b, face - b - H * 0.05, W - 2 * b, H * 0.05, radius * 0.3);
@@ -134,7 +135,7 @@ export function buildSigns(spots) {
 /** Big signs where each path leaves the fountain, naming the neighbourhood. */
 export function buildHoodSigns() {
   const group = new THREE.Group(), boards = [];
-  const colors = { rackets: '#c4501f', games: '#d97706', track: '#c2410c', racing: '#b3246b' };
+  const colors = { rackets: '#e0246f', games: '#0f8f96', track: '#7a4fd0', racing: '#e8653f' };
   for (const [id, x, z] of HOOD_GATES) {
     const hood = HOODS.find((h) => h.id === id), canvas = document.createElement('canvas');
     canvas.width = 1024; canvas.height = 384;

@@ -12,6 +12,8 @@ const RALLY = [
 /** The kart tracks: id, name, and two colours behind their picture. Every place that shows them uses this list. */
 export const KART_TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8'],
   ['moon', 'Moon Station', '#c2c6d4', '#101a3a'], ['crater', 'Fire Mountain', '#ff5a14', '#3a1c2a'], ['castle', 'Spooky Castle', '#3d7350', '#3a2a66'], ['coaster', 'Coaster City', '#d8433a', '#9fe3e6']];
+/** What to play with karts: id, name, and one short line about it. The first one is the usual one. */
+export const KART_WAYS = [['race', 'Race', 'Three laps. First one home wins.'], ['battle', 'Battle', 'Hit the others. Keep your hearts.'], ['trial', 'Time trial', 'Race the ghost of the best lap.'], ['teams', 'Teams', 'Two teams. Every place gives points.'], ['prix', 'Grand prix', 'Four tracks in a row. Most points wins.']];
 export const CATALOG = [
   { id: 'golf', name: 'Golf', blurb: 'Five courses, mini golf, closest to the pin and long drive.', color: '#1f7a3b', file: null, inputs: [], crowd: 'one',
     modes: [{ id: 'any', name: 'Surprise course' }, { id: 'pin', name: 'Closest to the pin' }, { id: 'drive', name: 'Long drive' }, { id: 'mini', name: 'Mini golf' }, { id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'one', name: 'One hole' }],
@@ -31,6 +33,7 @@ export const CATALOG = [
     modes: [{ id: 'derby', name: 'Home Run Derby' }, { id: 'inning', name: 'One inning' }, { id: 'game', name: 'Quick Game' }, { id: 'long', name: 'Five innings' }],
     icon: '<path d="M9 55L38 26" stroke="#f2c886" stroke-width="7" stroke-linecap="round"/><path d="M30 34L51 13" stroke="#f2c886" stroke-width="14" stroke-linecap="round"/><circle cx="20" cy="19" r="14" fill="#fffdf3"/><path d="M12 10q7 9 0 18M28 10q-7 9 0 18" fill="none" stroke="#e8432e" stroke-width="3"/>' },
   { id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', color: '#3a2f7d', file: 'bowling', inputs: ['bowl'], crowd: { 3: 'quick', 4: 'quick', 5: 'short' },
+    options: [{ id: 'guards', name: 'Gutter guards', ask: 'Gutter guards?', choices: [{ id: 'off', name: 'No guards' }, { id: 'on', name: 'Guards up' }] }],
     modes: [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }, { id: 'short', name: 'Short game' }],
     icon: '<path d="M34 60q-7-14 1-27 4-6 1-13a9 9 0 1 1 16 0q-3 7 1 13 8 13 1 27z" fill="#fffdf3"/><path d="M36 25h16" stroke="#e8432e" stroke-width="5"/><circle cx="21" cy="44" r="17" fill="#ff5a36"/><path d="M16 37h.1M24 35h.1M21 43h.1" stroke="#3a2f7d" stroke-width="5" stroke-linecap="round"/>' },
   { id: 'basketball', name: 'Basketball', blurb: 'The three point contest, or a real game: 1 on 1 and 2 on 2.', color: '#b8431f', file: 'basketball', inputs: ['shoot'],
@@ -55,6 +58,7 @@ export const CATALOG = [
     icon: '<path d="M18 5q34 8 34 27T18 59" fill="none" stroke="#c97a3a" stroke-width="7" stroke-linecap="round"/><path d="M18 5L10 32l8 27" fill="none" stroke="#fffdf3" stroke-width="3"/><path d="M8 32h46" stroke="#fffdf3" stroke-width="4"/><path d="M50 24l12 8-12 8z" fill="#ffd23f"/><path d="M4 26l10 6-10 6z" fill="#ff5a36"/>' },
   { id: 'karts', name: 'Karts', blurb: 'Tilt to steer, grab a box, cause a little chaos. Twelve karts, eight tracks.', color: '#b3246b', file: 'karts', inputs: ['steer'],
     modes: KART_TRACKS.map(([id, name]) => ({ id, name })),
+    options: [{ id: 'way', name: 'Play', ask: 'What do we play?', choices: KART_WAYS.map(([id, name]) => ({ id, name })) }],
     icon: '<path d="M8 40q2-10 14-11l6-9h11l4 10 13 3q5 2 4 9v3H8z" fill="#ffd23f"/><path d="M29 29l3-6h5l2 6z" fill="#7a1548"/><path d="M4 26h13" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/><path d="M3 34h8" stroke="#fffdf3" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="47" r="10" fill="#26324a"/><circle cx="19" cy="47" r="4" fill="#fffdf3"/><circle cx="48" cy="47" r="10" fill="#26324a"/><circle cx="48" cy="47" r="4" fill="#fffdf3"/>' },
   { id: 'donkey', name: 'Pin the Tail', blurb: 'Look, blindfold, tilt your pin to the tail. Everybody at once, three rounds.', color: '#7a4bb3', file: 'donkey', inputs: ['point'],
     modes: [{ id: 'classic', name: 'Three rounds' }],

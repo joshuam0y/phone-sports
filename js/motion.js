@@ -88,12 +88,13 @@ export const TUNING = {
 // The same detector, set for each racket game: how fast a full stroke is, and how small one may be.
 // leap: m/s upward from which a lift of the hand is a jump, if it also starts with a push of `sharp` m/s^2.
 // scoop: m/s upward from which any lift counts while a ball is there to be bumped or set, however gentle.
+// overRate: a full stroke with the phone raised (a spike, an overhead serve) is about twice as fast as a full scoop from below.
 // over: does the game have overhead strokes? A table tennis bat held up is not one.
 export const RACKETS = {
   tennis: { fullRate: 1100, solo: 650 },
   pickleball: { fullRate: 880, min: 90, solo: 580, windLight: 1.08, carry: 60 },
   badminton: { leap: 1.5, sharp: 26, fullRate: 1000, solo: 680, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
-  volleyball: { leap: 1.3, sharp: 24, scoop: 0.5, fullRate: 900, min: 80, solo: 520, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
+  volleyball: { leap: 1.3, sharp: 24, scoop: 0.5, fullRate: 900, overRate: 1750, min: 80, solo: 520, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
   tabletennis: { fullRate: 950, min: 80, solo: 700, refractory: 220, over: false, minArc: 7, windArc: 7, windRatio: 1, windLight: 1.08, carry: 60 },
 };
 
@@ -161,11 +162,12 @@ export class MotionDetector {
   /**
    * What the game is waiting for. 'under', an underhand serve: a soft swing up from a hanging arm counts now.
    * 'over', a high ball or an overhead serve: a swing up from behind the back is not mistaken for a scoop.
+   * 'serve', in volleyball: a gentle swing up from below counts, and one from above does too.
    * side: 'fore' or 'back', where the ball is coming to. Taking the arm across to the backhand side turns the same way
    * as a forehand, so a quick turn the other way than the ball asks for is getting ready: it is reported with
    * `setup`, and the real stroke still counts after it.
    */
-  expect(stroke, side = null) { this.stroke = ['under', 'over'].includes(stroke) ? stroke : null; this.side = ['fore', 'back'].includes(side) ? side : null; }
+  expect(stroke, side = null) { this.stroke = ['under', 'over', 'serve'].includes(stroke) ? stroke : null; this.side = ['fore', 'back'].includes(side) ? side : null; }
 
   reset() {
     this.q = null; // phone -> world
@@ -364,7 +366,7 @@ export class MotionDetector {
     const { limits, wind, follow } = this;
     if (m.arc < (limits.arc ?? limits.minArc ?? TUNING.minArc) || top.t - this.firedAt < limits.refractory) return false;
 
-    const least = this.stroke === 'under' ? limits.min * 0.7 : limits.min;
+    const least = this.stroke === 'under' || this.stroke === 'serve' ? limits.min * 0.7 : limits.min;
     let need = limits.solo;
     if (follow) {
       const share = follow.peak * TUNING.followRatio;
@@ -374,6 +376,7 @@ export class MotionDetector {
       need = Math.min(limits.solo, Math.max(least, wind.peak * ratio));
     }
     if (this.limits.scoop && top.t - (this.leapAt ?? -Infinity) < 1200) need = Math.min(need, TUNING.askedRate * 0.6); // in the air: any swing down is the spike
+    if (this.stroke === 'serve' && wind && dot(wind.axis, m.turned) < 0) need = Math.min(need, TUNING.askedRate * 0.6); // arm back, then forward: a serve, however gentle
     // The way the ball asks for: after getting ready on that side, or resting there since the last stroke, a relaxed swing is enough.
     if (this.kind === 'racket' && this.side && this.stroke === null && (wind || follow?.rested) && m.turned[1] * this.hand * (this.side === 'fore' ? 1 : -1) > 0.35 * size(m.turned)) need = Math.min(need, TUNING.askedRate);
     if (this.kind === 'shoot' && Math.abs(m.turned[1]) > 0.75 * size(m.turned)) return false; // up and over, not round
@@ -386,7 +389,7 @@ export class MotionDetector {
     }
 
     const upright = Math.abs(m.turned[1]) < 0.55 * size(m.turned); // swings up and down, not around
-    const serve = this.stroke === 'under' && this.kind === 'racket';
+    const serve = (this.stroke === 'under' || this.stroke === 'serve') && this.kind === 'racket';
     if (upright && m.height / m.arc < -0.8) need = Math.max(need, serve ? TUNING.servingRate : TUNING.hangingRate);
     if (upright && !serve && m.startHeight < -0.6 && wind && m.from - wind.end > TUNING.raisingMs) need = Math.max(need, TUNING.raisingRate);
     const falling = top.long[1] < m.startHeight && m.topHeight < m.startHeight + 0.03;
@@ -397,7 +400,8 @@ export class MotionDetector {
 
   // ---------- messages ----------
   #message(m, top, peak) {
-    const power = clamp(peak / this.fullRate, 0, 1.1);
+    const raised = this.limits.overRate && (this.stroke === 'over' || (this.stroke !== 'under' && m.topHeight > 0.6)); // it has passed over the top
+    const power = clamp(peak / (raised ? this.fullRate * this.limits.overRate / this.limits.fullRate : this.fullRate), 0, 1.1);
     const path = cross(top.pure, top.long); // where the phone's far end is going
     const lift = clamp(path[1] / Math.max(1, size(path), 0.6 * top.v), -1, 1);
     if (this.kind === 'bat') return { t: 'bat', power, lift };

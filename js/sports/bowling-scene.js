@@ -1,7 +1,7 @@
 // Moonbeam Lanes: a bowling alley under a paper-moon sky. Draws the plain frames made by bowling-core.js.
 import { THREE, Stage, Crowd, sign, text, pose, flip, createCharacter, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
 import { createNeighbours } from './bowling-neighbours.js';
-import { LANE, scoreCard, TIMES } from './bowling-core.js';
+import { LANE, PARTY, scoreCard, TIMES } from './bowling-core.js';
 import { BALL_R, PIN_CM, PIN_SPOTS } from './bowling-physics.js';
 
 const NIGHT = '#241a4d', PLUM = '#3a2a78', MINT = '#5fe3c0', TANGERINE = '#ff9148', CREAM = '#fff3da', PINK = '#ff6fae';
@@ -140,6 +140,36 @@ export function createBowlingScene(canvas, { players, frames, card: cardOf = sco
   // Next to the ball return and the waiting players, they bowl from the free side.
   const others = createNeighbours(st, { lanes: neighbours.map((i) => ({ x: i * PITCH, left: i === 1 || i === -1 })), pins: still, ballGeo, material: ballMat });
   still.frustumCulled = false;
+  // Gutter guards: two soft rails, only there when somebody asked for them.
+  const rails = new THREE.Group(); scene.add(rails); rails.visible = false;
+  st.solid([-1, 1].flatMap((s) => [[at(new THREE.CapsuleGeometry(0.05, 17.4, 4, 12).rotateX(Math.PI / 2), s * 0.575, 0.13, -8.9), PINK], ...Array.from({ length: 9 }, (_, i) => [cyl(0.022, 0.022, 0.2, s * 0.575, 0.03, -0.4 - i * 2.12, 8), '#ffffff'])]), { cast: false, parent: rails });
+
+  // ---- after a strike: little pins on parade, a rubber flamingo, a giant ball to hop over, or a wild spin
+  const paradePins = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(pg, pinMat); m.castShadow = true; m.scale.setScalar(1.9); m.visible = false; scene.add(m); return m; });
+  const flamingo = new THREE.Group(); scene.add(flamingo); flamingo.visible = false;
+  { const neck = new THREE.CatmullRomCurve3([[0.42, 0.3, 0], [0.62, 0.62, 0], [0.42, 0.95, 0], [0.55, 1.22, 0], [0.74, 1.2, 0]].map((p) => new THREE.Vector3(...p)));
+    st.solid([[at(new THREE.TorusGeometry(0.44, 0.19, 14, 36).rotateX(Math.PI / 2), 0, 0.24, 0), '#ff7fb8'], [new THREE.TubeGeometry(neck, 24, 0.1, 12), '#ff7fb8'], [at(new THREE.SphereGeometry(0.16, 18, 14), 0.74, 1.2, 0), '#ff7fb8'], [at(new THREE.ConeGeometry(0.075, 0.24, 14).rotateZ(-Math.PI / 2 - 0.5), 0.95, 1.13, 0), '#ffffff'],
+      ...[-1, 1].flatMap((s) => [[at(new THREE.SphereGeometry(0.035, 10, 8), 0.8, 1.26, s * 0.13), '#241a4d'], [at(new THREE.SphereGeometry(0.2, 14, 10).scale(1.3, 0.75, 0.5), -0.12, 0.42, s * 0.5), '#ffa9d0']])], { parent: flamingo }); }
+  const giant = new THREE.Mesh(geos[0], ballMat); giant.castShadow = true; giant.scale.setScalar(4.6); giant.visible = false; scene.add(giant);
+  const PARTY_AT = 1.1, LONG = TIMES.RESULT + PARTY - PARTY_AT;
+  /** Moves the bowler c and the toys; s: seconds since the camera turned round, x: where the bowler stands. */
+  function celebrate(fun, c, s, x) {
+    const u = clamp(s / LONG, 0, 1), g = c.group;
+    if (fun === 'parade') { // they march past, hopping, and the bowler hops along
+      paradePins.forEach((m, i) => { const px = x - 2.9 - i * 0.42 + u * 7, hop = Math.abs(Math.sin(s * 9 + i * 0.7)); m.visible = true; m.position.set(px, PIN_CM * 1.9 + hop * 0.16, -0.05); m.rotation.set(0, 0, Math.sin(s * 9 + i * 0.7) * 0.22); });
+      g.position.y = Math.abs(Math.sin(s * 9)) * 0.14; g.rotation.y += Math.sin(s * 4.5) * 0.5;
+    } else if (fun === 'flamingo') { // it slides in, takes the bowler along and off they go
+      const fx = x + lerp(-3.4, 0, smooth(0, 0.9, s)) + 3.6 * smooth(1.4, LONG, s), on = smooth(0.7, 1, s);
+      const fz = lerp(0.62, -0.6, smooth(1.1, 1.8, s)); // round the ball return
+      flamingo.visible = true; flamingo.position.set(fx, 0.03 + Math.abs(Math.sin(s * 6)) * 0.07, fz); flamingo.rotation.set(0, 0, Math.sin(s * 6) * 0.1);
+      if (s > 0.55) { g.position.x = lerp(x, fx, on); g.position.z = fz; g.position.y = 0.22 * on + 0.55 * Math.sin(Math.PI * clamp((s - 0.55) / 0.45, 0, 1)); g.rotation.y = Math.PI - 0.25 - 0.5 * on; }
+    } else if (fun === 'hop') { // a ball as big as the bowler rolls through
+      const bx = x + lerp(3.6, -3.8, clamp((s - 0.1) / 1.7, 0, 1)), air = clamp((s - 0.55) / 0.85, 0, 1); giant.visible = true; giant.geometry = geos[who]; giant.position.set(bx, BALL_R * 4.6, 0.62); giant.rotation.set(0, 0, (x - bx) / (BALL_R * 4.6) * -1);
+      g.position.y = Math.sin(Math.PI * air) * 1.25; c.body.rotation.x = air > 0 && air < 1 ? air * Math.PI * 2 : 0;
+    } else { // round and round, up in the air, and a dizzy landing
+      const v = smooth(0, 1.5, s); g.rotation.y += v * Math.PI * 8; g.position.y = Math.sin(Math.PI * clamp((s - 0.2) / 1.2, 0, 1)) * 0.75; if (s > 1.5) g.rotation.z = Math.sin((s - 1.5) * 9) * 0.22 * smooth(LONG + 0.2, 1.6, s);
+    }
+  }
   let last = '', who = -1;
   const run = { x: 0 };
 
@@ -149,8 +179,10 @@ export function createBowlingScene(canvas, { players, frames, card: cardOf = sco
     const kind = f.last?.[0], party = f.ph === 'result' && (kind === 'strike' || kind === 'spare'), sad = f.ph === 'result' && kind === 'gutter';
     const [x0, target] = f.aim, u = f.ph === 'throw' ? clamp(f.t / TIMES.THROW, 0, 1) : 0, aimY = Math.atan2(target - x0, LANE.length);
 
+    rails.visible = Boolean(f.guards); for (const m of [...paradePins, flamingo, giant]) m.visible = false;
     let slot = 0;
     cast.forEach((c, i) => {
+      c.group.rotation.z = 0; c.body.rotation.x = 0;
       const look = JSON.stringify(players[i].avatar); if (c.look !== look) { c.look = look; c.setAvatar(players[i].avatar); }
       c.group.visible = true;
       if (i !== f.turn) { c.group.position.set(-2.55 + (slot % 4) * 0.1 - (slot >> 2) * 0.85, 0, 0.6 + (slot % 4) * 1.05 + (slot >> 2) * 0.5); c.group.rotation.y = 2.3; slot++; c.animate(party || f.ph === 'over' ? 'cheer' : 'idle', t, dt); return; }
@@ -158,7 +190,7 @@ export function createBowlingScene(canvas, { players, frames, card: cardOf = sco
       const lefty = players[i].left, m = lefty ? -1 : 1, set = (p) => pose(c, lefty ? flip(p) : p);
       const far = lerp(1.75, 0.62, smooth(0, 0.85, f.ph === 'throw' ? u : f.ph === 'intro' || f.ph === 'ready' ? 0 : 1)), gone = f.ph === 'roll' || f.ph === 'result';
       c.group.position.set(x0 - 0.47 * m, 0, far); c.group.rotation.y = Math.PI - aimY;
-      if (party && f.t > 0.5 || f.ph === 'over') { c.group.rotation.y = Math.PI - 0.25; c.animate('cheer', t, dt); return; }
+      if (party && f.t > 0.5 || f.ph === 'over') { c.group.rotation.y = Math.PI - 0.25; c.animate('cheer', t, dt); if (f.ph === 'result' && f.t > PARTY_AT && f.last?.[2]) celebrate(f.last[2], c, f.t - PARTY_AT, c.group.position.x); return; }
       if (f.ph === 'intro' || f.ph === 'ready') { const b = Math.sin(t * 2.2) * 0.015; set({ right: [-0.24, 1.06 + b, 0.42], left: [0.1, 1.02 + b, 0.44], lean: 0.1, legs: [[0.05, -0.05], [0, 0.05]], head: [0.08, 0] }); }
       else {
         const s = f.ph === 'throw' ? u : 1, back = smooth(0, 0.5, s), fwd = smooth(0.5, 0.95, s), out = gone ? smooth(0, 0.5, f.ph === 'result' ? 9 : f.t) : 0;

@@ -1,6 +1,6 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
-import { CATALOG, HOLD, KART_TRACKS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
+import { CATALOG, HOLD, KART_TRACKS, KART_WAYS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
@@ -338,7 +338,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;
     if (event.t === 'hoops') { if (event.kind === 'pump') sound.tone(118, 62, 0.09, 0.4); else sound.tone(420, 760, 0.1, 0.16); return; } // a pump sounds like the ball on the floor
-    say(event.t === 'track' ? (event.kind === 'pump' ? '' : 'Nice!') : PARTY[event.t] ?? (event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : event.t === 'sword' ? 'Slash!' : `${Math.round(power * 100)}% power`));
+    say(event.t === 'track' ? (event.kind === 'pump' ? '' : 'Nice!') : PARTY[event.t] ?? (event.t === 'bow' ? 'Loose!' : event.t === 'box' ? (play?.stroke === 'shake' ? 'Get up!' : PUNCHES[event.punch]) : event.t === 'sword' ? 'Slash!' : `${Math.round(power * 100)}% power`));
     sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, power));
     clearInterval(resendTimer);
     // A late stroke or bat swing is a miss, so only shots that wait for the player are repeated.
@@ -366,6 +366,17 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   const release = document.querySelector('meta[name="version"]')?.content ?? '';
   const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${KART_TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:url('assets/tracks/${id}.jpg?v=${release}') center/cover, linear-gradient(160deg, ${b}, ${a})"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="assets/tracks/${id}.mp4?v=${release}"></video></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
   document.body.append(trackPick);
+  // First what to play, then the track: one question at a time.
+  const wayPick = make(`<section id="kartWays" hidden aria-label="What do we play?"><h2>What do we play?</h2><div>${KART_WAYS.map(([id, name, how]) => `<button type="button" data-way="${id}"><b>${name}</b><small>${how}</small></button>`).join('')}</div><button type="button" id="kartWaysNext" class="big">Next</button></section>`);
+  document.body.append(wayPick);
+  let wayFor = null; // the race this question was answered for
+  const wayNow = () => state?.options?.way ?? 'race';
+  wayPick.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !state?.leading) return;
+    if (b.dataset.way) { state.options = { ...state.options, way: b.dataset.way }; send({ t: 'pick', sport: 'karts', options: { way: b.dataset.way } }); paint(); }
+    else if (wayNow() === 'battle') send({ t: 'start' }); // it has a place of its own
+    else { wayFor = sport?.n; paint(); }
+  });
   // The chosen track plays a short silent film of itself, over its picture. Without a film the picture stays.
   const films = [...trackPick.querySelectorAll('video')];
   for (const v of films) {
@@ -479,13 +490,15 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
     const choosing = Boolean(sport?.choosing);
-    trackPick.hidden = !choosing;
-    showFilm(choosing ? menu.mode : null);
+    const asking = choosing && Boolean(state?.leading) && wayFor !== sport.n;
+    wayPick.hidden = !asking; for (const b of wayPick.querySelectorAll('[data-way]')) b.setAttribute('aria-pressed', String(b.dataset.way === wayNow()));
+    trackPick.hidden = !choosing || asking;
+    showFilm(choosing && !asking ? menu.mode : null);
     if (choosing) {
       const mode = menu.mode;
       for (const b of trackPick.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !state?.leading; }
       trackPick.querySelector('#kartTracksNext').hidden = !state?.leading;
-      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? 'Tap a track, then Next' : (state?.leader || 'The host') + ' is picking the track';
+      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? (wayNow() === 'prix' ? 'Tap the first track, then Next' : 'Tap a track, then Next') : (state?.leader || 'The host') + (wayNow() === 'battle' ? ' is starting a battle' : ' is picking the track');
     }
     $('acDrive').hidden = !driving() || pad.open || pad.shopping;
     const partying = Boolean(sport && !sport.over && play?.pad && open());

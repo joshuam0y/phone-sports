@@ -1,6 +1,6 @@
 # Sports collection: contract for every sport
 
-The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery, air hockey, frisbee.
+The project is becoming **Pocket Sports** (repo and Pages path `/pocket-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery, air hockey, frisbee.
 One lobby, one avatar per player, one phone page. Read DESIGN.md first (static site, ES modules, relative URLs, no build, iPhone-only controllers,
 host is authoritative, watchers mirror). Original names and art only: nothing from Nintendo or Golden Tee.
 
@@ -54,7 +54,7 @@ steer:  {t:'steer', x}                               karts: the phone as a wheel
 guard:  {t:'guard', on}                              boxing, when it changes. aim and guard carry no seq and are not answered
 button: {t:'button', id}                             one of phoneState.buttons
 ```
-`phoneState` may add `stroke: 'over' | 'under'` when a racket game expects a serve or a high ball, or `'point'` when a sword should point at the screen. docs/MOTION.md compares every motion with the real one.
+`phoneState` may add `stroke: 'over' | 'under' | 'serve'` when a racket game expects a serve or a high ball ('serve': volleyball, from below or above), or `'point'` when a sword should point at the screen. docs/MOTION.md compares every motion with the real one.
 
 Swordplay's Fight has its own rules (`sword-fight-core.js`) and draws its bars and big words itself (`sword-fight-hud.js`); which blade stops which slash is shared (`sword-rules.js`). Its arenas are a plain list, `ARENAS` in `sword-arenas.js` (id, name); `createSport({ arena: id })` fixes one, otherwise every fight is somewhere else.
 Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and a screen flash. With `say` it also shows those words; a core that uses `shell.js` writes `g.event('feel', 'miss|A bit softer', id)`.
@@ -69,7 +69,9 @@ How a game ends and which court are lists in `votes` of js/catalog.js; `createSp
 
 ## Karts
 `kart-tracks.js` (pure: the roads and `near`, `ground`, `spot`), `kart-scenery.js` and `kart-worlds.js` (the land and the looks). The list of tracks for the menus is `KART_TRACKS` in `catalog.js`; pictures and films are `assets/tracks/<id>.jpg` and `.mp4`, `kart-core.js` (driving, computers, items, laps; speeds in `DRIVE`, item odds in `FRONT` and `BACK`), `karts.js`, `kart-scene.js`.
-Always eight karts; computers fill the seats. On the phone `motion-kart.js` turns gravity and gyro into the wheel and `phone-kart.js` shows two thumb buttons, turned along when the page stays upright.
+Items: `ITEMS` and `FUN` in `kart-core.js`, their pictures in `kart-items.js` (screen and phone button), the newer 3D shapes in `kart-fun.js`. Catch-up items (fishing line, flamingo ride) are never for the leader.
+What to play is the option `way` (`KART_WAYS` in `catalog.js`); the host picks it on the phone (`#kartWays`), then the track. Battle: eight karts with three hearts in the arena (`ARENA` in `kart-tracks.js`, its look in `kart-arena.js`), rules in `wound` and `FIGHT`. Time trial: people only, `GHOSTS` holds the best lap per track as long as the page is open. Teams: `TEAMS` and `POINTS`. Grand prix: `createPrix` in `karts.js` plays four races one after the other, each on a canvas of its own, with the points of `kart-prix.js` between them; friends' screens follow `prix.leg` in the snapshot.
+Twelve karts in a race; computers fill the seats. On the phone `motion-kart.js` turns gravity and gyro into the wheel and `phone-kart.js` shows two thumb buttons, turned along when the page stays upright.
 Each lap place is `s` in metres; pass the last `s` to `near`, so a bridge is never taken for the road below.
 
 ## How a sport is run
@@ -116,6 +118,7 @@ State for phones adds `tour`, `action {label, ready}`, `sound`, `replay`; snapsh
 
 ## Sand volleyball (`volley-core.js`, `volley-scene.js`, `volley-players.js`, `volley.js`)
 Two a side (more with more than 4 people), first to 7, computers fill the empty places. The player runs by themselves; the phone plays bump and set (`stroke: 'under'`, any lift counts, see `scoop` in `js/motion.js`) and spike (`'over'`, a flick up is the jump, the swing down the hit). Too early never costs anything. A spike goes where the hitter was turned to at the jump (`aimOf`), straight ahead finds the open spot; a person's block works best turned the way it goes. After 14 hits a rally heats up so that it ends.
+How hard: `stepOf(power)` gives soft (drops short), normal and hard (power spike); screen, phone (`feel` with `say`) and ball use the same step. With the phone raised a full swing is `overRate`, about twice `fullRate` of a scoop. A serve asks for `stroke: 'serve'`: taking the arm back (lift below 0) is not the serve, a flick up first is a jump serve. `paceOf(m)` is the short slow motion before a person's winning spike lands; watching screens work it out from the same ball. `LEVEL` holds the three difficulties, `FRIENDS` what changes for two people or more.
 
 ## Bodies follow the phone (`js/arm-live.js`)
 The phone sends where it points and how far its player has turned (`turn`, radians to the right). `bodyTurn` and `seenFrom` turn a character's hips and shoulders with it. In badminton and volleyball a serve also goes where the player is turned to.
@@ -126,3 +129,8 @@ The phone sends where it points and how far its player has turned (`turn`, radia
 - A slow putt within `CATCH` (js/physics.js) of the hole curls in. Chips and quick putts do not.
 - `js/golf-games.js`: closest to the pin (`pin`) and long drive (`drive`). The course is one hole, `p.tries` holds the metres of each shot (null: does not count), `p.mark` the best ball, `game.shots` how many each. rules.js runs the turns, `quickPlaces` says who won.
 - `ALL_COURSES` (js/course.js) has mini golf and the two quick games; `COURSES` only the rounds that a surprise may draw. A mini golf hole can have `posts` (bumpers, or windmill legs with `mill`), `bumps` (`h` below 0 is a bowl), `loops` and `decor`.
+## Boxing: knock-downs
+At no health a boxer goes down (`down` in boxing-core.js): the round clock stands still, `countAt` counts to ten, and the phone gets `stroke: 'shake'`, so any shake or swing counts (`SHAKES`: how many it takes, more the second time). Ten, or a third knock-down in one round, is a knockout: `ko` in the frame says who lies there (slot + 1, 0 = nobody) and the other one has won the round. Computers get up again as often as `rises` says.
+
+## Bowling: guards and strikes
+Gutter guards are a list in the catalog (`guards`, off is the usual one); the ball bounces off them (`rail`). After a strike `FUN` says which celebration comes next, never the same twice in a row; `celebrate` in bowling-scene.js draws it. The third part of `last` in the frame carries its name, so watching screens show the same one.

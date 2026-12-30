@@ -31,10 +31,11 @@ const RIM = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 0.0
 const newPin = (n, x, z) => ({ n, p: [x, CM, z], q: [0, 0, 0, 1], v: [0, 0, 0], w: [0, 0, 0], u: [0, 1, 0], awake: false, still: 0 });
 export const rackPins = (numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) => numbers.map((n) => ({ n, x: PIN_SPOTS[n - 1][0], z: PIN_SPOTS[n - 1][1] }));
 
-export function createLane(seed = 1, pins = rackPins()) {
+/** guards: gutter guards are up, so the ball bounces back onto the lane. */
+export function createLane(seed = 1, pins = rackPins(), guards = false) {
   const r = rng(seed);
   return {
-    r, time: 0, done: false, gutter: false, hitAt: 0, thrown: false, events: [],
+    r, guards, time: 0, done: false, gutter: false, hitAt: 0, thrown: false, events: [],
     pins: pins.map(({ n, x, z }) => newPin(n, x + (r() - 0.5) * 0.011, z + (r() - 0.5) * 0.011)),
     ball: { p: [0, BALL_R, 0], v: [0, 0, 0], roll: 0, gone: false }, curve: 0, friction: 0,
   };
@@ -118,6 +119,11 @@ export function stepLane(lane) {
     if (!lane.gutter && near) {
       if (ball.p[2] < -HOOK_FROM) ball.v[0] += lane.curve * dt;
       ball.v[2] += 0.12 * dt;
+    }
+    const rail = LANE.half - BALL_R * 0.55;
+    if (lane.guards && near && Math.abs(ball.p[0]) > rail) {
+      const side = Math.sign(ball.p[0]); ball.p[0] = side * rail;
+      if (ball.v[0] * side > 0) { ball.v[0] *= -0.6; lane.curve *= -0.3; lane.events.push('rail'); }
     }
     if (!lane.gutter && ball.p[2] > LANE.deckEnd && Math.abs(ball.p[0]) > LANE.half) {
       if (near) { lane.gutter = true; lane.events.push('gutter'); }

@@ -158,3 +158,72 @@ test('volleyball: a ball just out of reach becomes a dive, one far away still la
   const a = dive('hard', 1), b = dive('versus', 2);
   assert.ok(a.dives > 3 && a.digs > 0, JSON.stringify(a)); assert.ok(b.dives > 3 && b.lost > b.dives / 4, JSON.stringify(b));
 });
+
+// ---------- how hard: soft, normal, hard ----------
+/** Power of the real stroke (not the wind-up) for many people; k: how much longer than a brisk one it takes. */
+function powers(stroke, start, keys, hit, k, n = 60) {
+  const r = random(5), out = [];
+  for (let i = 0; i < n; i++) {
+    const left = i % 2 === 1, d = new MotionDetector({ kind: 'racket', sport: 'volleyball', handed: left ? 'left' : 'right' }); d.expect(stroke);
+    const by = keys.map(([ms, to], j) => [ms * (j === hit ? k : 1) * r.range(0.88, 1.18), Object.fromEntries(Object.entries(to).map(([a, v]) => [a, v * r.range(0.93, 1.07)]))]);
+    const p = perform(start, by, { left, seed: i + 1 }), from = 5020 + p.strokes[hit].from; let got = null;
+    for (const s of p.samples) { const e = d.push(s); if (e && s.t >= from) got ??= e.power; if (e && s.t < from) assert.ok(e.lift < -0.15, 'going back is told by its direction'); }
+    out.push(got);
+  }
+  return out;
+}
+const SWINGS = {
+  spike: ['over', { elev: 30, elbow: 95, grip: 75 }, [[160, { elev: 110, elbow: 95 }], [200, {}], [170, { elev: 55, elbow: 20 }]], 2],
+  'serve from above': ['serve', { elev: 30, elbow: 95, grip: 75 }, [[350, { elev: 115, elbow: 110 }], [150, {}], [190, { elev: 50, elbow: 20 }]], 2],
+  'serve from below': ['serve', { elev: 15, elbow: 25, grip: 60 }, [[320, { elev: -25, elbow: 15 }], [240, { elev: 65, elbow: 30 }], [500, { elev: 15, elbow: 40 }]], 1],
+};
+for (const [name, [stroke, start, keys, hit]] of Object.entries(SWINGS)) test(`volleyball: soft, normal and hard are told apart: ${name}`, () => {
+  for (const [step, k] of [['soft', 2], ['normal', 1.2], ['hard', 0.75]]) {
+    const all = powers(stroke, start, keys, hit, k), right = all.filter((p) => p !== null && V.stepOf(p) === step).length;
+    assert.ok(all.every((p) => p !== null), `${step}: every swing is felt`); assert.ok(right >= 50, `${step}: ${right} of 60`);
+  }
+});
+
+/** A jump spike of p0 with this power, hit at the right moment. */
+function spiked(power, seed = 1) {
+  const m = reach('spike', seed), k = m.contact, who = m.players[k.seat].id; while (m.time < k.t - 0.4) V.step(m, 1 / 120);
+  V.leap(m, who); while (m.time < k.t) V.step(m, 1 / 120); V.swing(m, who, { power }); V.step(m, 1 / 120); return m;
+}
+test('volleyball: a harder swing is a faster spike, a soft one drops short, and the phone says the same words as the screen', () => {
+  const [soft, normal, hard] = [0.35, 0.65, 1].map((p) => spiked(p)), speed = (m) => Math.hypot(m.ball.vx, m.ball.vz), land = (m) => Math.abs(m.ball.z + m.ball.vz * m.ball.end);
+  assert.ok(speed(normal) > speed(soft) * 1.25 && speed(hard) > speed(normal) * 1.2, [soft, normal, hard].map(speed).join()); assert.ok(land(soft) < 3.4 && land(hard) > 3.4);
+  for (const [m, words] of [[soft, 'Soft spike!'], [normal, 'Perfect spike!'], [hard, 'Power spike!']]) { assert.equal(m.events.filter((e) => e.type === 'hit').at(-1).label, words); assert.equal(m.events.filter((e) => e.type === 'feel').at(-1).say, words); }
+});
+
+test('volleyball: taking the arm back is not the serve, and a flick up first makes it a jump serve', () => {
+  const ready = () => { const m = V.createMatch({ mode: 'normal', players: people(1), random: rng(4) }); while (m.time < 1) V.step(m, 1 / 60); return m; }, last = (m) => m.events.filter((e) => e.kind === 'serve').at(-1);
+  const plain = ready(); assert.equal(V.swing(plain, 'p0', { power: 0.4, lift: -0.9 }), 'setup'); V.step(plain, 0.1); assert.equal(plain.phase, 'serve');
+  assert.equal(V.swing(plain, 'p0', { power: 0.9, lift: 0.8 }), 'serve'); assert.equal(last(plain).label, 'Power serve!');
+  const only = ready(); V.swing(only, 'p0', { power: 0.4, lift: -0.9 }); for (let i = 0; i < 60; i++) V.step(only, 1 / 60); assert.equal(only.phase, 'rally', 'nothing followed: it was the serve');
+  const jump = ready(); assert.equal(V.leap(jump, 'p0'), 'leap'); assert.equal(V.swing(jump, 'p0', { power: 0.6 }), 'setup'); for (let i = 0; i < 20; i++) V.step(jump, 1 / 60);
+  assert.equal(V.swing(jump, 'p0', { power: 0.9, lift: 0.8 }), 'serve'); assert.equal(last(jump).label, 'Jump serve!'); assert.ok(Math.hypot(jump.ball.vx, jump.ball.vz) > Math.hypot(plain.ball.vx, plain.ball.vz) * 1.1);
+});
+
+test('volleyball: slow motion only for a winning spike of a person, and only for a moment', () => {
+  let winners = 0, longest = 0;
+  for (let s = 1; s <= 12; s++) {
+    let slow = 0, was = false, by = null;
+    play({ seed: s, each: (m) => {
+      const on = V.paceOf(m) < 1; if (on) { slow++; by = m.events.filter((e) => e.type === 'hit').at(-1); }
+      if (was && !on) { const e = m.events.filter((x) => x.type === 'point').at(-1); winners++; longest = Math.max(longest, slow / 60); slow = 0; assert.equal(e.reason, 'Winning spike!'); assert.equal(by.kind, 'spike'); assert.ok(m.players[by.seat].human && e.team === m.players[by.seat].team); }
+      was = on;
+    } });
+  }
+  assert.ok(winners > 10, `${winners}`); assert.ok(longest <= 1.05, `${longest} s`);
+});
+
+test('volleyball: a friend\'s screen slows down with the host and shows the same ball', () => {
+  let shown = 0; const copy = V.createMatch({ mode: 'normal', players: people(1) });
+  play({ seed: 2, each: (m) => { if (V.paceOf(m) === 1) return; const s = JSON.parse(JSON.stringify(V.pack(m))); copy.time = s.t; V.unpack(copy, s); assert.equal(V.paceOf(copy), V.paceOf(m)); shown++; } });
+  assert.ok(shown > 5);
+});
+
+test('volleyball: easy, normal and hard are clearly different', () => {
+  const lead = (mode) => { let d = 0; for (let s = 1; s <= 20; s++) { const m = play({ mode, seed: s, skill: 0.34 }); d += m.score[0] - m.score[1]; } return d / 20; };
+  const [easy, normal, hard] = ['easy', 'normal', 'hard'].map(lead); assert.ok(easy > normal + 1.2 && normal > hard + 2, [easy, normal, hard].join());
+});

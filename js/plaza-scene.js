@@ -10,8 +10,10 @@ import { pieceFor, buildBowlingPins } from './plaza-pieces.js';
 import { buildSigns, buildHoodSigns } from './plaza-signs.js';
 import { createDrillScene } from './plaza-drills-scene.js';
 import { Character } from './scene-character.js';
-import { buildSky, HORIZON, pineGeometry, roundGeometry } from './scene-world.js';
+import { buildSky, HORIZON, roundGeometry } from './scene-world.js';
 import { Particles } from './scene-fx.js';
+import { dayLook } from './daytime.js';
+import { buildRain, buildShore, palmGeometry, rainAt } from './plaza-shore.js';
 import { clamp, damp, disposeTree, mergeColored, rng, roundedBox, wrapAngle } from './scene-util.js';
 
 const FOV = 38;
@@ -76,7 +78,7 @@ export function createPlazaScene(view, plazaSpots) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(HORIZON, 60, 420);
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 1500);
-  scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9dbd7c, 1.6));
+  const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x9dbd7c, 1.6); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d2, 2.3);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.5;
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 43, bottom: -43, near: 5, far: 200 });
@@ -86,16 +88,15 @@ export function createPlazaScene(view, plazaSpots) {
   const fx = new Particles(scene);
 
   // ---- ground
-  const texture = paintGround(spots), ground = new THREE.MeshLambertMaterial({ map: texture });
+  const texture = paintGround(spots), ground = new THREE.MeshPhongMaterial({ map: texture, specular: 0x000000, shininess: 38 });
   ground.userData.textures = [texture];
   const lawn = new THREE.Mesh(new THREE.PlaneGeometry(MAP.w, MAP.d).rotateX(-Math.PI / 2).translate(MAP.x + MAP.w / 2, 0, MAP.z + MAP.d / 2), ground);
   lawn.receiveShadow = true; scene.add(lawn);
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
   const solid = (parts, cast = true, flat = true) => { const m = new THREE.Mesh(mergeColored(parts, flat), paint); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
 
-  const r = rng(11), far = [[new THREE.CircleGeometry(420, 40).rotateX(-Math.PI / 2).translate(0, -0.05, 0), '#74c657']];
-  for (let i = 0; i < 15; i++) { const a = -Math.PI * 0.98 + i / 14 * Math.PI * 1.96 - Math.PI / 2, d = 95 + r() * 60, s = 26 + r() * 26; far.push([new THREE.SphereGeometry(1, 18, 9).scale(s * 1.5, 7 + r() * 13, s).translate(Math.cos(a) * d, -2, Math.sin(a) * d), ['#66b84e', '#5aab55', '#7cc862'][i % 3]]); }
-  solid(far, false, false);
+  const r = rng(11), far = [[new THREE.PlaneGeometry(900, 420).rotateX(-Math.PI / 2).translate(0, -0.05, 160), '#74c657']];
+  solid(far, false, false); const shore = buildShore(scene, rng(21)), rain = buildRain(scene, rng(5)), luck = Math.random();
 
   // ---- set pieces, benches, lamps, bunting: one mesh
   const parts = [], add = (g, c) => parts.push([g, c]);
@@ -118,10 +119,16 @@ export function createPlazaScene(view, plazaSpots) {
       add(roundedBox(0.8, 0.75 + r() * 0.12, 1.55, 0.2, 2).translate(x, 0.36, z), r() < 0.5 ? '#3f9b46' : '#48a84d');
     }
   }
-  const bench = (x, z, turn) => { const g = [[new THREE.BoxGeometry(1.7, 0.09, 0.5).translate(0, 0.48, 0), '#c98a4b'], [new THREE.BoxGeometry(1.7, 0.4, 0.08).rotateX(-0.18).translate(0, 0.82, -0.25), '#c98a4b'], [new THREE.BoxGeometry(0.1, 0.48, 0.46).translate(-0.7, 0.24, 0), '#5b6577'], [new THREE.BoxGeometry(0.1, 0.48, 0.46).translate(0.7, 0.24, 0), '#5b6577']]; matrix.makeRotationY(turn).setPosition(x, 0, z); for (const [q, c] of g) add(q.applyMatrix4(matrix), c); };
+  const bench = (x, z, turn) => { const g = [[new THREE.BoxGeometry(1.7, 0.09, 0.5).translate(0, 0.48, 0), '#ff8fb8'], [new THREE.BoxGeometry(1.7, 0.4, 0.08).rotateX(-0.18).translate(0, 0.82, -0.25), '#c98a4b'], [new THREE.BoxGeometry(0.1, 0.48, 0.46).translate(-0.7, 0.24, 0), '#5b6577'], [new THREE.BoxGeometry(0.1, 0.48, 0.46).translate(0.7, 0.24, 0), '#5b6577']]; matrix.makeRotationY(turn).setPosition(x, 0, z); for (const [q, c] of g) add(q.applyMatrix4(matrix), c); };
   for (const [x, z] of BENCHES) bench(x, z, 0);
   const lamps = LAMPS;
-  for (const [x, z] of lamps) { add(new THREE.CylinderGeometry(0.05, 0.08, 3, 8).translate(x, 1.5, z), '#3b4a5e'); add(new THREE.CylinderGeometry(0.16, 0.22, 0.12, 10).translate(x, 0.06, z), '#3b4a5e'); add(new THREE.SphereGeometry(0.21, 12, 9).translate(x, 3.12, z), '#fff3c4'); }
+  for (const [x, z] of lamps) { add(new THREE.CylinderGeometry(0.05, 0.08, 3, 10).translate(x, 1.5, z), '#fff4f8'); add(new THREE.CylinderGeometry(0.16, 0.22, 0.12, 14).translate(x, 0.06, z), '#ff8fb8'); }
+  const bulbs = new THREE.Mesh(mergeColored(lamps.map(([x, z], i) => [new THREE.SphereGeometry(0.24, 14, 10).translate(x, 3.14, z), i % 2 ? '#7ff5ec' : '#ff8fc4'])), new THREE.MeshBasicMaterial({ vertexColors: true })); scene.add(bulbs);
+  // At night every lamp and every sign throws a pool of colour on the ground.
+  const pool = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) { const v = Math.round(255 * (1 - i / 8) ** 2.4); k.addColorStop(i / 8, `rgb(${v},${v},${v})`); } g.fillStyle = k; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const pools = [...lamps.map(([x, z], i) => [x, z, 5.5, i % 2 ? '#39f0e2' : '#ff5aa5']), ...spots.map((s, i) => [s.x * 1.04, s.z * 1.04, 4.6, ['#ff5aa5', '#39f0e2', '#b98bff', '#ffb46a'][i % 4]])];
+  const halos = new THREE.Mesh(mergeColored(pools.map(([x, z, q, c]) => [new THREE.PlaneGeometry(q * 2, q * 2).rotateX(-Math.PI / 2).translate(x, 0.02, z), c])), new THREE.MeshBasicMaterial({ vertexColors: true, map: pool, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+  halos.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(pools.flatMap(() => [0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1]), 2)); halos.material.userData.textures = [pool]; halos.renderOrder = 1; scene.add(halos);
   // fountain
   const stone = '#efe6d2', shade = '#cfc3a8';
   const lathe = (list, n = 40) => new THREE.LatheGeometry(list.map(([x, y]) => new THREE.Vector2(x, y)), n);
@@ -133,7 +140,7 @@ export function createPlazaScene(view, plazaSpots) {
   const drills = createDrillScene(scene, spots, (hide) => { if (bowlingPins) bowlingPins.visible = !hide; });
   const yard = buildYard(scene, solid);
   const water = new THREE.MeshPhongMaterial({ color: '#59c3ee', specular: 0xffffff, shininess: 80, emissive: 0x0c4a66 });
-  const pools = [[2.07, 0.47], [1.05, 1.56], [0.48, 2.25]].map(([q, y]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 36).rotateX(-Math.PI / 2).translate(0, y, 0), water); scene.add(m); return m; });
+  const basins = [[2.07, 0.47], [1.05, 1.56], [0.48, 2.25]].map(([q, y]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 36).rotateX(-Math.PI / 2).translate(0, y, 0), water); scene.add(m); return m; });
   const DROPS = 96, drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#e4f8ff' }), DROPS);
   drops.frustumCulled = false; scene.add(drops);
   const jets = Array.from({ length: DROPS }, (_, i) => ({ ring: i % 3, a: r() * 6.283, off: r(), k: 0.9 + r() * 0.2 }));
@@ -150,9 +157,9 @@ export function createPlazaScene(view, plazaSpots) {
     scene.add(m); return m;
   };
   const near = [[], []], wood = [[], []];
-  for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (i / 45 - 0.5) * 4.3, q = 1.24 + r() * 0.28; near[i % 3 ? 1 : 0].push([Math.cos(a) * 38 * q, Math.sin(a) * 28 * (q + 0.16), 4.6 + r() * 2.4]); }
-  for (let i = 0; i < 190; i++) { const a = r() * 6.283, d = 65 + r() * 55; if (Math.sin(a) > 0.55) continue; wood[r() < 0.5 ? 0 : 1].push([Math.cos(a) * d * 1.15, Math.sin(a) * d, 6 + r() * 6]); }
-  const pine = pineGeometry(), round = roundGeometry();
+  for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (i / 45 - 0.5) * 4.3, q = 1.24 + r() * 0.28; near[i % 3 === 1 && Math.abs(i - 22) > 9 ? 1 : 0].push([Math.cos(a) * 38 * q, Math.max(-46, Math.sin(a) * 28 * (q + 0.16)), i % 3 ? 4.2 + r() * 1.6 : 8 + r() * 3]); }
+  for (let i = 0; i < 190; i++) { const a = r() * 6.283, d = 65 + r() * 55; if (Math.sin(a) > 0.55 || Math.sin(a) * d < -44) continue; wood[r() < 0.5 ? 0 : 1].push([Math.cos(a) * d * 1.15, Math.sin(a) * d, 6 + r() * 6]); }
+  const pine = palmGeometry(), round = roundGeometry();
   scatter(pine, near[0], true); scatter(round, near[1], true); scatter(pine, wood[0], false); scatter(round, wood[1], false);
   const bloom = [[new THREE.IcosahedronGeometry(0.07, 0).translate(0, 0.32, 0), '#ffc21a'], [new THREE.CylinderGeometry(0.012, 0.016, 0.3, 4).translate(0, 0.15, 0), '#3f8f35']];
   for (let i = 0; i < 5; i++) bloom.push([new THREE.IcosahedronGeometry(0.075, 0).scale(1, 0.5, 1).translate(Math.cos(i * 1.257) * 0.1, 0.31, Math.sin(i * 1.257) * 0.1), '#ffffff']);
@@ -175,6 +182,14 @@ export function createPlazaScene(view, plazaSpots) {
   [['#ffc928', '1'], ['#cfd7e2', '2'], ['#d08a4c', '3']].forEach(([c], i) => { const [x, h, z] = PODIUM[i]; steps.push([new THREE.BoxGeometry(1.7, h, 1.5).translate(x, h / 2, z), '#fffdf3'], [new THREE.BoxGeometry(1.76, 0.1, 1.56).translate(x, h - 0.04, z), c], [new THREE.CylinderGeometry(0.27, 0.27, 0.05, 24).rotateX(Math.PI / 2).translate(x, h - 0.32 > 0.25 ? h - 0.38 : h / 2, z + 0.76), c]); });
   const podium = solid(steps); podium.visible = false;
 
+  // ---- the time of day: looked up now and then, everything glides
+  let nextLook = 0;
+  function daylight() {
+    const L = dayLook(view.clock?.() ?? new Date()), num = (c) => parseInt(c.slice(1), 16);
+    sky.userData.theme({ horizon: num(L.sky[0]), sky: [num(L.sky[1]), num(L.sky[2])], glow: num(L.glow), stars: L.stars, cloud: L.cloud.map(num) });
+    scene.fog.color.set(L.fog); hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2]; sun.color.set(L.sun[0]); sun.intensity = L.sun[1];
+    shore.lights(L.lit); bulbs.material.color.setScalar(0.8 + L.lit * 0.6); halos.material.opacity = L.lit * 0.42; halos.visible = L.lit > 0.05;
+  }
   // ---- people
   const people = new Map();
   let time = 0, partyFor = 0, dead = false, first = true;
@@ -217,7 +232,7 @@ export function createPlazaScene(view, plazaSpots) {
       const mx = clamp((x0 + x1) / 2, -38, 38), mz = clamp((z0 + z1) / 2, -29, 21), tall = Math.max(0, ...list.map((p) => p.h));
       head = Math.max(2.6, tall + 2.2);
       x0 = Math.min(x0, mx - wide); x1 = Math.max(x1, mx + wide); z0 = Math.min(z0, mz - 4); z1 = Math.max(z1, mz + 3);
-      pitch = 0.44;
+      pitch = 0.27; // low enough to see the beach behind the park
     }
     if (free.w / free.h < 1) pitch += ceremony ? 0 : 0.14;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, k = first ? 1 : damp(ceremony ? 2.4 : 2.2, dt), t = Math.tan(FOV * Math.PI / 360), aspect = W / H;
@@ -276,6 +291,8 @@ export function createPlazaScene(view, plazaSpots) {
     yard.update(look, list, time, dt);
     drills.update(practice, dt || 0, Boolean(ceremony));
     for (const b of balloons) b.position.y = b.userData.y + Math.sin(time * 0.35 + b.position.x) * 1.2;
+    if (time >= nextLook) { nextLook = time + 5; daylight(); }
+    const wet = ceremony ? 0 : rainAt(time, luck); rain(time, wet, cam.x, cam.z); ground.specular.setScalar(wet * 0.5); shore.update(dt);
     sky.userData.update(dt, wind); fx.update(dt, wind);
 
     frameView(list, insets, ceremony, dt);
