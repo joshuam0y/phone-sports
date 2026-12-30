@@ -74,7 +74,7 @@ export function createGrid(box, { onSport, onPage }) {
       for (const b of buttons) {
         const at = b.dataset.sport ? chosen.indexOf(b.dataset.sport) + 1 : under(b.dataset.open);
         if (b.dataset.sport) b.setAttribute('aria-pressed', String(at > 0)); else b.toggleAttribute('data-inside', at > 0);
-        b.dataset.order = numbered && at ? (b.dataset.sport ? at : '✓') : '';
+        b.firstElementChild.dataset.order = numbered && at ? (b.dataset.sport ? at : '✓') : '';
       }
     },
   };
