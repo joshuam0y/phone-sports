@@ -163,5 +163,6 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 #sitOutLeader { display:grid; gap:12px; }
 #sitOutLeader:empty { display:none; }
 #sitOutTracks { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
-#sitOutTracks button[aria-pressed=true] { background:var(--sun); }
+#sitOutTracks button { min-height:84px; display:flex; align-items:flex-end; justify-content:center; padding:8px; color:#fffdf3; background:#2a2150 center/cover; text-shadow:0 1px 4px #14112b; }
+#sitOutTracks button[aria-pressed=true] { outline:5px solid var(--sun); outline-offset:-1px; }
 @media (orientation:landscape) and (max-height:520px) { #sitOutPanel { gap:8px; padding:10px 20px; } #sitOutPanel h2 { font-size:26px; } #sitOutLeader { grid-template-columns:repeat(3,1fr); gap:8px; } #sitOutTracks { grid-column:1 / -1; grid-template-columns:repeat(4,1fr); } #sitOutPanel button.big { min-height:52px; } #sitOutPanel button { min-height:44px; } }

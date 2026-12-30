@@ -63,6 +63,7 @@ export function createPhoneSitOut({ send, refresh }) {
     const b = make('button', '', name, 'quiet');
     b.type = 'button';
     b.dataset.mode = mode;
+    b.style.backgroundImage = `linear-gradient(transparent 45%, rgba(20,17,43,.85)), url('assets/tracks/${mode}.jpg?v=${document.querySelector?.('meta[name="version"]')?.content ?? ''}')`;
     b.onclick = () => send({ t: 'pick', sport: 'karts', mode });
     trackBox.append(b);
   }
