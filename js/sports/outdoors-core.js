@@ -3,6 +3,7 @@
 // Hunting: point the phone at the screen, flick up to shoot. Cartoon animals puff into feathers or leaves; ones with a ribbon are friends and cost points.
 import { clamp, createMatch, num, round } from './match.js';
 import { add, most, got, of, tallies } from '../tally.js';
+import { inches, pounds } from '../units.js';
 
 export const MODES = [{ id: 'fish', name: 'Fishing' }, { id: 'hunt', name: 'Hunting' }, { id: 'both', name: 'Both' }];
 export const TIME = { fish: 90, hunt: 75, both: 120 };
@@ -123,10 +124,10 @@ export function createOutdoors(options) {
         p.pull = 0; p.fishDrift = 0;
         if (p.fish === BOOT) {
           say(p, 'Stinky Old Boot!', 'junk');
-          g.event('junk', p.name + ' caught a Stinky Old Boot! ' + p.lastCm + ' cm of pure smell', p.id);
+          g.event('junk', p.name + ' caught a Stinky Old Boot! ' + inches(p.lastCm) + ' of pure smell', p.id);
         } else {
-          say(p, fight.fun + '! ' + p.lastCm + ' cm', 'win');
-          g.event(p.fish === GIANT ? 'giant' : 'catch', p.name + ' caught ' + fight.fun + '! ' + p.lastCm + ' cm, ' + kg + ' kg', p.id);
+          say(p, fight.fun + '! ' + inches(p.lastCm), 'win');
+          g.event(p.fish === GIANT ? 'giant' : 'catch', p.name + ' caught ' + fight.fun + '! ' + inches(p.lastCm) + ', ' + pounds(kg), p.id);
         }
       }
     } else if (p.fs === 'show' && p.ft >= FISHING.show) toCast(p, 'Cast again!', 'go');
@@ -179,14 +180,14 @@ export function createOutdoors(options) {
   };
 
   const total = (p) => Math.round((p.kg + p.huntPts) * 10) / 10;
-  const kgText = (p) => `${(Math.round(p.kg * 10) / 10).toFixed(1)} kg`;
+  const kgText = (p) => pounds(p.kg);
   g.soloScore = () => total(players[0]);
-  g.show = (s) => (mode === 'fish' ? `${s.toFixed(1)} kg` : String(s));
-  g.stats = () => tallies(players, [['Fish', 'fish'], ['Biggest', (p) => (got(p, 'big') ? `${got(p, 'big').toFixed(1)} kg` : '')], ['Got away', (p) => got(p, 'hooks') - p.caught - (p.fs === 'reel' ? 1 : 0)], ['Old boots', 'boots'],
+  g.show = (s) => (mode === 'fish' ? pounds(s) : String(s));
+  g.stats = () => tallies(players, [['Fish', 'fish'], ['Biggest fish', (p) => (got(p, 'big') ? pounds(got(p, 'big')) : '')], ['Got away', (p) => got(p, 'hooks') - p.caught - (p.fs === 'reel' ? 1 : 0)], ['Old boots', 'boots'],
     ['Shots hit', (p) => of(p.hits, p.shots)], ['Deer', 'deer'], ['Golden geese', 'goose'], ['Friends hit', (p) => p.oops]]);
   g.result = () => {
     if (g.phase !== 'over') return null;
-    if (mode === 'fish') return g.table(total, (p) => `${kgText(p)}, ${p.caught} caught`, (s) => `${s.toFixed(1)} kg`);
+    if (mode === 'fish') return g.table(total, (p) => `${kgText(p)}, ${p.caught} caught`, (s) => pounds(s));
     if (mode === 'hunt') return g.table(total, (p) => `${p.huntPts} points, ${p.hits} hit`, (s) => `${s} points`);
     return g.table(total, (p) => `${kgText(p)} + ${p.huntPts} points`, (s) => `${s} points`);
   };

@@ -20,4 +20,7 @@ export function readShot(message) {
 /** What a club does and where this shot ends, so the two numbers are never mistaken for each other. The same on the phone and on the big screen. */
 export const fliesWords = (carry) => `flies up to ${yards(carry)} yards`;
 export const stopsWords = (metres) => `◎ Stops at ${far(metres)}`;
+/** Weights and lengths of a catch: "3.5 lb", "19 inches". */
+export const pounds = (kg) => `${(Math.round(kg * 22.046) / 10).toFixed(1)} lb`;
+export const inches = (cm) => `${Math.round(cm / 2.54)} inches`;
 export const mph = (metresPerSecond) => Math.round(metresPerSecond * 2.23694);

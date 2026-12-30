@@ -70,7 +70,7 @@ export const CATALOG = [
     modes: [{ id: 'rings', name: 'Ring party' }, { id: 'course', name: 'Disc golf' }],
     icon: '<path d="M6 52Q30 58 56 30" stroke="#fffdf3" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9" fill="none"/><ellipse cx="33" cy="28" rx="25" ry="13" fill="#c93a1c" transform="rotate(-14 33 30)"/><ellipse cx="32" cy="24" rx="25" ry="12" fill="#ff5a36" transform="rotate(-14 32 24)"/><ellipse cx="32" cy="23" rx="15" ry="6.5" fill="none" stroke="#fffdf3" stroke-width="3.5" transform="rotate(-14 32 23)"/>' },
   { id: 'fishing', name: 'Fishing', blurb: 'Cast from the pier, feel the bite and reel it in. Everybody at once.', color: '#1f7f8c', file: 'outdoors', inputs: ['rod'],
-    modes: [{ id: 'fish', name: 'Most weight' }],
+    modes: [{ id: 'fish', name: 'Heaviest catch' }],
     icon: '<path d="M6 44q13-8 26 0t26 0v14H6z" fill="#3f8fc4"/><path d="M12 50L44 12" stroke="#8a5a2c" stroke-width="4" stroke-linecap="round"/><path d="M44 12q10 10 4 24" stroke="#fffdf3" stroke-width="2" fill="none"/><ellipse cx="46" cy="42" rx="9" ry="5" fill="#ffd23f"/><path d="M37 42l-6-5v10z" fill="#f2a33d"/>' },
   { id: 'hunting', name: 'Hunting', blurb: 'Ride through the woods, shoot what pops up and beat the Goose King. Everybody at once.', color: '#8a4a1c', file: 'hunt', inputs: ['hunt'], tour: { 1: 'points', 2: 'points', 3: 'points', 4: 'points', 5: 'points', 6: 'points', 7: 'points', 8: 'points' },
     modes: [{ id: 'points', name: 'Most points' }, { id: 'team', name: 'Beat the boss together' }, { id: 'sides', name: 'Two teams' }, { id: 'hearts', name: 'Last one standing' }, { id: 'draw', name: 'Quick draw' }],

@@ -24,9 +24,9 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (kind === 'over') chime([523, 659, 784, 1047], 0.2);
     },
     hud: (f) => ({
-      title: course ? `Hole ${f.stage + 1} of ${g.stages}` : `Round ${f.stage + 1} of ${g.stages}`, info: course ? `${HOLES[f.stage]?.name} · ${windWords(f.wind)}` : STAGES[f.stage]?.name ?? '',
+      title: course ? `Hole ${f.stage + 1} of ${g.stages}` : `Round ${f.stage + 1} of ${g.stages}`, info: course ? `Fewest throws wins · ${windWords(f.wind)}` : STAGES[f.stage]?.name ?? '',
       ...(!course && f.ph !== 'over' && { clock: f.left }),
-      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: course ? `${f.score[i]}${f.holed[i] ? ' in' : ''}` : String(f.score[i]), active: false, off: !f.on[i] })),
+      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: course ? `${count(f.score[i])}${f.holed[i] ? ' ✓' : ''}` : String(f.score[i]), active: false, off: !f.on[i] })),
       prompt: f.ph === 'intro' && course ? HOLES[f.stage]?.hint ?? '' : f.ph === 'play' && f.stage === 0 && f.aims.some((a) => a[2]) ? 'Tilt to bend the line, then flick sideways' : '',
     }),
     phoneState(p) {
