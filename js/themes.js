@@ -12,6 +12,9 @@ const BASE = {
 
 export const THEMES = {
   lake: BASE,
+  mini: { ...BASE, // the putting park by the sea: pink terrazzo, turquoise lanes, palms
+    rough: [0xf9b3cd, 0xffcfe0], wild: [0x59cdb6, 0x86e3cf], cut: 0xffe3ec, green: [0x35c9c4, 0x55dcd4], collar: 0xffffff, shade: 0.08,
+    land: 'flat', trees: ['palm', 'palm'], blades: [0xff8fbd, 0x4fc9b4], blooms: [0xffffff, 0xff5fa8, 0xffe14d], bloomShare: 0.2 },
   canyon: { ...BASE,
     horizon: 0xffc9a0, sky: [0xff7fb6, 0x5a4fc8], glow: 0xffd27a, fog: [200, 980],
     ambient: [0xfff0dc, 0xc98a5a, 1.5], sun: [0xffe6b8, 2.45], cloud: [0xfff6ea, 0xc9a68c],

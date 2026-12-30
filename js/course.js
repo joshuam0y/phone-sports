@@ -174,7 +174,7 @@ const ADVENTURE = [
     path: [{ x: 0, z: 1 }, { x: 0, z: -19 }, { x: 11.5, z: -19.5 }], width: 2,
     green: { x: 11, z: -19.5, rx: 2, rz: 2, y: 0, tilt: 0 },
     water: [], bunkers: [],
-    posts: [{ x: -1.55, z: -10, r: 0.5 }, { x: 1.55, z: -10, r: 0.5 }], // the legs of the windmill
+    mill: true, posts: [{ x: -1.55, z: -10, r: 0.5 }, { x: 1.55, z: -10, r: 0.5 }], // the legs of the windmill
     bumps: [{ x: 5.8, z: -19.3, rx: 2.4, rz: 5, h: 0.16 }],
   }, 26),
   plant({
@@ -301,7 +301,43 @@ const DRIVE = [plant({
   water: [], bunkers: [],
 }, 34)];
 
+// Mini golf: lanes with walls, putter only. bumps: hills, or bowls where h is below 0. mill: the first two posts carry a windmill, the other posts are bumpers.
+// loops: { x, z, dir, r }: a ball that comes past here towards dir (a compass angle) runs round a loop. decor: things beside the lane.
+const lane = (hole) => plant({ hills: 0, mini: true, theme: 'mini', wind: [0, 0], width: 1.7, tee: { x: 0, z: 0 }, water: [], bunkers: [], posts: [], bumps: [], loops: [], decor: [], green: { ...hole.cup, rx: 1.7, rz: 1.7, y: 0, tilt: 0 }, ...hole }, 12);
+const MINI = [
+  lane({
+    name: 'Sunrise Hill', par: 2, seed: 71, cup: { x: 0, z: -12.5 },
+    bounds: { minX: -24, maxX: 24, minZ: -36, maxZ: 18 },
+    path: [{ x: 0, z: 1 }, { x: 0, z: -13 }],
+    bumps: [{ x: 0, z: -6, rx: 7, rz: 2.6, h: 0.32 }],
+    decor: [{ kind: 'parasol', x: -4.2, z: -5 }, { kind: 'flamingo', x: 3.6, z: -11 }, { kind: 'parasol', x: 5.4, z: -14.5 }],
+  }),
+  lane({
+    name: 'Bumper Bend', par: 3, seed: 73, cup: { x: -8.6, z: -11 },
+    bounds: { minX: -34, maxX: 22, minZ: -34, maxZ: 18 },
+    path: [{ x: 0, z: 1 }, { x: 0, z: -11 }, { x: -9, z: -11 }],
+    posts: [{ x: -0.85, z: -6, r: 0.3 }, { x: -4.6, z: -9.9, r: 0.32 }, { x: -5.6, z: -12.1, r: 0.32 }],
+    decor: [{ kind: 'flamingo', x: -3.8, z: -6.6 }, { kind: 'flamingo', x: -5, z: -7.4 }, { kind: 'parasol', x: 4.2, z: -10 }],
+  }),
+  lane({
+    name: 'Flamingo Loop', par: 2, seed: 79, cup: { x: 0, z: -17 },
+    bounds: { minX: -24, maxX: 24, minZ: -41, maxZ: 18 },
+    path: [{ x: 0, z: 1 }, { x: 0, z: -17.5 }],
+    loops: [{ x: 0, z: -7, dir: 0, r: 1.15 }],
+    bumps: [{ x: 0, z: -17, rx: 3, rz: 3, h: -0.26 }],
+    decor: [{ kind: 'flamingo', x: -3.4, z: -9.5 }, { kind: 'flamingo', x: 3.4, z: -9.5 }, { kind: 'parasol', x: 4.6, z: -17 }],
+  }),
+  lane({
+    name: 'Seaside Windmill', par: 3, seed: 83, width: 2, cup: { x: 7.2, z: -16.6 }, mill: true,
+    bounds: { minX: -24, maxX: 32, minZ: -41, maxZ: 18 },
+    path: [{ x: 0, z: 1 }, { x: 0, z: -11 }, { x: 7.5, z: -17 }],
+    posts: [{ x: -1.55, z: -7, r: 0.5 }, { x: 1.55, z: -7, r: 0.5 }, { x: 4.4, z: -13.2, r: 0.32 }],
+    bumps: [{ x: 7.2, z: -16.6, rx: 3, rz: 3, h: -0.22 }],
+    decor: [{ kind: 'parasol', x: -4.6, z: -11 }, { kind: 'flamingo', x: 3.4, z: -9 }, { kind: 'parasol', x: 12, z: -15 }],
+  }),
+];
+
 export const COURSES = { lake: HOLES, adventure: ADVENTURE, canyon: CANYON, snow: SNOW, night: NIGHT };
 for (const [theme, holes] of Object.entries(COURSES)) for (const h of holes) h.theme = theme; // see themes.js
-/** With the quick games, which are no round of golf and never come up as a surprise. */
-export const ALL_COURSES = { ...COURSES, pin: PIN, drive: DRIVE };
+/** With mini golf and the quick games, which are no round of golf and never come up as a surprise. */
+export const ALL_COURSES = { ...COURSES, mini: MINI, pin: PIN, drive: DRIVE };

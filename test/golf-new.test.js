@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../js/rules.js';
-import { ALL_COURSES, COURSES } from '../js/course.js';
+import { ALL_COURSES, COURSES, onPath, surfaceAt } from '../js/course.js';
 import { launch, stepBall, suggestAim, suggestClub } from '../js/physics.js';
 import { contestBoard } from '../js/golf-games.js';
 import { powerNeeded, puttLine, slopeWords, swingWords } from '../js/advice.js';
@@ -110,5 +110,40 @@ test('the quick games fit the driver and the irons: a good swing reaches the gre
     const b = launch({ hole: drive, pos: drive.tee, club: 'driver', power: p, faceDeg, aim: suggestAim(drive, drive.tee), wind: { x: 1, z: 1 } });
     while (b.mode === 'fly' || b.mode === 'roll') stepBall(drive, b, 1 / 60);
     assert.equal(b.mode, 'rest', `${faceDeg} ${p}`);
+  }
+});
+
+const rolled = (hole, from, power, aim) => { const b = launch({ hole, pos: from, club: 'putter', power, aim, faceDeg: 0 }), seen = []; let n = 0, top = 0; while (b.mode === 'roll' || b.mode === 'fly') { stepBall(hole, b, 1 / 60); seen.push(...b.events.splice(0)); top = Math.max(top, b.y); assert.ok(n++ < 4000 && Number.isFinite(b.x + b.y + b.z)); } return { b, seen, top }; };
+test('mini golf: every lane is good ground from tee to cup, and nothing stands on it by mistake', () => {
+  assert.equal(ALL_COURSES.mini.length, 4);
+  for (const h of ALL_COURSES.mini) {
+    for (const p of [h.tee, h.cup]) { assert.equal(surfaceAt(h, p.x, p.z), 'green', h.name); for (const o of h.posts) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > o.r + 0.5); }
+    for (const t of [...h.trees, ...h.decor]) { const c = onPath(h.path, t.x, t.z); assert.ok(Math.hypot(t.x - c.x, t.z - c.z) > h.width + 1, `${h.name} ${t.kind ?? 'tree'}`); }
+    assert.equal(suggestClub(h, h.tee), 'putter');
+  }
+});
+test('mini golf: a ball never leaves the lane, whatever the shot', () => {
+  for (const h of ALL_COURSES.mini) for (let i = 0; i < 80; i++) { const { b } = rolled(h, h.tee, 0.1 + (i % 10) / 9, i * 0.0785); if (b.mode !== 'holed') { assert.equal(b.mode, 'rest'); assert.equal(surfaceAt(h, b.x, b.z), 'green', `${h.name} ${i}`); } }
+});
+test('mini golf: a firm ball goes round the loop and on, a soft one rolls back down', () => {
+  const h = ALL_COURSES.mini[2], [loop] = h.loops, over = rolled(h, h.tee, 0.75, 0.03), soft = rolled(h, h.tee, 0.46, 0);
+  assert.ok(over.seen.includes('loop') && over.top > loop.r * 1.9 && (over.b.mode === 'holed' || over.b.z < loop.z - 3));
+  assert.ok(soft.seen.includes('loop') && soft.top < loop.r * 1.5 && soft.b.z > loop.z, `${soft.top} ${soft.b.z}`);
+  assert.equal(slopeWords(h, h.tee), 'Round the loop'); assert.notEqual(slopeWords(h, { x: 0, z: -9 }), 'Round the loop');
+});
+test('mini golf: whoever follows the green mark gets round close to par, and a wild player gets round too', () => {
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, gauss = () => rnd() + rnd() + rnd() - 1.5;
+  for (const [skill, most] of [[0.06, 0.6], [0.35, 2.4]]) {
+    const all = Array.from({ length: 25 }, () => {
+      const g = R.createGame(people(1), { random: rnd }); R.startGame(g, 'mini');
+      for (let n = 0; g.phase !== 'gameOver' && n < 80; n++) {
+        if (g.phase !== 'ready') { R.advance(g); continue; }
+        const p = R.currentPlayer(g), hole = R.holeOf(g), need = powerNeeded({ hole, pos: p.pos, club: p.club, wind: g.wind }), b = R.applySwing(g, 'p0', { power: Math.max(0.05, need * (1 + gauss() * skill)), faceDeg: gauss() * skill * 40 });
+        let k = 0; while ((b.mode === 'roll' || b.mode === 'fly') && k++ < 4000) { stepBall(hole, b, 1 / 60); b.events.length = 0; } R.finishShot(g, b);
+      }
+      assert.equal(g.phase, 'gameOver'); return g.players[0].scores;
+    });
+    const mean = ALL_COURSES.mini.map((_, k) => all.reduce((t, r) => t + r[k], 0) / all.length); console.log('mini', skill, mean.map((m) => m.toFixed(2)).join(' '));
+    mean.forEach((m, k) => assert.ok(m <= ALL_COURSES.mini[k].par + most, `hole ${k + 1}: ${m}`));
   }
 });

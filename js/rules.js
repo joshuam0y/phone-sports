@@ -274,7 +274,7 @@ export const golfStats = (players) => tallies(players, [['Holes in one', 'aces']
 function finishTry(game, hole, p, ball) {
   const kind = contestOf(game), lost = ball.mode === 'water' || ball.mode === 'out', at = ball.mode === 'holed' ? hole.cup : ball, before = p.tries ?? [];
   const went = Math.hypot(at.x - p.pos.x, at.z - p.pos.z), metres = lost ? null : Math.round((kind === 'drive' ? went : distance(hole, { pos: at })) * 100) / 100;
-  if (!lost) most(p, 'far', Math.round(went));
+  if (!lost && kind === 'pin') most(p, 'far', Math.round(went)); // for a drive it is the result itself
   if (kind === 'pin' && metres === 0) add(p, 'aces');
   game.message = contestWords(kind, { p, before, others: game.players.filter((q) => q !== p), metres, went, mode: ball.mode });
   p.tries = [...before, metres];
@@ -287,7 +287,7 @@ function finishTry(game, hole, p, ball) {
 
 export function finishShot(game, ball) {
   if (game.phase !== 'flight') return;
-  const hole = holeOf(game), p = game.players[game.turn], limit = hole.par + (game.course === 'one' ? SHORT_LIMIT : OVER_PAR_LIMIT);
+  const hole = holeOf(game), p = game.players[game.turn], limit = hole.par + (game.course === 'one' || game.course === 'mini' ? SHORT_LIMIT : OVER_PAR_LIMIT);
   if (contestOf(game)) return finishTry(game, hole, p, ball);
   count(hole, p, ball);
   if (ball.mode === 'holed') {

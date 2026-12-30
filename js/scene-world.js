@@ -1,6 +1,7 @@
 // Terrain, sky, trees, flag: everything that belongs to one hole.
 import * as THREE from '../vendor/three.module.js';
 import { surfaceAt, heightAt, offshore, onPath } from './course.js';
+import { LOOP_SHIFT } from './physics.js';
 import { clamp, lerp, smooth, rng, noise2, mergeColored, disposeTree } from './scene-util.js';
 import { THEMES, themeOf } from './themes.js';
 import { PROPS, TREES, wheelGeometry } from './scene-trees.js';
@@ -219,7 +220,7 @@ function groundFn(hole, th) {
 
 function buildTerrain(hole, ground, material) {
   const b = hole.bounds;
-  const step = clamp(Math.sqrt((b.maxX - b.minX) * (b.maxZ - b.minZ) / 60000), 0.7, 2.2);
+  const step = clamp(Math.sqrt((b.maxX - b.minX) * (b.maxZ - b.minZ) / 60000), hole.theme === 'mini' ? 0.36 : 0.7, 2.2); // the small hills of mini golf need a finer net
   const axis = (lo, hi) => {
     const n = Math.ceil((hi - lo) / step), mid = [];
     for (let i = 0; i <= n; i++) mid.push(lo + (hi - lo) * i / n);
@@ -300,7 +301,7 @@ function treeSpots(hole, th) {
   });
   // Woodland around the hole; purely decorative, so it stays out of bounds.
   const b = hole.bounds, w = b.maxX - b.minX, l = b.maxZ - b.minZ;
-  for (let i = 0; i < 1600 && spots.length < hole.trees.length + 420; i++) {
+  for (let i = 0; i < 1600 && spots.length < hole.trees.length + (hole.theme === 'mini' ? 70 : 420); i++) {
     const spread = r() < 0.6 ? 45 : 230;
     const x = b.minX - spread + r() * (w + spread * 2), z = b.minZ - spread + r() * (l + spread * 2);
     const d = Math.hypot(x - clamp(x, b.minX, b.maxX), z - clamp(z, b.minZ, b.maxZ));
@@ -403,38 +404,77 @@ function buildPin(hole, ground, env) {
 
 // ---- mini golf ---------------------------------------------------------
 
-/** Low walls round the lane and a windmill over it. Returns {group, turn(dt)}. */
+/** Low walls round the lane, and what stands on it. Returns {group, turn(dt)}. */
 function buildMini(hole, ground) {
-  const group = new THREE.Group(), at = [], W = hole.width + 0.12, step = 0.42;
+  const group = new THREE.Group(), at = [], W = hole.width + 0.14, step = 0.42, park = hole.theme === 'mini';
   const tryAt = (x, z, turn) => { const c = onPath(hole.path, x, z); if (Math.hypot(x - c.x, z - c.z) > W - 0.02) at.push([x, z, turn]); };
   for (let i = 1; i < hole.path.length; i++) {
     const a = hole.path[i - 1], b = hole.path[i], len = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
     for (let d = 0; d <= len; d += step) for (const s of [-1, 1]) tryAt(a.x + ux * d - uz * W * s, a.z + uz * d + ux * W * s, Math.atan2(-uz, ux));
   }
   for (const p of hole.path) for (let a = 0; a < 6.283; a += step / W) tryAt(p.x + Math.cos(a) * W, p.z + Math.sin(a) * W, -a - Math.PI / 2);
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(step * 1.25, 0.34, 0.24), new THREE.MeshLambertMaterial({ color: 0xffffff }), at.length);
+  const walls = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.15, step, 5, 10).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffffff }), at.length);
   const o = new THREE.Object3D(), c = new THREE.Color();
-  at.forEach(([x, z, turn], i) => { o.position.set(x, 0.12, z); o.rotation.y = turn; o.updateMatrix(); walls.setMatrixAt(i, o.matrix); walls.setColorAt(i, c.set(0xff6b4a)); });
+  at.forEach(([x, z, turn], i) => { o.position.set(x, ground(x, z) + 0.13, z); o.rotation.y = turn; o.updateMatrix(); walls.setMatrixAt(i, o.matrix); walls.setColorAt(i, c.set(!park ? 0xff6b4a : Math.floor((x + z) / 1.3) % 2 ? 0xffffff : 0xff4f98)); });
   walls.castShadow = walls.receiveShadow = true; walls.frustumCulled = false; group.add(walls);
 
-  const paint = (color) => new THREE.MeshLambertMaterial({ color });
+  const paints = new Map(), paint = (color) => { if (!paints.has(color)) paints.set(color, new THREE.MeshLambertMaterial({ color })); return paints.get(color); };
   const add = (parent, geo, color, x, y, z) => { const m = new THREE.Mesh(geo, paint(color)); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  const [l, r] = hole.posts, mx = (l.x + r.x) / 2, mz = l.z, mill = new THREE.Group();
-  mill.position.set(mx, ground(mx, mz), mz); group.add(mill);
-  for (const p of hole.posts) add(mill, new THREE.CylinderGeometry(p.r, p.r, 1.5, 20), 0xfff3dc, p.x - mx, 0.7, 0);
-  const top = new THREE.Group(); mill.add(top);
-  add(top, new THREE.CylinderGeometry(1.75, 2.15, 0.35, 8), 0x2f7dd1, 0, 1.6, 0);
-  add(top, new THREE.CylinderGeometry(1.05, 1.6, 2.5, 8), 0xfff3dc, 0, 3, 0);
-  add(top, new THREE.ConeGeometry(1.45, 1.25, 8), 0xe8432e, 0, 4.85, 0);
-  add(top, new THREE.CircleGeometry(0.34, 20), 0x5b3a22, 0, 2.6, 1.5).rotation.x = -0.2;
-  const sails = new THREE.Group(); sails.position.set(0, 3.9, 1.6); top.add(sails);
-  add(sails, new THREE.SphereGeometry(0.2, 14, 10), 0xffc83d, 0, 0, 0.06);
-  for (let i = 0; i < 4; i++) {
-    const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; sails.add(arm);
-    add(arm, new THREE.BoxGeometry(0.09, 2, 0.07), 0x7a4a26, 0, 1, 0);
-    add(arm, new THREE.BoxGeometry(0.52, 1.45, 0.04), i % 2 ? 0xffffff : 0xffc83d, 0.3, 1.2, 0);
+  const turns = [], P = park ? { wall: 0xfff4f8, roof: 0xff4f98, base: 0x2fc4c0, arm: 0xffffff, sail: 0x8f6bff, door: 0x6b3fd0 } : { wall: 0xfff3dc, roof: 0xe8432e, base: 0x2f7dd1, arm: 0x7a4a26, sail: 0xffc83d, door: 0x5b3a22 };
+  if (hole.mill) {
+    const legs = hole.posts.slice(0, 2), [l, r] = legs, mx = (l.x + r.x) / 2, mz = l.z, mill = new THREE.Group();
+    mill.position.set(mx, ground(mx, mz), mz); group.add(mill);
+    for (const p of legs) add(mill, new THREE.CylinderGeometry(p.r, p.r, 1.5, 20), P.wall, p.x - mx, 0.7, 0);
+    const top = new THREE.Group(); mill.add(top); const sides = park ? 28 : 8;
+    add(top, new THREE.CylinderGeometry(1.75, 2.15, 0.35, sides), P.base, 0, 1.6, 0);
+    add(top, new THREE.CylinderGeometry(1.05, 1.6, 2.5, sides), P.wall, 0, 3, 0);
+    if (park) add(top, new THREE.SphereGeometry(1.3, 24, 12, 0, 6.283, 0, 1.6), P.roof, 0, 4.2, 0); else add(top, new THREE.ConeGeometry(1.45, 1.25, 8), P.roof, 0, 4.85, 0);
+    add(top, new THREE.CircleGeometry(0.34, 20), P.door, 0, 2.6, 1.5).rotation.x = -0.2;
+    const sails = new THREE.Group(); sails.position.set(0, 3.9, 1.6); top.add(sails);
+    add(sails, new THREE.SphereGeometry(0.2, 14, 10), P.sail, 0, 0, 0.06);
+    for (let i = 0; i < 4; i++) {
+      const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; sails.add(arm);
+      add(arm, new THREE.CapsuleGeometry(0.05, 1.9, 4, 8), P.arm, 0, 1, 0);
+      add(arm, new THREE.CapsuleGeometry(0.27, 0.95, 6, 14).scale(1, 1, 0.12), i % 2 ? 0xffffff : P.sail, 0.32, 1.25, 0);
+    }
+    turns.push((dt, eye) => { sails.rotation.z -= dt * 0.9; top.visible = Math.hypot(eye.x - mx, eye.z - mz) > 6.5; }); // it steps aside for the camera
   }
-  return { group, turn: (dt, eye) => { sails.rotation.z -= dt * 0.9; top.visible = Math.hypot(eye.x - mx, eye.z - mz) > 6.5; } }; // it steps aside for the camera
+  for (const p of hole.posts.slice(hole.mill ? 2 : 0)) { // round bumpers
+    const y = ground(p.x, p.z);
+    add(group, new THREE.CylinderGeometry(p.r, p.r, 0.34, 24), 0xffffff, p.x, y + 0.17, p.z);
+    add(group, new THREE.SphereGeometry(p.r * 1.12, 24, 12, 0, 6.283, 0, 1.6).scale(1, 0.7, 1), 0x8f6bff, p.x, y + 0.32, p.z);
+  }
+  for (const l of hole.loops ?? []) { const g = buildLoop(l, ground(l.x, l.z), add); group.add(g); turns.push((dt, eye) => { g.visible = Math.hypot(eye.x - l.x, eye.z - l.z) > 2.9; }); }
+  for (const d of hole.decor ?? []) {
+    const g = new THREE.Group(); g.position.set(d.x, ground(d.x, d.z), d.z); group.add(g);
+    if (d.kind === 'parasol') {
+      add(g, new THREE.CapsuleGeometry(0.05, 2.3, 4, 8), 0xffffff, 0, 1.15, 0);
+      for (let i = 0; i < 8; i++) add(g, new THREE.SphereGeometry(1.35, 5, 8, i * Math.PI / 4, Math.PI / 4, 0, 1.15).scale(1, 0.62, 1), i % 2 ? 0xffffff : 0xff4f98, 0, 1.75, 0);
+      g.rotation.z = 0.08;
+    } else { // a flamingo on one leg
+      const S = 1.15; g.scale.setScalar(S); g.rotation.y = d.x > 0 ? -0.6 : 0.6;
+      add(g, new THREE.CapsuleGeometry(0.025, 0.7, 4, 6), 0xff9fc6, 0, 0.38, 0); const knee = add(g, new THREE.CapsuleGeometry(0.025, 0.3, 4, 6), 0xff9fc6, 0.02, 0.68, 0.12); knee.rotation.x = 1.1;
+      add(g, new THREE.SphereGeometry(0.27, 18, 14).scale(0.8, 0.8, 1.35), 0xff6fae, 0, 1, 0); add(g, new THREE.SphereGeometry(0.17, 14, 10).scale(0.6, 0.7, 1.4), 0xff4f98, 0, 1.04, -0.32);
+      const neck = new THREE.CatmullRomCurve3([[0, 1.05, 0.25], [0, 1.3, 0.42], [0, 1.52, 0.27], [0, 1.72, 0.3], [0, 1.74, 0.42]].map((v) => new THREE.Vector3(...v)));
+      add(g, new THREE.TubeGeometry(neck, 20, 0.055, 8), 0xff6fae, 0, 0, 0); add(g, new THREE.SphereGeometry(0.1, 14, 10), 0xff6fae, 0, 1.73, 0.46);
+      add(g, new THREE.CapsuleGeometry(0.035, 0.1, 4, 8), 0x2b1b4d, 0, 1.67, 0.57).rotation.x = 0.7;
+    }
+  }
+  return { group, turn: turns.length ? (dt, eye) => { for (const f of turns) f(dt, eye); } : null };
+}
+
+/** The track of a loop: a ribbon that leans a little to the side, so the way out lies beside the way in. */
+function buildLoop(l, y0, add) {
+  const g = new THREE.Group(), N = 72, half = 0.3, pos = [], idx = []; g.position.set(l.x, y0, l.z); g.rotation.y = -l.dir;
+  const at = (a, s) => new THREE.Vector3(LOOP_SHIFT * (a / Math.PI - 1) + s, (l.r + 0.05) * (1 - Math.cos(a)) + 0.02, -Math.sin(a) * (l.r + 0.05));
+  for (let i = 0; i <= N; i++) for (const s of [-half, half]) pos.push(...at(i / N * 2 * Math.PI, s).toArray());
+  for (let i = 0; i < N; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const ribbon = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x55dcd4, side: THREE.DoubleSide, emissive: 0x0c3a3a })); ribbon.castShadow = ribbon.receiveShadow = true; g.add(ribbon);
+  for (const [s, color] of [[-half, 0xff4f98], [half, 0xff4f98]]) add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => at(i / 24 * 2 * Math.PI, s))), 72, 0.06, 8), color, 0, 0, 0);
+  for (const s of [-1, 1]) { const x = s * (LOOP_SHIFT + half + 0.3); add(g, new THREE.CapsuleGeometry(0.09, l.r * 2, 4, 10), 0xffffff, x, l.r, 0); add(g, new THREE.SphereGeometry(0.19, 16, 12), 0xffc83d, x, l.r * 2 + 0.2, 0); }
+  const bar = add(g, new THREE.CapsuleGeometry(0.07, 2 * (LOOP_SHIFT + half + 0.3), 4, 8), 0xffffff, 0, l.r * 2 + 0.17, 0); bar.rotation.z = Math.PI / 2;
+  return g;
 }
 
 function buildMarkers(hole, ground) {
