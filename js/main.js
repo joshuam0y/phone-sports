@@ -311,6 +311,7 @@ function handleInput(id, msg, link) {
     }
     case 'start': if (id === leader) start(); break;
     case 'end': if (id === leader) end(); break;
+    case 'restart': if (id === leader) restart(); break;
     case 'newCode': if (id === leader) newCode(); break;
     case 'kick': if (id === leader && msg.name === game.players[msg.seat]?.name) kick(msg.seat); break;
     case 'move': crowd.move(id, msg.x, msg.y, performance.now()); break;
@@ -470,6 +471,18 @@ function startGolf() {
   endPractice();
   range = null;
   startGolfRound(game, arcade.menu.mode ?? 'lake');
+  changed();
+}
+
+/** The same round of golf from the first tee. The other sports do this themselves. */
+function restart() {
+  if (arcade.active) { arcade.restart(); return; }
+  if (['lobby', 'gameOver'].includes(game.phase) || party.running || watching) return;
+  const { course } = game;
+  stopGolfReplay(); endPractice();
+  ball = shooter = range = null; followThrough = swingAngle = resultTimer = 0;
+  endGolfRound(game); startGolfRound(game, course);
+  toast('Starting again!', 1500);
   changed();
 }
 
@@ -732,7 +745,7 @@ function paint() {
   $('rangeNote').hidden = !inLobby || arcade.active || !$('lobby').hidden;
   $('rangeNote').textContent = `${game.players.find((p) => p.id === range)?.name ?? 'Somebody'} is on the driving range · Room ${code || watchCode} · ends by itself when the game starts`;
   $('hud').hidden = inLobby;
-  $('end').hidden = watching;
+  $('end').hidden = watching; $('restart').hidden = watching || party.running || game.phase === 'gameOver';
   $('how').hidden = !watching && game.players.length > 0;
   $('players').replaceChildren(...game.players.map((p) => {
     const li = el('li', p.id === leader ? `${p.name} (leader)` : p.name, { className: p.connected ? '' : 'off' });
@@ -861,7 +874,7 @@ function frame(now) {
   const active = onCamera || (onRange(range) ?? rules.currentPlayer(game) ?? game.players[0]);
   if (!watching) moveCrowd(active, dt);
   const events = ball?.events ?? [];
-  for (const e of events) sound.event(typeof e === 'string' ? e : e.type);
+  for (const e of events) { sound.event(typeof e === 'string' ? e : e.type); if (Object.hasOwn(CUP_WORDS, e)) toast(CUP_WORDS[e], 1600); }
   const picture = {
     ball: drawnBall(),
     winners: game.phase === 'gameOver' ? golfFinish()[0] ?? [] : null,
@@ -961,6 +974,9 @@ function paintTag(active) {
 
 const rolling = (b) => b?.mode === 'fly' || b?.mode === 'roll';
 
+/** What the hole and the flag did, in a few big words. */
+const CUP_WORDS = { lip: 'Off the lip!', 'lip in': 'Off the rim and in!', flag: 'Off the flag!' };
+
 function moveBall(dt) {
   accumulator += dt * FLIGHT_SPEED;
   while (accumulator >= STEP && rolling(ball)) {
@@ -1051,6 +1067,14 @@ $('end').onclick = () => {
   if (sure) end();
   else endTimer = setTimeout(() => { $('end').textContent = 'End game'; }, 3500);
   $('end').blur();
+};
+let restartTimer;
+$('restart').onclick = () => {
+  const sure = $('restart').textContent !== 'Restart';
+  clearTimeout(restartTimer);
+  $('restart').textContent = sure ? 'Restart' : 'Click again to restart';
+  if (sure) restart(); else restartTimer = setTimeout(() => { $('restart').textContent = 'Restart'; }, 3500);
+  $('restart').blur();
 };
 $('next').onclick = () => { next(); $('next').blur(); };
 $('park').onclick = () => { end(); $('park').blur(); };

@@ -112,13 +112,14 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   ui.id = 'arcadeHud';
   ui.hidden = true;
   const title = el('b'), info = el('span'), scores = el('ol', 'ac-scores'), prompt = el('div', 'ac-prompt');
-  const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), soundButton = el('button', 'sound-button'), endButton = el('button', '', 'End game');
+  const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), soundButton = el('button', 'sound-button'), endButton = el('button', '', 'End game'), restartButton = el('button', '', 'Restart');
   const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), statsTable = el('table', 'stats'), tables = el('div', 'ac-tables'), leave = el('button', '', 'Back to the park'), again = el('button', 'quiet', 'Play again');
   const cardButtons = el('div', 'ac-buttons'), replayTag = el('button', 'ac-replay', watching ? 'Replay' : 'Replay · click to skip'), veil = el('div', 'ac-loading', 'Getting ready…');
   titleCard.append(title, info);
-  corner.append(roomTag, soundButton, endButton);
+  corner.append(roomTag, soundButton, restartButton, endButton);
   cardButtons.append(leave, again);
   tables.append(table, statsTable); card.append(cardTitle, tables, cardButtons);
+  const call = el('div', 'ac-call'); call.hidden = true;
   const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
@@ -144,9 +145,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   const sittingList = el('div', 'ac-sitting');
   sittingList.hidden = true;
   titleCard.append(sittingList);
-  ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, corner, card);
+  ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, call, corner, card);
   $('hud').before(ui);
-  endButton.hidden = cardButtons.hidden = watching;
+  endButton.hidden = restartButton.hidden = cardButtons.hidden = watching;
   replayTag.disabled = watching;
   replayTag.onclick = () => { replayTag.blur(); match?.replays?.stop(); };
   let endTimer;
@@ -157,6 +158,14 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (sure) end(match?.over ? '' : 'Game ended');
     else endTimer = setTimeout(() => { endButton.textContent = 'End game'; }, 3500);
     endButton.blur();
+  };
+  let restartTimer;
+  restartButton.onclick = () => { // two clicks as well
+    const sure = restartButton.textContent !== 'Restart';
+    clearTimeout(restartTimer);
+    restartButton.textContent = sure ? 'Restart' : 'Click again to restart';
+    if (sure) restart(); else restartTimer = setTimeout(() => { restartButton.textContent = 'Restart'; }, 3500);
+    restartButton.blur();
   };
   again.onclick = () => { again.blur(); if (match?.over) begin(); };
   leave.onclick = () => { leave.blur(); if (match?.over) end(); };
@@ -226,6 +235,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     info.textContent = hud.info;
     prompt.textContent = words;
     prompt.hidden = !words;
+    const [big = '', how = '', now = false] = (!match.over && hud.call) || [], text = `${big}|${how}`; // one big word for right now
+    call.hidden = !big; if (call.dataset.text !== text) { call.dataset.text = text; call.replaceChildren(el('b', '', big), el('span', '', how)); } call.toggleAttribute('data-now', Boolean(now));
     const next = match.over ? -1 : upNext(hud.scores);
     scores.toggleAttribute('data-many', hud.scores.length > 4);
     scores.replaceChildren(...hud.scores.map((s, i) => {
@@ -277,7 +288,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const sittingText = sittingNames.map((name) => name + ' · sitting out').join(', ');
     if (sittingList.textContent !== sittingText) sittingList.textContent = sittingText;
     if (!match?.sport) prompt.hidden = true;
-    roomTag.textContent = `Room ${room()}`;
+    roomTag.textContent = `Room ${room()}`; restartButton.hidden = !canRestart();
     $('view').style.visibility = match?.sport ? 'hidden' : '';
     paintCard();
   }
@@ -362,6 +373,18 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     match.over = true;
     const result = named(match.sport.result());
     onResult(result, match.seats, !beatenBy(result), match.def.id);
+  }
+
+  /** The same game from the start, with everybody who is here now. Not in a tournament, and not while a kart track is being picked. */
+  const canRestart = () => Boolean(match?.sport) && !watching && !match.over && !party().running;
+  function restart() {
+    if (!canRestart()) return false;
+    const { mode, def } = match, picked = lastMode[def.id];
+    if (!begin()) return false;
+    match.mode = mode; if (picked === undefined) delete lastMode[def.id]; else lastMode[def.id] = picked;
+    if (match.choosing) { match.choosing = false; menu = { sport: def.id, mode }; open(match); }
+    toast('Starting again!', 1500); changed();
+    return true;
   }
 
   function begin() {
@@ -459,6 +482,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!match) return false;
     if (msg.t === 'start' && leading && match?.choosing) { if (!prepareKarts()) return true; match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; open(match); changed(); return true; }
     if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
+    if (msg.t === 'restart') { if (leading) restart(); return true; }
     if (msg.t === 'next') { if (leading && match.over && !party().running) begin(); else if (leading && match.over) end(); return true; }
     if (msg.t === 'skip') { if (match.seats.some((s) => s.id === id && !s.out)) match.replays?.stop(); return true; }
     if (match.seats.some((s) => s.id === id && s.out) || (!match.seats.some((s) => s.id === id) && players().some((p) => p.id === id && p.sitOut))) {
@@ -579,7 +603,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   return {
-    sitOut,
+    sitOut, restart,
     /** Watching this game, even after asking to join the next one. Before a kart race starts they can still get in. */
     satOut(id) {
       if (!match || match.choosing) return false;

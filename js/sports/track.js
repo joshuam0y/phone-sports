@@ -1,5 +1,6 @@
 // Track & Field: races, jumps and throws in one stadium. See docs/SPORTS.md and handoff/TRACK.md.
 import { createTrack, EVENTS, MODES, show } from './track-core.js';
+import { callFor } from './track-events.js';
 import { SITES } from './track-place.js';
 import { createTrackScene } from './track-scene.js';
 import { createShell } from './shell.js';
@@ -7,7 +8,7 @@ import { withWaiting } from '../cup-stage.js';
 
 export const SPORTS = [{ id: 'track', name: 'Track & Field', controller: 'track', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
-const THROWS = ['javelin', 'discus', 'shot'];
+const words = ([big, how]) => `${big} ${how}`; // for the phone
 const KEY = 'pocket-track-best';
 function readBests() { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; } }
 function saveBest(event, value) {
@@ -23,12 +24,14 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   let saved = false;
   const shell = createShell({
     id: 'track', g, view, watching, send, toast, sound,
-    plain: ['t', 'clock', 'aim', 'bar', 'at'], lists: ['men', 'marks', 'rows'],
+    plain: ['t', 'clock', 'aim', 'air', 'at'], lists: ['men', 'marks', 'rows'],
     rows: { men: 12, marks: 6, rows: 4 },
     great: (kind) => kind === 'best',
     react(kind) {
       if (kind === 'gun') { noise(0.25, 900, 0.9); tone(1600, 0.25, { gain: 0.2 }); }
       if (kind === 'marks' || kind === 'set') tone(660, 0.12, { type: 'triangle', gain: 0.12 });
+      if (kind === 'beat') tone(440, 0.12, { type: 'triangle', gain: 0.25 });
+      if (kind === 'push') tone(880, 0.22, { type: 'triangle', gain: 0.32 });
       if (kind === 'false') tone(300, 0.3, { type: 'square', gain: 0.1 });
       if (kind === 'fall' || kind === 'bar') noise(0.2, 500, 0.5);
       if (kind === 'thud' || kind === 'land') { tone(120, 0.12, { type: 'triangle', to: 60, gain: 0.35 }); noise(0.12, 700, 0.4); }
@@ -59,14 +62,11 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       });
       let prompt = '';
       if (f.ph === 'intro') prompt = e.how;
-      else if (f.ph === 'marks') prompt = 'On your marks...';
-      else if (f.ph === 'set') prompt = 'Set... wait for the bang!';
-      else if (f.ph === 'race' && f.event === 'relay') prompt = 'Pump your arm to run your leg!';
-      else if (f.ph === 'race') prompt = f.event === 'hurdles' ? 'Pump to run. Flick up at each hurdle!' : 'Pump your arm to run!';
-      else if (f.ph === 'field' && f.act === 1 && f.men.find((r) => r[0] === f.cur)[3] - SITES[f.event].z > (f.event === 'long' ? 7 : 6)) prompt = 'Pump your arm to run up';
-      else if (f.ph === 'field') prompt = f.act === 0 ? (THROWS.includes(f.event) ? 'Throw when the arrow is green!' : 'Pump your arm to run up') : f.act === 1 ? (f.event === 'long' ? 'Flick up at the white board!' : 'Flick up in front of the bar!') : '';
+      const row = f.men.find((r) => r[0] === f.cur) ?? [], mine = f.cues.find((c) => c >= 0) ?? -1;
+      const call = f.ph === 'intro' ? null : callFor(f.event, { ph: f.ph, act: f.act, at: f.at, cue: mine, gap: row[3] - SITES[f.event]?.z, dir: row[4], spin: row[5] });
+      if (f.ph === 'field' && f.event === 'high' && f.act <= 1) prompt = `The bar is at ${show('high', f.bar)}`;
       view.big?.({ title, time: race && f.clock > 0 ? `${f.clock.toFixed(f.ph === 'race' ? 1 : 2)}` : '', rows: scores.slice(0, 8).map(({ name, color, text }) => ({ name, color, text })) });
-      return { title, info, scores, prompt };
+      return { title, info, scores, prompt, call };
     },
     phoneState(p) {
       const slot = slotOf(p), f = g.frame(), e = EVENTS[f.event], race = !e.field;
@@ -86,15 +86,11 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (race) {
         if (f.ph === 'intro') return { detect: 'track', prompt: e.how, status };
         if (f.ph === 'marks' || f.ph === 'set') return { yourTurn: true, detect: 'track', prompt: 'Keep still until the bang!', status };
-        if (f.ph === 'race' && m.time === null) return { yourTurn: true, detect: 'track', prompt: f.event === 'hurdles' ? 'Pump to run. Flick up at each hurdle!' : 'Pump your arm to run!', status };
+        if (f.ph === 'race' && m.time === null) return { yourTurn: true, detect: 'track', prompt: words(callFor(f.event, { ph: 'race', cue: f.cues[slot] })), status };
         return { prompt: f.ph === 'race' ? 'You finished!' : 'Watch the big screen', status };
       }
       if (f.ph === 'field' && f.cur === slot) {
-        let prompt = 'Your turn';
-        if (f.act === 0) prompt = THROWS.includes(f.event) ? e.how : 'Pump your arm to run up';
-        else if (f.act === 1 && m.z - SITES[f.event].z > (f.event === 'long' ? 7 : 6)) prompt = 'Pump your arm to run up';
-        else if (f.act === 1) prompt = f.event === 'long' ? 'Flick up at the white board!' : 'Flick up in front of the bar!';
-        else prompt = 'Watch where it went';
+        const prompt = f.act > 1 ? 'Watch where it went' : words(callFor(f.event, { ph: 'field', act: f.act, at: f.at, gap: m.z - SITES[f.event].z, dir: m.dir, spin: m.v }));
         return { yourTurn: f.act <= 1, detect: 'track', prompt, status };
       }
       return { prompt: f.ph === 'field' && f.cur >= 0 ? `${g.cast[f.cur].name} is up. Cheer!` : 'Watch the big screen', status };

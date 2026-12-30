@@ -2,7 +2,7 @@
 // Races: everybody runs at once, pumping the arm. Field events: one person at a time.
 import { clamp, createMatch, num, round } from './match.js';
 import { add, most, got, tallies } from '../tally.js';
-import { EVENTS, MODES, planOf, pointsFor, better, show, share, gather, topSpeed, drain, tired, leapFar, leapHigh, throwFar, flight, RUNWAY, HIGH_SPOT } from './track-events.js';
+import { EVENTS, MODES, planOf, pointsFor, better, show, share, gather, topSpeed, drain, tired, leapFar, leapHigh, throwFar, flight, RUNWAY, HIGH_SPOT, BEAT, SPIN, beatOf, facing } from './track-events.js';
 import { place, HURDLES, SITES, GREEN } from './track-place.js';
 
 export { MODES, EVENTS, show };
@@ -57,12 +57,12 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   function resetMen() {
     if (relay) { resetRelay(); return; }
     for (const m of g.men) {
-      Object.assign(m, { v: 0, step: 0, energy: 1, effort: 0, pumpAt: -9, dist: 0, time: null, started: false, next: 0, down: 0, stumble: 0, y: 0, marks: [], best: null, faults: 0, slow: false, barNext: null, missed: false });
+      Object.assign(m, { v: 0, step: 0, energy: 1, effort: 0, pumpAt: -9, dist: 0, time: null, started: false, next: 0, down: 0, stumble: 0, hop: 0, rise: 0.3, pumps: 0, usual: null, y: 0, marks: [], best: null, faults: 0, slow: false, barNext: null, missed: false });
       if (!field()) { put(m, EVENTS[g.event].metres); m.pose = 0; } else { m.laneShown = -1; m.y = -50; m.pose = 0; }
     }
   }
   function beginEvent() {
-    g.event = g.plan[g.no]; g.marks = []; g.rows = []; g.cur = -1; g.slot = -1; g.act = 0; g.actAt = 0; g.clockRace = 0; g.item = [0, 0, -50, 0, 0, 0]; g.aim = -1; g.pow = 0; g.bar = -1; g.fell = 0;
+    g.event = g.plan[g.no]; g.marks = []; g.rows = []; g.cur = -1; g.slot = -1; g.act = 0; g.actAt = 0; g.clockRace = 0; g.item = [0, 0, -50, 0, 0, 0]; g.aim = -1; g.pow = 0; g.bar = -1; g.fell = 0; g.let = null; g.beat = 0;
     g.cue = g.men.map(() => -1); g.queue = null; g.won = false;
     resetMen(); g.go('intro'); log('intro', EVENTS[g.event].name);
   }
@@ -182,6 +182,13 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     const pace = gap > 0.9 ? 0.55 : clamp((0.62 - gap) / (0.62 - 0.24), 0.3, 1);
     m.effort = clamp(0.35 + 0.65 * pace * (0.55 + 0.45 * clamp(power, 0, 1.1)), 0, 1);
   }
+  const say = (m, kind, words) => { if (m.person >= 0) log('feel', words ? `${kind}|${words}` : kind, g.players[m.person].id); };
+  /** A swing of the arm that is much bigger than the ones before it is meant as a jump, also when the phone took it for running. */
+  function big(m, power) {
+    const was = m.usual ?? power, much = m.pumps >= 3 && power > Math.max(0.5, was * 1.45);
+    m.pumps = (m.pumps ?? 0) + 1; if (!much) m.usual = was + (power - was) * 0.3;
+    return much;
+  }
   const fading = (m) => (g.clock - m.pumpAt > 0.55 ? Math.max(0, m.effort - (g.clock - m.pumpAt - 0.55) * 1.6) : m.effort);
   function runStep(m, dt, effort, top) {
     if (g.event === '400') m.energy = clamp(m.energy - drain(effort) * dt, 0, 1);
@@ -222,7 +229,8 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       most(g.players[m.person], 'fast', m.v);
       put(m, metres - m.dist);
       m.pose = m.stumble > 0 ? 11 : m.hop > 0 ? 4 : 3;
-      if (m.hop > 0) { m.hop -= dt; m.y = Math.max(0, Math.sin(Math.PI * (1 - m.hop / 0.55)) * 0.75); } else m.y = 0;
+      // up until the hurdle is reached, and down behind it
+      if (m.hop > 0) { m.hop -= dt; const t = m.rise + DOWN - m.hop; m.y = Math.max(0, HOP * (t < m.rise ? Math.sin(Math.PI / 2 * t / m.rise) : Math.cos(Math.PI / 2 * (t - m.rise) / DOWN))); } else m.y = 0;
       if (m.dist >= metres) { m.time = g.clockRace - (m.dist - metres) / Math.max(m.v, 1); fresh.push(m); }
     }
     for (const m of fresh) {
@@ -235,19 +243,21 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     if ((allDone && g.clockRace > Math.max(...g.men.map((m) => m.time)) + 1.4) || g.clockRace > limit) endEvent();
   }
   function hurdleCue(m) {
-    while (m.next < HURDLES.length && m.dist >= 110 - HURDLES[m.next] + 0.3) { m.down |= 1 << m.next; m.stumble = 0.7; m.hop = 0; log('fall', '', m.i); m.next++; }
+    while (m.next < HURDLES.length && m.dist >= 110 - HURDLES[m.next] + 0.3) { m.down |= 1 << m.next; m.stumble = 0.8; m.hop = 0; log('fall', '', m.i); say(m, 'bad', 'Flick up to jump!'); m.next++; }
     const k = m.next;
     if (k >= HURDLES.length) { if (m.person >= 0) g.cue[m.person] = -1; return; }
     const toGo = (110 - HURDLES[k]) - m.dist;
-    if (m.person >= 0 && m.time === null) g.cue[m.person] = toGo < 8 ? clamp(toGo / 8, 0, 1) : -1;
+    const due = toGo / Math.max(m.v, 3); // the ring closes in time, not in metres: green is the moment to flick
+    if (m.person >= 0 && m.time === null) g.cue[m.person] = due < 1.15 ? clamp((due - 0.35) / 0.8, 0, 1) : -1;
     if (m.bot && toGo < 1.9 && toGo > 0.6) jumpHurdle(m);
   }
-  function jumpHurdle(m) {
+  const HOP = 0.85, DOWN = 0.3;
+  function jumpHurdle(m, lag = 0) {
     const k = m.next; if (k >= HURDLES.length || m.time !== null) return;
-    const toGo = (110 - HURDLES[k]) - m.dist;
-    if (toGo > 4.2 || toGo < -0.3) return; // far too early: nothing happens
-    m.next++; m.hop = 0.55;
-    if (toGo < 0.5) { m.down |= 1 << k; m.stumble = 0.6; log('fall', '', m.i); } else { log('clean', '', m.i); add(g.players[m.person], 'clean'); }
+    const due = ((110 - HURDLES[k]) - m.dist) / Math.max(m.v, 3), meant = due + lag;
+    if (due > 0.8 || m.hop > 0) return; // far too early: nothing happens
+    m.next++; m.rise = clamp(due, 0.14, 0.8); m.hop = m.rise + DOWN; m.pumpAt = Math.max(m.pumpAt, g.clock + m.rise - 0.3); // the legs keep their speed in the air
+    if (meant < 0.06) { m.down |= 1 << k; m.stumble = 0.35; log('fall', '', m.i); say(m, 'miss', 'A bit late!'); } else { say(m, 'good', meant < 0.55 ? 'Clean jump!' : 'Over it! A bit early'); log('clean', '', m.i); add(g.players[m.person], 'clean'); }
     if (m.person >= 0) g.cue[m.person] = -1;
   }
 
@@ -260,11 +270,11 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     }
     g.slot = g.queue.shift(); g.cur = g.slot;
     g.act = 0; g.actAt = g.clock; g.pow = 0; g.fell = 0; g.value = null;
-    if (g.event === 'high') g.bar = g.men[g.slot].barNext ?? 1.5;
+    g.men[g.slot].pumps = 0; if (g.event === 'high') g.bar = g.men[g.slot].barNext ?? 1.3;
     const m = g.men[g.slot], s = site(), e = g.event;
     for (const q of g.men) { q.laneShown = -1; q.y = -50; }
     m.laneShown = 0; m.v = 0; m.effort = 0; m.pumpAt = -9; m.dist = 0; m.step = 0; m.pose = EVENTS[e].throws ? 8 : 0; m.dir = 0; m.y = 0;
-    m.x = s.x; m.z = s.z + (EVENTS[e].throws ? (e === 'javelin' ? 14 : 0.2) : e === 'long' ? 32 : 13);
+    m.x = s.x; m.z = s.z + (EVENTS[e].throws ? (e === 'javelin' ? 16 : 0.2) : e === 'long' ? 32 : 13);
     g.item = EVENTS[e].throws ? [0, 0, 0, 0, 0, 0] : [0, 0, -50, 0, 0, 0];
   }
   function botMark(m) {
@@ -277,12 +287,21 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     const m = g.men[g.slot], e = g.event, t = g.clock - g.actAt, p = g.players[g.slot], gone = !g.here(p);
     if (g.act === 0) {
       if (EVENTS[e].throws) {
-        g.aim = 38 + 28 * Math.sin(t * 2.1);
-        if (t > READY_WAIT + 6) release(m, 0.4);
-        else if (gone && t > 3) release(m, 0.6, GREEN[e]);
+        if (e === 'shot') {
+          const b = beatOf(t); if (b.n && b.n !== g.beat) log(b.n === 3 ? 'push' : 'beat'); g.beat = b.n;
+          if (m.person >= 0) g.cue[m.person] = b.n && b.off < 0 ? clamp(-b.off / 1.4, 0, 1) : b.off >= 0 && b.off < 0.25 ? 0 : -1;
+          if (t > READY_WAIT + 6) release(m, 0.4); else if (gone && t > 3) release(m, 0.6);
+        } else if (t > READY_WAIT || (gone && t > 3)) startRun(m);
       } else {
         if (t > READY_WAIT || (gone && t > 3)) startRun(m);
       }
+      return;
+    }
+    if (g.act === 1 && e === 'discus') { // round and round, faster with every swing of the arm
+      const effort = Math.max(0.3, gone ? 0.7 : fading(m)), was = facing(m.dir);
+      m.v += (SPIN.most * effort - m.v) * (1 - Math.exp(-dt / 1.8)); m.dir += 2 * Math.PI * m.v * dt; m.pose = 8;
+      const now = facing(m.dir), front = now >= 0 && now < 90 && (was < 0 || was > now);
+      if (front && (g.let !== null || t > 10 || (gone && t > 3))) release(m, g.let ?? 0.5, 0);
       return;
     }
     if (g.act === 1) {
@@ -291,8 +310,9 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       const gap = m.z - site().z;
       if (m.person >= 0) g.cue[m.person] = clamp(gap / 8, 0, 1);
       if (gone && gap < (e === 'long' ? 0.25 : HIGH_SPOT + 0.1)) { leap(m, 0.8); return; }
+      if (e === 'javelin' && gap < 0.15) { release(m, gone ? 0.6 : 0.1); return; } // at the line it leaves the hand by itself, without much behind it
       if (e === 'long' && gap < -0.05) { foul(m, 'Over the board! Foul.'); return; }
-      if (e === 'high' && gap < -0.6) { foul(m, 'Too late! No jump.'); return; }
+      if (e === 'high' && gap < 0.3) { leap(m, 0.2); return; } // nobody runs through the bar: a late, small jump of its own
       if (m.v < 0.3 && t > 2) { foul(m, 'No jump.'); }
       return;
     }
@@ -300,59 +320,71 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       const f = g.fly; f.t += dt;
       if (f.kind === 'throw') {
         const a = f.path.at(Math.min(f.t, f.path.time));
-        g.item = [1, f.x, a.y, f.z0 - a.d, 0, e === 'javelin' ? a.pitch : 0];
-        if (f.t >= f.path.time) { g.item = [2, f.x, 0.1, f.z0 - f.far, 0, 0]; land(m); log('thud'); }
+        g.item = [1, f.x + f.side * a.d, a.y, f.z0 - a.d, 0, e === 'javelin' ? a.pitch : 0];
+        if (f.t >= f.path.time) { g.item = [2, f.x + f.side * f.far, 0.1, f.z0 - f.far, 0, 0]; land(m); log('thud'); }
       } else {
         const u = clamp(f.t / f.time, 0, 1);
-        m.z = f.z0 - f.far * u; m.y = Math.sin(u * Math.PI) * f.high; m.pose = e === 'long' ? 5 : 6;
-        if (u >= 1) { m.y = e === 'long' ? 0 : 0.7; land(m); log('land'); }
+        m.pose = e === 'long' ? 5 : 6;
+        if (e === 'long') { m.z = f.z0 - f.far * u; m.y = Math.sin(u * Math.PI) * f.high; }
+        else { // up to the bar, over it, down on the mat behind it. A jump that is too low takes the bar along.
+          m.z = u < 0.5 ? f.z0 + (site().z - f.z0) * u * 2 : site().z - MAT * (u - 0.5) * 2; m.y = Math.max(0, Math.sin(u * Math.PI) * f.high);
+          if (u > 0.46 && !f.over && !g.fell) { g.fell = 1; log('bar', 'Knocked it off!', m.i); }
+        }
+        if (u >= 1) { m.y = e === 'long' ? 0 : ON_MAT; land(m); log('land'); }
       }
       return;
     }
-    if (g.act === 3 && t > 2.6) {
-      if (e === 'high' && !m.missed && g.bar < 2.4) m.barNext = round(g.bar + 0.1);
+    if (g.act === 3 && e === 'high' && t > 0.9) m.pose = m.missed ? 12 : 10; // up again, on the mat
+    if (g.act === 3 && t > (e === 'high' ? 3 : 2.6)) {
+      if (e === 'high' && m.best !== null) m.barNext = Math.min(2.44, Math.max(1.3, Math.floor((m.best - 0.08) * 20) / 20)); // the next one stands a little under the best: a jump like that clears it
       if (m.person >= 0) g.cue[m.person] = -1;
       nextTurn();
     }
   }
-  function startRun(m) { if (g.act !== 0) return; g.act = 1; g.actAt = g.clock; m.pose = 3; }
+  function startRun(m) { if (g.act !== 0) return; g.act = 1; g.actAt = g.clock; m.pose = 3; g.let = null; }
+  const MAT = 1.8, ON_MAT = 0.72, HIPS = 0.95;
   function leap(m, power) {
     const e = g.event; if (g.act !== 1) return;
     const gap = m.z - site().z, fast = clamp(m.v / RUNWAY[e], 0, 1.05);
     log('leap', '', m.i);
     if (e === 'long' && gap < -0.02) { foul(m, 'Over the board! Foul.'); return; }
     const value = round(e === 'long' ? leapFar(fast, Math.max(0, gap), power) : leapHigh(fast, gap, power));
-    g.fly = { kind: 'jump', t: 0, time: e === 'long' ? 0.95 : 1.1, z0: m.z, far: e === 'long' ? value : 2.2, high: e === 'long' ? 1.3 : Math.max(0.6, value - 0.6) };
+    const over = e === 'long' || value >= g.bar;
+    // In the high jump the hips go over the bar with a hand to spare, or into it.
+    g.fly = { kind: 'jump', t: 0, over, time: e === 'long' ? 0.95 : 1.5, z0: m.z, far: value, high: e === 'long' ? 1.3 : Math.max(0.15, (over ? value + 0.3 : Math.min(value, g.bar - 0.05) + 0.1) - HIPS) };
+    if (e === 'high') { const off = gap - HIGH_SPOT; say(m, over ? 'good' : 'miss', off > 1 ? 'A bit early' : off < -0.8 ? 'A bit late' : fast < 0.7 ? 'Good spot! Run faster' : 'Perfect takeoff!'); }
     g.value = value; g.act = 2; g.actAt = g.clock;
     if (m.person >= 0) g.cue[m.person] = -1;
   }
-  function release(m, power, angle = null) {
-    const e = g.event; if (g.act !== 0) return;
-    const a = angle ?? (g.aim > 0 ? g.aim : 38);
-    const value = round(throwFar(e, power, a - GREEN[e]));
-    g.pow = power; g.aim = -1;
-    const z0 = site().z - (e === 'shot' ? 1.07 : e === 'discus' ? 1.25 : 0);
-    g.fly = { kind: 'throw', t: 0, path: flight(Math.max(value, 1), a), far: value, x: m.x, z0 };
-    g.value = value; m.pose = 9; g.act = 2; g.actAt = g.clock; log('throw', '', m.i);
+  /** Each throw has a skill of its own. off: shot put, seconds beside the push; discus, degrees beside straight ahead. */
+  function release(m, power, off = 0) {
+    const e = g.event; if (g.act > 1) return;
+    let strong = power, wrong = 0, gap = 0, side = 0, words = 'Great throw!';
+    if (e === 'shot') { wrong = Math.max(0, Math.abs(off - 0.05) - 0.08) * 75; words = wrong < 4 ? 'Perfect push!' : off < 0 ? 'A bit early' : 'A bit late'; }
+    if (e === 'discus') { strong = 0.8 * clamp(m.v / SPIN.most, 0, 1) + 0.2 * power; wrong = Math.max(0, Math.abs(off) - 20) * 0.55; side = -Math.sin(clamp(off, -60, 60) * Math.PI / 180) * 0.45; words = Math.abs(off) > SPIN.green ? 'Too late: wait for green' : m.v < SPIN.most * 0.6 ? 'Good! Spin faster next time' : 'Great throw!'; }
+    if (e === 'javelin') { gap = Math.max(0, m.z - site().z); strong = 0.7 * clamp(m.v / RUNWAY.javelin, 0, 1) ** 2 + 0.3 * power; wrong = Math.max(0, gap - 2.5) * 5; words = power <= 0.1 ? 'Throw before the line!' : gap > 3.5 ? 'A bit early' : m.v < RUNWAY.javelin * 0.6 ? 'Good! Run faster next time' : 'Great throw!'; }
+    const value = round(throwFar(e, strong, wrong)), far = Math.max(value, 1) + gap;
+    say(m, wrong < 8 && power > 0.1 ? 'good' : 'miss', words);
+    g.pow = strong; g.aim = -1; g.beat = 0; if (m.person >= 0) g.cue[m.person] = -1;
+    const z0 = e === 'javelin' ? m.z : site().z - (e === 'shot' ? 1.07 : 1.25);
+    g.fly = { kind: 'throw', t: 0, path: flight(far, GREEN[e]), far, x: m.x, z0, side };
+    g.value = value; m.pose = 9; m.dir = 0; m.v = 0; g.act = 2; g.actAt = g.clock; log('throw', '', m.i);
   }
   function foul(m, why) { g.value = null; log('foul', why, m.person); add(g.players[m.person], 'foul'); g.act = 3; measured(m); }
   function land(m) { g.act = 3; measured(m); }
   function measured(m) {
     const e = g.event; let v = g.value;
     g.actAt = g.clock; m.missed = false;
-    // The mark is how high the jump was; the bar is set just under it, and falls when the jump is a poor one.
-    if (e === 'high' && v !== null) {
-      g.bar = v;
-      if (v < 0.9) { m.missed = true; g.fell = 1; log('bar', '', m.i); v = null; }
-    }
+    // The mark is how high the jump was, as long as the bar is still up.
+    if (e === 'high' && v !== null && !g.fly.over) { m.missed = true; v = null; }
     m.marks.push(v);
     if (v !== null && better(e, v, m.best)) { const had = m.best !== null; m.best = v; if (had && m.person >= 0) log('best', g.cast[m.i].name + ': your best, ' + show(e, v), m.person); }
     if (v !== null) {
-      g.marks.push([++g.markId, m.i, m.x, site().z - (e === 'high' ? 2 : v), v, 1]);
+      g.marks.push([++g.markId, m.i, m.x + (EVENTS[e].throws ? g.fly.side * v : 0), site().z - (e === 'high' ? 2 : v), v, 1]);
       for (const r of g.marks) r[5] = r === g.marks.at(-1) ? 1 : 0;
       log('mark', g.cast[m.i].name + ': ' + show(e, v), m.i);
     }
-    m.pose = 7;
+    m.pose = e === 'high' && g.value !== null ? 13 : 7;
   }
 
   // ---------- end of an event ----------
@@ -401,14 +433,29 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     if (!field()) {
       if (g.phase === 'marks' || g.phase === 'set') { if (kind === 'pump' && m.faults < 2) falseStart(m); return; }
       if (g.phase !== 'race' || m.time !== null) return;
-      if (kind === 'pump') { if (!m.started) { m.started = true; } pump(m, power, at); }
-      else if (g.event === 'hurdles') jumpHurdle(m);
+      if (kind === 'pump') { if (!m.started) { m.started = true; } if (big(m, power) && g.event === 'hurdles') jumpHurdle(m, lag); pump(m, power, at); }
+      else if (g.event === 'hurdles') jumpHurdle(m, lag);
       return;
     }
     if (g.phase !== 'field' || g.slot !== slot) return;
     const e = g.event;
-    if (EVENTS[e].throws) { if (kind === 'flick' && g.act === 0) release(m, power); return; }
-    if (kind === 'pump') { if (g.act === 0) startRun(m); if (g.act <= 1) pump(m, power, at); }
+    if (e === 'shot') { // a push that the phone took for running counts as well, when it comes at the right time
+      const { n: beat, off } = beatOf(at - g.actAt); if (g.act !== 0) return;
+      if (kind === 'flick' ? off > -0.4 && beat >= 2 : power > 0.55 && Math.abs(off) < 0.3) release(m, power, off); else if (kind === 'flick') say(m, 'miss', 'Wait for PUSH!');
+      return;
+    }
+    if (e === 'discus') {
+      if (g.act > 1) return;
+      if (g.act === 0) startRun(m);
+      if (kind === 'pump' || m.v < 0.4) { pump(m, power, at); return; } // the first swings only get it going
+      const off = facing(m.dir - 2 * Math.PI * m.v * lag);
+      if (off >= 0 && off < 110) release(m, power, off); else g.let = power; // too early: it goes as soon as they face the field
+      return;
+    }
+    if (kind === 'pump') { if (g.act === 0) startRun(m); const gap = m.z - site().z; if (big(m, power) && g.act === 1 && gap < (e === 'high' ? 2.3 : e === 'javelin' ? 2 : 0.9)) return e === 'javelin' ? release(m, Math.min(1, power)) : leap(m, Math.min(1, power)); if (g.act <= 1) pump(m, power, at); }
+    else if (g.act === 0) startRun(m);
+    else if (g.act === 1 && m.z - site().z > 5.5) pump(m, power, at); // far from the board it can only be meant as running
+    else if (g.act === 1 && e === 'javelin') release(m, power);
     else if (g.act === 1) leap(m, power);
   };
 
@@ -446,7 +493,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       ...g.common(), event: e, no: Math.min(g.no + 1, g.plan.length), of: g.plan.length, cur: !race && ph === 'field' ? g.cur : -1,
       act: g.act ?? 0, at: round(g.clock - (g.actAt ?? 0)), rec: EVENTS[e].record, clock: round(race && (ph === 'race' || ph === 'board') ? g.clockRace : 0),
       cue: -1, cues: g.cue.map(round), aim: !race && g.act === 0 && ph === 'field' ? round(g.aim) : -1, pow: round(g.pow ?? 0), bar: e === 'high' && ph === 'field' ? round(g.bar) : -1,
-      down: g.men.map((m) => m.down), fell: g.fell ?? 0, men, item: g.item.map(round),
+      down: g.men.map((m) => m.down), fell: g.fell ?? 0, air: e === 'high' && ph === 'field' && g.act >= 2 && g.fly ? round(g.act === 2 ? clamp(g.fly.t / g.fly.time, 0, 1) : 1) : 0, men, item: g.item.map(round),
       marks: g.marks.map((r) => r.map(round)), rows: (ph === 'board' || ph === 'over' ? g.rows : []).map((r) => [...r]),
       tries: g.tries,
     };

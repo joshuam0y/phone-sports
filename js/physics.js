@@ -70,13 +70,33 @@ export function suggestAim(hole, pos) {
   return bearing(pos, target(hole, pos));
 }
 
-export function suggestClub(hole, pos) {
+/** Close to the green with nothing but short grass in the way: roll it. */
+function canPutt(hole, pos) {
+  const { cup } = hole, far = Math.hypot(cup.x - pos.x, cup.z - pos.z), n = Math.max(1, Math.ceil(far / 0.25));
+  let off = 0, cost = 0;
+  for (let i = 0; i < n; i++) {
+    const s = surfaceAt(hole, pos.x + (cup.x - pos.x) * i / n, pos.z + (cup.z - pos.z) * i / n), g = GROUND[s];
+    if (!g || s === 'bunker') return false;
+    if (s !== 'green') off += far / n;
+    cost += 2 * g.friction * far / n;
+  }
+  return off <= 4 && cost < CLUBS.putter.speed ** 2 * 0.7;
+}
+
+/** How far a full, straight shot really goes from here: long grass and wind count. */
+function fullShot(hole, pos, club, aim, wind) {
+  const ball = launch({ hole: { ...hole, trees: [], water: [], sea: null }, pos, club, power: 1, faceDeg: 0, aim, wind });
+  for (let i = 0; i < 900 && ball.mode === 'fly'; i++) { flyStep(hole, ball, 1 / 30); if (ball.events.length) break; }
+  return Math.hypot(ball.x - pos.x, ball.z - pos.z);
+}
+
+export function suggestClub(hole, pos, wind) {
   const here = surfaceAt(hole, pos.x, pos.z);
-  if (here === 'green') return 'putter';
+  if (here === 'green' || canPutt(hole, pos)) return 'putter';
   if (here === 'bunker') return 'wedge';
   const t = target(hole, pos);
-  const dist = Math.hypot(t.x - pos.x, t.z - pos.z);
-  const pick = dist <= 88 ? 0 : dist <= 158 ? 1 : 2;
+  const dist = Math.hypot(t.x - pos.x, t.z - pos.z), line = bearing(pos, t);
+  const pick = dist <= fullShot(hole, pos, 'wedge', line, wind) + 3 ? 0 : dist <= fullShot(hole, pos, 'iron', line, wind) + 8 ? 1 : 2;
   const order = ['wedge', 'iron', 'driver'];
   if (!hole.water.length && !hole.sea) return order[pick];
   // Avoid a club whose full shot would finish in water: first try shorter ones, then longer.
@@ -161,18 +181,111 @@ function hitTrees(hole, ball) {
   }
 }
 
-function tryCup(hole, ball, px, pz) {
-  const { cup } = hole;
+// ---------- the hole ----------
+// Slow: it drops in. Quicker and off centre: it runs round the rim, then falls in or spins out. Quick and in
+// the middle: it hits the back edge and pops up. Very quick: it flies straight over.
+
+const RIM_RIDE = 1.75;    // up to this many times the dropping speed the rim still catches it
+const DROP_TIME = 0.45, CUP_DEPTH = 0.24;
+const PIN_NEAR = 0.14, PIN_TALL = 3;
+
+/** The fastest a ball may roll and still drop, when its line misses the middle by `off`. */
+const dropSpeed = (off) => CUP_SPEED * Math.sqrt(1 - 0.6 * Math.min(1, off / CUP_RADIUS) ** 2);
+
+function drop(ball) {
+  if (ball.rimmed) ball.events.push('lip in');
+  ball.mode = 'roll'; ball.vy = 0; ball.ride = null;
+  ball.drop = { time: 0, bounced: false };
+}
+
+/** Inside the hole: it falls, knocks against the sides and settles. */
+function dropStep(hole, ball, dt) {
+  const { cup } = hole, floor = heightAt(hole, cup.x, cup.z), d = ball.drop, side = CUP_RADIUS * 0.7;
+  d.time += dt;
+  ball.vy -= G * dt;
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
+  const dx = ball.x - cup.x, dz = ball.z - cup.z, out = Math.hypot(dx, dz);
+  if (out > side) {
+    const nx = dx / out, nz = dz / out, v = ball.vx * nx + ball.vz * nz;
+    ball.x = cup.x + nx * side; ball.z = cup.z + nz * side;
+    if (v > 0) { ball.vx = (ball.vx - 1.6 * v * nx) * 0.7; ball.vz = (ball.vz - 1.6 * v * nz) * 0.7; }
+    if (v > 0.5) ball.events.push('rattle');
+  }
+  if (ball.y < floor - CUP_DEPTH) {
+    ball.y = floor - CUP_DEPTH; ball.vy = d.bounced ? 0 : 0.9;
+    if (!d.bounced) ball.events.push('rattle');
+    d.bounced = true;
+  }
+  if (d.time < DROP_TIME) return;
+  ball.drop = null;
+  finish(ball, 'holed', 'holed');
+  ball.x = cup.x; ball.z = cup.z; ball.y = floor - CUP_DEPTH;
+}
+
+/** Round the edge of the hole, slowing down. */
+function rideStep(hole, ball, dt) {
+  const { cup } = hole, r = ball.ride;
+  r.speed = Math.max(0.3, r.speed - 3 * dt);
+  const turn = r.speed / CUP_RADIUS * dt;
+  r.angle += r.way * turn; r.left -= turn;
+  r.far += (CUP_RADIUS - r.far) * Math.min(1, dt * 14);
+  ball.x = cup.x + Math.cos(r.angle) * r.far; ball.z = cup.z + Math.sin(r.angle) * r.far;
+  ball.y = heightAt(hole, ball.x, ball.z);
+  ball.vx = -Math.sin(r.angle) * r.way * r.speed; ball.vz = Math.cos(r.angle) * r.way * r.speed;
+  if (r.speed < r.falls) return drop(ball);
+  if (r.left > 0) return;
+  ball.ride = null; ball.clear = 0.35;
+  ball.events.push('lip');
+}
+
+function hitPin(hole, ball, px, py, pz) {
+  const { cup } = hole, sx = ball.x - px, sz = ball.z - pz, len2 = sx * sx + sz * sz;
+  const t = len2 ? clamp(((cup.x - px) * sx + (cup.z - pz) * sz) / len2, 0, 1) : 0;
+  const x = px + sx * t, y = py + (ball.y - py) * t, z = pz + sz * t, up = y - heightAt(hole, cup.x, cup.z);
+  if (Math.hypot(x - cup.x, z - cup.z) > PIN_NEAR || up < 0.25 || up > PIN_TALL) return;
+  // Most of the speed goes into the flag; it drops down close to the hole.
+  ball.x = x; ball.y = y; ball.z = z;
+  ball.vx *= -0.07; ball.vz *= -0.07; ball.vy *= 0.3;
+  ball.spinBack = ball.spinSide = 0; ball.pinned = true;
+  ball.events.push('flag');
+}
+
+function tryCup(hole, ball, px, pz, landed) {
+  const { cup } = hole, floor = heightAt(hole, cup.x, cup.z);
+  if (ball.clear > 0 || ball.y - floor > 0.25) return;
   const sx = ball.x - px, sz = ball.z - pz, len2 = sx * sx + sz * sz;
   const t = len2 ? clamp(((cup.x - px) * sx + (cup.z - pz) * sz) / len2, 0, 1) : 0;
-  const dx = px + sx * t - cup.x, dz = pz + sz * t - cup.z;
-  if (dx * dx + dz * dz > CUP_RADIUS * CUP_RADIUS) return false;
-  if (Math.hypot(ball.vx, ball.vz) > CUP_SPEED) return false;
-  const floor = heightAt(hole, cup.x, cup.z);
-  if (ball.y - floor > 0.25) return false;
-  finish(ball, 'holed', 'holed');
-  ball.x = cup.x; ball.z = cup.z; ball.y = floor;
-  return true;
+  const dx = px + sx * t - cup.x, dz = pz + sz * t - cup.z, near = Math.hypot(dx, dz);
+  if (near > CUP_RADIUS) return;
+  const v = Math.hypot(ball.vx, ball.vz);
+  if (ball.mode === 'fly') {
+    if (v <= CUP_SPEED && ball.vy <= 0 || landed && v <= CUP_SPEED) { ball.x = px + sx * t; ball.z = pz + sz * t; return drop(ball); }
+    if (landed && v < 12) { // down on the rim: up it hops
+      ball.vx *= 0.4; ball.vz *= 0.4; ball.vy = Math.max(ball.vy, 2.2);
+      ball.rimmed = true; ball.clear = 0.1; ball.events.push('rim');
+    }
+    return;
+  }
+  // How far its line passes from the middle.
+  const off = v > 0.05 ? Math.min(CUP_RADIUS, Math.abs((px - cup.x) * ball.vz - (pz - cup.z) * ball.vx) / v) : near;
+  const falls = dropSpeed(off);
+  if (v <= falls) { ball.x = px + sx * t; ball.z = pz + sz * t; return drop(ball); }
+  if (t >= 1) return; // not past the middle yet
+  if (off < CUP_RADIUS * 0.4) {
+    if (v > CUP_SPEED * 2.1) return;
+    const stays = v <= CUP_SPEED * 1.5;
+    ball.x = px + sx * t; ball.z = pz + sz * t; ball.y = floor;
+    ball.vx *= stays ? 0.06 : 0.5; ball.vz *= stays ? 0.06 : 0.5; ball.vy = stays ? 2 : 1.7;
+    ball.mode = 'fly'; ball.spinBack = ball.spinSide = 0; ball.grip = 0;
+    ball.rimmed = true; ball.clear = 0.1;
+    ball.events.push('rim');
+    if (!stays) ball.events.push('lip');
+  } else if (v <= falls * RIM_RIDE) {
+    const quick = (v / falls - 1) / (RIM_RIDE - 1); // 0 only just too fast, 1 as fast as the rim can hold
+    ball.ride = { angle: Math.atan2(dz, dx), way: Math.sign(dx * ball.vz - dz * ball.vx) || 1, far: near, speed: v * 0.8, falls: falls * 0.75, left: 3.2 - 2.5 * quick };
+    ball.rimmed = true;
+    ball.events.push('rim');
+  }
 }
 
 function finish(ball, mode, event) {
@@ -267,10 +380,15 @@ export function stepBall(hole, ball, dt) {
   const n = Math.max(1, Math.ceil(dt / MAX_STEP - 1e-6)), h = dt / n;
   for (let i = 0; i < n; i++) {
     if (ball.mode !== 'fly' && ball.mode !== 'roll') return ball;
-    const px = ball.x, pz = ball.z;
-    if (ball.mode === 'fly') flyStep(hole, ball, h); else rollStep(hole, ball, h);
+    if (ball.drop) { dropStep(hole, ball, h); continue; }
+    if (ball.ride) { rideStep(hole, ball, h); continue; }
+    const px = ball.x, py = ball.y, pz = ball.z, heard = ball.events.length, flying = ball.mode === 'fly';
+    if (flying) flyStep(hole, ball, h); else rollStep(hole, ball, h);
     if (ball.mode === 'water' || ball.mode === 'out') return ball;
-    if (tryCup(hole, ball, px, pz)) return ball;
+    if (ball.clear > 0) ball.clear -= h;
+    if (flying && !ball.pinned && !ball.rimmed) hitPin(hole, ball, px, py, pz);
+    tryCup(hole, ball, px, pz, flying && ball.events.slice(heard).includes('bounce'));
+    if (ball.drop || ball.ride) continue;
     if (ball.mode !== 'rest') hitTrees(hole, ball);
   }
   return ball;

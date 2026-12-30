@@ -178,7 +178,7 @@ function sky(st) {
     hill(96, 46, '#7a5f97', 1); hill(66, 26, '#5b4a86', 4);
     for (let x = 0; x < w; x += 0) { const bw = 14 + r() * 30, near = 1 - Math.min(1, Math.abs((x / w) - 0.5) * 3), bh = 26 + r() * (34 + near * 88); c.fillStyle = r() > 0.5 ? '#3f3a72' : '#4a417c'; c.fillRect(x, h - bh, bw, bh); if (r() > 0.75) c.fillRect(x + bw / 2 - 1, h - bh - 14, 2, 14); for (let y = h - bh + 5; y < h - 4; y += 7) for (let i = 4; i < bw - 4; i += 6) if (r() > 0.6) { c.fillStyle = r() > 0.3 ? '#ffd98a' : '#ffb27a'; c.fillRect(x + i, y, 2.6, 3.4); } x += bw + (r() > 0.8 ? 14 : 0); }
   }); town.wrapS = THREE.RepeatWrapping;
-  const far = new THREE.Mesh(new THREE.CylinderGeometry(430, 430, 66, 64, 1, true).rotateY(0), withMap(new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, fog: false }), town)); far.position.y = 25; far.renderOrder = -999; far.frustumCulled = false; st.scene.add(far);
+  const far = new THREE.Mesh(new THREE.CylinderGeometry(430, 430, 66, 64, 1, true).rotateY(0), withMap(new THREE.MeshBasicMaterial({ side: THREE.BackSide, blending: THREE.CustomBlending, depthWrite: false, depthTest: false, fog: false }), town) /* not `transparent`: that would draw it last, over everybody in front of it */); far.position.y = 25; far.renderOrder = -999; far.frustumCulled = false; st.scene.add(far);
 }
 
 function lights(st) {

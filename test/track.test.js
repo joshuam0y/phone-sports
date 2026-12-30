@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTrack, EVENTS, MODES } from '../js/sports/track-core.js';
+import { beatOf, facing } from '../js/sports/track-events.js';
+import { SITES } from '../js/sports/track-place.js';
 import { TrackDetector } from '../js/motion-track.js';
 import { perform, EVERYDAY } from './arm-model.js';
 
@@ -20,12 +22,14 @@ function play(mode, n = 1, { gap = 0.3, power = 0.9, seed = 1, jumpAt = null, id
       next[k] = t + gap;
       if (g.phase === 'race') pump(g, 'p' + k, power);
       if (g.phase === 'field' && f.cur === k) {
-        if (EVENTS[f.event].throws) { if (f.act === 0 && Math.abs(f.aim - { shot: 41, javelin: 35, discus: 37 }[f.event]) < 3) flick(g, 'p' + k, power); }
+        if (EVENTS[f.event].throws) { if (f.event !== 'shot') pump(g, 'p' + k, power); }
         else pump(g, 'p' + k, power);
       }
     }
-    if (!idle && g.phase === 'field' && f.act === 1 && f.cur >= 0) {
-      const z = f.men[f.cur][3], site = f.event === 'long' ? 9 : -57, gapb = z - site;
+    if (!idle && g.phase === 'field' && f.event === 'shot' && f.act === 0 && beatOf(f.at).off >= 0 && beatOf(f.at).off < 0.1) flick(g, 'p' + f.cur, power);
+    if (!idle && g.phase === 'field' && f.event === 'discus' && f.act === 1 && f.at > 3 && Math.abs(facing(f.men[f.cur][4])) < 12) flick(g, 'p' + f.cur, power);
+    if (!idle && g.phase === 'field' && f.event !== 'discus' && f.act === 1 && f.cur >= 0) {
+      const z = f.men[f.cur][3], site = SITES[f.event].z, gapb = z - site;
       const at = jumpAt ?? (f.event === 'long' ? 0.3 : 1.4);
       if (gapb < at) flick(g, 'p' + f.cur, power);
     }
@@ -216,4 +220,50 @@ test('relay: moving before the bang is a false start for the first runner only',
   assert.equal(g.teams[0].faults, 0);
   pump(g, 'p0');
   assert.equal(g.teams[0].faults, 1);
+});
+
+// ---------- each event has a skill of its own ----------
+/** One person alone in an event. act(g, frame) runs every frame and may move the phone. */
+function solo(mode, act, seconds = 200) {
+  const g = createTrack({ mode, players: people(1), random: () => 0.4 }), said = []; let seen = 0;
+  for (let i = 0; i < 60 * seconds && g.phase !== 'over'; i++) { act(g, g.frame(), i / 60); g.update(1 / 60); for (const e of g.events) if (e[0] > seen) { seen = e[0]; said.push(e); } }
+  return { g, said, marks: g.men[0].marks, words: said.filter((e) => e[1] === 'feel').map((e) => e[2]) };
+}
+const steady = (g, t, power = 0.8) => { if (Math.round(t * 60) % 18 === 0) pump(g, 'p0', power); };
+
+test('high jump: the hips go over the bar when it is cleared, and a low jump knocks it off', () => {
+  let top = 0, bar = 0;
+  const good = solo('high', (g, f, t) => { if (g.phase !== 'field') return; steady(g, t); if (f.act === 1 && f.men[0][3] - SITES.high.z < 1.4) flick(g, 'p0'); if (f.act === 2 && g.fly.over && f.men[0][2] > top) { top = f.men[0][2]; bar = f.bar; } });
+  assert.ok(good.marks.every((v) => v > 1.4), good.marks.join()); assert.ok(top + 0.95 > bar + 0.2, `${top} ${bar}`); assert.ok(!good.said.some((e) => e[1] === 'bar'));
+  let n = 0; const poor = solo('high', (g, f, t) => { if (g.phase !== 'field') return; if (f.act === 3 && f.at < 0.02) n++; if (n === 0) steady(g, t); else if (Math.round(t * 60) % 50 === 0) pump(g, 'p0', 0.2); if (f.act === 1 && f.men[0][3] - SITES.high.z < 1.4) flick(g, 'p0', n ? 0.3 : 1); });
+  assert.ok(poor.marks[0] > 1.4); assert.equal(poor.marks[1], null); assert.ok(poor.said.some((e) => e[1] === 'bar'));
+});
+
+test('high jump: somebody who never flicks still jumps, and a flick far from the bar is only running', () => {
+  assert.ok(solo('high', (g, f, t) => { if (g.phase === 'field') steady(g, t); }).marks[0] > 1.29);
+  const { g } = solo('high', (q, f, t) => { if (q.phase === 'field' && f.act <= 1) { steady(q, t); if (f.men[0][3] - SITES.high.z > 7 && Math.round(t * 60) % 40 === 0) flick(q, 'p0'); } }); assert.ok(g.men[0].marks[0] > 1.29);
+});
+
+test('hurdles: flicks on green are clean and faster than never jumping, and one much bigger swing counts as a jump', () => {
+  const run = (jump) => solo('hurdles', (g, f, t) => { if (g.phase !== 'race') return; const c = f.cues[0]; if (jump === 'big' && c >= 0 && c < 0.15) { if (g.men[0].hop <= 0) pump(g, 'p0', 1); } else { steady(g, t, 0.5); if (jump === 'flick' && c >= 0 && c < 0.15) flick(g, 'p0'); } }).g.men[0];
+  const clean = run('flick'), none = run('no'), big = run('big');
+  assert.equal(clean.down, 0); assert.equal(none.down, 31); assert.ok(none.time > clean.time + 1, `${none.time} ${clean.time}`); assert.equal(big.down, 0);
+});
+
+test('shot put: the push counts on the third beat, too early nothing happens', () => {
+  const at = (off) => solo('shot', (g, f) => { if (g.phase === 'field' && f.act === 0) { const b = beatOf(f.at); if (b.off >= off && b.off < off + 0.03) flick(g, 'p0', 0.9); } });
+  const best = at(0.03), late = at(0.5), early = at(-1.2);
+  assert.ok(best.marks[0] > late.marks[0] * 1.2, `${best.marks} ${late.marks}`); assert.ok(early.words.some((w) => w.includes('Wait for PUSH')));
+});
+
+test('discus: spinning faster throws farther, and a throw too early waits for the field', () => {
+  const at = (wait, when) => solo('discus', (g, f, t) => { if (g.phase !== 'field' || f.act > 1) return; steady(g, t, 1); if (f.act === 1 && f.at > wait && when(facing(f.men[0][4]))) flick(g, 'p0', 0.9); });
+  const fast = at(4, (d) => Math.abs(d) < 10), slow = at(0.9, () => true), early = at(4, (d) => d < -60 && d > -90);
+  assert.ok(fast.marks[0] > slow.marks[0] * 1.15, `${fast.marks} ${slow.marks}`); assert.ok(early.marks[0] > fast.marks[0] * 0.9, `${early.marks} ${fast.marks}`);
+});
+
+test('javelin: a run-up and a throw near the line go farthest, and the line is never a foul', () => {
+  const at = (gap, every = 18) => solo('javelin', (g, f, t) => { if (g.phase !== 'field') return; if (Math.round(t * 60) % every === 0) pump(g, 'p0', 0.8); if (f.act === 1 && gap !== null && f.men[0][3] - SITES.javelin.z < gap) flick(g, 'p0', 0.9); });
+  const best = at(1), early = at(5), slow = at(1, 60), none = at(null);
+  assert.ok(best.marks[0] > early.marks[0] && best.marks[0] > slow.marks[0] * 1.1, `${best.marks} ${early.marks} ${slow.marks}`); assert.ok(none.marks[0] > 20 && none.marks[0] < best.marks[0], `${none.marks}`);
 });

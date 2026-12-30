@@ -352,3 +352,13 @@ test('friends can pick the relay, hunting and a golf course; without a choice, a
   assert.equal((await play('golf', 'snow'))[0], 'snow');
   assert.deepEqual(await play('tennis', 'easy', 2), ['versus', 'versus']);
 });
+
+test('restart: the same sport and mode from the start, only by the leader, and the kart track is kept', async () => {
+  const r = room([], 2); await r.start('darts', '301'); const first = globalThis.__sitoutSport; globalThis.__sitoutSport = null;
+  r.arcade.input('u1', { t: 'restart' }, false); await tick(); assert.equal(globalThis.__sitoutSport, null);
+  r.arcade.input('u0', { t: 'restart' }, true); for (let i = 0; i < 20 && !globalThis.__sitoutSport; i++) await tick();
+  assert.ok(globalThis.__sitoutSport && globalThis.__sitoutSport !== first); assert.equal(globalThis.__sitoutSport.options.mode, first.options.mode); assert.deepEqual(names(globalThis.__sitoutSport), names(first));
+  const k = room([], 2); await k.start('karts'); const race = globalThis.__sitoutSport; globalThis.__sitoutSport = null;
+  k.arcade.restart(); for (let i = 0; i < 20 && !globalThis.__sitoutSport; i++) await tick();
+  assert.equal(globalThis.__sitoutSport?.options.mode, race.options.mode);
+});

@@ -4,7 +4,8 @@ import { createCharacter } from '../scene-character.js';
 import { randomAvatar } from '../avatar.js';
 import { buildStadium } from './track-scenery.js';
 import { text } from './baseball-kit.js';
-import { SITES, GREEN, HURDLES, place } from './track-place.js';
+import { SITES, HURDLES, place } from './track-place.js';
+import { SPIN, beatOf, facing } from './track-events.js';
 
 const HIP = 0.9;
 
@@ -37,7 +38,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
     scene.add(ch.group);
     return ch;
   });
-  // hurdles: ten in each lane
+  // hurdles: the same row in each lane
   const hurdles = [];
   for (let lane = 0; lane < 8; lane++) for (const left of HURDLES) {
     const p = place(lane, left, true);
@@ -51,7 +52,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
     h.position.set(p.x, 0, p.z);
     h.visible = false;
     scene.add(h);
-    hurdles.push({ h, lane, k: hurdles.length % 10 });
+    hurdles.push({ h, lane, k: hurdles.length % HURDLES.length });
   }
   // the thing thrown
   const items = {
@@ -86,25 +87,40 @@ export function createTrackScene(canvas, { players, cast, mode }) {
     return b;
   });
 
-  let clock = 0;
+  let clock = 0, drop = 0;
   const v = new THREE.Vector3();
+
+  /** The high jump: turn the back to the bar, over it head first and arched, feet last, and flat on the back on the mat. y: how far the hips have come up. */
+  function flop(ch, x, y, z, u) {
+    const ease = (a, b) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+    const turn = ease(0, 0.32), back = ease(0.12, 0.5), feet = ease(0.52, 0.78), flat = ease(0.82, 1), hips = 0.95;
+    const tilt = -(back * 1.5 + feet * 0.75 - flat * 0.68); // 1.57 is lying flat, more is feet above the head
+    ch.group.rotation.y = Math.PI * (1 - turn); ch.group.rotation.x = tilt;
+    // It turns round the hips, not round the feet.
+    ch.group.position.set(x, hips + y - Math.cos(tilt) * hips, z - Math.sin(tilt) * hips);
+    const arch = back * (1 - feet), kick = feet * (1 - flat), knee = (1 - back) * Math.min(1, u * 8);
+    pose(ch, { lean: -0.75 * arch + 0.35 * kick, drop: 0, legs: [[1.3 * knee - 0.75 * arch + 0.9 * kick, -0.08], [-0.2 * knee - 0.75 * arch + 0.9 * kick, 0.08]],
+      right: [-0.45, lerp(1.5, 0.7, back), 0.15 * (1 - back)], left: [0.45, lerp(1.6, 0.7, back), 0.15 * (1 - back)], head: [-0.5 * arch + 0.4 * kick, 0] });
+  }
 
   function poseMan(ch, row, f, dt) {
     const [, x, y, z, dir, speed, ps, step] = row;
     ch.group.position.set(x, Math.max(0, y), z);
     ch.group.rotation.y = dir + Math.PI;
     const t = step * 0.5;
+    if (ch.group.rotation.x) ch.group.rotation.x = 0;
+    if (ps === 6 || (ps === 13 && f.event === 'high')) { flop(ch, x, ps === 13 ? 0 : y, z, ps === 13 ? 1 : f.air ?? 0); return; }
     if (ps === 3) { runPose(ch, t, 1); if (speed < 3) ch.group.position.y += 0; }
     else if (ps === 1) pose(ch, { lean: 0.9, drop: 0.45, legs: [[1.6, -0.05], [0.9, 0.05]], right: [-0.3, 0.25, 0.35], left: [0.3, 0.25, 0.35] });
     else if (ps === 2) pose(ch, { lean: 0.45, drop: 0.25, legs: [[1.1, -0.05], [0.6, 0.05]], right: [-0.3, 0.35, 0.3], left: [0.3, 0.35, 0.3] });
-    else if (ps === 4) pose(ch, { lean: 0.5, legs: [[1.3, -0.05], [-0.4, 0.05]], right: [-0.3, 0.9, 0.4], left: [0.3, 0.8, -0.3] });
+    else if (ps === 4) pose(ch, { lean: 0.65, drop: 0, legs: [[1.55, -0.05], [-0.35, 0.95]], right: [-0.3, 0.8, -0.3], left: [0.28, 1.05, 0.6] });
     else if (ps === 5) pose(ch, { lean: -0.2, legs: [[1.2, -0.1], [1.0, 0.1]], right: [-0.4, 1.5, -0.2], left: [0.4, 1.5, -0.2] });
     else if (ps === 6) pose(ch, { lean: -0.9, tip: 0.3, legs: [[0.6, -0.1], [0.3, 0.1]], right: [-0.5, 1.2, 0], left: [0.5, 1.2, 0] });
     else if (ps === 7) pose(ch, { lean: 0.3, drop: 0.5, legs: [[1.4, -0.2], [1.2, 0.2]], right: [-0.4, 0.5, 0.3], left: [0.4, 0.5, 0.3] });
     else if (ps === 8) {
       if (f.event === 'javelin') pose(ch, { turn: 0.6, right: [-0.45, 1.7, -0.45], left: [0.35, 1.2, 0.45] });
-      else if (f.event === 'discus') pose(ch, { turn: 0.9, right: [-0.7, 0.95, -0.35], left: [0.35, 1.0, 0.3] });
-      else pose(ch, { turn: 0.5, right: [-0.3, 1.45, 0.12], left: [0.35, 1.1, 0.35] });
+      else if (f.event === 'discus') pose(ch, { turn: f.act === 1 ? -0.4 : 0.9, lean: 0.15, drop: 0.12, right: [-0.7, 0.95, -0.35], left: [0.35, 1.0, 0.3] });
+      else { const b = f.act === 0 && f.ph === 'field' && row[0] === f.cur ? beatOf(f.at) : { n: 0 }; pose(ch, { turn: 0.5 + b.n % 3 * 0.15, lean: b.n % 3 * 0.12, drop: b.n % 3 * 0.13, legs: [[b.n % 3 * 0.3, -0.05], [b.n % 3 * -0.15, 0.05]], right: [-0.3, 1.45, 0.12], left: [0.35, 1.1, 0.35] }); }
     } else if (ps === 9) pose(ch, { lean: 0.25, turn: -0.3, right: [-0.3, 1.55, 0.5], left: [0.4, 0.9, -0.2] });
     else if (ps === 10) ch.animate('cheer', clock, dt);
     else if (ps === 11) pose(ch, { lean: 0.6, legs: [[0.8, -0.1], [-0.2, 0.1]], right: [-0.5, 1.0, 0.3], left: [0.5, 1.0, 0.3] });
@@ -159,6 +175,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       if (f.ph === 'board') { eye = [s.x + 9, 5, s.z + 11]; look = [s.x, 1, s.z]; }
       else if (!who) { eye = [s.x + 8, 5, s.z + 12]; look = [s.x, 1, s.z]; }
       else if (f.act === 2 && f.item[0] === 1) { eye = [f.item[1] + 9, 4 + f.item[2] * 0.4, f.item[3] + 9]; look = [f.item[1], f.item[2], f.item[3]]; rate = 4; }
+      else if (f.event === 'high' && (f.act === 2 || f.act === 3)) { eye = [s.x + 4.4, 2.3, s.z + 2.4]; look = [s.x, 1.25, s.z - 0.7]; rate = 6; } // close enough to see it all
       else if (f.act === 2) { eye = [who[1] + 9, 3, who[3] + 1]; look = [who[1], 1.2, who[3]]; rate = 4; }
       else if (f.act === 3) { const m = f.marks.at(-1); const lx = m ? m[2] : who[1], lz = m ? m[3] : who[3]; eye = [lx + 6, 3.5, lz + 6]; look = [lx, 0.5, lz]; }
       else { eye = [who[1] + 1.2, 2.6, who[3] + 6.5]; look = [who[1], 1.2, who[3] - 6]; }
@@ -188,7 +205,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       m.visible = true;
       if (it[0] === 0) {
         const who = f.men.find((r) => r[0] === f.cur);
-        if (who) m.position.set(who[1] - 0.3, f.event === 'javelin' ? 1.75 : 1.45, who[3] - (f.event === 'javelin' ? 0.4 : 0.1)); else m.visible = false;
+        if (who && f.event === 'discus') { const d = who[4] - 1.9; m.position.set(who[1] - Math.sin(d) * 0.75, 1, who[3] - Math.cos(d) * 0.75); } else if (who) m.position.set(who[1] + (f.event === 'shot' ? 0.3 : 0.42), f.event === 'javelin' ? 1.75 : 1.45, who[3] - (f.event === 'javelin' ? 0.1 : 0.1)); else m.visible = false;
         m.rotation.set(f.event === 'javelin' ? Math.PI / 2 : 0, 0, 0);
       } else {
         m.position.set(it[1], Math.max(0.05, it[2]), it[3]);
@@ -203,22 +220,20 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       fl.g.scale.setScalar(mk[5] ? 1.25 : 1);
     });
     bar.visible = f.event === 'high' && f.bar > 0 && f.ph === 'field';
-    if (bar.visible) { bar.position.set(SITES.high.x, f.bar, SITES.high.z); bar.rotation.z = f.fell ? 0.5 : 0; if (f.fell) bar.position.y = 0.8; }
+    if (bar.visible) { bar.position.set(SITES.high.x, f.bar, SITES.high.z); drop = f.fell ? Math.min(1, drop + dt * 2.2) : 0; bar.rotation.z = drop * 0.42; bar.position.y = lerp(f.bar, 0.86, drop * drop); bar.position.z -= drop * 0.7; }
     // cue ring around the person whose moment is coming
     let cueWho = -1, cue = -1;
     f.cues.forEach((c, slot) => { if (c >= 0 && cueWho < 0) { cueWho = slot; cue = c; } });
     const target = cueWho >= 0 ? f.men.find((r) => list[r[0]]?.person === cueWho && r[8] >= 0) : null;
     ring.visible = Boolean(target) && f.ph !== 'board';
     if (ring.visible) { ring.position.set(target[1], 0.08, target[3]); const k = 0.6 + cue * 1.6; ring.scale.set(k, k, k); ring.material.color.set(cue < 0.2 ? '#5fe36a' : '#ffd23f'); }
-    arrow.visible = f.aim > 0 && f.ph === 'field';
-    if (arrow.visible) {
-      const who = f.men.find((r) => r[0] === f.cur);
-      if (who) {
-        const a = f.aim * Math.PI / 180;
-        arrow.position.set(who[1] + 1.4, 1.2 + Math.sin(a) * 1.6, who[3] - Math.cos(a) * 1.6);
-        arrow.rotation.set(a - Math.PI / 2, 0, 0);
-        arrow.material.color.set(Math.abs(f.aim - GREEN[f.event]) <= 8 ? '#5fe36a' : '#ffd23f');
-      }
+    // Discus: the arrow turns with them and is green while they face the field.
+    const spinner = f.event === 'discus' && f.ph === 'field' && f.act === 1 ? f.men.find((r) => r[0] === f.cur) : null;
+    arrow.visible = Boolean(spinner);
+    if (spinner) {
+      const d = spinner[4]; arrow.position.set(spinner[1] - Math.sin(d) * 2.1, 0.7, spinner[3] - Math.cos(d) * 2.1);
+      arrow.rotation.set(-Math.PI / 2, d, 0, 'YXZ'); arrow.scale.setScalar(1.7);
+      arrow.material.color.set(Math.abs(facing(d)) <= SPIN.green ? '#5fe36a' : '#ffd23f');
     }
     batons.forEach((b) => { b.visible = false; });
     if (f.event === 'relay') {

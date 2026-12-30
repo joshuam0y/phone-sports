@@ -31,8 +31,8 @@ function teePos(hole) {
   return { x: hole.tee.x, y: heightAt(hole, hole.tee.x, hole.tee.z), z: hole.tee.z };
 }
 
-function suggest(hole, p) {
-  p.club = suggestClub(hole, p.pos);
+function suggest(hole, p, wind) {
+  p.club = suggestClub(hole, p.pos, wind);
   p.aim = suggestAim(hole, p.pos);
 }
 
@@ -90,7 +90,7 @@ function pickTurn(game) {
   const i = nextTurn(game);
   if (i >= 0) {
     game.turn = i;
-    suggest(holeOf(game), game.players[i]);
+    suggest(holeOf(game), game.players[i], game.wind);
   } else if (game.players.some((p) => p.connected)) {
     endHole(game);
   }

@@ -26,7 +26,7 @@ export const TIPS = {
   karts: ['Tap Drift in a bend, then steer straight for a boost.', 'Tap Drift just before Go! for a rocket start.', 'Tap Drift in the air off a ramp for a boost.', 'Leading? Keep a bubble shield for later.', 'Aim for the glowing arrows on the road.'],
   donkey: ['Listen to your phone: warmer means you are getting closer.', 'Small tilts are enough. Go slowly near the tail.', 'Hold still for a moment to stick your pin.'],
   outdoors: ['Cast farther to find bigger fish.', 'Wait for PULL UP! A nibble is not the bite.', 'Tilt away from a pulling fish. Stop when the line is red.', 'Hunting: animals with a pink ribbon are friends. Leave them!'],
-  track: ['Pump faster to run faster. Keep a steady beat.', 'Wait for the bang before you start.', 'Flick up right at the board or the hurdle.', 'Throw when the arrow turns green.'],
+  track: ['Pump faster to run faster. Keep a steady beat.', 'Wait for the bang before you start.', 'Flick up right at the board or the hurdle.', 'Shot put: one, two, push on the big beat!', 'Javelin: run, then throw at the line.', 'Discus: spin round, then throw on green.'],
   archery: ['Hold until the bow is fully drawn.', 'Aim a little against the wind.', 'Let go gently. A jerk moves the arrow.'],
 };
 /** A different tip every time: n is any number that goes up. */

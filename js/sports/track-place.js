@@ -1,7 +1,7 @@
 // Where everything is in the stadium, in metres. Pure: shared by the rules and the scene.
 // y is up, the origin is the middle of the infield, "ahead" is -z. dir 0 looks at -z, positive is turned left.
 export const HALF = 42.195, INNER = 36.5, LANE = 1.22, LANES = 8;
-export const HURDLES = Array.from({ length: 10 }, (_, k) => Math.round((110 - 13.72 - k * 9.14) * 100) / 100); // metres to go
+export const HURDLES = Array.from({ length: 5 }, (_, k) => Math.round((110 - 13.72 - k * 18.28) * 100) / 100); // metres to go. Every second one of the real ten: there is time to run in between
 export const HURDLE_HIGH = 1.067;
 export const ZONES = [[310, 280], [210, 180], [110, 80]];
 // The same places the stadium in track-scenery.js is painted and built with.

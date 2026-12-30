@@ -81,7 +81,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
   let world = null;
   const people = new Map(); // id -> Character
   let act = null;           // the shot being played: who, from where, with what
-  let time = 0, lastPhase = null, flightTime = 0, peak = 0, launchSpeed = 0, celebrate = 0, doneTime = 0;
+  let time = 0, lastPhase = null, flightTime = 0, peak = 0, launchSpeed = 0, celebrate = 0, doneTime = 0, knock = 0;
   const pos = V(), prev = V(), vel = V();
   let hadBall = false, apex = 0;
 
@@ -270,6 +270,10 @@ export function createScene(canvas, { adaptive = true } = {}) {
     } else if (type === 'tree') {
       p.y = pos.y; particles.emit(34, p, { speed: 2.6, up: 2, size: 0.17 * far, life: 1.5, gravity: 3.5, drag: 1.4, flat: 0.25, colors: world.theme.leaves });
       for (const q of particles.list.slice(-34)) q.floor = world.ground(q.x, q.z);
+    } else if (type === 'rim' || type === 'flag') {
+      if (type === 'flag') knock = 1;
+      p.y = pos.y + 0.05; particles.emit(10, p, { speed: 1.4, up: 1.4, size: 0.06 * far, life: 0.45, colors: ['#ffffff', '#ffe56b'] });
+      particles.ring(p, 0.6 * far, '#ffffff', 0.35);
     } else if (type === 'holed') {
       celebrate = 4;
       const colors = ['#ff4b3e', '#ffd23c', '#3ea8ff', '#52d869', '#ff7ad1', '#ffffff', act.color];
@@ -404,7 +408,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
       ballMesh.visible = r > 0.004; ballMesh.scale.setScalar(r || 1e-4);
       ballMesh.position.set(pos.x, pos.y + r - (gone ? doneTime * 0.8 : 0), pos.z);
       const gy = world.ground(pos.x, pos.z), h = Math.max(0, pos.y - gy);
-      ballShade.visible = !gone; ballShade.position.set(pos.x, gy + 0.03, pos.z);
+      ballShade.visible = !gone && pos.y > gy - 0.02; ballShade.position.set(pos.x, gy + 0.03, pos.z);
       ballShade.scale.setScalar(Math.max(r * 1.45, d * 0.011) * (1 + h * 0.012));
       trail.update(ballMesh.position, act.flying && MOVING[act.mode] && vel.length() > (putt ? 0.8 : 1.5), act.color, camera, dt, putt ? 0.7 : 1.1);
 
@@ -419,6 +423,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     for (const [id, c] of people) if (!c.used) { c.dispose(); people.delete(id); }
 
     // pin
+    knock *= 1 - damp(2.2, dt); world.pin.rotation.x = Math.sin(time * 34) * 0.09 * knock;
     const pd = camera.position.distanceTo(world.pinGroup.position);
     const ps = clamp(pd / 42, 1, 3.1);
     world.pin.scale.set(lerp(1, ps, 0.8), ps, lerp(1, ps, 0.8));

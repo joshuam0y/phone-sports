@@ -386,7 +386,7 @@ function hangUp() {
 let state = null;
 let myName = '';
 let localClub = 'driver';
-let clubSentAt = -Infinity;
+let clubSentAt = -Infinity, clubPhase = '';
 
 const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 120) : '');
 
@@ -472,7 +472,7 @@ function onState(msg) {
     clearInterval(resendTimer);
   }
   if (msg.phase === 'ready' && before?.phase !== 'ready' && !practice) outcome = null;
-  if (typeof msg.club === 'string' && performance.now() - clubSentAt > 600) localClub = msg.club;
+  if (typeof msg.club === 'string' && (performance.now() - clubSentAt > 600 || msg.phase !== clubPhase)) localClub = msg.club; // a new turn brings its own club
   detector.setClub(localClub);
   if (myTurn() && !(before?.phase === 'ready' && before.yourTurn)) {
     outcome = null;
@@ -1012,7 +1012,7 @@ $('clubs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !canAim()) return;
   localClub = b.dataset.club;
-  clubSentAt = performance.now();
+  clubSentAt = performance.now(); clubPhase = state?.phase;
   detector.setClub(localClub);
   send({ t: 'club', club: localClub });
   paintClubs();
@@ -1201,12 +1201,19 @@ $('endGame').onclick = $('kartEnd').onclick = () => {
   const pad = $('kartPad');
   $('endConfirm').dataset.side = pad && !pad.hidden ? (pad.dataset.side ?? 'flat') : 'flat';
   $('endMore').hidden = !$('kartPad') || $('kartPad').hidden;
+  $('restartGame').hidden = Boolean(state.tour) || Boolean(state.sport?.choosing);
   $('endConfirm').hidden = false;
   refresh();
   $('endNo').focus({ preventScroll: true });
 };
 $('endMore').onclick = () => { $('endConfirm').hidden = true; $('kartLeave').click(); refresh(); };
 $('endNo').onclick = () => { $('endConfirm').hidden = true; refresh(); };
+$('restartGame').onclick = () => {
+  if ($('endConfirm').hidden) return;
+  $('endConfirm').hidden = true;
+  if (state?.leading && !$('endGame').hidden) send({ t: 'restart' });
+  refresh();
+};
 $('endYes').onclick = () => {
   if ($('endConfirm').hidden) return;
   $('endConfirm').hidden = true;
