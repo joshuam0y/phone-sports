@@ -38,7 +38,7 @@ export const CATALOG = [
     modes: [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }],
     icon: '<path d="M14 40V22Q14 6 32 6h6q17 0 17 18 0 10-9 16z" fill="#ff5a36"/><path d="M14 20q-9 0-9 9 0 10 13 10l12-6" fill="#ff7d5c" stroke="#8c1f1f" stroke-width="3"/><rect x="14" y="42" width="31" height="16" rx="5" fill="#fffdf3"/><path d="M22 50h15" stroke="#a3263f" stroke-width="4" stroke-linecap="round"/>' },
   { id: 'sword', name: 'Swordplay', blurb: 'Your phone is the sword. Slash, block and splash!', color: '#1f6f8b', file: 'sword', inputs: ['sword'], crowd: { 2: 'duel', 3: 'melee' }, tour: { 1: 'slice', 2: 'duel', 3: 'melee', 4: 'melee', 5: 'slice', 6: 'slice', 7: 'slice', 8: 'slice' },
-    modes: [{ id: 'duel', name: 'Duel' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }],
+    modes: [{ id: 'duel', name: 'Splash duel' }, { id: 'fight', name: 'Fight' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }],
     icon: '<path d="M22 42L46 8l10-3-1 10-25 35z" fill="#fffdf3" stroke="#26324a" stroke-width="3" stroke-linejoin="round"/><path d="M27 43L49 12" stroke="#8fd6ea" stroke-width="4" stroke-linecap="round"/><path d="M14 34l22 17" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"/><path d="M23 45L11 58" stroke="#ff5a36" stroke-width="9" stroke-linecap="round"/>' },
   { id: 'archery', name: 'Archery', blurb: 'Hold, aim, let go. Mind the wind.', color: '#4b7a1e', file: 'archery', inputs: ['bow'],
     modes: [{ id: 'six', name: 'One target' }, { id: 'three', name: 'Three targets' }],
@@ -87,7 +87,7 @@ export function groupMode(sportId, players) {
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword'].includes(sportId);
 
 /** A menu choice that is certain to exist, or null for an unknown sport. */
 export function cleanChoice(sportId, mode) {

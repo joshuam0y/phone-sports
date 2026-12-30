@@ -1,5 +1,6 @@
-// Swordplay: the phone is the sword. Duel, crowd, slice and free for all. See docs/SPORTS.md.
+// Swordplay: the phone is the sword. Duel, fight, crowd, slice and free for all. See docs/SPORTS.md.
 import { createSword, MODES, PLATFORM, RIVALS } from './sword-core.js';
+import { coming } from './sword-fight-hud.js';
 import { createSwordScene } from './sword-scene.js';
 import { createShell } from './shell.js';
 
@@ -26,14 +27,31 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     },
   };
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
-  const duel = g.mode === 'duel', crowd = g.mode === 'crowd', slice = g.mode === 'slice';
+  const duel = g.mode === 'duel', crowd = g.mode === 'crowd', slice = g.mode === 'slice', fight = g.mode === 'fight';
+  /** The phone in a fight: one thing to do at a time. */
+  function fighter(p) {
+    const slot = g.slotOf(p.id), m = g.men[slot], i = g.players.indexOf(p);
+    if (!m) { const at = g.line.indexOf(i), out = at < 0; return { prompt: out ? 'Well fought! Cheer for the others' : at < 2 ? 'You are next! Get ready' : 'Watch. Your fight comes soon', status: out ? '' : `${at < 2 ? 'Next fight' : `In ${Math.floor(at / 2) + 1} fights`}` }; }
+    const foe = g.men[1 - slot], f = { detect: 'sword', status: g.need > 1 ? `Rounds ${m.wins} : ${foe.wins}` : 'One round' };
+    if (g.phase === 'intro' || g.phase === 'ready') return { ...f, stroke: 'point', prompt: 'Point your sword at the screen' };
+    if (g.phase === 'between') return { ...f, prompt: g.winner === slot ? 'You won the round!' : foe.wins >= g.need ? 'Well fought!' : 'Shake it off. You can come back!' };
+    const c = coming(g.frame());
+    const words = m.down > 0 ? 'Getting up…' : m.stun > 0.4 ? 'Dizzy! Wait a moment' : c ? `Block! ${c.words}` : m.fill >= 1 ? 'Super hit ready! Swing big!' : m.tired ? 'Slow down. Big swings hit harder' : HOW;
+    return { ...f, yourTurn: true, prompt: words };
+  }
   const shell = createShell({
-    id: 'sword', g, view, watching, send, toast, sound, plain: ['t', 'left', 'dist', 'blade'], lists: ['men', 'things'], rows: { men: 13, blade: 2, things: 9, view: 0 },
+    id: 'sword', g, view, watching, send, toast, sound, plain: ['t', 'left', 'dist', 'blade'], lists: ['men', 'things'], rows: { men: 13, blade: 2, things: 9, view: 0, bars: 5, line: 0 },
     great: (kind, text, who, f) => kind === 'fall' && (duel ? /wins the duel/.test(text) && f.men.some((m) => m[5] < -1) : crowd && /beat them all/.test(text)),
     react(kind) {
       if (kind === 'slash') { noise(0.13, 2300, 0.32); noise(0.09, 900, 0.2); }
       if (kind === 'hit') { tone(190, 0.12, { type: 'triangle', to: 70, gain: 0.4 }); noise(0.07, 1500, 0.65); }
       if (kind === 'clang') { for (const [f, k] of [[1480, 0.16], [2210, 0.1], [3130, 0.06]]) tone(f, 0.34, { type: 'triangle', gain: k }); noise(0.04, 4200, 0.5); }
+      if (kind === 'super') { noise(0.4, 1400, 0.6); tone(220, 0.35, { type: 'sawtooth', to: 880, gain: 0.16 }); }
+      if (kind === 'smash') { noise(0.35, 500, 1); tone(120, 0.45, { to: 40, gain: 0.5 }); tone(260, 0.2, { type: 'triangle', to: 90, gain: 0.4 }); }
+      if (kind === 'last') { noise(0.6, 380, 1); tone(150, 0.9, { to: 45, gain: 0.45 }); }
+      if (kind === 'full') [659, 880, 1175].forEach((f, i) => tone(f, 0.16, { type: 'triangle', gain: 0.18, delay: i * 0.07 }));
+      if (kind === 'time' || kind === 'more') [784, 784].forEach((f, i) => tone(f, 0.28, { type: 'triangle', gain: 0.2, delay: i * 0.22 }));
+      if (kind === 'round') tone(392, 0.45, { type: 'triangle', gain: 0.2 });
       if (kind === 'stun') [880, 1040, 880].forEach((f, i) => tone(f, 0.1, { gain: 0.07, delay: 0.1 + i * 0.1 }));
       if (kind === 'splash') { noise(0.7, 650, 0.8); noise(0.35, 1800, 0.4); tone(160, 0.3, { to: 60, gain: 0.3 }); }
       if (kind === 'slice') { noise(0.1, 3000, 0.5); tone(520, 0.09, { type: 'triangle', to: 880, gain: 0.2 }); }
@@ -46,17 +64,20 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (kind === 'over') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.2, delay: i * 0.1 }));
     },
     hud(f) {
+      const clock = f.ph === 'fight' ? f.left : null; // the shared clock at the top
+      if (fight) return { title: 'Fight', info: '', clock, scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: f.men.some((m) => m[1] === i), off: !f.on[i] })), prompt: '' }; // the rest is in sword-fight-hud.js
       const here = f.men.filter((m) => m[1] >= 0).map((m) => m[1]), many = f.waves > 1, first = f.wave === 1 && f.falls[0] + f.falls[1] === 0 && f.t < 9;
-      const tell = f.men.some((m) => m[7] === 7), title = duel ? (many ? `Duel ${f.heat + 1} of ${f.waves}` : 'Duel') : crowd ? `Stage ${f.wave} of ${f.waves}` : `${MODES.find((m) => m.id === g.mode).name}${many ? `, group ${f.heat + 1}` : ''}`;
+      const tell = f.men.some((m) => m[7] === 7), title = duel ? (many ? `Splash duel ${f.heat + 1} of ${f.waves}` : 'Splash duel') : crowd ? `Stage ${f.wave} of ${f.waves}` : `${MODES.find((m) => m.id === g.mode).name}${many ? `, group ${f.heat + 1}` : ''}`;
       const falls = (i) => { const at = f.men.findIndex((m) => m[1] === i); return at === 0 || at === 1 ? f.falls[at] : 0; };
       return {
-        title, info: f.ph === 'fight' ? `${Math.ceil(f.left)} s${crowd && f.lives < 2 ? `, ${f.lives ? 'one chance left' : 'last chance'}` : ''}` : '',
+        title, clock, info: f.ph === 'fight' && crowd && f.lives < 2 ? (f.lives ? 'One chance left' : 'Last chance') : '',
         scores: [...g.players.map((p, i) => ({ name: p.name, color: p.color, text: duel ? String(g.need > 1 && here.includes(i) ? falls(i) : f.score[i]) : String(f.score[i]), active: here.includes(i), off: !f.on[i] })),
           ...(duel && g.players.length === 1 ? [{ name: RIVALS[f.heat]?.name ?? 'Computer', color: '#5b6470', text: String(f.falls[1]), active: true, off: false }] : [])],
         prompt: f.ph === 'intro' ? 'Point your sword at the screen' : f.ph === 'between' ? f.note : f.ph !== 'fight' ? '' : slice ? (first ? 'Slash the way the arrow points' : '') : tell && first ? 'Block! Hold your blade across the slash' : first ? HOW : '',
       };
     },
     phoneState(p) {
+      if (fight) return fighter(p);
       const slot = g.slotOf(p.id), m = g.men[slot], status = duel && g.need > 1 && m ? `${g.falls[slot]} : ${g.falls[1 - slot]}` : `${p.score} point${p.score === 1 ? '' : 's'}`;
       if (!m) return { prompt: 'Watch. Your turn comes soon', status };
       const on = { detect: 'sword', status };

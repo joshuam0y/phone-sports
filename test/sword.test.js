@@ -105,7 +105,7 @@ test('sword: every mode, from one person to eight, ends in good time and says wh
   for (const { id: mode } of MODES) for (const n of [1, 2, 3, 5, 8]) {
     const r = random(n + 20), g = make(mode, n, n), time = play(g, mode === 'slice' ? slicer(r) : all(reader(r))), result = g.result();
     t.diagnostic(`${mode} ${n}: ${time.toFixed(0)} s, ${result.title} | ${result.rows.map((x) => `${x.name} ${x.text}`).join(' | ')}`);
-    assert.ok(time > 20 && time < (mode === 'duel' ? (n === 1 ? 240 : 160) : mode === 'crowd' ? (n > 4 ? 300 : 480) : 165), `${mode} ${n}: ${time}`);
+    assert.ok(time > 20 && time < (mode === 'duel' ? (n === 1 ? 240 : 160) : mode === 'crowd' ? (n > 4 ? 300 : 480) : mode === 'fight' ? (n === 1 ? 480 : n === 2 ? 180 : 420) : 165), `${mode} ${n}: ${time}`);
     if (n > 1) assert.equal(placesFrom(result, g.players.map((p) => ({ id: p.id, name: p.name }))).flat().length, n);
   }
   assert.deepEqual(groupsOf(5).map((x) => x.length), [3, 2]); assert.deepEqual(groupsOf(8).flat(), [0, 1, 2, 3, 4, 5, 6, 7]);
@@ -153,7 +153,7 @@ test('sword: the picture for the scene: blade angles go there and back, frames f
   const [a, b] = g.frame().men; assert.equal(a[4], 0); assert.ok(a[3] > 0 && b[3] < 0, 'the first looks to -z at the second'); assert.ok(Math.abs(Math.abs(b[4]) - Math.PI) < 0.01);
   for (const { id: mode } of MODES) {
     const h = make(mode, 3, 2), own = h.frame(), r = random(1), bot = mode === 'slice' ? slicer(r) : all(reader(r)); let most = 0;
-    play(h, () => { const f = tidy(JSON.parse(JSON.stringify(h.frame()))), rows = [f.men.length, f.blade.length, f.things.length]; f.view = own.view; assert.ok(fits(f, own, {}, { men: 13, blade: 2, things: 9 })); assert.deepEqual([f.men.length, f.blade.length, f.things.length], rows); most = Math.max(most, f.men.length); bot(h); });
+    play(h, () => { const f = tidy(JSON.parse(JSON.stringify(h.frame()))), rows = [f.men.length, f.blade.length, f.things.length]; f.view = own.view; assert.ok(fits(f, own, {}, { men: 13, blade: 2, things: 9, bars: 5, line: 0 })); assert.deepEqual([f.men.length, f.blade.length, f.things.length], rows); most = Math.max(most, f.men.length); bot(h); });
     assert.ok(most < 20);
   }
   assert.ok(TIMES.INTRO >= 2.5);

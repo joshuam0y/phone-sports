@@ -22,7 +22,7 @@ export const TIPS = {
   basketball: ['Three in a row: double points. Six in a row: triple!', 'A harder flick goes farther. A softer one falls short.', 'Flick forward at the top of your jump: one extra point.', 'Gold balls count double. Take your time with those.', 'The last five seconds count double.'],
   darts: ['Get the ring on it first. Then any flick will do.', 'Hit with all three darts for 30 extra points.', 'Golden balloons are small, but worth 50.', 'On the real board, the triple ring beats the bullseye.'],
   boxing: ['Hold the phone up by your chin to block.', 'Wait for the wind-up, block it, then hit back.', 'Mix straight punches, hooks and uppercuts.'],
-  sword: ['Flat blade stops a chop. Upright stops a side cut.', 'A clean block makes them dizzy. Hit back!', 'Mix your directions for a combo!', 'Their guard is up? Slash along their blade.'],
+  sword: ['Flat blade stops a chop. Upright stops a side cut.', 'A clean block makes them dizzy. Hit back!', 'Mix your directions for a combo!', 'Their guard is up? Slash along their blade.', 'Fight: one big swing beats five little ones.', 'Fight: hits and blocks fill your bar. Full? Swing big!'],
   karts: ['Tap Drift in a bend, then steer straight for a boost.', 'Tap Drift just before Go! for a rocket start.', 'Tap Drift in the air off a ramp for a boost.', 'Leading? Keep a bubble shield for later.', 'Aim for the glowing arrows on the road.'],
   donkey: ['Listen to your phone: warmer means you are getting closer.', 'Small tilts are enough. Go slowly near the tail.', 'Hold still for a moment to stick your pin.'],
   fishing: ['Cast farther to find bigger fish.', 'Wait for PULL UP! A nibble is not the bite.', 'Tilt away from a pulling fish. Stop when the line is red.'],

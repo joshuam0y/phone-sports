@@ -1,9 +1,10 @@
-// Swordplay: a round stage in a sunny lagoon (duel, melee), a castle walkway over the sea (crowd) and a dojo garden (slice).
+// Swordplay: a round stage in a sunny lagoon (duel, fight, melee), a castle walkway over the sea (crowd) and a dojo garden (slice).
 // Draws plain frames, see docs/SPORTS.md. Angles: face 0 looks to -z and grows to the right (+x).
 // dir is seen by the fighter: 0 = to the right, PI/2 = up. A slash travels towards dir; a blocking sword points towards dir.
 // blade [pitch, roll]: right = sin(roll), up = cos(roll) sin(pitch), ahead = cos(roll) cos(pitch).
 import { THREE, Stage, Crowd, createCharacter, pose, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, rng, randomAvatar, FONT } from './baseball-kit.js';
 import { TREES } from '../scene-trees.js';
+import { createFightHud, RIVAL_COLORS } from './sword-fight-hud.js';
 import { createCast, merged, painted, paintSky, withMap } from './scenery.js';
 
 const CREAM = '#fff3da', GOLD = '#ffcf3f', CORAL = '#ff6f59', TEAL = '#1fb5a8', INK = '#26233d', WOOD = '#a9673a', SAND = '#f0d9ac', ROYAL = '#4d7fd6';
@@ -17,6 +18,14 @@ const FOES = { // colour, clothes, size
   5: ['#23b58a', { skin: '#e3ab78', hair: 'none', hat: 'none', face: 'determined', costume: 'bee' }, 0.88], // quick
   6: ['#ff6fa5', { skin: '#c98a58', hair: 'none', hat: 'pirate', hairColor: '#1d1a1a', beard: 'mustache', face: 'determined', shirt: '#1f3f6b', pants: '#22262e', top: 'jacket', shoes: 'boots', extra: 'cape', build: 'tall' }, 1.4], // a captain
 };
+// The ladder of the fight: 11 is the first.
+[
+  { skin: '#f0c08d', hair: 'short', hairColor: '#8a5a2b', hat: 'chef', beard: 'mustache', face: 'grin', shirt: '#f5f5ee', pants: '#2d3a55', top: 'jacket', shoes: 'black' },
+  { skin: '#d99e6a', hair: 'none', hat: 'none', face: 'smile', costume: 'bee' },
+  { skin: '#d99e6a', hair: 'none', hat: 'none', face: 'determined', costume: 'knight' },
+  { skin: '#b97a4b', hair: 'dreads', hairColor: '#1d1a1a', hat: 'pirate', beard: 'goatee', glasses: 'eye patch', face: 'wink', shirt: '#1f9d55', pants: '#22262e', top: 'stripes', shoes: 'boots' },
+  { skin: '#8d5524', hair: 'long', hairColor: '#1d1a1a', hat: 'crown', face: 'cool', shirt: '#d94f70', pants: '#22262e', top: 'jacket', shoes: 'gold', extra: 'cape', build: 'tall' },
+].forEach((look, i) => { FOES[11 + i] = [RIVAL_COLORS[i], look, [1, 0.92, 1.05, 1.02, 1.12][i]]; });
 const TALL = [2.14, 2.14, 2.14, 2.75, 3.35, 2, 3], LONG = [0.85, 0.85, 0.85, 1.05, 1.7, 0.75, 1.4]; // where the bar over a head is, and how long
 // The day on the way to the castle: morning, sunset, night, dawn. Sky from the top down to the horizon.
 const SKIES = [
@@ -258,10 +267,10 @@ const BACK = -1.8, START = -1.2, END = 1.4, CUT = 0.5, sweep = (u) => lerp(START
 
 let games = 0; // the first game on this screen also shows how to answer a cut
 export function createSwordScene(canvas, { players, mode }) {
-  const teach = mode !== 'slice' && ++games < 2;
+  const fight = mode === 'fight', teach = mode !== 'slice' && !fight && ++games < 2;
   const st = new Stage(canvas, { fov: 42, far: 420 }), { scene, camera, renderer } = st;
   const slice = mode === 'slice', crowdMode = mode === 'crowd', place = crowdMode ? castle(st) : slice ? garden(st) : lagoon(st);
-  const cast = createCast(st, players), actors = new Map(), pool = [[], [], [], [], [], [], []], own = [], blades = {}, skins = {};
+  const cast = createCast(st, players), actors = new Map(), pool = [[], [], [], [], [], [], []], hud = fight ? createFightHud(canvas, players) : null, own = [], blades = {}, skins = {};
   const halo = roundedBox(0.36, 1.12, 0.22, 0.1).translate(0, 0.6, 0), shield = shieldGeometry();
 
   /** One draw for a whole fighter: the parts of the figure become the bones of a single mesh. */
@@ -269,7 +278,7 @@ export function createSwordScene(canvas, { players, mode }) {
     const geo = a.kind && skins[a.kind] || new THREE.BufferGeometry(); a.look = a.c.look;
     if (!geo.attributes.position) {
       const out = { position: [], normal: [], color: [] }, bone = [], weight = [];
-      parts.forEach((m, b) => thin(m.geometry, b === 1 ? (a.kind ? 0.022 : 0.016) : a.kind ? 0.04 : 0.028, out, () => { bone.push(b, 0, 0, 0); weight.push(1, 0, 0, 0); }));
+      parts.forEach((m, b) => thin(m.geometry, b === 1 ? (a.kind && !fight ? 0.022 : 0.016) : a.kind && !fight ? 0.04 : 0.028, out, () => { bone.push(b, 0, 0, 0); weight.push(1, 0, 0, 0); }));
       if (!a.kind) for (const [g, b] of ribbons(a.c)) { thin(g, 0.004, out, () => { bone.push(b, 0, 0, 0); weight.push(1, 0, 0, 0); }); g.dispose(); }
       for (const key in out) geo.setAttribute(key, new THREE.Float32BufferAttribute(out[key], 3)); geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bone, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4)); if (a.kind) skins[a.kind] = geo;
     }
@@ -278,7 +287,7 @@ export function createSwordScene(canvas, { players, mode }) {
   }
   function equip(c, color, kind = 0) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), edge = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const sword = new THREE.Mesh(blades[color + kind] ||= swordGeometry(color, kind > 2 && kind !== 5 ? 1.35 : 1), edge); sword.castShadow = true; c.body.add(sword);
+    const sword = new THREE.Mesh(blades[color + kind] ||= swordGeometry(color, kind > 2 && kind !== 5 && !fight ? 1.35 : 1), edge); sword.castShadow = true; c.body.add(sword);
     const glow = new THREE.Mesh(halo, new THREE.MeshBasicMaterial({ color: '#d8f6ff', transparent: true, opacity: 0, depthWrite: false })); glow.visible = false; glow.renderOrder = 21; sword.add(glow);
     let plate = null; if (kind === 2) { plate = new THREE.Mesh(shield, st.paint); plate.castShadow = true; c.body.add(plate); }
     c.group.visible = false;
@@ -289,7 +298,7 @@ export function createSwordScene(canvas, { players, mode }) {
   const extra = (color, avatar, kind) => { const c = createCharacter(avatar, color); scene.add(c.group); return equip(c, color, kind); };
   const recruit = (kind) => extra((FOES[kind] ?? FOES[1])[0], (FOES[kind] ?? FOES[1])[1], kind);
   if (crowdMode) for (const [kind, n] of [[1, 6], [2, 4], [3, 2], [4, 1], [5, 3], [6, 1]]) for (let i = 0; i < n; i++) pool[kind].push(recruit(kind));
-  const drop = (slot, a) => { a.c.group.visible = a.skin.visible = false; actors.delete(slot); pool[a.kind].push(a); };
+  const drop = (slot, a) => { a.c.group.visible = a.skin.visible = false; actors.delete(slot); (pool[a.kind] ||= []).push(a); };
   /** The figure for one row of f.men; foes come from a pool. */
   function actorOf(row) {
     const [slot, who] = row, kind = row[12] || 0; if (who >= 0 && people[who]) { cast.keep(who); const p = people[who]; if (p.look !== p.c.look) bind(p, p.parts); return p; }
@@ -317,7 +326,8 @@ export function createSwordScene(canvas, { players, mode }) {
     const [slot, who, x, z, face, h, hp, act, u, dir, guard, stun] = row, { c, s, kind } = a, t = st.time, left = players[who]?.handed === 'left', ph = slot * 1.7, g = c.group;
     g.visible = a.skin.visible = h > WATER - 1.6; a.hurt = Math.max(0, a.hurt - dt * 5); g.scale.setScalar(a.size);
     const moved = a.fresh ? 0 : Math.hypot(x - a.x, z - a.z); a.speed = lerp(a.speed, dt > 0 ? Math.min(6, moved / dt) : 0, damp(9, dt)); a.gait += Math.min(moved, 0.5) * 3.4 / a.size; a.x = x; a.z = z;
-    g.position.set(x, h, z); const want = Math.PI - face, d = Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)); g.rotation.y += d * (a.fresh ? 1 : damp(14, dt));
+    g.position.set(x, h, z); let want = Math.PI - face; if (fight) want -= Math.sign(Math.sin(want)) * (act === 5 ? 1.35 : 0.5); // half turned to the people watching
+    const d = Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)); g.rotation.y += d * (a.fresh ? 1 : damp(14, dt));
     a.lag = Math.max(hp, a.lag - dt * 0.6); c.body.rotation.set(0, 0, 0); a.arc.mesh.visible = a.glow.visible = false; a.mat.emissive.setRGB(a.hurt * 0.34, a.hurt * 0.08, a.hurt * 0.04); a.edge.emissive.setRGB(0, 0, 0);
     if (a.plate) a.plate.visible = act !== 5;
     if (act === 5) { c.animate('cheer', t, dt); a.hand.copy(c.arms[left ? 1 : 0].pos); a.off.copy(c.arms[left ? 0 : 1].pos); a.blade.set(Math.sin(t * 6) * 0.35, 1, 0.1).normalize(); a.side.set(1, 0, 0); hold(a); a.fresh = false; return; }
@@ -340,13 +350,14 @@ export function createSwordScene(canvas, { players, mode }) {
     if (stun > 0.02 && act !== 1) { const q = Math.min(1, stun * 2.5); lean = lerp(lean, 0.28, q); tip = Math.sin(t * 5) * 0.2 * q; hx = 0.25 * q; hy = Math.sin(t * 7) * 0.3 * q; hand.lerp(P.set(-0.34, 0.68, 0.2), q); off.lerp(P.set(0.34, 0.66, 0.15), q); blade.lerp(P.set(-0.25, -0.55, 0.75), q); }
     if (a.plate && act !== 3 && act !== 4 && stun < 0.1) off.set(0.2, 1.12, 0.46);
     if (h < -0.15) { const q = Math.min(1.5, -h), w = Math.sin(t * 22) * 0.25; c.body.rotation.x = -q * 0.8; hand.set(-0.5, 1.6 + w, 0.2); off.set(0.5, 1.6 - w, 0.2); blade.set(-0.5, 0.8, 0.2); r = Math.sin(t * 20) * 0.8; l = -r; lean = 0; k = damp(24, dt); }
-    else if (act === 4) { const q = smooth(0, 0.3, u); c.body.rotation.x = -q * 1.5; g.position.y += q * 0.2; hand.set(-0.66, 1.15, 0.05); off.set(0.66, 1.15, 0.05); blade.set(-0.75, 0.5, 0.05); r = 0.25; l = -0.05; lean = 0; k = damp(24, dt); if (kind && u > 0.72) g.scale.setScalar(a.size * Math.max(0.01, 1 - smooth(0.72, 1, u))); }
+    else if (act === 4) { const q = smooth(0, 0.3, u); c.body.rotation.x = -q * 1.5; g.position.y += q * 0.2; hand.set(-0.66, 1.15, 0.05); off.set(0.66, 1.15, 0.05); blade.set(-0.75, 0.5, 0.05); r = 0.25; l = -0.05; lean = 0; k = damp(24, dt); if (kind && !fight && u > 0.72) g.scale.setScalar(a.size * Math.max(0.01, 1 - smooth(0.72, 1, u))); }
     if (a.fresh) k = 1;
     a.hand.lerp(hand, k); a.off.lerp(off, a.fresh ? 1 : act === 1 ? damp(30, dt) : k); a.blade.lerp(blade, k); if (a.blade.lengthSq() < 0.02) a.blade.set(0, 0, 1); a.blade.normalize(); a.side.lerp(edge ?? Q.set(1, 0, 0), k);
     const mix = a.fresh ? 1 : act === 1 ? damp(34, dt) : k, n = { lean, turn, tip, hx, hy, r, l, drop: low, lift }; for (const key in n) s[key] = lerp(s[key], n[key], mix);
     pose(c, { right: (left ? a.off : a.hand).toArray(), left: (left ? a.hand : a.off).toArray(), lean: s.lean, turn: s.turn, tip: s.tip, head: [s.hx, s.hy - s.turn * 0.7], legs: [[s.r, -0.1], [s.l, 0.1]], drop: s.drop, lift: s.lift });
     hold(a); if (a.plate) { a.plate.position.set(a.off.x, a.off.y, a.off.z + 0.12); a.plate.rotation.y = act === 3 || stun > 0.1 ? 0.7 : 0; }
     if (guard > 0.05 && act !== 1 && act !== 7) { a.glow.visible = true; a.glow.material.color.set('#5fe6ff'); a.glow.material.opacity = guard * (0.62 + 0.12 * Math.sin(t * 9)); }
+    if (fight && a.power && act !== 7) { const q = 0.5 + 0.5 * Math.sin(t * 14); a.edge.emissive.setRGB(0.75 + 0.25 * q, 0.5 + 0.2 * q, 0); if (guard <= 0.05 || act === 1) { a.glow.visible = true; a.glow.material.color.set('#ffd23f'); a.glow.material.opacity = 0.4 + 0.3 * q; } } // the bar is full, or a super hit is on its way
     a.fresh = false;
   }
   /** Put the sword in the hand: blade along a.blade, its edge towards a.side. */
@@ -451,7 +462,22 @@ export function createSwordScene(canvas, { players, mode }) {
     if (crowdMode) return rig('all', [cx * 0.4, 4.9 + wide * 0.4 + giant * 0.3, cz + 5 + wide + giant * 1.7], [cx * 0.5, 0.6 + giant * 0.9, cz - 2.2], 4, dt, 44);
     return rig('all', [cx * 0.25 + Math.sin(st.time * 0.15) * 0.6, 5.3, 9.2 + cz * 0.2], [cx * 0.3, 0, cz * 0.25 + 0.1], 3, dt, 41);
   }
+  /** The fight is seen from the side, by everybody; closer for who is new, slow for the last hit, then the one who won. */
+  let shotKey = '';
+  function ringside(f, dt) {
+    const [a, b] = f.men, mid = (a[2] + b[2]) / 2, wide = Math.abs(b[2] - a[2]), w = f.men[f.winner], one = (key, eye, look, rate, fov = 38) => { const r = rig('ring', eye, look, key === shotKey ? rate : 0, dt, fov); if (key !== shotKey) r.fov = fov; shotKey = key; return [[null, r]]; };
+    const near = (m, key, q = 0) => { const s = m[2] < 0 ? -1 : 1, k = sizeOf(m[12]); return one(key, [m[2] - s * (1.5 - q), 1.5 * k, 3.7 * k], [m[2] - s * 0.12, 1.34 * k, 0], 2.5); };
+    if (f.ph === 'intro' && f.t < 2.3) return players.length === 1 ? near(b, 'b', f.t * 0.3) : f.t < 1.15 ? near(a, 'a', f.t * 0.3) : near(b, 'b', f.t * 0.3 - 0.3);
+    if (w && (f.ph === 'over' || f.ph === 'between')) {
+      const l = f.men[1 - f.winner], s = l[2] < 0 ? -1 : 1;
+      if (f.ph === 'over') return one('card', [w[2] + 1.9, 1.6, 5], [w[2] + 1.75, 1.2, 0], 2.5); // next to the results
+      if (f.t > (f.how === 1 ? 3 : 1.4)) return near(w, 'won', since * 0.12);
+      if (f.how === 1) return f.slow ? one('side', [mid - s * 0.5, 1.05, 4.9], [mid + s * 0.5, 1.25, 0], 7, 40) : one('side', [l[2] * 0.55, 2, 5.6], [l[2] * 0.93, Math.max(l[5], -1.7) + 0.9, 0], 6, 40);
+    }
+    const heavy = f.bars.some((q) => q[3]) ? 0.6 : 0; return one('side', [mid * 0.9 + Math.sin(st.time * 0.3) * 0.25, 1.7, 4.7 + Math.max(1.6, wide) * 0.62 - heavy], [mid, 1.36, 0], 4, 38);
+  }
   function shots(f, dt, enter) {
+    if (fight) return ringside(f, dt);
     const zs = f.men.filter((m) => m[1] >= 0), mid = zs.length ? middleOf(zs)[1] : 0, view = (f.view ?? []).filter((s) => f.men.some((m) => m[0] === s)).slice(0, 4), wide = (eye, look, rate, fov) => [[null, rig('wide', eye, look, enter ? 0 : rate, dt, fov)]];
     if (f.ph === 'over') {
       const won = f.men.filter((m) => m[7] === 5), w = won.length ? won : zs.length ? zs : f.men, [x, z, spread] = middleOf(w), d = 3.9 + spread * 1.7, a = Math.PI - (w[0]?.[4] ?? 0) + Math.sin(since * 0.35) * 0.55 + 0.25;
@@ -467,7 +493,7 @@ export function createSwordScene(canvas, { players, mode }) {
   }
   function draw(f, list, dt) {
     const [me, a] = list[0]; st.shot(a.eye.toArray(), a.look.toArray(), 0, dt, a.fov);
-    if (list.length === 1 || st.eye.distanceToSquared(a.eye) > 1e-3) { camera.position.copy(st.eye); camera.lookAt(st.look); camera.updateMatrixWorld(); tags(f, me); things(f, null, false); st.render(dt); return; } // also a replay with its own camera
+    if (list.length === 1 || st.eye.distanceToSquared(a.eye) > 1e-3) { camera.position.copy(st.eye); camera.lookAt(st.look); camera.updateMatrixWorld(); if (!fight) { tags(f, me); things(f, null, false); } st.render(dt); return; } // also a replay with its own camera
     // several panes: the steps of Stage.render, the drawing once for each
     st.time += dt; st.fx.update(dt, { x: 0, y: 0 }); st.shake = Math.max(0, st.shake - dt * 1.6); st.tune();
     if (st.frames++ % 2 === 0) renderer.shadowMap.needsUpdate = true;
@@ -483,6 +509,8 @@ export function createSwordScene(canvas, { players, mode }) {
 
   function render(f, dt) {
     if (held > 0 && frame && f.ph === frame.ph) { held -= dt; f = frame; dt = 0; } // a hit stops the picture for a moment
+    if (f.slow) dt *= 0.35;
+    f.bars?.forEach((q, i) => { const a = f.men[i] && figure(f.men[i]); if (a) a.power = q[0] >= 1 || q[3] > 0; });
     const enter = f.ph !== last; since = enter ? 0 : since + dt; for (const a of own) a.seen = false;
     for (const row of f.men) { const a = actorOf(row); a.seen = true; drive(a, row, row[1] >= 0 ? f.blade?.[row[0]] : null, dt); }
     for (const a of own) if (!a.seen) { a.c.group.visible = a.skin.visible = false; a.fresh = true; } for (const [slot, a] of actors) if (!a.seen) drop(slot, a);
@@ -492,7 +520,7 @@ export function createSwordScene(canvas, { players, mode }) {
     if (cutSeen.size > 40) for (const [id, t] of cutSeen) if (st.time - t > 5) cutSeen.delete(id);
     const zs = f.men.filter((m) => m[1] >= 0); if (zs.length) middle = middleOf(zs)[1];
     if (crowdMode) giant = lerp(giant, f.men.some((m) => (m[12] === 4 || m[12] === 6) && m[7] !== 4 && Math.abs(m[3] - middle) < 7) ? 1 : 0, damp(2.5, dt));
-    const list = shots(f, dt, enter || first); place.update(dt, middle, f); last = f.ph; first = false; frame = f; draw(f, list, dt); if (late > 0) { held = late; late = 0; }
+    const list = shots(f, dt, enter || first); place.update(dt, middle, f); last = f.ph; first = false; frame = f; draw(f, list, dt); hud?.render(f, dt); if (late > 0) { held = late; late = 0; }
   }
   function boom(p) { if (st.time - boomed < 0.3) return; boomed = st.time; st.shake = 0.7; flash(p, 2.6, '#ffdf6b', 0.3); st.fx.emit(26, p, { colors: ['#ffcf3f', '#ff7a2f', '#ffffff'], speed: 4, up: 3, size: 0.17, life: 0.5, gravity: 3 }); st.fx.emit(18, p, { colors: ['#6b687d', '#8d8a9e'], speed: 1.6, up: 2, size: 0.34, life: 1, gravity: -0.6, drag: 2 }); }
   /** A point in front of a fighter, where swords meet. */
@@ -501,6 +529,9 @@ export function createSwordScene(canvas, { players, mode }) {
     const row = frame?.men.find((m) => m[0] === slot), a = row && figure(row), c = place.crowd;
     if (kind === 'hit' && row) { const p = reach(row, 0.3), big = row[12] > 2; if (a) a.hurt = 1; late = HOLD; st.shake = Math.max(st.shake, 0.4); flash(p, big ? 1.7 : 1.25, '#ffb52e', 0.18); flash(p, big ? 1 : 0.75, '#ffffff', 0.12); st.fx.emit(13, p, { colors: [GOLD, '#ffffff', a?.color ?? CORAL], speed: 2.6, up: 2.1, size: 0.12, life: 0.45, gravity: 5 }); c?.cheer(0.4); }
     if (kind === 'clang' && row) { const p = reach(row, 0.65); late = HOLD; st.shake = Math.max(st.shake, 0.3); flash(p, 1.5, '#8fe6ff', 0.22); flash(p, 0.8, '#ffffff', 0.14); st.fx.emit(24, p, { colors: ['#ffffff', '#ffe98f', '#8fe6ff'], speed: 3.6, up: 2.9, size: 0.06, life: 0.5, gravity: 8 }); c?.cheer(0.25); }
+    if (kind === 'smash' && row) { const p = reach(row, 0.3); if (a) a.hurt = 1; late = 0.16; st.shake = 1; flash(p, 3, '#ffcf3f', 0.34); flash(p, 1.7, '#ffffff', 0.2); st.fx.emit(40, p, { colors: [GOLD, '#ffffff', '#ff8a1f'], speed: 5, up: 3.6, size: 0.17, life: 0.75, gravity: 6 }); st.fx.ring(new V(row[2], 0.05, 0), 2.6, '#ffe48a', 0.7); c?.cheer(1.3); }
+    if (kind === 'last' && row) { const p = reach(row, 0.3); late = 0.2; st.shake = 0.9; flash(p, 2.6, '#ffffff', 0.3); st.fx.emit(34, p, { colors: [GOLD, '#ffffff', a?.color ?? CORAL], speed: 4.4, up: 3.2, size: 0.15, life: 0.8, gravity: 4 }); c?.cheer(1.9); }
+    if (kind === 'full' && row) st.fx.ring(new V(row[2], 0.05, 0), 1.3, '#ffd23f', 0.6);
     if (kind === 'stun' && row) st.fx.emit(8, reach(row, 0, 1.9), { colors: ['#ffd83a', '#ffffff'], speed: 1.2, up: 1.4, size: 0.08, life: 0.5, gravity: 2 });
     if (kind === 'splash') { const p = row ? new V(row[2], WATER, row[3]) : new V(0, WATER, -6); st.shake = Math.max(st.shake, 0.35); st.fx.emit(46, p, { colors: ['#ffffff', '#c9f6f4', '#8fe6e0'], speed: 2.1, up: 7.5, size: 0.17, life: 1.15, gravity: 11 }); st.fx.emit(26, p, { colors: ['#ffffff', '#dffbf8'], speed: 4, up: 3, size: 0.2, life: 0.8, gravity: 9 }); st.fx.ring(p, 2.2, '#ffffff', 0.9); st.fx.ring(p, 3.6, '#e2fffb', 1.4, 0.18); c?.cheer(1.4); }
     if (kind === 'boss') st.shake = 0.7; if (kind === 'wave' || kind === 'go') c?.cheer(0.8);
@@ -509,5 +540,5 @@ export function createSwordScene(canvas, { players, mode }) {
     if (kind === 'bomb') boom(row ? reach(row, 1.3) : new V(0, 1.3, -1.3));
     if (kind === 'over') { c?.cheer(1.9); const [x, z] = row ? [row[2], row[3]] : [0, middle]; for (const k of [-1.6, 0, 1.6]) st.fx.emit(46, { x: x + k, y: 0, z: z + Math.abs(k) * 0.3 }, { colors: [GOLD, CORAL, TEAL, '#ffffff', '#ff8fb8', '#8a63e8'], speed: 2.4, up: 8, size: 0.1, life: 2.8, gravity: 4.5, drag: 1.1, flat: 0.25, delay: 0.7 }); }
   }
-  return { render, event, stage: st, resize: () => st.resize(), dispose() { if (st.dead) return; place.undo(); for (const a of own) { a.mat.dispose(); a.edge.dispose(); a.skin.skeleton.dispose(); if (!cast.list.includes(a.c)) a.c.dispose(); } cast.dispose(); halo.dispose(); shield.dispose(); for (const g of Object.values(blades)) g.dispose(); st.dispose(); } };
+  return { render, event, stage: st, resize: () => st.resize(), dispose() { if (st.dead) return; hud?.dispose(); place.undo(); for (const a of own) { a.mat.dispose(); a.edge.dispose(); a.skin.skeleton.dispose(); if (!cast.list.includes(a.c)) a.c.dispose(); } cast.dispose(); halo.dispose(); shield.dispose(); for (const g of Object.values(blades)) g.dispose(); st.dispose(); } };
 }

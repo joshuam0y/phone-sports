@@ -1,9 +1,13 @@
-// Swordplay: duel, crowd, slice and melee (pure, no DOM). The phone tells which way the sword was swung and how it is held.
+// Swordplay: duel, crowd, slice and melee (pure, no DOM); the fight with health bars is in sword-fight-core.js. The phone tells which way the sword was swung and how it is held.
 // Directions are angles on the plane in front of a fighter, seen by that fighter: 0 = right, PI/2 = up.
 import { clamp, createMatch, num, round } from './match.js';
 import { add, tallies } from '../tally.js';
+import { KEEP, SLASH, angles, stops, wrap } from './sword-rules.js';
+import { createFight } from './sword-fight-core.js';
 
-export const MODES = [{ id: 'duel', name: 'Duel' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }];
+export { CROSS, SLASH, crossing, stops } from './sword-rules.js';
+
+export const MODES = [{ id: 'duel', name: 'Splash duel' }, { id: 'fight', name: 'Fight' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }];
 export const RADIUS = 5, HALF = 3, PLATFORM = 4; // metres: the round platform, half the walkway; people on one platform
 export const FOLLOW = 0.62, FEINT = 0.6; // seconds of warning before a second cut, and after a feint has changed its mind
 // plain: only straight cuts. double: often a second cut from the other side, with its own warning. feint: may change direction once
@@ -37,20 +41,11 @@ export const STAGES = [
   { name: 'Everybody', sky: 3, foes: (n) => mix(lots(1, 8 + 2 * n), lots(2, 3 + n), lots(5, 4 + n), lots(3, 2 + n / 2)) },
   { name: 'The king', sky: 3, short: true, boss: 'Here comes the king!', foes: (n) => [4, ...lots(1, 5 + 2 * n)] },
 ];
-export const SLASH = { hit: 0.1, end: 0.4 }, CROSS = 0.75; // seconds; radians from which a blade lies across a slash
-export const TIMES = { INTRO: 3, BETWEEN: 2.6, DUEL: 40, SLICE: 60, MELEE: 70, CROWD: 120, EXTRA: 30, SHORT: 28, KEEP: 0.18 }; // CROWD: for each stage, EXTRA: more of it for one chance; SHORT: a duel when four or more wait; KEEP: how long a slash that comes too early is remembered
+export const TIMES = { INTRO: 3, BETWEEN: 2.6, DUEL: 40, SLICE: 60, MELEE: 70, CROWD: 120, EXTRA: 30, SHORT: 28 }; // CROWD: for each stage, EXTRA: more of it for one chance; SHORT: a duel when four or more wait
 export const FLY = 1.7, EARLY = 0.42, LATE = 0.28, TURN = 0.9; // slice: seconds in the air, the moment to cut, radians off the arrow
 const NEAR = 1.8, LANE = 1.5, STEP = 8, STALL = 2.8, HURT = 0.45, DOWN = 4, BACK = 2.2, QUARTER = Math.PI / 2, TAU = Math.PI * 2;
 const WAYS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i > 4 ? i - 8 : i) * Math.PI / 4), STRAIGHT = WAYS.filter((w, i) => i % 2 === 0);
 
-const wrap = (a) => a - TAU * Math.round(a / TAU);
-/** Between two lines (not arrows): 0 along each other, PI/2 crossing. */
-export const crossing = (a, b) => { const d = Math.abs(wrap(a - b)); return Math.min(d, Math.PI - d); };
-/**
- * The one rule of slash and block: a slash is stopped when the blade lies across its path, some 45 degrees either way.
- * Flat stops an overhead cut, upright stops a sideways one. The two stand opposite, so the slasher's right is the other's left.
- */
-export const stops = (blade, slash) => crossing(Math.PI - slash, blade) > CROSS;
 /** Groups for one platform, as even as they can be: 5 people are 3 and 2. */
 export function groupsOf(n, most = PLATFORM) {
   const count = Math.max(1, Math.ceil(n / most)), out = Array.from({ length: count }, () => []);
@@ -59,6 +54,7 @@ export function groupsOf(n, most = PLATFORM) {
 }
 
 export function createSword(options) {
+  if (options.mode === 'fight') return createFight(options);
   const g = createMatch({ ...options, mode: MODES.some((m) => m.id === options.mode) ? options.mode : 'duel' },
     () => ({ score: 0, wins: 0, falls: 0, mark: 0, quick: 0, combo: 0, longest: 0, blade: [0, 0.7, 0.7], holds: false }));
   const { players, random, mode } = g, n = players.length, alone = n === 1, duel = mode === 'duel', crowd = mode === 'crowd', slice = mode === 'slice', melee = mode === 'melee';
@@ -429,7 +425,7 @@ export function createSword(options) {
     lag = clamp(num(lag, 0), 0, 0.25);
     const dir = wrap(msg.dir), power = clamp(num(msg.power, 0.5), 0, 1), when = born - lag;
     if (strike(m, dir, power, Math.min(lag, SLASH.hit * 0.9))) m.when = when;
-    else if (able(m)) m.next = { dir, power, when, left: TIMES.KEEP }; // a little early: it comes as soon as it can
+    else if (able(m)) m.next = { dir, power, when, left: KEEP }; // a little early: it comes as soon as it can
     else return false;
     return true;
   };
@@ -482,7 +478,6 @@ export function createSword(options) {
   };
   const act = (m) => (m.fall >= 0 ? [4, clamp(m.fall / 0.7, 0, 1)] : m.down ? [4, clamp((DOWN - m.down) / 0.6, 0, 1)] : m.gone ? [4, clamp(m.gone / 0.8, 0, 1)] : m.at >= 0 ? [1, m.at / SLASH.end]
     : m.hurt ? [3, 1 - m.hurt / HURT] : m.tell > 0 ? [7, 1 - m.tell / m.long] : m.guard ? [2, m.up] : m.cheer ? [5, (g.clock * 0.8) % 1] : m.walking ? [6, m.stride] : [0, (g.clock * 0.4) % 1]);
-  const angles = ([x, y, f]) => { const d = Math.hypot(x, y, f) || 1; return [round(Math.atan2(y, f)), round(Math.asin(x / d))]; }; // [pitch, roll]: right = sin roll, up = cos roll sin pitch, ahead = cos roll cos pitch
   // The bar over a head: health in the crowd, otherwise how much platform is left behind you.
   const bar = (m) => (crowd || slice ? m.hp : clamp((RADIUS - Math.hypot(m.x, m.z)) / (RADIUS - (duel ? 1 : 2.6)), 0, 1));
   g.frame = () => ({
