@@ -81,16 +81,25 @@ export function joinTour(tour, players) {
   if (tour.players.length > 1) tour.solo = false;
 }
 
+/** Whoever is alone in last place and at least this far behind the leader gets a little help: one extra point for finishing the next game. */
+export const HELP_FROM = 3;
+export function helpFor(tour) {
+  if (tour.solo || tour.stage === 'trophy' || !tour.help) return null;
+  const list = standings(tour), last = list.at(-1);
+  return list.length > 1 && last.points < list.at(-2).points && list[0].points - last.points >= HELP_FROM ? last.id : null;
+}
+
 /** Points for the sport just played. Ties share the higher points: two winners get 3 each and the next gets 1. */
 export function scoreTour(tour, groups, line = null) {
   if (tour.stage !== 'play') return;
-  const earned = new Map();
+  const earned = new Map(), helped = helpFor(tour);
   let place = 0;
   const prizes = tour.prizes ?? prizesFor(0);
   for (const group of groups) {
     for (const id of group) if (!earned.has(id)) earned.set(id, prizes[place] ?? 0);
     place += group.length;
   }
+  if (earned.has(helped)) earned.set(helped, earned.get(helped) + 1);
   for (const p of tour.players) p.points[tour.index] = earned.get(p.id) ?? 0;
   tour.lines[tour.index] = line;
   tour.stage = tour.index + 1 < (tour.total ?? tour.sports.length) ? 'standings' : 'trophy';
@@ -135,7 +144,7 @@ export function tourView(tour, draft, aliasOf) {
   return {
     stage: tour.stage, sports: tour.sports, index: tour.index, solo: tour.solo,
     list: standings(tour).map((p, i) => ({ id: aliasOf(p.id) ?? `t${i}`, name: p.name, color: p.color, avatar: p.avatar, total: p.points, place: p.place, points: tour.players.find((q) => q.id === p.id).points.slice(0, done) })),
-    lines: tour.lines.slice(0, done), total: tour.total ?? tour.sports.length, award: awardView(tour),
+    lines: tour.lines.slice(0, done), total: tour.total ?? tour.sports.length, award: awardView(tour), help: tour.players.find((p) => p.id === helpFor(tour))?.name ?? '',
   };
 }
 
@@ -150,9 +159,10 @@ export function cleanView(raw) {
     stage: raw.stage, sports: cleanTour(raw.sports) ?? [], index: whole(raw.index, MAX_SPORTS - 1), solo: raw.solo === true,
     list: list(raw.list, 8).filter((p) => p && typeof p === 'object').map((p) => ({
       id: /^[pt]\d$/.test(p.id) ? p.id : 'gone', name: words(p.name), color: color(p.color), avatar: cleanAvatar(p.avatar),
-      total: whole(p.total, 8 * MAX_SPORTS), place: whole(p.place, 8), points: list(p.points, MAX_SPORTS).map((v) => whole(v, 8)),
+      total: whole(p.total, 9 * MAX_SPORTS), place: whole(p.place, 8), points: list(p.points, MAX_SPORTS).map((v) => whole(v, 9)),
     })),
     lines: list(raw.lines, MAX_SPORTS).map((l) => (l && typeof l === 'object' ? { text: words(l.text), isNew: l.isNew === true, best: l.best && typeof l.best === 'object' ? { text: words(l.best.text) } : null } : null)),
+    help: words(raw.help),
     total: whole(raw.total, MAX_SPORTS) || (cleanTour(raw.sports) ?? []).length,
     award: raw.award && typeof raw.award === 'object' && raw.stage === 'trophy' ? { i: whole(raw.award.i, 7), of: whole(raw.award.of, 8), name: words(raw.award.name), color: color(raw.award.color), avatar: cleanAvatar(raw.award.avatar), title: words(raw.award.title), words: words(raw.award.words), sport: sportById(raw.award.sport)?.id ?? null } : null,
   };

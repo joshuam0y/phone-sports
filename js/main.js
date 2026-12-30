@@ -31,6 +31,7 @@ import * as sound from './sound.js';
 import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, voiceNet, voiceNetOf, SCREEN } from './voice-screen.js';
 import { createWatch, createFanRow } from './watch.js';
 import { createVoteRoom } from './vote-room.js';
+import { cleanRecords, createRecordBoard, createRecords } from './records.js';
 import { drawAvatar } from './avatar-flat.js';
 import { homesFor, peopleHere, cleanHomes, loudness } from './homes.js';
 import { sameHome } from './voice.js';
@@ -94,6 +95,7 @@ const arcade = createArcade({
     if (watching) return;
     const list = seats.map((s) => ({ id: s.id, name: s.info.name })), right = stands.settle(placesFrom(result, list)[0] ?? []);
     if (right.length) setTimeout(() => toast(`${game.players.filter((p) => right.includes(p.id)).map((p) => p.name).join(' and ')} guessed right!`, 3200), 1200);
+    records.game(arcade.menu.sport, game.players.filter((p) => seats.some((s) => s.id === p.id)), humanWon ? placesFrom(result, list)[0] ?? [] : [], stats);
     if (!party.running) return;
     party.score(placesFrom(result, list), result.rows.find((r) => String(r.name).includes(list[0].name))?.text, result.lowWins === true, stats);
   },
@@ -124,8 +126,11 @@ const party = createParty({
     if (id === 'golf') startGolf();
     return true;
   },
+  onWon: (ids) => records.trophy(game.players, ids),
   onTrophy() { sound.event('trophy'); throwConfetti($('tags'), 120); },
 });
+const records = createRecords(), paintRecords = createRecordBoard(document.querySelector('#lobby .brand')); // this room, this page: nothing is stored
+let recordsSeen = null; // on a watching screen
 const votes = createVoteRoom({
   watching, sound, changed: () => changed(), toast: (...a) => toast(...a), alias: (id) => party.alias(id), players: () => game.players,
   voters: () => activePlayers(game.players).filter((p) => phones.has(p.id)).map((p) => p.id),
@@ -592,7 +597,9 @@ function next() {
   golfAdvance(game);
   if (game.phase === 'gameOver') {
     const groups = golfFinish(), first = game.players.find((p) => p.id === groups[0]?.[0]);
-    party.score(groups, first ? `${total(first)} strokes` : '', true, cleanStats(rules.golfStats(game.players.filter((p) => p.golfOut !== 'start')), game.players.map((p) => p.id)));
+    const played = game.players.filter((p) => p.golfOut !== 'start'), stats = cleanStats(rules.golfStats(played), game.players.map((p) => p.id));
+    records.game('golf', played, groups[0] ?? [], stats);
+    party.score(groups, first ? `${total(first)} strokes` : '', true, stats);
   }
   changed();
 }
@@ -725,7 +732,7 @@ function keepSending(dt) {
 function sendSnapshot(must = true) {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), brief: briefView(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) w.frames.push(snap, performance.now(), must);
 }
@@ -831,6 +838,7 @@ function paint() {
       cell.append(el('small', 'sitting out', { className: 'sitout-tag' }));
     } else if (!p?.sitOut && existing) existing.remove();
   }
+  paintRecords(watching ? recordsSeen : records.view());
   paintBrief(watching ? briefSeen : briefView());
   const golfing = !arcade.active && (!inLobby || Boolean(practice || onRange(range)));
   if (golfing && shownHole !== hole) { // the course is built when it is first needed
@@ -1286,6 +1294,7 @@ function watch() {
       const practiceChanged = Boolean(practice) !== Boolean(msg.practice) || range !== msg.range || leader !== msg.leader;
       lobby.apply(msg.plaza);
       votes.apply(msg.vote);
+      if (msg.records) { recordsSeen = cleanRecords(msg.records); paintRecords(recordsSeen); }
       const tourChanged = party.apply(msg.tour);
       const briefChanged = JSON.stringify(briefSeen) !== JSON.stringify(msg.brief ?? null);
       briefSeen = msg.brief ?? null;

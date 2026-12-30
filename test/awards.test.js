@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { awardsFor, claims, gameLog, soloAward, valueOf } from '../js/awards.js';
-import { actionFor, cleanView, createTour, nextSport, scoreTour, standings, tourView } from '../js/tournament.js';
+import { cleanRecords, createRecords } from '../js/records.js';
+import { actionFor, cleanView, createTour, helpFor, nextSport, scoreTour, standings, tourView } from '../js/tournament.js';
 
 const people = (n, points = []) => Array.from({ length: n }, (_, i) => ({ id: 'id' + i, name: 'P' + i, color: '#ff5a36', avatar: {}, points: points[i] ?? 0 }));
 const stats = (labels, ...rows) => ({ labels, rows: rows.map((values, i) => ({ id: 'id' + i, values })) });
@@ -67,4 +68,34 @@ test('a tournament that is voted on game by game, and its awards on another comp
   assert.ok(!JSON.stringify(view()).includes('id1'), 'no real id leaves the computer');
   tour.award = 2;
   assert.equal(view().award, null); assert.equal(actionFor(view()).label, 'Back to the park');
+});
+
+test('a little help: only for one who is alone and far behind, one point, and everybody can see it', () => {
+  const tour = createTour({ sports: ['golf', 'darts', 'karts', 'tennis'], players: people(3) }), view = () => cleanView(tourView(tour, null, () => 'p0'));
+  tour.help = true;
+  assert.equal(helpFor(tour), null);
+  scoreTour(tour, [['id0'], ['id1'], ['id2']]); // 3 2 1
+  assert.equal(view().help, '');
+  nextSport(tour); scoreTour(tour, [['id0'], ['id1'], ['id2']]); // 6 4 2
+  assert.equal(helpFor(tour), 'id2'); assert.equal(view().help, 'P2');
+  nextSport(tour); scoreTour(tour, [['id2'], ['id0'], ['id1']]);
+  assert.deepEqual(standings(tour).map((p) => [p.id, p.points]), [['id0', 8], ['id2', 6], ['id1', 5]]);
+  const away = createTour({ sports: ['golf', 'darts', 'karts'], players: people(2) }); away.help = true;
+  scoreTour(away, [['id0']]); nextSport(away); scoreTour(away, [['id0']]);
+  assert.equal(away.players[1].points[1], 0, 'who did not play gets nothing');
+});
+
+test('the leaderboard of the room: wins, trophies and records, no real ids, and a new one starts empty', () => {
+  const r = createRecords(), ps = people(3);
+  assert.equal(r.view(), null);
+  r.game('karts', ps, ['id1'], stats(['Best lap', 'Spin-outs'], ['0:51', '4'], ['0:48', '0'], ['', '9']));
+  r.game('karts', ps, ['id2'], stats(['Best lap'], ['0:49'], ['0:50'], ['0:52']));
+  r.game('archery', ps.slice(0, 1), ['id0'], null); // alone: nobody was beaten
+  r.trophy(ps, ['id0']);
+  const v = cleanRecords(JSON.parse(JSON.stringify(r.view())));
+  assert.deepEqual(v, r.view());
+  assert.deepEqual(v.list.map((p) => [p.name, p.wins, p.trophies]), [['P0', 0, 1], ['P1', 1, 0], ['P2', 1, 0]]);
+  assert.deepEqual(v.best, [{ sport: 'karts', label: 'Best lap', text: '0:48', name: 'P1' }]);
+  assert.ok(!JSON.stringify(v).includes('id'));
+  assert.equal(createRecords().view(), null); assert.equal(cleanRecords({ list: 4 }), null);
 });

@@ -16,7 +16,7 @@ const STAR = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6l8 17 19
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 /** players(): everyone in the room. canPlan(): the lobby is open. play(sport, mode, chosen): starts it, false when it cannot. begin(): the big button. */
-export function createParty({ watching, players, aliasOf, canPlan, play, begin = () => {}, liked, changed, toast, sound, onTrophy }) {
+export function createParty({ watching, players, aliasOf, canPlan, play, begin = () => {}, liked, changed, toast, sound, onTrophy, onWon = () => {} }) {
   const $ = (id) => document.getElementById(id);
   let tour = null, draft = null, seen = null; // seen: what a watching screen was told
   let bests = {};
@@ -51,7 +51,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     if (nextAward()) return true;
     if (draft) {
       if (!isReady(draft) || !players().length) return true;
-      tour = createTour({ sports: draft, players: players(), n: Date.now() });
+      tour = createTour({ sports: draft, players: players(), n: Date.now() }); tour.help = true;
       draft = null;
       start();
     } else if (tour?.stage === 'play') start();
@@ -85,6 +85,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     scoreTour(tour, groups, tour.solo ? keepBest(bests, tour.sports[tour.index], name, words, lowWins) : null);
     (tour.log ??= [])[tour.index] = gameLog(tour.sports[tour.index], groups, stats);
     if (tour.stage !== 'trophy') return;
+    if (!tour.solo) onWon(standings(tour).filter((p) => p.place === 1).map((p) => p.id));
     tour.award = 0; awardLeft = AWARD_TIME;
     tour.awards = tour.solo ? soloAward(tour.log, tour.players[0], tour.lines.filter((l) => l?.isNew).length) : awardsFor(tour.log, standings(tour));
   }
@@ -151,7 +152,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
         return row;
       }));
     }
-    panel.replaceChildren(el('h2', '', words), table);
+    panel.replaceChildren(el('h2', '', words), table, ...(v.help ? [el('p', 'tour-help', `${v.help}: a little help. 1 extra point in ${v.stage === 'play' ? 'this' : 'the next'} game!`)] : []));
   }
 
   function paintHint(leaderName) {
@@ -166,7 +167,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     get planning() { return view()?.stage === 'plan'; },
     get running() { return running(); },
     /** A tournament where everybody votes before every game. */
-    voted(total) { if (canPlan() && !tour) { draft = null; tour = createTour({ sports: [], total, players: players(), n: Date.now() }); changed(); } },
+    voted(total) { if (canPlan() && !tour) { draft = null; tour = createTour({ sports: [], total, players: players(), n: Date.now() }); tour.help = true; changed(); } },
     get needsVote() { return !watching && needsVote(); },
     /** What everybody has voted for next. */
     chosen(sport, mode, options) { if (!needsVote()) return; tour.sports.push(sport); (tour.modes ??= [])[tour.sports.length - 1] = mode; (tour.options ??= [])[tour.sports.length - 1] = options ?? null; },

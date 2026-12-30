@@ -132,6 +132,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     }
     if (!tourBox.hidden) {
       setText(tourBox.firstElementChild, tour.award ? `${tour.award.name}: ${tour.award.title}!` : tour.stage === 'trophy' ? (tour.solo ? 'Tour complete!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.total} done`);
+      tourBox.dataset.help = tour.help ? `${tour.help}: a little help, 1 extra point` : '';
       tourBox.lastElementChild.replaceChildren(...(tour.solo ? [] : tour.list.slice(0, 8)).map((p) => {
         const li = document.createElement('li');
         li.style.setProperty('--c', p.color);
