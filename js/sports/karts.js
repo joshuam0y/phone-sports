@@ -1,5 +1,5 @@
 // Kart racing: eight karts, four tracks, silly items. See docs/SPORTS.md.
-import { createKarts, ITEMS, MODES, nth, TIMES, GARAGE, garageButtons } from './kart-core.js';
+import { createKarts, ITEMS, MODES, nth, TIMES, GARAGE, DRIFT, garageButtons } from './kart-core.js';
 import { createKartScene } from './kart-scene.js';
 import { createShell } from './shell.js';
 import { musicMood } from '../kart-music.js';
@@ -56,14 +56,14 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       };
     },
     phoneState(p0) {
-      const k = g.karts[g.slotOf(p0.id)], ready = g.charged(k), jump = k.air && !k.hop && !k.trick, drift = { id: 'drift', label: ready ? 'Boost!' : jump ? 'Trick!' : 'Drift' };
+      const k = g.karts[g.slotOf(p0.id)], ready = g.charged(k), big = ready && k.charge > DRIFT.lots, hand = !g.players[g.slotOf(p0.id)].driftAuto, jump = k.air && !k.hop && !k.trick, drift = { id: 'drift', label: big && hand ? 'Big boost!' : ready ? 'Boost!' : jump ? 'Trick!' : 'Drift' };
       if (k.done) return { detect: 'steer', prompt: `You came ${nth(k.place)}!`, status: nth(k.place) };
       if (g.phase === 'garage') {
         const p = g.players[g.slotOf(p0.id)], left = Math.max(0, Math.ceil(GARAGE - g.time)), waiting = g.players.filter((q) => !q.ready && q.connected !== false).length;
         return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, driftAuto: p.driftAuto, ready: p.ready, left }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
       }
       if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', stroke: 'lineup', prompt: 'Hold it how you like. Ready…', status: `${track.laps} laps`, buttons: [drift, { id: 'flip' }] };
-      return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: jump && !k.flip ? 'Flick it toward you: flip!' : ready ? 'Now steer straight!' : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };
+      return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: jump && !k.flip ? 'Flick it toward you: flip!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };
     },
   });
   const dispose = shell.dispose;

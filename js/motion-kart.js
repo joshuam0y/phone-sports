@@ -8,11 +8,12 @@ const RAD = 180 / Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num
  *   steer: -1..1, right positive.  side: 1 = the top of the phone points left, -1 = right.  sideways: is it held like a wheel at all?
  * Gravity gives the angle, the gyro makes it quick and keeps bumps of the hand out of it.
  */
+export const CROOKED = 14; // degrees
 export class SteerDetector {
   constructor(limits = TUNING.steer) { this.kind = 'steer'; this.limits = limits; this.tilt = new TiltDetector(); this.reset(); }
-  reset() { this.angle = null; this.side = 1; this.sideways = true; this.last = null; this.upright = 0; this.tilt.reset(); }
+  reset() { this.level = 0; this.angle = null; this.side = 1; this.sideways = true; this.last = null; this.upright = 0; this.tilt.reset(); }
   /** 'lineup' (the countdown): however the phone is held now becomes level. */
-  expect(word) { if (word === this.word) return; this.word = word; this.tilt.settle(word === 'lineup'); }
+  expect(word) { if (word === this.word) return; this.word = word; this.lining = word === 'lineup'; this.tilt.settle(this.lining); }
   push({ t, rz, gx, gy, gz } = {}) {
     if (![t, gx, gy, gz].every(num)) return null;
     const n = Math.hypot(gx, gy, gz); if (n < 2) return null; // falling, or no reading
@@ -23,13 +24,15 @@ export class SteerDetector {
     const tall = Math.abs(uy) > 0.6 && Math.abs(uy) > Math.abs(ux) * 2; // upright like a phone call, not like a wheel
     this.upright = tall ? this.upright + dt : 0;
     this.sideways = this.upright < 0.8;
-    if (Math.abs(ux) > 0.35 && Math.sign(ux) !== this.side && Math.abs(ux) > Math.abs(uy)) { this.side = Math.sign(ux); this.angle = null; }
+    if (Math.abs(ux) > 0.35 && Math.sign(ux) !== this.side && Math.abs(ux) > Math.abs(uy)) { this.side = Math.sign(ux); this.angle = null; this.level = 0; }
     // Lying nearly flat there is little of "up" left in the screen; then a tilt counts for less instead of jumping about.
     const now = Math.atan2(uy * this.side, Math.max(0.4, ux * this.side)) * RAD;
     if (this.angle === null) this.angle = now;
     if (num(rz)) this.angle -= clamp(rz, -400, 400) * dt; // turning clockwise is negative on the z axis
     this.angle += (now - this.angle) * (1 - Math.exp(-dt / 0.12));
     this.angle = clamp(this.angle, -100, 100);
+    // Nobody holds it perfectly straight. A little crooked in the countdown is straight ahead for this race; more than CROOKED is somebody turning the wheel.
+    if (this.lining) this.level += ((Math.abs(this.angle) > CROOKED * 1.6 ? 0 : clamp(this.angle, -CROOKED, CROOKED)) - this.level) * (1 - Math.exp(-dt / 0.35));
     return null;
   }
   /** Forward positive, -1..1, 0 in the dead zone. Upright it does nothing. */
@@ -39,7 +42,7 @@ export class SteerDetector {
   /** True once after a fast flick of the top toward you: a flip. */
   flicked() { const f = this.tilt.flick(); return f && this.sideways; }
   get steer() {
-    const { full, dead } = this.limits, a = this.angle ?? 0, u = clamp((Math.abs(a) - dead) / (full - dead), 0, 1);
+    const { full, dead } = this.limits, a = (this.angle ?? 0) - this.level, u = clamp((Math.abs(a) - dead) / (full - dead), 0, 1);
     return this.sideways ? Math.sign(a) * u ** 1.2 || 0 : 0;
   }
 }

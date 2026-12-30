@@ -145,7 +145,7 @@ export function createKartPad({ make, button, steer, sound, leave, who }) {
       const held = play.buttons?.find((b) => b.id === 'item');
       item.dataset.off = String(!held); set(word, held ? 'Use' : 'Item'); set(more, held ? String(held.label).slice(0, 30) : 'drive into a box');
       const d = String(play.buttons?.find((b) => b.id === 'drift')?.label ?? 'Drift').slice(0, 12), now = d !== 'Drift';
-      set(slide, d); set(how, d === 'Boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a bend');
+      set(slide, d); set(how, d === 'Boost!' || d === 'Big boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a bend');
       light(item, Boolean(held), 660, 1320); light(drift, now, 520, 1040);
       set(place, String(play.status ?? '').slice(0, 40)); pad.dataset.tip = String(play.prompt ?? '').slice(0, 60);
     },

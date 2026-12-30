@@ -14,6 +14,9 @@ export const [SODA, JELLY, BALL, BUBBLE, STORM, SNACK] = [1, 2, 3, 4, 5, 6];
 export const THING = { jelly: 1, ball: 2, storm: 3 };
 export const TIMES = { INTRO: 1.4, COUNT: 3, LAST: 20, CAP: 170 };
 // Speeds in m/s. turn: radians a second with the wheel right over. guide: how much of a bend the kart takes by itself.
+// Drifting: hold it longer for more. By hand it pays well; Automatic drift gives a little out of every bend, more than not drifting at all.
+export const DRIFT = { some: 0.75, lots: 1.5, boost: 0.7, big: 1.45, auto: 0.25, autoSmall: 0.12, least: 0.2 };
+const SIDE = 0.85; // metres from the middle of a kart to its side
 export const DRIVE = { top: 25, turn: 1.12, guide: 0.42, gravity: 21, boost: 1.38, rough: 0.62, storm: 0.7, scrape: 0.8, spin: 1.15 };
 const NAMES = ['Biscuit', 'Zigzag', 'Moss', 'Pepper', 'Dot', 'Waffles', 'Captain Crumb', 'Noodle', 'Sprocket', 'Olive', 'Pickle', 'Turnip', 'Mochi', 'Dumpling'];
 const COLORS = ['#ff8a3c', '#19b5b1', '#8a44cf', '#ffd23f', '#f27ab0', '#2f9a4e', '#5b6ee8', '#c9ee5a', '#e8432e', '#8d95a3', '#7a4a2a', '#3fd0ff', '#b0b83a', '#ff6fae'];
@@ -118,10 +121,10 @@ export function createKarts({ mode, players, random = Math.random }) {
     if (k.who >= 0 && !g.players[k.who].driftAuto && Math.abs(g.players[k.who].steer) > 0.22 && k.v > 12) { k.drift = Math.sign(g.players[k.who].steer); k.charge = 0; k.slid = true; g.event('hop', '', k.i); return; }
     k.vy = 4.2; k.y += 0.05; k.air = k.hop = true; g.event('hop', '', k.i);
   }
-  g.charged = (k) => k.drift !== 0 && k.charge > 0.75;
+  g.charged = (k) => k.drift !== 0 && k.charge > DRIFT.some;
   function release(k) {
-    let n = k.charge > 1.7 ? 1.25 : g.charged(k) ? 0.7 : 0;
-    if (k.who >= 0 && g.players[k.who].driftAuto) n = Math.min(n, 0.45) || (k.charge > 0.4 ? 0.35 : 0); // Automatic drift: a small boost coming out
+    let n = k.charge > DRIFT.lots ? DRIFT.big : g.charged(k) ? DRIFT.boost : 0;
+    if (k.who >= 0 && g.players[k.who].driftAuto) n = n ? DRIFT.auto : k.charge > 0.4 ? DRIFT.autoSmall : 0; // Automatic drift: a small boost coming out
     k.drift = 0; k.charge = 0;
     if (n) speedUp(k, n);
   }
@@ -184,6 +187,10 @@ export function createKarts({ mode, players, random = Math.random }) {
     if (!k.item) for (const b of g.boxes) { const d = sideTo(k.s, b.s); if (b.wait <= 0 && d > 3 && d < 45 && Math.abs(b.off - k.off) < Math.abs(want - k.off) + 2.5) { want = b.off; if (Math.abs(b.off - k.lane) < 2) break; } }
     for (const p of track.pads) { const d = sideTo(k.s, p.s); if (d > 0 && d < 40 && k.i % 2) want = p.off; }
     for (const t of g.things) if (t.kind === THING.jelly) { const d = sideTo(k.s, t.s); if (d > 0 && d < 22 && Math.abs(t.off - want) < 2.4 && k.i % 3) want = t.off + (k.off > t.off ? 3 : -3); }
+    for (const p of track.ramps) { // over a ramp or well past it, never into its side
+      const d = sideTo(k.s, p.s), out = Math.abs(d <= 0 ? k.off : want) > (d <= 0 ? p.w : p.w - 0.3);
+      if (d < 45 && d > -p.len) want = out ? Math.sign(d <= 0 ? k.off : want) * Math.max(Math.abs(want), p.w + 1.7) : clamp(want, 0.9 - p.w, p.w - 0.9);
+    }
     const ahead = 9 + k.v * 0.35, c = track.at(k.s + ahead); want = clamp(want, -c.w + 1.6, c.w - 1.6);
     const x = c.x + Math.cos(c.dir) * want, z = c.z + Math.sin(c.dir) * want, err = wrapAngle(Math.atan2(x - k.x, k.z - z) - k.dir);
     if (k.item && !k.done && (k.wait -= dt) <= 0) {
@@ -196,6 +203,13 @@ export function createKarts({ mode, players, random = Math.random }) {
   }
 
   // ---------- driving ----------
+  /** The kart touches something solid on its `side` (1 = right) and slides along it, slower the straighter it hit. */
+  function wall(k, n, side, dt) {
+    const e = track.at(n.s), into = Math.sin(wrapAngle(k.dir - e.dir)) * side;
+    k.x = e.x + Math.cos(e.dir) * n.off; k.z = e.z + Math.sin(e.dir) * n.off;
+    k.scrape = 0.3; if (!k.quiet) { k.quiet = 0.45; g.event('scrape', '', k.i); }
+    if (into > 0.05) { k.v *= 1 - clamp(into, 0, 1) * 0.35 * Math.min(1, dt * 12); k.dir -= wrapAngle(k.dir - e.dir) * Math.min(1, dt * 9); if (into > 0.25 && !k.bumped) { k.bumped = 0.7; g.event('bump', '', k.i); } }
+  }
   function drive(k, dt, pack, best, slow, ace) {
     const me = human(k) && !k.done, c = track.at(k.s);
     const person = me ? g.players[k.who] : null;
@@ -208,7 +222,7 @@ export function createKarts({ mode, players, random = Math.random }) {
     let help = gap < 40 ? gap * 0.0015 : Math.min(0.18, 0.06 + (gap - 40) * 0.0011);
     if (k.idle > 4) help = Math.min(help, 0.03);
     // Most computers race the best person, a few percent faster or slower, and hard when that person gets away. Automatic drift boosts out of every bend, so against it they are quicker. The last three keep the slowest person company.
-    if (!me && best !== null) { const pal = k.pal && slow !== null, d = (pal ? slow - 14 + 22 * Math.sin(g.clock / 6 + k.i * 2.1) : best) - k.prog; help = pal ? (d < 0 ? Math.max(-1, d / 22) * 0.18 : Math.min(1, d / 120) * 0.055) : clamp(d / 120, -1, 1) * 0.055 + clamp((d - 30) / 70, 0, 1) * 0.09 + (ace ? 0.035 : 0); }
+    if (!me && best !== null) { const pal = k.pal && slow !== null, d = (pal ? slow - 14 + 22 * Math.sin(g.clock / 6 + k.i * 2.1) : best) - k.prog; help = pal ? (d < 0 ? Math.max(-1, d / 22) * 0.18 : Math.min(1, d / 120) * 0.055) : clamp(d / 120, -1, 1) * 0.055 + clamp((d - 30) / 70, 0, 1) * 0.09 + (ace ? 0.015 : 0); }
     const rough = Math.abs(k.off) > c.w && !k.air && k.boost <= 0 && k.big <= 0 && track.cutAt(k.s, k.off) < 0.5;
     let top = DRIVE.top * (me ? 1 : k.done ? 0.8 : k.skill) * (1 + help) * (1 - 0.07 * Math.abs(k.steer));
     if (rough) top *= DRIVE.rough;
@@ -224,13 +238,14 @@ export function createKarts({ mode, players, random = Math.random }) {
 
     if (k.drift) {
       k.charge += dt * (0.7 + 0.6 * Math.abs(k.steer));
-      if (k.steer * k.drift < (k.autoDrift ? 0.08 : 0.1) || k.charge > 3.2) release(k);
+      k.loose = k.steer * k.drift < (k.autoDrift ? 0.08 : 0.1) ? (k.loose ?? 0) + dt : 0; // a wobble of the hand does not end it
+      if (k.loose > (k.autoDrift ? 0 : 0.12) || k.charge > 3.2) release(k);
     }
     // Automatic drift: turn into a bend for a moment and the kart starts to slide; straighten it and the slide ends. It never steers.
     k.leaning = me && person.driftAuto && g.phase === 'race' && !k.drift && !k.air && k.spin <= 0 && k.v > 12 && k.steer * Math.sign(c.bend) > 0.24 && Math.abs(c.bend) > 0.008 ? (k.leaning ?? 0) + dt : 0;
     if (k.leaning > 0.2) { k.drift = Math.sign(k.steer); k.charge = k.leaning = 0; k.slid = k.autoDrift = true; }
     if (!k.drift) k.autoDrift = false;
-    const steer = k.autoDrift ? k.steer * 1.15 : k.drift ? k.drift * (0.55 + 0.85 * Math.max(0, k.steer * k.drift)) : k.steer;
+    const steer = k.autoDrift ? k.steer * 1.15 : k.drift ? k.drift * (DRIFT.least + (1.4 - DRIFT.least) * Math.max(0, k.steer * k.drift)) : k.steer;
     const grip = k.air ? 0.45 : 1, pace = clamp(k.v / 9, 0, 1);
     k.idle = Math.abs(k.steer) < 0.06 ? k.idle + dt : 0; // nobody at the wheel gets less of it
     // Near the edge people get a hand: more of the bend, and gently back to the middle. Steering outward on purpose fades it a little.
@@ -246,10 +261,15 @@ export function createKarts({ mode, players, random = Math.random }) {
     k.x += Math.sin(k.dir) * k.v * dt; k.z -= Math.cos(k.dir) * k.v * dt;
     const n = track.near(k.x, k.z, k.s), limit = track.at(n.s).w + track.verge - 1 + track.cutRoom(n.s, n.off);
     if (Math.abs(n.off) > limit) { // the soft fence: slide along it
-      const e = track.at(n.s), side = Math.sign(n.off), into = Math.sin(wrapAngle(k.dir - e.dir)) * side;
-      n.off = side * limit; k.x = e.x + Math.cos(e.dir) * n.off; k.z = e.z + Math.sin(e.dir) * n.off;
-      k.scrape = 0.3; if (!k.quiet) { k.quiet = 0.45; g.event('scrape', '', k.i); }
-      if (into > 0.05) { k.v *= 1 - clamp(into, 0, 1) * 0.35 * Math.min(1, dt * 12); k.dir -= wrapAngle(k.dir - e.dir) * Math.min(1, dt * 9); if (into > 0.25 && !k.bumped) { k.bumped = 0.7; g.event('bump', '', k.i); } }
+      n.off = Math.sign(n.off) * limit; wall(k, n, Math.sign(n.off), dt);
+    }
+    // A ramp is solid: up its front and over, or along its side as along a wall. High enough in the air, a kart may still land on it.
+    for (const p of track.ramps) {
+      const u = sideTo(p.s, n.s), was = Math.abs(k.off), side = Math.sign(k.off), reach = p.w + SIDE;
+      if (u < 0 || u > p.len || was < p.w || n.off * side >= reach) continue;
+      if (k.y > track.ground(n.s, side * p.w) - 0.45) continue; // over it, or at the front where it is still flat
+      n.off = side * Math.min(reach, Math.max(was, n.off * side) + 7 * dt); // half in front of a corner: eased out past it
+      wall(k, n, -side, dt);
     }
     const step = sideTo(k.s, n.s); k.prog += step; k.s = n.s; k.off = n.off;
 
