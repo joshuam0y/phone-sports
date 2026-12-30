@@ -21,7 +21,7 @@ function drive(n, ghosts, look = 15, watch = () => {}) {
 test('time trial: only people, no items, three laps, and the ghost is the best lap so far', () => {
   const ghosts = new Map(), own = createKarts({ mode: 'park', way: 'trial', players: people(2) }).frame(); let shown = 0, first = 0, near = 1e9, n = 0;
   const g = drive(2, ghosts, 15, (g) => {
-    const f = JSON.parse(JSON.stringify(g.frame())); if (n++ % 20 === 0) assert.ok(fits(tidy(f), own, {}, { k: 23, ghosts: 5, things: 6, looks: 5, view: 0 }), 'a friend\'s screen takes it');
+    const f = JSON.parse(JSON.stringify(g.frame())); if (n++ % 20 === 0) assert.ok(fits(tidy(f), own, {}, { k: 24, ghosts: 5, things: 6, looks: 5, view: 0 }), 'a friend\'s screen takes it');
     if (g.phase !== 'race') return; if (g.karts[0].lap === 1 && f.ghosts[0][4]) first++; if (f.ghosts[0][4]) { shown++; near = Math.min(near, Math.hypot(f.ghosts[0][0] - f.k[0][0], f.ghosts[0][2] - f.k[0][2])); }
     assert.ok(g.karts.every((k) => !k.item)); assert.match(f.boxes, /^0+$/);
   });

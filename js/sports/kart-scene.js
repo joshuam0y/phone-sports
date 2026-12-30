@@ -4,16 +4,16 @@ import { clockText } from '../clock.js';
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, mergeColored, pose, rng, randomAvatar, FONT } from './baseball-kit.js';
 import { painted } from './scenery.js';
 import { trackOf } from './kart-tracks.js';
-import { PAINTS, hazardOff } from './kart-core.js';
+import { PAINTS, TEAMS, hazardOff } from './kart-core.js';
 import { ART } from './kart-items.js';
-import { itemShapes, headShapes, ghostKart, HEART } from './kart-fun.js';
+import { itemShapes, headShapes, ghostKart, teamShapes, HEART } from './kart-fun.js';
 import './kart-arena.js'; // the look of the battle
 import { WORLDS, movingThings } from './kart-worlds.js';
 import { buildWorld, strip } from './kart-scenery.js';
 
 const TAU = Math.PI * 2, SIZE = 1.22, wrap = (a) => a - TAU * Math.round(a / TAU);
 const NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'], PLACE = ['', '#ffd23f', '#e8eef7', '#ffab6b', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3'];
-const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift: 8, boost: 9, spin: 10, size: 11, shield: 12, item: 13, lap: 14, place: 15, done: 16, ducks: 17, gum: 18, ride: 19, rod: 20, hearts: 21, pts: 22 };
+const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift: 8, boost: 9, spin: 10, size: 11, shield: 12, item: 13, lap: 14, place: 15, done: 16, ducks: 17, gum: 18, ride: 19, rod: 20, hearts: 21, pts: 22, team: 23 };
 
 // ---- the karts: four bodies, front is +z. Wheels: [x, z, radius, width] front and back
 const WHEELS = [[[0.72, 0.8, 0.31, 0.3], [0.78, -0.72, 0.38, 0.38]], [[0.7, 0.92, 0.29, 0.26], [0.82, -0.74, 0.42, 0.44]], [[0.78, 0.78, 0.38, 0.34], [0.8, -0.74, 0.4, 0.36]], [[0.76, 0.86, 0.33, 0.24], [0.76, -0.76, 0.36, 0.28]], [[0.74, 0.84, 0.32, 0.3], [0.78, -0.78, 0.38, 0.36]], [[0.74, 0.84, 0.34, 0.32], [0.8, -0.8, 0.4, 0.4]]];
@@ -148,6 +148,7 @@ const CSS = `.kart-ui{position:absolute;inset:0;pointer-events:none;overflow:hid
 .kart-ui .rush{position:absolute;inset:-12%;opacity:0;background-size:100% 100%} .kart-ui .map{position:absolute} .kart-ui .count{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:min(26vh,24vw)} .kart-ui .count.t{-webkit-text-stroke-width:22px}
 .kart-ui .late{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);font-size:clamp(22px,4vh,42px);-webkit-text-stroke-width:9px!important}
 .kart-ui .hearts{display:inline-flex;gap:.12em;vertical-align:-.12em;margin-right:.35em} .kart-ui .hearts svg{height:1em;width:1.07em;display:block} .kart-ui .hearts .off{opacity:.25;filter:grayscale(1)} .kart-ui .rank .hearts{margin:0 0 0 auto}
+.kart-ui .team{bottom:9%;display:flex;gap:10px;-webkit-text-stroke-width:0!important;font-size:clamp(18px,3.4vh,34px)} .kart-ui .team span{padding:.25em .7em .3em;border-radius:1em;box-shadow:0 0 0 3px #fff;text-shadow:0 1px 3px #0008}
 .kart-ui .rank{position:absolute;margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:20px} .kart-ui .rank li{display:flex;gap:10px;align-items:center;background:#1c1530a8;border-radius:11px;padding:4px 14px 4px 9px}.kart-ui .rank.many{gap:3px;font-size:16px}.kart-ui .rank.many li{padding:1px 12px 1px 8px;border-radius:9px}.kart-ui .rank.many i{width:11px;height:11px} .kart-ui .rank i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px #fff} .kart-ui .rank li.real{background:color-mix(in srgb, var(--c, #fff6e3) 55%, #fff6e3);color:#1c1530;box-shadow:inset 6px 0 0 var(--c, #fff6e3);font-weight:900} .kart-ui .rank li.cpu{opacity:.62;background:#1c1530a8} .kart-ui .rank li em{font-style:normal;font-size:.62em;padding:1px 6px;border-radius:6px;background:#ffffff33;margin-left:auto} .kart-ui .rank .me{background:#fff6e3;color:#1c1530}
 body:has(.kart-ui) #arcadeHud:not([data-replay]) :is(.ac-title,.ac-scores,.ac-prompt){display:none} body:has(.kart-ui) #arcadeHud .ac-corner{opacity:.9;padding:7px 10px}`;
 
@@ -212,6 +213,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   const bolt = kit(mergeColored([[box(0.13, 0.62, 0.05).rotateZ(-0.5).translate(0.04, -0.75, 0), '#ffe14d'], [box(0.4, 0.12, 0.05, 0, -1.0, 0), '#ffe14d'], [box(0.12, 0.62, 0.05).rotateZ(-0.5).translate(0, -1.3, 0), '#ffe14d']], false), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 16);
   const snack = kit(mergeColored([[at(new THREE.SphereGeometry(1, 20, 10, 0, TAU, 0, Math.PI / 2).scale(1, 0.8, 1), 0, 0.2, 0), '#f0a54a'], [cyl(1.06, 1.06, 0.18, 0, 0.12, 0), '#6fdc5a'], [cyl(1, 1, 0.26, 0, -0.1, 0), '#a5532e'], [cyl(1, 0.9, 0.36, 0, -0.4, 0), '#f0a54a']], false), st.paint, 12);
   const trial = way === 'trial', ghost = trial ? ghostKart(scene, SIZE) : null; // the best lap of this visit, a different place in every pane
+  const teams = way === 'teams', flags = teams ? teamShapes(scene, TEAMS) : null; // a balloon in the colour of the team over every kart
   const battle = way === 'battle', heads = battle ? headShapes(scene) : null; // hearts over the karts
   const fun = itemShapes(scene); // the newer items
   const burning = [], floating = [], gone = new Set(), seen = new Map(); // things by id: how they move and since when
@@ -219,6 +221,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   // ---- overlay
   const ui = document.createElement('div'); ui.className = 'kart-ui'; const css = document.createElement('style'); css.textContent = CSS; ui.append(css); const el = (cls, parent = ui, tag = 'div') => { const e = document.createElement(tag); e.className = cls; parent.append(e); return e; }; canvas.after(ui);
   const mapBox = el('map', ui, 'canvas'), rank = el('rank', ui, 'ul'), count = el('count t'), late = el('late t'), streaks = (() => { const c = document.createElement('canvas'); c.width = 640; c.height = 400; const g = c.getContext('2d'), q = rng(5); g.translate(320, 200); for (let i = 0; i < 110; i++) { const a = q() * TAU, r0 = 0.62 + q() * 0.3, w = 0.004 + q() * 0.012; g.fillStyle = `rgba(255,255,255,${0.25 + q() * 0.5})`; g.beginPath(); g.moveTo(Math.cos(a) * r0 * 320, Math.sin(a) * r0 * 200); g.lineTo(Math.cos(a - w) * 480, Math.sin(a - w) * 330); g.lineTo(Math.cos(a + w) * 480, Math.sin(a + w) * 330); g.fill(); } return c.toDataURL(); })();
+  const score = el('late t team'); score.style.display = 'none'; let scoreText = '';
   const shop = el('late t'); shop.style.display = 'none'; shop.style.bottom = '11%'; let shopText = '';
   let panes = [], shownView = '', W = 1, H = 1, mapArt = null, lastCount = -1, lastLeft = null, rankKey = '';
   const set = (e, k, val) => { if (e[k] !== val) { e[k] = val; e.node[k] = val; } };
@@ -323,9 +326,10 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   }
   function drawOverlay(f) {
     const left = f.left >= 0 && f.ph === 'race' ? (battle ? `${Math.floor(Math.ceil(f.left) / 60)}:${String(Math.ceil(f.left) % 60).padStart(2, '0')}` : `Finish in ${clockText(f.left)}`) : ''; if (left !== lastLeft) { lastLeft = left; late.textContent = left; late.style.display = left ? '' : 'none'; late.style.color = f.left < 6 ? '#ff7a6a' : '#ffe14d'; }
+    if (teams) { const now = f.ph === 'race' || f.ph === 'over' ? (f.sums ?? []).join() : ''; if (now !== scoreText) { scoreText = now; score.style.display = now ? '' : 'none'; score.replaceChildren(...[1, 2].map((t) => { const b = document.createElement('span'); b.textContent = `${TEAMS[t].name} ${Math.round(f.sums?.[t - 1] ?? 0)}`; b.style.background = TEAMS[t].color; return b; })); } }
     const g = mapBox.getContext('2d'), order = cast.slice().sort((a, b) => (f.k[b.i]?.[K.place] ?? 9) - (f.k[a.i]?.[K.place] ?? 9)), own = new Set(f.view); g.clearRect(0, 0, mapBox.width, mapBox.height); g.drawImage(mapArt, 0, 0);
     for (const c of order) { const k = f.k[c.i]; if (!k) continue; const [x, y] = onMap(k[0], k[2], mapBox), me = own.has(c.i) && racers[c.i].who >= 0, q = me ? 13 : 8; g.beginPath(); g.arc(x, y, q + 3, 0, 7); g.fillStyle = me ? '#ffffff' : '#1c1530'; g.fill(); g.beginPath(); g.arc(x, y, q, 0, 7); g.fillStyle = c.color; g.fill(); }
-    if (rank.style.display !== 'none') { const list = order.slice().reverse(), key = list.map((c) => c.i + (battle ? `:${f.k[c.i]?.[K.hearts]}` : '')).join() + f.ph; if (key !== rankKey) { rankKey = key; rank.replaceChildren(...list.map((c, i) => { const li = document.createElement('li'), dot = document.createElement('i'); const human = racers[c.i]?.who >= 0; li.className = human ? (own.has(c.i) ? 'me real' : 'real') : 'cpu'; if (human) li.style.setProperty('--c', racers[c.i].color || c.color); dot.style.background = c.color; li.append(`${i + 1}`, dot, String(c.src.name ?? '').slice(0, 12)); if (battle) { const h = document.createElement('span'); h.className = 'hearts'; h.innerHTML = `<svg viewBox="0 0 32 30">${HEART}</svg>`.repeat(clamp(Math.floor(f.k[c.i]?.[K.hearts] || 0), 0, 3)); li.append(h); } else if (!human) { const tag = document.createElement('em'); tag.textContent = 'CPU'; li.append(tag); } return li; })); } rank.style.visibility = f.ph === 'grid' || trial ? 'hidden' : ''; }
+    if (rank.style.display !== 'none') { const list = order.slice().reverse(), key = list.map((c) => c.i + (battle ? `:${f.k[c.i]?.[K.hearts]}` : '')).join() + f.ph; if (key !== rankKey) { rankKey = key; rank.replaceChildren(...list.map((c, i) => { const li = document.createElement('li'), dot = document.createElement('i'); const human = racers[c.i]?.who >= 0; li.className = human ? (own.has(c.i) ? 'me real' : 'real') : 'cpu'; if (human) li.style.setProperty('--c', racers[c.i].color || c.color); dot.style.background = teams ? TEAMS[f.k[c.i]?.[K.team]]?.color ?? c.color : c.color; li.append(`${i + 1}`, dot, String(c.src.name ?? '').slice(0, 12)); if (battle) { const h = document.createElement('span'); h.className = 'hearts'; h.innerHTML = `<svg viewBox="0 0 32 30">${HEART}</svg>`.repeat(clamp(Math.floor(f.k[c.i]?.[K.hearts] || 0), 0, 3)); li.append(h); } else if (!human) { const tag = document.createElement('em'); tag.textContent = 'CPU'; li.append(tag); } return li; })); } rank.style.visibility = f.ph === 'grid' || trial ? 'hidden' : ''; }
     const n = f.ph === 'grid' ? f.count : -1; if (n !== lastCount) { const go = lastCount > 0 && f.ph === 'race'; lastCount = n; world.lights(f.ph === 'grid' ? n || 4 : 0); if (n > 0 || go) { count.textContent = go ? 'GO!' : n; count.style.color = go ? '#57f06a' : ['', '#ff5a4a', '#ffb52e', '#ffe14d'][n] ?? '#fff'; count.animate?.(go ? [{ opacity: 1, transform: 'translate(-50%,-50%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.15)', offset: 0.3 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }] : [{ opacity: 0, transform: 'translate(-50%,-50%) scale(1.9)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.95)', offset: 0.75 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }], { duration: go ? 900 : 980, fill: 'forwards' }); } }
   }
 
@@ -353,6 +357,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
       for (const c of cast) { const d = Math.hypot(c.x - camera.position.x, c.z - camera.position.z), far = Math.max(1, d / 24), top = c.y + 2.95 * SIZE * c.size; const bx = c.x - camera.position.x, bz = c.z - camera.position.z, along = (bx * ax + bz * az) / al, inWay = c !== own && (d < (ended ? 4.8 : 3.8) || (along > 0 && along < al - (ended ? 0 : 0.9) && Math.abs(bx * az - bz * ax) / al < (ended ? 2.3 : 1.25) * c.size)); if (inWay) gone.add(c.i); c.m.visible = !inWay && (c === own || d < lod); c.far.visible = !inWay && !c.m.visible; if (c.tag) { c.tag.visible = c !== own && c.g.visible && d > 5 && d < (panes.length > 4 ? 60 : 130); c.tag.scale.set(3.2 * far, 0.8 * far, 1); c.tag.position.y = top + far * 0.2; }
         if (f.ph === 'race' && !own.was?.[K.done] && c.g.visible && c.was[K.place] === mine - 1 && d > 7) { const q = Math.max(0.9, d / 19); chase.visible = true; chase.position.set(c.x, top + (c.tag ? far * 0.9 : 0.1) + q * (0.4 + Math.abs(Math.sin(st.time * 4)) * 0.25), c.z); chase.scale.setScalar(q); chase.material.color.set(c.color).lerp(col.set('#ffffff'), 0.25); } }
       ghost?.show(f.ghosts?.[p.k], st.time);
+      flags?.show(cast, K, gone, st.time, SIZE);
       heads?.show(cast, K, gone, camera, st.time, SIZE);
       veil(gone); renderer.render(scene, camera); words(p, f); }
     const want = f.ph === 'grid' ? note : f.ph === 'garage' ? `Make your kart on your phone · ${clockText(f.left25)}` : '';

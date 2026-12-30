@@ -44,7 +44,7 @@ test('battle: at most two minutes, nobody gets stuck, computers and people both 
     const { g, random } = fight(n, 7 + lengths.length * 31), own = { ...createKarts({ mode: 'moon', way: 'battle', players: people(n) }).frame() }, slow = Array(FIGHTERS).fill(0); let i = 0;
     while (g.phase !== 'over' && i++ < 6000) {
       drive(g, random); g.update(1 / 30); g.karts.forEach((k, q) => { slow[q] = k.v < 4 ? slow[q] + 1 : 0; assert.ok(slow[q] < 60, 'stuck'); });
-      if (i % 30 === 0) assert.ok(fits(tidy(JSON.parse(JSON.stringify(g.frame()))), own, {}, { k: 23, things: 6, looks: 5, view: 0 }));
+      if (i % 30 === 0) assert.ok(fits(tidy(JSON.parse(JSON.stringify(g.frame()))), own, {}, { k: 24, things: 6, looks: 5, view: 0 }));
     }
     assert.ok(g.phase === 'over' && g.clock <= TIMES.BATTLE + 0.1); lengths.push(Math.round(g.clock)); if (g.racers[g.standing[0]].who >= 0) won++; if (n === 1) first += g.karts[0].place;
     assert.equal(g.soloScore() >= 0, true); assert.ok(g.noBest);

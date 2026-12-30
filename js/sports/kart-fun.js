@@ -67,3 +67,17 @@ export function ghostKart(scene, size) {
   const m = new THREE.Mesh(mergeColored(parts, false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3f6f78, transparent: true, opacity: 0.5 })); m.visible = false; m.renderOrder = 5; m.scale.setScalar(size); scene.add(m);
   return { show(row, time) { m.visible = Boolean(row?.[4]); if (m.visible) { m.position.set(row[0], row[1] + 0.12 + Math.sin(time * 4) * 0.06, row[2]); m.rotation.y = Math.PI - row[3]; } } };
 }
+
+/** A balloon in the colour of the team over every kart. */
+export function teamShapes(scene, teams) {
+  const shape = mergeColored([[ball(1, 0, 0, 0, 0.86, 1, 0.86, 16, 12), '#ffffff'], [cone(0.18, 0.24, 0, -1.06, 0), '#ffffff'], [at(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 5), 0, -1.9, 0), '#ffffff']], false);
+  const m = new THREE.InstancedMesh(shape, new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0xffffff, shininess: 80, emissive: 0x222222 }), 12), o = new THREE.Object3D(), colors = teams.map((t) => new THREE.Color(t?.color ?? '#ffffff')); m.frustumCulled = false; m.count = 0; scene.add(m);
+  return { show(cast, K, gone, time, size) {
+    m.count = 0;
+    for (const c of cast) {
+      const t = c.was?.[K.team]; if (!t || !colors[t] || gone.has(c.i) || !c.g.visible || m.count > 11) continue; const s = size * c.size;
+      o.position.set(c.x - Math.cos(c.yaw) * 0.62 * s, c.y + (c.lift ?? 0) + 2.55 * s + Math.sin(time * 3 + c.i) * 0.06, c.z - Math.sin(c.yaw) * 0.62 * s); o.rotation.set(0, 0, Math.sin(time * 2.4 + c.i) * 0.1); o.scale.setScalar(0.42); o.updateMatrix(); m.setMatrixAt(m.count, o.matrix); m.setColorAt(m.count++, colors[t]);
+    }
+    m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  } };
+}
