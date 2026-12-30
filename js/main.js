@@ -3,7 +3,7 @@ import { surfaceAt } from './course.js';
 import { createCrowd } from './crowd.js';
 import { CLUBS, launch, stepBall } from './physics.js';
 import { drawHole, holeKey } from './hole-map.js';
-import { far, farParts, mph, yards } from './units.js';
+import { far, farParts, mph, readShot, yards } from './units.js';
 import { tipOf } from './tips.js';
 import { createReadyCard } from './ready-card.js';
 import { powerNeeded, shapeOf, tipFor, landing } from './advice.js';
@@ -915,7 +915,7 @@ function paint() {
       showPower(0);
       $('swingNote').hidden = true;
       if (game.players.length > 1 && active) toast(`${active.name}'s turn`, 1500);
-    } else if (game.phase === 'result' || (game.phase === 'holeOver' && ball)) toast(game.message, 2600);
+    } else if (game.phase === 'result' || (game.phase === 'holeOver' && ball)) toast(readShot(game.message)?.head ?? game.message, 2600); // the rest stands beside the ball
     lastPhase = game.phase;
     lastTurn = turnKey;
   }
@@ -1018,6 +1018,7 @@ function frame(now) {
   recordShot(picture, dt);
   view.update({ ...picture, dt });
   paintTag(active);
+  paintShot();
   if (events.length) {
     pendingEvents.push(...events);
     ball.events = [];
@@ -1099,6 +1100,19 @@ function paintTag(active) {
   if (tag.textContent !== active.name) tag.textContent = active.name;
   tag.style.background = active.color;
   tag.style.transform = `translate(${spot.x * innerWidth}px, ${spot.y * innerHeight}px) translate(-50%, -100%)`;
+}
+
+/** How far the ball is, beside it: it counts up in the air, and says how far from the flag it stopped. */
+let shotWords = '';
+function paintShot() {
+  const on = ball && shooter?.pos && shooter.club !== 'putter' && !practice && !$('hud').hidden && $('card').hidden && ['fly', 'roll', 'rest'].includes(ball.mode) && !(game.phase === 'flight' && $('toast').classList.contains('on')) ? view.ballAt() : null, tag = $('shotTag');
+  tag.hidden = !on;
+  if (!on) return;
+  const said = game.phase === 'flight' ? null : readShot(game.message);
+  const [a, b] = said ? [said.far, said.rest] : [far(Math.hypot(ball.x - shooter.pos.x, ball.z - shooter.pos.z)), ''];
+  if (shotWords !== a + b) { shotWords = a + b; tag.firstElementChild.textContent = a; tag.lastElementChild.textContent = b; tag.style.setProperty('--c', shooter.color); }
+  const x = Math.max(0.16, Math.min(0.84, on.x)), y = Math.max(0.3, Math.min(0.9, on.y));
+  tag.style.transform = `translate(${x * innerWidth}px, ${y * innerHeight}px) translate(-50%, calc(-100% - 9vh))`;
 }
 
 const rolling = (b) => b?.mode === 'fly' || b?.mode === 'roll';

@@ -1,10 +1,11 @@
 // The big-screen view. See docs/DESIGN.md for the contract.
 import * as THREE from '../vendor/three.module.js';
 import { surfaceAt } from './course.js';
+import { stepBall } from './physics.js';
 import { createQuality } from './quality.js';
 import { Character } from './scene-character.js';
 import { buildHole, buildSky, HORIZON } from './scene-world.js';
-import { AimLine, BallWatcher, Particles, Petals, Trail } from './scene-fx.js';
+import { AimLine, BallWatcher, Landing, Particles, Petals, Trail } from './scene-fx.js';
 import { clamp, damp, lerp, smooth, wrapAngle } from './scene-util.js';
 
 const FOV = 50;
@@ -38,7 +39,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
   // Uniforms shared by everything that moves with time or wind.
   const env = { time: { value: 0 }, wind: { value: new THREE.Vector2(1, 0) }, ball: { value: V(0, -99, 0) } };
   const sky = buildSky(SUN); scene.add(sky);
-  const particles = new Particles(scene), petals = new Petals(scene), trail = new Trail(scene), aimLine = new AimLine(scene, env.time);
+  const particles = new Particles(scene), petals = new Petals(scene), trail = new Trail(scene), landing = new Landing(scene), aimLine = new AimLine(scene, env.time);
   const watcher = new BallWatcher();
 
   const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x555555 }));
@@ -83,7 +84,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
   let act = null;           // the shot being played: who, from where, with what
   let time = 0, lastPhase = null, flightTime = 0, peak = 0, launchSpeed = 0, celebrate = 0, doneTime = 0, knock = 0;
   const pos = V(), prev = V(), vel = V();
-  let hadBall = false, apex = 0;
+  let hadBall = false, apex = 0, comesDown = null; // comesDown: where this shot will touch the ground
 
   // ---- camera state ----
   const cam = { offset: V(), look: V(), az: 0, snap: true, intro: 1, blend: 0, from: V(), fromLook: V() };
@@ -144,24 +145,30 @@ export function createScene(canvas, { adaptive = true } = {}) {
   function flightView(dt) {
     const speed = Math.hypot(vel.x, vel.z), dc = cupDist(pos), ground = world.ground(pos.x, pos.z), height = Math.max(0, pos.y - ground);
     const mode = act.mode, putt = act.club === 'putter';
-    const landing = mode !== 'fly' || (vel.y < 0 && height < Math.max(4, apex * 0.55));
+    const falling = mode !== 'fly' || (vel.y < 0 && height < Math.max(4, apex * 0.55));
     // Turn towards the pin as the ball comes down; while climbing look along its path.
     let az = speed > 1 ? Math.atan2(vel.x, -vel.z) : cam.az;
-    if (landing && dc > 2) az = Math.abs(wrapAngle(cupAngle(pos) - cam.az)) > 2.6 && dc < 12 ? cam.az : cupAngle(pos);
-    else if (landing) az = cam.az;
+    const past = falling && dc > 0.6 && dc < 12 && Math.abs(wrapAngle(cupAngle(pos) - cam.az)) > 2.2; // over the hole and beyond
+    if (falling && dc > 2) az = past ? cam.az : cupAngle(pos);
+    else if (falling) az = cam.az;
     if (mode === 'holed') az = cam.az + 0.9;
     const turn = wrapAngle(az - cam.az);
     cam.az += clamp(turn * damp(putt ? 1.2 : 2.2, dt), -1.6 * dt, 1.6 * dt);
 
     const size = smooth(8, 45, launchSpeed);
     let dist = lerp(putt ? 3.3 : 5, 10.5, size), up = lerp(putt ? 1.5 : 2, 3.4, size) + height * 0.1;
-    if (landing && !putt) { const near = smooth(14, 2, speed); dist = lerp(dist, 5.4, near); up = lerp(up, 2.2, near); }
+    if (falling && !putt) { const near = smooth(14, 2, speed); dist = lerp(dist, 5.4, near); up = lerp(up, 2.2, near); }
+    if (past && !putt && mode !== 'fly') { dist += dc * 0.9; up += dc * 0.22; } // back off until the flag is in the picture
     if (mode === 'holed') { dist = 4.2; up = 1.9; }
     const fx = Math.sin(cam.az), fz = -Math.cos(cam.az);
     want.set(pos.x - fx * dist + Math.cos(cam.az) * 0.5, pos.y + up, pos.z - fz * dist + Math.sin(cam.az) * 0.5);
     clearView(want, pos);
-    const reach = landing ? Math.min(dc * 0.45, 9) : 3 + size * 5;
-    wantLook.set(pos.x + fx * reach, pos.y + (landing ? 0.5 : 0.3 - height * 0.05), pos.z + fz * reach);
+    const reach = falling ? Math.min(dc * 0.45, 9) : 3 + size * 5;
+    wantLook.set(pos.x + fx * reach, pos.y + (falling ? 0.5 : 0.3 - height * 0.05), pos.z + fz * reach);
+    if (falling && mode === 'fly' && comesDown) { // on the way down the spot where it lands is in the picture too
+      const dx = comesDown.x - pos.x, dz = comesDown.z - pos.z, far = Math.hypot(dx, dz) || 1, k = Math.min(far, 30) / far * 0.8, low = smooth(3, 25, far);
+      want.y += low * 2.5; wantLook.lerp(tmp.set(pos.x + dx * k, lerp(pos.y, world.ground(comesDown.x, comesDown.z), 0.4), pos.z + dz * k), low);
+    }
     if (mode === 'holed') wantLook.set(pos.x, pos.y + 0.75, pos.z);
   }
 
@@ -252,6 +259,14 @@ export function createScene(canvas, { adaptive = true } = {}) {
   }
 
   // ---- effects ----
+  /** Where a ball in the air touches the ground, worked out once when it leaves. */
+  function landsAt(ball) {
+    if (ball.mode !== 'fly' || ![ball.vx, ball.vy, ball.vz].every(Number.isFinite)) return null;
+    const b = { ...ball, wind: ball.wind ?? { x: 0, z: 0 }, events: [], skipTrees: [...ball.skipTrees ?? []], hitTrees: [...ball.hitTrees ?? []] };
+    for (let i = 0; i < 900 && b.mode === 'fly' && !b.events.includes('bounce'); i++) stepBall(world.hole, b, 1 / 60);
+    return { x: b.x, z: b.z };
+  }
+
   function effect(type) {
     const p = tmp.copy(pos), s = surfaceAt(world.hole, pos.x, pos.z), hard = clamp(Math.abs(watcher.lastVy ?? 6) / 14, 0.35, 1);
     p.y = world.ground(p.x, p.z);
@@ -291,7 +306,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     ambient.color.set(th.ambient[0]); ambient.groundColor.set(th.ambient[1]); ambient.intensity = th.ambient[2];
     sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
     sky.userData.theme(th); petals.theme(th.air, th.falling);
-    particles.clear(); trail.clear(); watcher.reset();
+    particles.clear(); trail.clear(); watcher.reset(); landing.update(false); comesDown = null;
     act = null; hadBall = false; celebrate = 0; lastPhase = null; cam.snap = true;
     drawPen(null);
     thin();
@@ -309,7 +324,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     let focus = null, shade = 26;
     if (phase === 'lobby' || phase === 'gameOver') { // the final scores have everybody in one row again, winners dancing
       drawPen(null);
-      act = null; aimLine.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
+      act = null; aimLine.update(false); landing.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
       for (const s of spare) s.visible = s.userData.disc.visible = false;
       focus = lobbyView();
       const t = world.hole.tee, row = everyone.length > 4 ? Math.ceil(everyone.length / 2) : everyone.length; // more than four stand in two rows, winners in front
@@ -323,7 +338,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
       });
     } else if (!player && !act) {
       focus = lobbyView();
-      aimLine.update(false); ballMesh.visible = ballShade.visible = false;
+      aimLine.update(false); landing.update(false); ballMesh.visible = ballShade.visible = false;
     } else {
       // After a shot the game already names the next player, so the shot in
       // progress is remembered from the moment it was addressed.
@@ -341,13 +356,13 @@ export function createScene(canvas, { adaptive = true } = {}) {
       const inPlay = !!ball && phase !== 'ready';
       if (inPlay) {
         pos.set(ball.x, ball.y, ball.z);
-        if (!hadBall) { prev.copy(pos); apex = 0; flightTime = 0; doneTime = 0; launchSpeed = Math.hypot(ball.vx || 0, ball.vy || 0, ball.vz || 0) || 20; }
+        if (!hadBall) { prev.copy(pos); apex = 0; flightTime = 0; doneTime = 0; launchSpeed = Math.hypot(ball.vx || 0, ball.vy || 0, ball.vz || 0) || 20; comesDown = landsAt(ball); }
         if (Number.isFinite(ball.vx)) vel.set(ball.vx, ball.vy || 0, ball.vz);
         else if (dt > 0) vel.lerp(tmp.subVectors(pos, prev).divideScalar(dt), 0.4);
         act.flying = true; act.mode = ball.mode; flightTime += dt;
         if (!MOVING[ball.mode]) doneTime += dt;
         apex = Math.max(apex, pos.y - world.ground(pos.x, pos.z));
-        for (const e of watcher.poll(ball, vel.y)) effect(e);
+        for (const e of watcher.poll(ball, vel.y)) { effect(e); if (e === 'bounce' || e === 'tree') comesDown = null; }
         if (vel.y < 0) watcher.lastVy = vel.y;
         prev.copy(pos);
       } else if (!act.flying) pos.copy(act.pos);
@@ -415,7 +430,9 @@ export function createScene(canvas, { adaptive = true } = {}) {
       const gy = world.ground(pos.x, pos.z), h = Math.max(0, pos.y - gy);
       ballShade.visible = !gone && pos.y > gy - 0.02; ballShade.position.set(pos.x, gy + 0.03, pos.z);
       ballShade.scale.setScalar(Math.max(r * 1.45, d * 0.011) * (1 + h * 0.012));
-      trail.update(ballMesh.position, act.flying && MOVING[act.mode] && vel.length() > (putt ? 0.8 : 1.5), act.color, camera, dt, putt ? 0.7 : 1.1);
+      trail.update(ballMesh.position, act.flying && MOVING[act.mode] && vel.length() > 0.3, act.color, camera, dt, putt ? 0.1 : 0.9);
+      const spot = comesDown ?? pos;
+      landing.update(act.flying && !putt && !gone && !shot, spot, world.ground(spot.x, spot.z), act.color, camera, time);
 
       // aim line: to the cup for putts, a pointer of fixed length otherwise
       const dc = cupDist(act.pos);
@@ -508,5 +525,12 @@ export function createScene(canvas, { adaptive = true } = {}) {
     return tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.95 ? { x: (tmp.x + 1) / 2, y: (1 - tmp.y) / 2 } : null;
   }
 
-  return { setHole, update, resize, above, draw, canvas, debug: { renderer, camera, scene } };
+  /** Where the ball is in the picture, for the words beside it. */
+  function ballAt() {
+    if (!ballMesh.visible) return null;
+    tmp.copy(pos).project(camera);
+    return tmp.z < 1 && Math.abs(tmp.x) < 1 && Math.abs(tmp.y) < 1 ? { x: (tmp.x + 1) / 2, y: (1 - tmp.y) / 2 } : null;
+  }
+
+  return { setHole, update, resize, above, ballAt, draw, canvas, debug: { renderer, camera, scene } };
 }

@@ -96,7 +96,8 @@ export class Petals {
   }
 }
 
-const TRAIL = 80;
+const TRAIL = 360;
+/** A ribbon behind the ball. It stays until the next shot, so everybody can see the whole way it took. */
 export class Trail {
   constructor(scene) {
     const g = new THREE.BufferGeometry();
@@ -107,30 +108,61 @@ export class Trail {
     g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.visible = false; scene.add(this.mesh);
-    this.pts = []; this.c = new THREE.Color(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3();
+    this.pts = []; this.c = new THREE.Color(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.head = new THREE.Vector3();
   }
   clear() { this.pts.length = 0; this.mesh.visible = false; }
-  update(p, active, color, camera, dt, life = 1.1) {
-    for (const q of this.pts) q.age += dt;
-    while (this.pts.length && this.pts[0].age > life) this.pts.shift();
-    const last = this.pts[this.pts.length - 1];
-    if (active && (!last || last.distanceToSquared(p) > 0.0025)) {
-      if (this.pts.length >= TRAIL) this.pts.shift();
-      const q = p.clone(); q.age = 0; this.pts.push(q);
+  /** gap: metres between two points of the ribbon. */
+  update(p, active, color, camera, dt, gap = 0.9) {
+    const { pts } = this, last = pts[pts.length - 1];
+    if (active && (!last || last.distanceToSquared(p) > gap * gap)) {
+      if (pts.length >= TRAIL - 1) pts.shift();
+      pts.push(p.clone());
     }
-    const n = this.pts.length; this.mesh.visible = n > 2; if (n < 3) return;
+    if (active) this.head.copy(p);
+    const n = pts.length + 1; this.mesh.visible = n > 2; if (n < 3) return;
     this.c.set(color);
     for (let i = 0; i < n; i++) {
-      const q = this.pts[i], f = 1 - q.age / life;
-      const t = this.a.subVectors(this.pts[Math.min(i + 1, n - 1)], this.pts[Math.max(i - 1, 0)]);
+      const q = i < n - 1 ? pts[i] : this.head, f = i / (n - 1), k = i * 6, m = i * 8;
+      const t = this.a.subVectors(i < n - 2 ? pts[i + 1] : this.head, pts[Math.max(i - 1, 0)]);
       const e = this.b.subVectors(camera.position, q), d = e.length();
-      const side = t.cross(e).normalize().multiplyScalar(Math.max(0.004, d * 0.0068) * (0.25 + 0.75 * f));
-      this.pos.set([q.x + side.x, q.y + side.y, q.z + side.z, q.x - side.x, q.y - side.y, q.z - side.z], i * 6);
-      const w = smooth(0.35, 1, f), r = lerp(this.c.r, 1, w), g = lerp(this.c.g, 1, w), b = lerp(this.c.b, 1, w), al = f * 0.9 * smooth(1.5, 4, d);
-      this.col.set([r, g, b, al, r, g, b, al], i * 8);
+      const side = t.cross(e).normalize().multiplyScalar(Math.max(0.005, d * 0.0095) * (0.45 + 0.55 * f));
+      this.pos[k] = q.x + side.x; this.pos[k + 1] = q.y + side.y; this.pos[k + 2] = q.z + side.z; this.pos[k + 3] = q.x - side.x; this.pos[k + 4] = q.y - side.y; this.pos[k + 5] = q.z - side.z;
+      const w = smooth(0.97, 1, f) * 0.8; // white hot at the ball, the player's colour behind it
+      this.col[m] = this.col[m + 4] = lerp(this.c.r, 1, w); this.col[m + 1] = this.col[m + 5] = lerp(this.c.g, 1, w); this.col[m + 2] = this.col[m + 6] = lerp(this.c.b, 1, w);
+      this.col[m + 3] = this.col[m + 7] = (0.45 + 0.5 * f) * smooth(1.5, 4, d);
     }
     this.mesh.geometry.setDrawRange(0, (n - 1) * 6);
     this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.geometry.attributes.color.needsUpdate = true;
+  }
+}
+
+/** Where the ball comes down: rings on the ground, a soft beam of light and a drop that points at the spot. Big from any distance. */
+export class Landing {
+  constructor(scene) {
+    this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
+    const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    const add = (geo, m, order) => { const o = new THREE.Mesh(geo, m); o.renderOrder = order; o.frustumCulled = false; this.group.add(o); return o; };
+    this.paint = mat(0xffffff, 0.8); this.solid = mat(0xffffff, 1);
+    const ground = (m) => { m.depthTest = false; return m; }; // never cut off by a bump in the grass
+    this.disc = add(new THREE.CircleGeometry(0.82, 40).rotateX(-Math.PI / 2), ground(this.paint), 3);
+    this.ring = add(new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2), ground(mat(0xffffff, 0.95)), 4);
+    this.wave = add(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), ground(mat(0xffffff, 0.6)), 4);
+    const beam = new THREE.CylinderGeometry(0.3, 0.3, 7, 24, 1, true).translate(0, 3.5, 0), y = beam.attributes.position, c = new Float32Array(y.count * 4).fill(1);
+    for (let i = 0; i < y.count; i++) c[i * 4 + 3] = y.getY(i) > 1 ? 0 : 0.55;
+    beam.setAttribute('color', new THREE.BufferAttribute(c, 4));
+    this.beam = add(beam, Object.assign(mat(0xffffff, 1), { vertexColors: true }), 5);
+    this.drop = new THREE.Group(); this.group.add(this.drop);
+    for (const [k, m, order] of [[1.2, mat(0xffffff, 1), 6], [1, this.solid, 7]]) for (const g of [new THREE.SphereGeometry(0.42, 20, 14).translate(0, 0.72, 0), new THREE.ConeGeometry(0.36, 0.75, 20, 1, true).rotateX(Math.PI).translate(0, 0.3, 0)]) {
+      const o = new THREE.Mesh(g, m); o.scale.setScalar(k); o.position.y = k > 1 ? -0.13 : 0; o.renderOrder = order; o.frustumCulled = false; this.drop.add(o);
+    }
+  }
+  update(show, p, y, color, camera, time) {
+    this.group.visible = show; if (!show) return;
+    const d = Math.hypot(camera.position.x - p.x, camera.position.y - y, camera.position.z - p.z), s = Math.max(0.42, Math.min(7, d * 0.042)), q = (time * 0.8) % 1;
+    this.group.position.set(p.x, y + 0.05, p.z); this.group.scale.setScalar(s);
+    this.paint.color.set(color); this.solid.color.set(color);
+    this.wave.scale.setScalar(1 + q * 0.9); this.wave.material.opacity = 0.7 * (1 - q);
+    this.drop.position.y = 1.1 + Math.abs(Math.sin(time * 2.6)) * 0.5;
   }
 }
 

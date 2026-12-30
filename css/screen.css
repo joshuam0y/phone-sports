@@ -155,3 +155,7 @@ body[data-replay] #fans { visibility:hidden; }
 
 /* Phones are being lined up: one big X, right in the middle. */
 #bigX { position:fixed; left:50%; top:50%; z-index:60; width:min(46vh,46vw); aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:#fffafc; box-shadow:0 0 0 1.2vh #2b1b4d,0 2vh 6vh #0008; pointer-events:none; } #bigX[hidden] { display:none; } #bigX svg { display:block; width:100%; height:100%; } #bigX path { fill:none; stroke:#d8372a; stroke-width:15; stroke-linecap:round; }
+
+/* Golf: how far the ball went, beside the ball. */
+#shotTag { left:0; top:0; display:grid; justify-items:center; padding:.18em .7em .3em; border:4px solid var(--c); border-radius:26px; background:rgba(255,250,252,.95); font-size:clamp(20px,2vw,38px); line-height:1.1; white-space:nowrap; pointer-events:none; }
+#shotTag b { font-size:2em; line-height:1; font-variant-numeric:tabular-nums; } #shotTag span:empty { display:none; } body[data-replay] #shotTag { visibility:hidden; }

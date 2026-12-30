@@ -1,6 +1,6 @@
 // Turn order, scoring and phases. Pure: `game` is plain JSON; every function mutates it in place.
 import { COURSES, heightAt, surfaceAt } from './course.js';
-import { far, yards } from './units.js';
+import { far, shotParts, yards } from './units.js';
 import { CLUBS, launch, suggestAim, suggestClub } from './physics.js';
 import { add, most, got, tallies } from './tally.js';
 
@@ -232,11 +232,11 @@ function scoreName(strokes, par) {
   return names[over] ?? `In the hole, ${over > 0 ? '+' : ''}${over}`;
 }
 
-function restMessage(hole, p) {
+function restMessage(hole, p, went) {
   const left = distance(hole, p);
-  const togo = `${far(left)} to go`;
+  const words = p.club === 'putter' ? `${far(left)} to go` : shotParts(went, left).join(', ');
   const where = { green: 'On the green!', bunker: 'In the bunker', rough: 'In the rough', fairway: 'On the fairway' };
-  return `${where[surfaceAt(hole, p.pos.x, p.pos.z)] ?? 'Safe'}, ${togo}`.replace('!,', '!');
+  return `${where[surfaceAt(hole, p.pos.x, p.pos.z)] ?? 'Safe'}. ${words}`.replace('!.', '!');
 }
 
 /** What this shot adds to the table at the end. */
@@ -265,8 +265,9 @@ export function finishShot(game, ball) {
       game.message = 'In the water, +1. Next one from the island!';
     }
   } else {
+    const went = Math.hypot(ball.x - p.pos.x, ball.z - p.pos.z);
     p.pos = { x: ball.x, y: heightAt(hole, ball.x, ball.z), z: ball.z };
-    game.message = restMessage(hole, p);
+    game.message = restMessage(hole, p, went);
   }
   if (!p.done && p.strokes >= limit) {
     p.strokes = limit;
