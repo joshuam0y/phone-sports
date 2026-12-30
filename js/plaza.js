@@ -124,8 +124,8 @@ export function solidsOf(spots) {
       case 'karts': post(-0.2, -1.95, 0.8); post(1.35, -2.3, 0.08); break;
       default: post(0, -2, 0.55);
     }
-    // the sign posts
-    if (s.board) for (const k of [-1, 1]) out.push({ x: s.board.x + k * s.board.w * 0.32, z: s.board.z - 0.09, r: 0.08 });
+    // the sign post
+    if (s.board) out.push({ x: s.board.x, z: s.board.z, r: 0.08 });
   }
   return out;
 }

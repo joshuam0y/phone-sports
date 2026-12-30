@@ -7,6 +7,7 @@ import { HOODS, HOOD_GATES, BENCHES, LAMPS, cameraGroup } from './plaza.js';
 import { groundAt } from './playground.js';
 import { buildYard, paintYard } from './playground-scene.js';
 import { pieceFor, buildBowlingPins } from './plaza-pieces.js';
+import { buildSigns, buildHoodSigns } from './plaza-signs.js';
 import { createDrillScene } from './plaza-drills-scene.js';
 import { Character } from './scene-character.js';
 import { buildSky, HORIZON, pineGeometry, roundGeometry } from './scene-world.js';
@@ -20,7 +21,6 @@ const MAP = { w: 96, d: 70, x: -48, z: -38, px: 28 }; // the painted part of the
 export const CONFETTI = ['#ff4b3e', '#ffd23c', '#3ea8ff', '#52d869', '#ff7ad1', '#ffffff'];
 // Podium places: [x, height, z]. Fourth place claps from the side.
 const PODIUM = [[0, 1.25, 4.6], [-1.75, 0.85, 4.75], [1.75, 0.5, 4.75], [3.9, 0, 5.4], [-3.9, 0, 5.4], [5.1, 0, 5], [-5.1, 0, 5], [6.3, 0, 4.6]];
-const FONT = '"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 function paintGround(spots) {
@@ -70,55 +70,6 @@ function paintGround(spots) {
 }
 
 const TROPHY_ICON = '<circle cx="32" cy="32" r="24" fill="#ffc928"/>';
-/** Name boards for every sport, in one texture and one mesh. */
-function buildSigns(spots) {
-  const W = 320, H = 200, cols = 4, rows = Math.ceil(spots.length / cols), canvas = document.createElement('canvas');
-  canvas.width = W * cols; canvas.height = H * rows;
-  const c = canvas.getContext('2d'), texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
-  const pos = [], uv = [], idx = [], posts = [];
-  spots.forEach((s, i) => {
-    const x0 = i % cols * W, y0 = Math.floor(i / cols) * H, name = s.name;
-    c.save(); c.translate(x0, y0); c.beginPath(); c.roundRect(4, 4, W - 8, H - 8, 34); c.fillStyle = '#fffdf3'; c.fill();
-    c.beginPath(); c.roundRect(14, 14, W - 28, H - 28, 26); c.fillStyle = s.color; c.fill();
-    c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = `800 ${name.length > 10 ? 40 : 48}px ${FONT}`; c.fillText(name, W / 2, H - 46, W - 44); if (s.soon) { c.font = `800 30px ${FONT}`; c.fillText('Coming soon', W / 2, H - 150, W - 44); } c.restore();
-    const icon = new Image();
-    icon.onload = () => { c.drawImage(icon, x0 + W / 2 - 54, y0 + 20, 108, 108); texture.needsUpdate = true; };
-    icon.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 64 64">${s.icon}</svg>`)}`;
-    // Boards at the back stand tall and those at the front stay low, so none of them hides a player.
-    const d = Math.hypot(s.x, s.z), out = 3.6, w = 2.8, h = w * H / W, y = 3.3, tip = -0.12;
-    const x = s.x + s.x / d * out, z = s.z + s.z / d * out, n = pos.length / 3;
-    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x + u * w / 2, y + v * h / 2 * Math.cos(tip), z + v * h / 2 * Math.sin(tip)); uv.push((x0 + (u + 1) / 2 * W) / canvas.width, 1 - (y0 + (1 - v) / 2 * H) / canvas.height); }
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    for (const k of [-1, 1]) posts.push([new THREE.BoxGeometry(0.1, y, 0.1).translate(x + k * w * 0.32, y / 2, z - 0.09), '#8a5a34']);
-    s.board = { x, y: y + h / 2, z };
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide }); m.userData.textures = [texture];
-  return { mesh: new THREE.Mesh(g, m), posts };
-}
-
-/** Big signs where each path leaves the fountain, naming the neighbourhood. */
-function buildHoodSigns() {
-  const places = HOOD_GATES;
-  const group = new THREE.Group(), colors = { rackets: '#c4501f', games: '#d97706', track: '#c2410c', racing: '#b3246b' };
-  for (const [id, x, z, turn] of places) {
-    const hood = HOODS.find((h) => h.id === id), canvas = document.createElement('canvas');
-    canvas.width = 512; canvas.height = 128;
-    const c = canvas.getContext('2d');
-    c.beginPath(); c.roundRect(4, 4, 504, 120, 30); c.fillStyle = '#fffdf3'; c.fill();
-    c.beginPath(); c.roundRect(12, 12, 488, 104, 24); c.fillStyle = colors[id]; c.fill();
-    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 58px ${FONT}`; c.fillText(hood.name, 256, 66, 470);
-    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
-    board.position.set(x, 3.4, z); board.rotation.y = turn; group.add(board);
-    { const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.4, 0.14), new THREE.MeshLambertMaterial({ color: '#8a5a34' })); post.position.set(x, 1.7, z); group.add(post); }
-  }
-  return group;
-}
-
 /** `view` is what js/scene.js returns. plaza: from js/plaza.js, for the spots. */
 export function createPlazaScene(view, plazaSpots) {
   const spots = plazaSpots.map((s) => { const sport = CATALOG.find((q) => q.id === s.id); return sport ? { ...s, name: sport.name, color: sport.color, icon: sport.icon } : { ...s, icon: s.icon ?? TROPHY_ICON }; });
@@ -189,7 +140,7 @@ export function createPlazaScene(view, plazaSpots) {
 
   // ---- signs
   const signs = buildSigns(spots); scene.add(signs.mesh); solid(signs.posts);
-  scene.add(buildHoodSigns());
+  const hoodSigns = buildHoodSigns(); scene.add(hoodSigns.group);
 
   // ---- trees, bushes and flowers: instanced
   const o = new THREE.Object3D(), color = new THREE.Color();
@@ -328,6 +279,7 @@ export function createPlazaScene(view, plazaSpots) {
     sky.userData.update(dt, wind); fx.update(dt, wind);
 
     frameView(list, insets, ceremony, dt);
+    signs.update(camera.position); hoodSigns.update(camera.position);
     sky.position.set(camera.position.x, 0, camera.position.z);
     view.draw(scene, camera, relaxed);
   }
