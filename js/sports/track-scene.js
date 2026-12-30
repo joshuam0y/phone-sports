@@ -130,6 +130,10 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       const span = (rows) => rows.length ? Math.max(Math.max(...rows.map((r) => r[1])) - Math.min(...rows.map((r) => r[1])), Math.max(...rows.map((r) => r[3])) - Math.min(...rows.map((r) => r[3]))) : 0;
       // one picture while everybody is close; otherwise stay with the people
       let group = carrying.length ? carrying : men;
+      if (carrying.length && span(carrying) > 26) { // far apart: stay with the real people and whoever runs near them
+        const ours = carrying.filter((r) => list[r[0]]?.person >= 0);
+        if (ours.length) group = carrying.filter((r) => ours.some((q) => Math.hypot(r[1] - q[1], r[3] - q[3]) < 14));
+      }
       if (f.ph === 'race' && span(men) > 16 && !carrying.length) {
         group = focus.filter((r) => Math.hypot(r[1] - lead[1], r[3] - lead[3]) <= 10);
       }
@@ -137,15 +141,16 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       const spread = span(group);
       const cx = group.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 40, cz = group.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : 0;
       const near = focus.some((r) => Math.hypot(r[1] - 41, r[3] + 42.2) < 14 && r[4] > -0.2 && r[4] < 0.3);
-      if (f.ph === 'marks' || f.ph === 'set') { eye = [cx + 9, 3.2, cz + 9]; look = [cx, 1, cz - 2]; fov = 50; }
+      if ((f.ph === 'marks' || f.ph === 'set') && !carrying.length) { eye = [cx + 9, 3.2, cz + 9]; look = [cx, 1, cz - 2]; fov = 50; }
       else if (f.ph === 'board') { eye = [41.5 + 12, 5, -42 + 12]; look = [41.5, 1, -42]; fov = 50; }
-      else if (near && f.ph === 'race') { eye = [41.5 - 9, 3.5, -42.2 - 11]; look = [41.5, 1.2, -42.2]; fov = 46; }
+      else if (near && f.ph === 'race' && !(carrying.length && spread > 9)) { eye = [41.5 - 9, 3.5, -42.2 - 11]; look = [41.5, 1.2, -42.2]; fov = 46; }
       else {
-        const back = 7 + spread * 0.55, up = 3 + spread * 0.25;
-        const d = lead[4] ?? 0;
+        // the relay shows whole teams at once, the inside lane far behind on the bend too: higher and farther back
+        const wide = carrying.length > 0, back = wide ? 9 + spread * 0.8 : 7 + spread * 0.55, up = wide ? 5 + spread * 0.42 : 3 + spread * 0.25;
+        const d = wide ? Math.atan2(group.reduce((n, r) => n + Math.sin(r[4]), 0), group.reduce((n, r) => n + Math.cos(r[4]), 0)) : lead[4] ?? 0;
         const fx = -Math.sin(d), fz = -Math.cos(d);
         eye = [cx - fx * back + 1.5, up, cz - fz * back];
-        look = [cx + fx * 4, 1.1, cz + fz * 4];
+        look = wide ? [cx, 0.6, cz] : [cx + fx * 4, 1.1, cz + fz * 4];
         fov = 48;
       }
     } else {
