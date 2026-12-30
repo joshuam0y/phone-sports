@@ -112,7 +112,7 @@ export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball
 // What a group may vote on. A sport may say `fit` itself: { least, most: how many people a mode is fun with (not named: everybody), together: modes with all on one side, so nobody can win a tournament round }.
 const LEVELS = ['easy', 'normal', 'hard']; // against the computer, with everybody on one side
 const RALLY_FIT = { most: { easy: 2, normal: 2, hard: 2, doubles: 4 }, together: ['easy', 'normal', 'hard'] };
-const FIT = { tennis: RALLY_FIT, pickleball: RALLY_FIT, badminton: RALLY_FIT, tabletennis: RALLY_FIT, volleyball: { most: { easy: 4, normal: 4, hard: 4 }, together: ['easy', 'normal', 'hard'] }, bowling: { most: { full: 4 } } };
+const FIT = { tennis: RALLY_FIT, pickleball: RALLY_FIT, badminton: RALLY_FIT, tabletennis: RALLY_FIT, volleyball: { most: { easy: 4, normal: 4, hard: 4 }, together: ['easy', 'normal', 'hard'] }, bowling: { most: { full: 4 } }, boxing: { together: ['computer'] }, hunting: { together: ['team'] } };
 /** The modes of a sport that fit this many people; contest: only those with a winner among them. A new mode fits everybody until FIT says otherwise. */
 export function modesFor(sport, players, contest = false) {
   const { least = {}, most = {}, together = LEVELS } = sport.fit ?? FIT[sport.id] ?? {};

@@ -137,11 +137,13 @@ let recordsSeen = null; // on a watching screen
 const votes = createVoteRoom({
   watching, sound, changed: () => changed(), toast: (...a) => toast(...a), alias: (id) => party.alias(id), players: () => game.players,
   voters: () => activePlayers(game.players).filter((p) => phones.has(p.id)).map((p) => p.id),
+  lining: () => [...liningUp.keys()],
   canOpen: () => game.phase === 'lobby' && !arcade.active && !brief && (!party.view() || party.needsVote),
   onGame(sport, mode, options) { arcade.choose(sport, mode, options); start(); },
   onTour: (total) => party.voted(total),
-  onRound(sport, mode, options) { party.chosen(sport, mode, options); start(); },
-  onCancel(inTour) { if (inTour && !party.view()?.sports.length) party.stop(); },
+  // All the games are chosen before the first one starts.
+  onRound(sport, mode, options) { party.chosen(sport, mode, options); if (!party.needsVote) toast(party.programme, 5000); start(); },
+  onCancel(inTour) { if (inTour) party.stop(); },
 });
 let brief = null;     // the get-ready screen: {n, sport, mode, keys, tip, until, ready: Set of ids, known: ids that had the lesson before}
 let briefSeen = null; // on a watching screen: what the host said about it

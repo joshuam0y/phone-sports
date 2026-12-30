@@ -4,10 +4,10 @@ import { createVoteBoard } from './vote-board.js';
 import { modesFor, sportById, usualMode } from './catalog.js';
 
 /**
- * players(): everybody. voters(): those who are here and play. alias(id): their public name. canOpen(): the park is open and nothing else is going on.
+ * players(): everybody. voters(): those who are here and play. lining(): who is lining up their phone. alias(id): their public name. canOpen(): the park is open and nothing else is going on.
  * onGame(sport, mode), onTour(total), onRound(sport, mode): what the group has decided. onCancel(round). party: for the rounds of a tournament.
  */
-export function createVoteRoom({ watching, players, voters, alias, canOpen, changed, toast, sound, onGame, onTour, onRound, onCancel }) {
+export function createVoteRoom({ watching, players, voters, lining = () => [], alias, canOpen, changed, toast, sound, onGame, onTour, onRound, onCancel }) {
   const board = createVoteBoard({ player: (id) => players().find((p, i) => (watching ? p.id : `p${i}`) === id), sound });
   let vote = null, seen = null, asked = 0, empty = 0;
 
@@ -48,7 +48,7 @@ export function createVoteRoom({ watching, players, voters, alias, canOpen, chan
       if (watching) return;
       if (vote) {
         const here = voters();
-        vote.setVoters(here);
+        vote.setVoters(here); vote.setLining(lining());
         if ((empty = here.length ? 0 : empty + dt) > 5) { const inTour = vote.frame().total > 0; close(); onCancel(inTour); changed(); return; } // everybody has gone
         const news = vote.tick(dt), { result } = vote;
         if (result) {

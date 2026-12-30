@@ -184,3 +184,15 @@ test('courts, arenas and how a game ends are on the ballot; without a choice the
   assert.deepEqual(cleanOptions(hoops, 'one', null), { end: '21' }); assert.deepEqual(cleanOptions(hoops, 'one', { end: '11', court: 'beach' }), { end: '11', court: 'beach' });
   assert.deepEqual(cleanOptions(sword, 'fight', { arena: 'castle' }), { arena: 'castle' }); assert.deepEqual(cleanOptions(sword, 'fight', { arena: 'the moon' }), {});
 });
+
+test('the clock waits while a phone is being lined up, but not for ever', () => {
+  const v = start(['a', 'b'], { start: 'game', round: 1, total: 3 }), run = (s) => { for (let i = 0; i < s / DT; i++) v.tick(DT); };
+  v.setLining(['a']); run(5);
+  assert.equal(v.frame().left, VOTE_TIME); assert.equal(v.frame().lining, true); assert.match(wordsOf(v.frame()), /line up/i);
+  v.tap('b', 1, 0); assert.equal(v.voteOf('b'), 0, 'who is ready may already tap');
+  v.setLining([]); run(2); assert.ok(v.frame().left < VOTE_TIME); assert.equal(v.frame().lining, false);
+  v.setLining(['somebody who sits out']); run(1); assert.equal(v.frame().lining, false);
+  const w = start(['a', 'b'], { start: 'game', round: 1, total: 3 });
+  for (let i = 0; i < 40 / DT && w.frame().phase === 'vote'; i++) { w.setLining(['a']); w.tick(DT); }
+  assert.notEqual(w.frame().phase, 'vote', 'a phone that never gets there does not stop the party');
+});

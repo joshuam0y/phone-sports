@@ -238,7 +238,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   const newLiner = () => { liner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); };
   const lineUp = createLineUp({
     make, tell: (on) => send({ t: 'line', on }),
-    onDone() { liner.expect(`centre${++lines}`); lined = liner.pointer.lined ?? lined; if (detector?.kind === 'hunt') { detector.lined = lined; detectorKey = ''; } },
+    onDone() { voteLiner = null; liner.expect(`centre${++lines}`); lined = liner.pointer.lined ?? lined; if (detector?.kind === 'hunt') { detector.lined = lined; detectorKey = ''; } },
     onClose() { liner = null; wandered = 0; refresh(); },
     buzz() { navigator.vibrate?.(60); sound.tone(660, 990, 0.12, 0.25); },
   });
@@ -474,7 +474,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     paintOptions();
     paintPicker();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
-    if (state?.phase === 'lobby' && state.brief?.x && !state.brief.done && !asked) startLine(); // before the first game of a visit
+    if (state?.phase === 'lobby' && !asked && ((state.brief?.x && !state.brief.done) || vote.pointing)) startLine(); // before the first game or the first vote of a visit
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
     const choosing = Boolean(sport?.choosing);
