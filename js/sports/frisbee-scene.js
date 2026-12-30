@@ -22,10 +22,10 @@ export function createFrisbeeScene(canvas, { players, mode }) {
   // ---- lawn with mown stripes, hills, a ring of trees
   const lawn = painted(256, 256, (g) => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#7fd05a' : '#72c450'; g.fillRect(0, i * 64, 256, 64); } });
   lawn.wrapS = lawn.wrapT = THREE.RepeatWrapping; lawn.repeat.set(16, 16);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, 320).rotateX(-Math.PI / 2), withMap(new THREE.MeshLambertMaterial(), lawn)); ground.position.z = -60; ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, 320).rotateX(-Math.PI / 2), withMap(new THREE.MeshLambertMaterial(), lawn)); ground.position.z = -60; ground.receiveShadow = true; ground.renderOrder = -60; /* under the painted lines */ scene.add(ground);
   const far = [], woods = [], bits = [], clouds = [];
   for (const [x, z, q, c] of [[-70, -150, 46, '#8fd07a'], [10, -165, 60, '#9fd98a'], [80, -150, 50, '#86c978'], [-125, -110, 45, '#93d382'], [130, -110, 45, '#93d382']]) far.push([new THREE.SphereGeometry(q, 24, 12).scale(1.5, 0.42, 1).translate(x, -4, z), c]);
-  for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, z = 4 - i * 2.5 - r() * 2, x = s * ((course ? 25 : 14.5) + r() * 10), k = 2 + r() * 1.4; if (r() < 0.3) pine(woods, x, z, k * 0.8, k * 3.2); else leafy(woods, x, z, k, k * 2.4, i); }
+  for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, z = 4 - i * 2.5 - r() * 2, x = s * ((course ? 35 : 14.5) + r() * 10), k = 2 + r() * 1.4; if (r() < 0.3) pine(woods, x, z, k * 0.8, k * 3.2); else leafy(woods, x, z, k, k * 2.4, i); }
   for (let i = 0; i < 22; i++) leafy(woods, -44 + i * 4.2 + r() * 2, (course ? -104 : -46) - r() * 10, 3 + r() * 1.6, 8 + r() * 3, i);
   for (let i = 0; i < 120; i++) bits.push([box(0.2, 0.12, 0.2, (r() - 0.5) * (course ? 46 : 26), 0.08, 3 - r() * (course ? 95 : 36)), ['#ffffff', '#ffe14a', '#ff9ac2'][i % 3]]); // daisies
   for (const [x, y, z, q] of [[-46, 44, -150, 7], [24, 52, -160, 9], [74, 40, -140, 6]]) for (let i = 0; i < 4; i++) clouds.push([ball(q * (1 - Math.abs(i - 1.4) * 0.22), x + i * q * 0.9, y, z, 2), '#ffffff']);
@@ -70,8 +70,8 @@ export function createFrisbeeScene(canvas, { players, mode }) {
 
   // ---- discs, the dotted lines, names, points that pop up
   const discs = players.map((p) => { const m = st.solid([[new THREE.LatheGeometry([[0, 0.075], [0.2, 0.075], [0.29, 0.04], [0.31, 0], [0.27, -0.01], [0.25, 0.03], [0, 0.045]].map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 30), p.color], [at(new THREE.TorusGeometry(0.19, 0.022, 6, 28).rotateX(Math.PI / 2), 0, 0.075, 0), '#ffffff'], [box(0.1, 0.02, 0.26, 0.12, 0.08, 0), '#ffffff']], { flat: false }); m.receiveShadow = false; m.visible = false; return { m, trail: new Trail(st, p.color, 22), spin: 0 }; });
-  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial(), DOTS * players.length); dots.frustumCulled = false; scene.add(dots);
-  const o = new THREE.Object3D(), paint = players.map((p) => new THREE.Color(p.color).lerp(new THREE.Color('#ffffff'), 0.25)); dots.setColorAt(0, paint[0]);
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), DOTS * players.length); dots.frustumCulled = false; scene.add(dots);
+  const o = new THREE.Object3D(), paint = players.map((p) => new THREE.Color(p.color).lerp(new THREE.Color('#ffffff'), 0.1)); dots.setColorAt(0, paint[0]);
   const plates = players.length < 2 ? [] : players.map((p) => { const tex = painted(384, 96, (g) => { g.font = `800 58px ${FONT}`; const wide = Math.min(372, g.measureText(p.name).width + 50); g.fillStyle = p.color; g.beginPath(); g.roundRect(192 - wide / 2, 8, wide, 80, 40); g.fill(); text(g, p.name, 192, 51, 58, '#ffffff', 'center', 330); }), m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), withMap(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false }), tex)); m.renderOrder = 40; scene.add(m); return m; });
   const pops = Array.from({ length: 8 }, () => { const tex = painted(256, 128, () => {}), m = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.4), withMap(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false }), tex)); m.visible = false; m.renderOrder = 45; scene.add(m); return { m, tex, t: 9 }; });
   function pop(words, x, y, z, color) {
@@ -110,7 +110,7 @@ export function createFrisbeeScene(canvas, { players, mode }) {
       else { disc.trail.clear(); disc.m.position.copy(hand); disc.m.rotation.set(0, 0, -a[1] * 0.6); disc.m.scale.setScalar(1.15); }
       if (a[2] >= 0.5 && f.ph === 'play') { // the line it will take
         const from = { x: lie[1], z: lie[2], face: lie[3], range: lie[4] }, show = course && lie[4] > 30 ? 0.72 : course ? 1 : 0.9;
-        for (let k = 1; k <= DOTS; k++) { const s = (k - 0.5 + (t * 1.6) % 1) / DOTS * show; flyAt(from, a[1], 0, s, q); o.position.set(q.x, q.y, -q.z); o.scale.setScalar(Math.max(0.07, st.camera.position.distanceTo(o.position) * 0.0072) * (1 - 0.35 * s)); o.updateMatrix(); dots.setMatrixAt(dotted, o.matrix); dots.setColorAt(dotted++, paint[i]); }
+        for (let k = 1; k <= DOTS; k++) { const s = (k - 0.5 + (t * 1.6) % 1) / DOTS * show; flyAt(from, a[1], 0, s, q); o.position.set(q.x, q.y, -q.z); o.scale.setScalar(Math.max(0.1, st.camera.position.distanceTo(o.position) * 0.0105) * (1 - 0.35 * s)); o.updateMatrix(); dots.setMatrixAt(dotted, o.matrix); dots.setColorAt(dotted++, paint[i]); }
       }
     });
     dots.count = dotted; dots.visible = dotted > 0; if (dotted) { dots.instanceMatrix.needsUpdate = true; dots.instanceColor.needsUpdate = true; }
@@ -121,10 +121,10 @@ export function createFrisbeeScene(canvas, { players, mode }) {
     else {
       const [bx, bz] = hole.basket, on = f.lies.filter((l) => !f.holed[l[0]]), use = on.length ? on : f.lies, gap = (l) => Math.hypot(bx - l[1], bz - l[2]); let back = use[0]; for (const l of use) if (gap(l) > gap(back)) back = l;
       const mid = use.reduce((s, l) => s + l[1], 0) / use.length, sx = (mid + back[1]) / 2, dx = bx - sx, dz = bz - back[2], d = Math.max(1, Math.hypot(dx, dz)), ux = dx / d, uz = dz / d, wide = Math.max(...use.map((l) => Math.abs((l[1] - sx) * uz - (l[2] - back[2]) * ux)));
-      const off = 7.2 + Math.min(9, wide * 0.8), left = f.aims.some((a) => a[2] >= 0.5), n = f.discs.length;
+      const off = 9.4 + Math.min(9, wide * 0.8), left = f.aims.some((a) => a[2] >= 0.5), n = f.discs.length;
       if (f.ph === 'intro' && f.t < 2) { const u = smooth(0, 2, f.t); st.shot([lerp(bx + 5, bx + 2, u), 5.5, -bz + lerp(8, 12, u)], [bx, 1.8, -bz], enter ? 0 : 3, dt, 44); } // first a look at the basket
       else if (n && !left && (f.ph === 'play' || f.ph === 'rest')) { const fx = f.discs.reduce((s, k) => s + k[1], 0) / n, fz = f.discs.reduce((s, k) => s + k[3], 0) / n, near = Math.hypot(bx - fx, bz - fz) * 0.35 + 9; st.shot([lerp(sx, fx, 0.7), 4.6, -(fz - near)], [lerp(fx, bx, 0.5), 1.6, -lerp(fz, bz, 0.5) - 1], 2.2, dt, 44); }
-      else st.shot([sx - ux * off, 4.1 + off * 0.12, -back[2] + uz * off], [sx + ux * Math.min(26, d), 1.6, -back[2] - uz * Math.min(26, d)], first ? 0 : 3, dt, 44);
+      else st.shot([sx - ux * off, 4.2 + off * 0.12, -back[2] + uz * off], [sx + ux * Math.min(26, d), 0.4, -back[2] - uz * Math.min(26, d)], first ? 0 : 3, dt, 44);
       st.shadowAt((st.look.x + st.eye.x) / 2, (st.look.z + st.eye.z) / 2);
     }
     first = false; st.render(dt);
