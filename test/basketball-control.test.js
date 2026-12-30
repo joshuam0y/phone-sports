@@ -6,7 +6,7 @@ import { createDetector } from '../js/motion-more.js';
 
 test('basketball: harder flicks go farther and left and right flicks steer the ball', () => {
   const shot = (power, aim = 0) => {
-    const g = createBasketball({ mode: 'timed', players: [{ id: 'p0', name: 'P0', connected: true }], random: () => 0.5 });
+    const g = createBasketball({ mode: 'racks', players: [{ id: 'p0', name: 'P0', connected: true }], random: () => 0.5 });
     const p = g.players[0];
     while (g.phase !== 'play' || p.state !== 'ready') g.update(1 / 60);
     while (g.clock < p.since + g.first()) g.update(1 / 60);

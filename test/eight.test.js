@@ -11,7 +11,7 @@ import { createBowling, humanShot, shortCard } from '../js/sports/bowling-core.j
 import { rng } from '../js/sports/bowling-physics.js';
 import { createDarts } from '../js/sports/darts-core.js';
 import { createArchery } from '../js/sports/archery-core.js';
-import { createBasketball } from '../js/sports/basketball-core.js';
+import { STOPS, TOTAL, createBasketball } from '../js/sports/basketball-core.js';
 import { createBaseball, humanSwing } from '../js/sports/baseball-core.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Player ${i + 1}`, color: R.COLORS[i], avatar: null, connected: true, handed: 'right' }));
@@ -56,15 +56,15 @@ const SPORTS = {
     return out;
   },
   basketball(n, r) {
-    const g = createBasketball({ mode: 'timed', players: people(n), random: r });
+    const g = createBasketball({ mode: 'racks', players: people(n), random: r });
     let close = 9;
     const out = play(g, () => {
       if (g.phase === 'play' && g.time > 3) g.players.forEach((p, i) => g.players.slice(i + 1).forEach((q) => { if (p.state === 'ready' && q.state === 'ready') close = Math.min(close, Math.hypot(p.x - q.x, p.z - q.z)); }));
       for (const p of g.players) if (p.state === 'ready' && g.clock - p.since > g.first()) g.input(p.id, { t: 'shoot', power: 0.55 });
-    }, () => 0);
+    }, () => (g.phase === 'play' ? g.players.findIndex((p) => p.heat === g.heat) : -1)); // one of each group stands for all of it
     assert.ok(close > 1.1, `shooters stand apart: ${close}`);
     assert.ok(g.players.every((p) => p.shots > 15), String(g.players.map((p) => p.shots)));
-    return { ...out, wait: 0 };
+    return out;
   },
   baseball(n, r) {
     const g = createBaseball({ mode: 'derby', players: people(n), random: r });
@@ -82,8 +82,8 @@ test('the longer modes also work with eight', () => {
   play(createDarts({ mode: '301', players: people(8), random: r }), (g) => { if (g.phase === 'ready' && g.time > 1) g.input(g.current.id, { t: 'dart', power: 0.6, x: 0, y: 0.45 }); });
   play(createArchery({ mode: 'three', players: people(8), random: r }), (g) => { if (g.phase === 'ready' && g.time > 1) g.input(g.current.id, { t: 'bow', x: 0, y: 0, draw: 1, steady: 1 }); });
   const racks = createBasketball({ mode: 'racks', players: people(8), random: r });
-  tell('basketball racks', 8, play(racks, (g) => { const p = g.current; if (p.state === 'ready' && g.clock - p.since > g.first()) g.input(p.id, { t: 'shoot', power: 0.55 }); }));
-  assert.ok(racks.players.every((p) => p.racks === racks.racks && p.shots === racks.racks * 5));
+  tell('basketball racks', 8, play(racks, (g) => { for (const p of g.players) if (p.state === 'ready' && g.clock - p.since > g.first()) g.input(p.id, { t: 'shoot', power: 0.55 }); }));
+  assert.ok(racks.players.every((p) => p.at === STOPS.length && p.shots === TOTAL), 'everybody gets round all five racks');
   const game = createBaseball({ mode: 'game', players: people(8), random: r });
   assert.deepEqual(game.teams.map((t) => t.members.length), [4, 4]);
   assert.equal(game.teams[1].short, 'Player 5’s team');

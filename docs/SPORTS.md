@@ -59,6 +59,10 @@ button: {t:'button', id}                             one of phoneState.buttons
 Swordplay's Fight has its own rules (`sword-fight-core.js`) and draws its bars and big words itself (`sword-fight-hud.js`); which blade stops which slash is shared (`sword-rules.js`). Its arenas are a plain list, `ARENAS` in `sword-arenas.js` (id, name); `createSport({ arena: id })` fixes one, otherwise every fight is somewhere else.
 Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and a screen flash. With `say` it also shows those words; a core that uses `shell.js` writes `g.event('feel', 'miss|A bit softer', id)`.
 
+## Basketball
+Three point contest: five racks of five, a ball is 1, the last of a rack 2, one rack of your choice is all money balls, two far balls are 3, 70 seconds, 40 at most. 1 on 1 and 2 on 2: players run by themselves, people make the moves; 2 and 3 points; computers fill the teams, more people take turns.
+How a game ends and which court are lists in `votes` of js/catalog.js; `createSport({ end, court })` takes one id of each (without them: first to 21, any court). A new court is one entry in `PLACES` of js/sports/basketball-court.js and one in the catalog.
+
 ## Basketball, darts, boxing, archery
 `js/sports/match.js` (pure: players, phases, events, result rows) and `js/sports/shell.js` (update, input, watchers, cleaning of snapshots, best solo score of the session,
 `great` = worth a replay) are shared, so such a sport is a core, a scene and a short module with `hud`, `phoneState`, `react` and `replay`. `js/motion-more.js` has their detectors; `createDetector` picks the right one.

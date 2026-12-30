@@ -123,7 +123,7 @@ export function intensityOf(sport, s, mode) {
     }
     case 'basketball': {
       if (over) return 2;
-      const left = Number(s.left), late = Number.isFinite(left) && ph === 'play', points = nums(s.score);
+      const left = Number(s.left ?? NaN), late = Number.isFinite(left) && ph === 'play', points = nums(s.score);
       if (mode === 'one' || mode === 'two') { // to so many points, or against the clock
         const top = Math.max(0, ...points), close = closeRace(points, 4);
         if (s.sudden || top >= 18 || (late && left <= 20)) return 2;

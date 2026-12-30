@@ -6,26 +6,26 @@ import { EVERYDAY, SHOTS, act, perform, random } from './arm-model.js';
 
 const DT = 1 / 60;
 function ready() {
-  const g = createBasketball({ mode: 'timed', jump: true, players: [{ id: 'p0', name: 'P0', connected: true }], random: () => 0.5 }), p = g.players[0];
+  const g = createBasketball({ mode: 'racks', jump: true, players: [{ id: 'p0', name: 'P0', connected: true }], random: () => 0.5 }), p = g.players[0];
   while (g.phase !== 'play' || p.state !== 'ready') g.update(DT);
   for (let i = 0; i < 20; i++) g.update(DT);
   p.shots = 1; p.flicks = [[0, 0]];
   return { g, p, shoot: (off = 0) => g.input('p0', { t: 'shoot', power: needFor(Math.hypot(p.x, p.z)) + off }), wait(s) { for (let t = 0; t < s; t += DT) g.update(DT); } };
 }
 
-test('jump shot: at the top it goes in for one more point; very late it misses and says why', () => {
+test('jump shot: at the top it goes in and is counted as a jump shot, for the same one point; very late it misses and says why', () => {
   const plain = ready(); assert.ok(plain.shoot()); plain.wait(2.5);
-  assert.equal(plain.p.score, 2, 'from the floor it still goes in, whenever you like');
+  assert.equal(plain.p.score, 1, 'from the floor it still goes in, whenever you like');
   const top = ready(); assert.ok(top.g.input('p0', { t: 'leap' })); top.wait(JUMP.up); assert.ok(top.g.frame().p[0][8] > 0.45, 'in the air'); assert.ok(top.shoot()); top.wait(2.5);
-  assert.equal(top.p.score, 3); assert.equal(top.p.tally.jump, 1);
+  assert.equal(top.p.score, 1); assert.equal(top.p.tally.jump, 1);
   const late = ready(); late.g.input('p0', { t: 'leap' }); late.wait(JUMP.air - 0.06); late.shoot(); assert.ok([0, 7].includes(late.p.tip));
   const fast = ready(); fast.g.input('p0', { t: 'leap' }); fast.wait(0.08); fast.shoot(); fast.wait(2.5);
-  assert.equal(fast.p.score, 2, 'up and forward in one movement is a shot from the floor');
+  assert.equal(fast.p.score, 1, 'up and forward in one movement is a shot from the floor'); assert.ok(!fast.p.tally.jump);
 });
 test('jump shot: once at a time, only with a ball, and a game without jumps has none', () => {
   const { g, wait } = ready(); assert.ok(g.input('p0', { t: 'leap' })); assert.ok(!g.input('p0', { t: 'leap' })); wait(JUMP.air + 0.05); assert.ok(g.input('p0', { t: 'leap' }));
   assert.equal(jumpHeight(-1), 0); assert.equal(jumpHeight(9), 0); assert.ok(Math.abs(jumpHeight(JUMP.up) - JUMP.high) < 1e-9);
-  const old = createBasketball({ mode: 'timed', players: [{ id: 'p0', name: 'P0', connected: true }], random: () => 0.5 }); assert.ok(!old.input('p0', { t: 'leap' }));
+  const old = createBasketball({ mode: 'racks', players: [{ id: 'p0', name: 'P0', connected: true }], random: () => 0.5 }); assert.ok(!old.input('p0', { t: 'leap' }));
 });
 
 const chest = SHOTS['set shot'].start;

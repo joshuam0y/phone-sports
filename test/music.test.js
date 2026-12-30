@@ -76,9 +76,12 @@ test('golf, baseball and bowling get louder near the end', () => {
 });
 
 test('the other sports peak in their final round, late in a round, or at the end', () => {
-  assert.equal(intensityOf('basketball', { ph: 'play', round: 1, left: 12, score: [6, 0] }, 'timed'), 0);
-  assert.equal(intensityOf('basketball', { ph: 'play', round: 3, left: 12, score: [8, 2] }, 'timed'), 2);
-  assert.equal(intensityOf('basketball', { ph: 'play', round: 0, left: 10, score: [3, 3] }, 'racks'), 1);
+  assert.equal(intensityOf('basketball', { ph: 'play', left: 60, score: [6, 0] }, 'racks'), 0);
+  assert.equal(intensityOf('basketball', { ph: 'play', left: 25, score: [12, 2] }, 'racks'), 1);
+  assert.equal(intensityOf('basketball', { ph: 'play', left: 9, score: [18, 2] }, 'racks'), 2);
+  assert.equal(intensityOf('basketball', { ph: 'play', left: null, score: [4, 0] }, 'one'), 0);
+  assert.equal(intensityOf('basketball', { ph: 'play', left: null, score: [10, 9] }, 'two'), 1);
+  assert.equal(intensityOf('basketball', { ph: 'play', left: null, score: [19, 9] }, 'one'), 2);
   assert.equal(intensityOf('darts', { ph: 'ready', round: 1, score: [0, 0], on: [1, 1] }, 'high'), 0);
   assert.equal(intensityOf('darts', { ph: 'ready', round: 5, score: [40, 90], on: [1, 1] }, 'high'), 2);
   assert.equal(intensityOf('boxing', { ph: 'fight', bout: 0, left: 20, score: [0, 0] }), 0);

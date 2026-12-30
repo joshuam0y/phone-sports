@@ -77,11 +77,11 @@ function game(g) {
 export function createSport({ mode, canvas, players, end, court, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
   const g = createBasketball({ mode, players, random, end, court, jump: true }), real = g.mode !== 'racks', parts = real ? game(g) : contest(g);
   const view = real ? createHoopsScene(canvas, { bodies: g.bodies, teams: g.teams, ends: parts.ends, place: g.court }) : createBasketballScene(canvas, { players: g.players, heats: g.heats, place: g.court });
-  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a); let steps = 0, beat = 0;
+  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a); let steps = 0, beat = 0, slams = 0;
   return createShell({
     id: 'basketball', g, view, watching, send, toast, sound, whole: true,
     plain: ['t', 'left', 'shot', 'ball'], lists: ['p', 'balls', 'k'], rows: { p: 11, balls: 6, aim: 3, k: 9 },
-    great: (kind) => real && (kind === 'dunk' || kind === 'winner'),
+    great: (kind) => real && (kind === 'winner' || (kind === 'dunk' && slams++ % 4 === 0)), // not after every dunk: people want to play
     react(kind) {
       if (kind === 'shot' || kind === 'pass' || kind === 'lob' || kind === 'rise') noise(0.12, kind === 'pass' ? 1500 : 900, 0.22);
       if (kind === 'rim' || kind === 'dunk') { tone(410, 0.22, { type: 'triangle', to: 380, gain: 0.22 }); tone(1130, 0.12, { to: 1090, gain: 0.08 }); }

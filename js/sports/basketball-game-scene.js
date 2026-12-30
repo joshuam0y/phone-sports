@@ -9,7 +9,7 @@ const A = Object.fromEntries(ACTS.map((k, i) => [k, i])), M = Object.fromEntries
 
 export function createHoopsScene(canvas, { bodies, teams, ends, place = 0 }) {
   const court = createCourt(canvas, { board: teams.map((t) => [t.short, 0, t.color]), place }), { st, crowd, put } = court, { scene } = st;
-  const people = bodies.map((b, i) => (b.cpu ? { ...b, avatar: { ...teamAvatar(i + 21, teams[b.team].color), pants: '#28305e' } } : b));
+  const people = bodies.map((b, i) => (b.cpu ? { ...b, avatar: { ...teamAvatar(i + 21, teams[b.team].color), pants: '#2d3a55' } } : b));
   const cast = createCast(st, people), tags = createTags(st, people), trails = teams.map((t) => new Trail(st, t.color, 20)), v = new THREE.Vector3();
   // A ring on the floor in the team's colour; the one with the ball has a bigger one.
   const ringGeo = new THREE.RingGeometry(0.44, 0.56, 36).rotateX(-Math.PI / 2), rings = bodies.map((b) => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: teams[b.team].color, transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = 2; m.visible = false; scene.add(m); return m; });
@@ -77,7 +77,7 @@ export function createHoopsScene(canvas, { bodies, teams, ends, place = 0 }) {
     if (['in', 'swish', 'dunk'].includes(kind)) {
       const worth = Math.max(2, f.score[k] - before[k]), big = kind === 'dunk' || worth === 3; court.net(kind === 'dunk'); crowd.cheer(big ? 1.8 : 1); if (kind === 'dunk') st.shake = 0.9;
       st.fx.emit(big ? 80 : 36, { x: 0, y: RIM.y - 0.2, z: 0 }, { colors: [team.color, '#ffffff', GOLD], speed: kind === 'dunk' ? 3 : 2, up: 2.4, size: 0.08, life: 1.1, gravity: 4 });
-      shout(kind === 'dunk' ? 'SLAM!' : `+${worth}`, big ? GOLD : '#ffffff', 0, 4.1, 0.4);
+      shout(kind === 'dunk' ? 'SLAM!' : `+${worth}`, big ? GOLD : '#ffffff', -1.6, 2.5, 0.4);
     }
     if (kind === 'block' && q) { shout('BLOCK!', '#ff8f7a', q[1], 3.3, q[2]); st.shake = 0.6; crowd.cheer(1.2); st.fx.emit(24, { x: q[1], y: 2.6, z: q[2] }, { colors: ['#ffffff', team.color], speed: 2.4, up: 1, size: 0.09, life: 0.6, gravity: 3 }); }
     if (kind === 'steal' && q) { shout('STEAL!', '#7dff9f', q[1], 3.1, q[2]); crowd.cheer(0.9); st.fx.emit(16, { x: q[1], y: 1, z: q[2] }, { colors: ['#7dff9f', '#ffffff'], speed: 2, up: 1.4, size: 0.08, life: 0.6, gravity: 4 }); }

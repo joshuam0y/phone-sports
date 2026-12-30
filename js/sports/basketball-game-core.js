@@ -8,7 +8,7 @@ import { ARC, JUMP, TIPS, along, flight, judge, jumpHeight } from './basketball-
 
 const ENDS = choicesOf('basketball', 'end'), COURTS = choicesOf('basketball', 'court');
 export const GAME = { shot: 14, sudden: 60 };
-export const TEAMS = [{ name: 'Orange team', color: '#ff7a2e' }, { name: 'Blue team', color: '#3b8de0' }];
+export const TEAMS = [{ name: 'Orange team', color: '#ff8a3c' }, { name: 'Blue team', color: '#2878e0' }];
 export const LOB = { near: 3.4, far: 3.2, time: 0.85, before: 0.6 }; // an alley-oop: how close to the hoop the one is who flies, how far away who throws, and how early to jump
 export const DUNK = { from: 2.7, time: 0.5, high: 0.85 }, STEAL = { reach: 1.9, wait: 1.1, open: 0.85 }, BLOCK = { reach: 1.45, late: 0.32 };
 const DRIVE = 4.1, CLEAR = 4.8, SLIDE = 3.75, RUN = 4.5, JOG = 2.2, PUMP = 0.42, BOUNDS = { x: 7.5, near: -0.7, far: 10.4 };
@@ -20,7 +20,7 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), out = (b) => Math.hypot(
 
 export function createHoopsGame(options) {
   const size = options.mode === 'two' ? 2 : 1;
-  const extra = () => ({ x: 0, z: 9, face: Math.PI, act: 'bench', since: 0, leapAt: -9, push: 0, lane: 1, stun: 0, stealAt: -9, crossAt: -9, handAt: -9, doing: 0, points: 0, made: 0, shots: 0, threes: 0, shift: 0, sway: 0, flicks: [], last: null, think: 1, fire: 0, jumpIn: 0 });
+  const extra = () => ({ x: 0, z: 9, face: Math.PI, act: 'bench', since: 0, leapAt: -9, push: 0, lane: 1, stun: 0, stealAt: -9, crossAt: -9, handAt: -9, doing: 0, score: 0, points: 0, made: 0, shots: 0, threes: 0, shift: 0, sway: 0, flicks: [], last: null, think: 1, fire: 0, jumpIn: 0 });
   const g = createMatch({ ...options, mode: options.mode }, extra), { players, random } = g, chance = (v) => random() < v;
   g.noBest = true; g.size = size; g.end = ENDS.find((e) => e.id === options.end) ?? ENDS[0];
   const place = COURTS.findIndex((c) => c.id === options.court); g.court = place < 0 ? Math.floor(random() * COURTS.length) : place;
@@ -243,7 +243,7 @@ export function createHoopsGame(options) {
 
   // ---------- the ball ----------
   function basket(b, worth, how, oop = false) {
-    b.points += worth; b.made++; if (worth === 3) b.threes++; if (how === 'dunk') add(b, 'dunks');
+    b.points += worth; b.score = b.points; b.made++; if (worth === 3) b.threes++; if (how === 'dunk') add(b, 'dunks');
     if (g.lastPass?.to === b.k && g.clock - g.lastPass.at < 5) { const q = body(g.lastPass.by); if (q !== b) add(q, 'assists'); }
     g.score[b.team] += worth; g.last = { by: b.k, worth, how };
     g.event(how, oop ? `${b.name} finishes the alley-oop!` : how === 'dunk' ? `${b.name} dunks it!` : worth === 3 ? `${b.name} for three!` : `${b.name} scores!`, b.id);
