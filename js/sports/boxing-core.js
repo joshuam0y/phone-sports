@@ -25,7 +25,7 @@ const OUT = TIMES.FALL + TIMES.COUNT * 10, SHAKES = [6, 9], AGAIN = [60, 45], KN
 
 export function createBoxing(options) {
   const only = options.players.length < 2;
-  const g = createMatch({ ...options, mode: options.mode === 'versus' && !only ? 'versus' : 'computer' }, () => ({ score: 0, landed: 0, downs: 0, kos: 0, wins: 0, guarding: false }));
+  const g = createMatch({ ...options, mode: options.mode === 'versus' && !only ? 'versus' : 'computer' }, () => ({ score: 0, card: 0, landed: 0, downs: 0, kos: 0, wins: 0, fought: 0, guarding: false }));
   const { players, random } = g, n = players.length, versus = g.mode === 'versus';
   const cup = g.cup = versus && n > 2 ? createCup({ players, random }) : null; // more than two: a knockout cup, one bout each
   g.length = cup ? CUP[n] ?? 30 : LONG[g.mode][n - 1] ?? 25; // five and more: one round each against the computer
@@ -83,7 +83,8 @@ export function createBoxing(options) {
     if (f.who >= 0) { players[f.who].score += earned; players[f.who].landed++; }
     if (foe.hp <= 0) {
       foe.down = 0.001; foe.rise = foe.said = foe.shook = 0; foe.falls++; foe.punch = '';
-      foe.up = foe.who >= 0 ? 0 : random() < (rival(foe).rises[foe.falls - 1] ?? 0) ? 5 + Math.floor(random() * 4) : 99; // at which count a computer gets up foe.guard = false; foe.plan = ''; foe.tell = 0; f.points += FLOOR; f.punch = '';
+      foe.up = foe.who >= 0 ? 0 : random() < (rival(foe).rises[foe.falls - 1] ?? 0) ? 5 + Math.floor(random() * 4) : 99; // at which count a computer gets up
+      foe.guard = false; foe.plan = ''; foe.tell = 0; f.points += FLOOR; f.punch = '';
       if (f.who >= 0) { players[f.who].score += FLOOR; players[f.who].downs++; }
       g.event('down', 'Knock-down!', slot); f.stun = 0; f.guard = false; f.plan = ''; f.tell = f.open = f.cover = 0; f.wait = 1.4;
       if (foe.who >= 0) g.event('feel', 'bad|Shake to get up!', players[foe.who].id);
@@ -140,9 +141,13 @@ export function createBoxing(options) {
       g.box[g.box[1].hp > g.box[0].hp ? 1 : 0].points++;
     }
     const [a, b] = g.box, dead = a.points === b.points;
+    for (const f of g.box) { // as the judges of a real fight count: 10 for the round, 9 for the other one, and one less for every time on the floor
+      f.card = dead || f.points > (f === a ? b : a).points ? 10 : Math.max(7, 9 - f.falls);
+      if (f.who >= 0) { players[f.who].card += f.card; players[f.who].fought++; }
+    }
     if (!dead) { const w = a.points > b.points ? a : b; if (w.who >= 0) players[w.who].wins++; }
     if (g.ko) { g.note = `${named(g.box[2 - g.ko])} wins by knockout!`; g.go('break'); return; }
-    g.note = dead ? 'An even round' : `${named(a.points > b.points ? a : b)} takes it, ${Math.max(a.points, b.points)} to ${Math.min(a.points, b.points)}`;
+    g.note = dead ? 'An even round: 10 each' : `${named(a.points > b.points ? a : b)} wins the round, 10 to ${Math.min(a.card, b.card)}`;
     g.event('bell', g.note); g.go('break');
   }
 
@@ -172,7 +177,7 @@ export function createBoxing(options) {
     if (g.phase === 'intro') { if (g.time >= TIMES.INTRO) { g.go('fight'); g.event('bell', 'Box!'); } return; }
     if (g.phase === 'break') {
       if (g.time < TIMES.BREAK) return;
-      if (cup) { const [a, b] = g.box.map((f) => f.points); cup.finish(b > a ? 1 : 0, [a, b]); advance(); return; }
+      if (cup) { const [a, b] = g.box; cup.finish(b.points > a.points ? 1 : 0, [a.card, b.card]); advance(); return; }
       g.bout++;
       if (!versus) while (g.bout < g.bouts.length && !g.here(players[g.bouts[g.bout][0]]) && players.some(g.here)) g.bout++;
       if (g.bout >= g.bouts.length) { g.bout = g.bouts.length - 1; g.go('over'); g.event('over', n > 1 ? g.result().title : ''); } else start();
@@ -199,14 +204,15 @@ export function createBoxing(options) {
     });
     if (g.left <= 0 || (g.golden && g.box[0].points !== g.box[1].points) || (!versus && !human(g.box[0]) && players.some(g.here))) finish();
   };
-  g.soloScore = () => players[0].score;
+  g.soloScore = () => players[0].card;
   g.show = (s) => `${s}`;
   g.stats = () => tallies(players, [['Punches', 'thrown'], ['Landed', 'clean'], ['Blocks', 'blocks'], ['Counters', 'counters'], ['Uppercuts', 'uppers'], ['Guards broken', 'breaks'], ['Knock-downs', (p) => p.downs], ['Knockouts', (p) => p.kos], ['Hits taken', 'taken']]);
+  const rank = (p) => p.card * 1e5 + p.score; // with the same points the one who landed more
   g.result = () => (g.phase !== 'over' ? null : versus
-    ? g.table((p) => p.wins * 10000 + p.score, (p) => `${p.wins} round${p.wins === 1 ? '' : 's'} won, ${p.score} points`, () => '')
-    : g.table((p) => p.score, (p) => `${p.score} points, ${p.downs} knock-down${p.downs === 1 ? '' : 's'}, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, (s) => `${s} points`));
+    ? g.table(rank, (p) => `${p.card} points, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, () => '')
+    : g.table(rank, (p) => `${p.card} points, ${p.downs} knock-down${p.downs === 1 ? '' : 's'}, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, () => `${players[0].card} of ${players[0].fought * 10} points`));
   g.frame = () => ({
-    ...g.common(), bout: g.bout, left: round(g.left), note: g.note, ko: g.ko, score: players.map((p) => p.score),
+    ...g.common(), bout: g.bout, left: round(g.left), note: g.note, ko: g.ko, score: players.map((p) => p.card),
     // who (-1 is the computer), level, health, breath, guard, shield, punch, seconds into it, plan, seconds until it comes, stunned, seconds on the floor, points, how far up again, seconds left of getting up
     box: g.box.map((f) => [f.who, f.level, round(f.hp), round(f.wind), f.guard ? 1 : 0, round(f.shield), KINDS.indexOf(f.punch), round(f.at), KINDS.indexOf(f.plan), round(f.tell), round(f.stun), round(f.down), f.points, round(f.rise), round(f.rising)]),
   });
