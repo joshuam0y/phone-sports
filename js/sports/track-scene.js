@@ -3,6 +3,7 @@ import { THREE, Stage, pose, runPose, at, box, clamp, lerp } from './baseball-ki
 import { createCharacter } from '../scene-character.js';
 import { randomAvatar } from '../avatar.js';
 import { buildStadium } from './track-scenery.js';
+import { text } from './baseball-kit.js';
 import { SITES, GREEN, HURDLES, place } from './track-place.js';
 
 const HIP = 0.9;
@@ -10,6 +11,26 @@ const HIP = 0.9;
 export function createTrackScene(canvas, { players, cast, mode }) {
   const st = new Stage(canvas, { fov: 42, far: 900 }), { scene } = st;
   const stadium = buildStadium(st);
+  // the big screen: the event, the clock, and how everybody is doing
+  let shown = { title: 'Track & Field', time: '', rows: [] };
+  const screen = stadium.screen((c, W, H) => {
+    const { title, time, rows } = shown, side = rows.length ? W * 0.54 : W, mid = side / 2;
+    const back = c.createLinearGradient(0, 0, 0, H); back.addColorStop(0, '#2b3f9e'); back.addColorStop(1, '#141a45');
+    c.fillStyle = back; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#ffd23f'; c.fillRect(0, 0, W, H * 0.17);
+    text(c, 'POCKET SPORTS', W / 2, H * 0.09, H * 0.12, '#141a45');
+    text(c, title, mid, H * (time ? 0.36 : 0.58), H * 0.17, '#ffffff', 'center', side * 0.9);
+    if (time) text(c, time, mid, H * 0.7, H * 0.36, '#ffd23f', 'center', side * 0.9);
+    rows.forEach((r, i) => {
+      const h = H * 0.79 / Math.max(4, rows.length), y = H * 0.19 + i * h;
+      c.fillStyle = i % 2 ? '#ffffff14' : '#ffffff26'; c.fillRect(side, y + 2, W - side - 14, h - 5);
+      c.fillStyle = r.color; c.fillRect(side, y + 2, 16, h - 5);
+      text(c, r.name, side + 30, y + h / 2, h * 0.52, '#ffffff', 'left', (W - side) * (r.text ? 0.52 : 0.84));
+      if (r.text) text(c, r.text, W - 28, y + h / 2, h * 0.52, '#ffd23f', 'right', (W - side) * 0.36);
+    });
+  });
+  function big(next) { shown = next; screen.userData.set(JSON.stringify(next)); }
+  big(shown);
   const list = cast ?? players.map((p, i) => ({ ...p, person: i }));
   const chars = list.map((c, i) => {
     const ch = createCharacter(c.avatar ?? randomAvatar(), c.color);
@@ -218,7 +239,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
   }
 
   return {
-    stage: st, render, event, resize: () => st.resize(),
+    stage: st, render, event, big, resize: () => st.resize(),
     dispose() { chars.forEach((c) => c.dispose?.()); st.dispose(); },
   };
 }

@@ -65,6 +65,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       else if (f.ph === 'race') prompt = f.event === 'hurdles' ? 'Pump to run. Flick up at each hurdle!' : 'Pump your arm to run!';
       else if (f.ph === 'field' && f.act === 1 && f.men.find((r) => r[0] === f.cur)[3] - SITES[f.event].z > (f.event === 'long' ? 7 : 6)) prompt = 'Pump your arm to run up';
       else if (f.ph === 'field') prompt = f.act === 0 ? (THROWS.includes(f.event) ? 'Throw when the arrow is green!' : 'Pump your arm to run up') : f.act === 1 ? (f.event === 'long' ? 'Flick up at the white board!' : 'Flick up in front of the bar!') : '';
+      view.big?.({ title, time: race && f.clock > 0 ? `${f.clock.toFixed(f.ph === 'race' ? 1 : 2)}` : '', rows: scores.slice(0, 8).map(({ name, color, text }) => ({ name, color, text })) });
       return { title, info, scores, prompt };
     },
     phoneState(p) {
