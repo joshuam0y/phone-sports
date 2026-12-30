@@ -1,7 +1,8 @@
 // Peer-to-peer connections. PeerJS's public broker only introduces the devices;
 // game messages then travel directly between them. If a strict network blocks the direct route,
-// a relay (TURN) set up in ice.js passes the traffic along instead.
+// the messages go through the relay in relay.js instead (or a TURN server, if one is set up in ice.js).
 import { peerOptions } from './ice.js';
+import { relayHost, relayJoin } from './relay.js';
 
 const PREFIX = 'swinggolf-v1-';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
@@ -11,6 +12,8 @@ const MAX_BACKLOG = 65536; // bytes
 const PING_MS = 2000;
 const DEAD_MS = 9000;
 const CONNECT_MS = 15000;
+const DIRECT_MS = 3500;  // how long the direct way gets before the relay is tried as well
+const RELAY_FAST_MS = 30; // the relay need not carry every little movement
 
 export function randomCode(length = 6) {
   const bytes = crypto.getRandomValues(new Uint32Array(length));
@@ -71,11 +74,13 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
   let retry;
   let clashes = 0;
   let named = false; // the broker has accepted our code at least once
+  let relay, relayCode; // the backup route waits under the same code
+  const openRelay = () => { if (closed || relayCode === code) return; relay?.close(); relayCode = code; relay = relayHost(code, accept); };
 
   const start = () => {
     named = false;
     peer = new Peer(PREFIX + code, ICE);
-    peer.on('open', () => { named = true; onOpen?.(code); });
+    peer.on('open', () => { named = true; openRelay(); onOpen?.(code); });
     peer.on('connection', accept);
     if (onCall) peer.on('call', (call) => { try { onCall(call); } catch { try { call.close(); } catch { /* ignore */ } } });
     peer.on('disconnected', () => {
@@ -139,57 +144,100 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
   };
 
   start();
-  return { close() { closed = true; clearTimeout(retry); peer.destroy(); } };
+  return { close() { closed = true; clearTimeout(retry); relay?.close(); peer.destroy(); } };
 }
 
 function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
+  const code = cleanCode(rawCode);
   const peer = new Peer(ICE);
-  let conn;
+  let conn;    // the way that opened first; until then nothing is sent
+  let direct;  // the straight way
+  let around;  // the way through the relay
   let link;
   let fast;
   let fastWorks = false; // the other end has said it is listening
   let takesAll = false; // and that it takes steering and pointing there too; an older big screen does not
   let count = 0;
   let done = false;
+  const sentAt = {};
+  const failed = {}; // why each way did not work out
   const finish = (reason) => {
     if (done) return;
     done = true;
     clearTimeout(timer);
+    clearTimeout(detour);
     link?.end();
+    for (const way of [direct, around]) if (way && way !== conn) { try { way.close(); } catch { /* never opened */ } }
     peer.destroy();
     onClose?.(reason);
   };
   const timer = setTimeout(() => finish('timeout'), CONNECT_MS);
-  peer.on('open', () => {
+  // One way failing is no reason to give up while the other may still work.
+  const fail = (way, reason) => {
     if (done || conn) return;
-    conn = peer.connect(PREFIX + cleanCode(rawCode), { reliable: true, metadata, serialization: 'json' });
-    conn.on('open', () => {
-      clearTimeout(timer);
-      link = watchLink(conn, () => finish('lost'));
-      if (metadata.role === 'phone') fast = fastChannel(conn);
-      onOpen?.();
-    });
-    conn.on('data', (msg) => {
+    failed[way] = reason;
+    goAround();
+    if (failed.direct && failed.around) finish([failed.direct, failed.around].includes('not-found') ? 'not-found' : failed.direct);
+  };
+  const use = (way) => {
+    if (done || conn) { if (way !== conn) way.close(); return; }
+    conn = way;
+    clearTimeout(timer);
+    clearTimeout(detour);
+    remember(way === around);
+    const spare = way === around ? direct : around;
+    try { spare?.close(); } catch { /* never opened */ }
+    link = watchLink(conn, () => finish('lost'));
+    if (metadata.role === 'phone' && way === direct) fast = fastChannel(conn);
+    onOpen?.();
+  };
+  const listen = (way) => {
+    way.on('open', () => use(way));
+    way.on('data', (msg) => {
+      if (way !== conn) return;
       link?.seen();
       if (msg?.t === 'ping' && msg.fast === true) { fastWorks = true; if (msg.all === true) takesAll = true; }
       if (isMessage(msg) && msg.t !== 'ping') onMessage?.(msg);
     });
+  };
+  function goAround() {
+    clearTimeout(detour);
+    if (done || conn || around) return;
+    around = relayJoin(code, metadata, (reason) => fail('around', reason));
+    listen(around);
+  }
+  // A phone that needed the relay last time does not wait for it again.
+  const detour = setTimeout(goAround, neededRelay() ? 0 : DIRECT_MS);
+  peer.on('open', () => {
+    if (done || conn || direct) return;
+    direct = peer.connect(PREFIX + code, { reliable: true, metadata, serialization: 'json' });
+    if (direct) listen(direct);
   });
   peer.on('error', (err) => {
     // Once the players are linked, trouble with the broker does not matter.
     if (conn?.open) return;
-    finish(err.type === 'peer-unavailable' ? 'not-found' : err.type || 'error');
+    fail('direct', err.type === 'peer-unavailable' ? 'not-found' : err.type || 'error');
   });
   return {
     get peer() { return peer; },
     send(msg) { if (conn?.open) conn.send(msg); },
     sendFast(msg) {
+      if (conn?.relayed) {
+        const now = performance.now();
+        if (conn.dataChannel.bufferedAmount > 0 || now - (sentAt[msg.t] ?? -Infinity) < RELAY_FAST_MS) return;
+        sentAt[msg.t] = now;
+        return this.send(msg);
+      }
       if (!fastWorks || fast?.readyState !== 'open' || (!takesAll && msg.t !== 'pose' && msg.t !== 'arm')) return this.send(msg);
       if (fast.bufferedAmount === 0) fast.send(JSON.stringify({ ...msg, n: ++count }));
     },
     close() { finish('closed'); },
   };
 }
+
+const ROUTE = 'pocket-needs-relay';
+const neededRelay = () => { try { return sessionStorage.getItem(ROUTE) === '1'; } catch { return false; } };
+const remember = (yes) => { try { sessionStorage.setItem(ROUTE, yes ? '1' : '0'); } catch { /* private mode */ } };
 
 export function joinAsPhone(code, { name, id, avatar, handed, ...callbacks }) {
   let session;
