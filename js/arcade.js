@@ -271,9 +271,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (trackPick) { trackPick.hidden = !match?.choosing; paintTrackPick(); }
     if (!veil.hidden && match) { const karts = match.def.id === 'karts', want = karts ? 'kart' : 'other'; if (veil.dataset.kind !== want) { veil.dataset.kind = want; veil.replaceChildren(...(karts ? [el('b', '', 'Getting the karts ready'), el('span', 'ac-load-bar'), el('small', '', 'Next: make your kart on your phone')] : [el('b', '', 'Getting ready…'), el('span', 'ac-load-bar')])); } }
     titleCard.hidden = scores.hidden = !match?.sport;
+    const waits = waitingWords();
     const sittingNames = match ? players().filter((p) => p.sitOut || match.seats.some((s) => s.id === p.id && s.out)).map((p) => p.name) : [];
-    sittingList.hidden = !sittingNames.length;
-    const sittingText = sittingNames.map((name) => name + ' · sitting out').join(', ');
+    sittingList.hidden = !sittingNames.length && !waits.length;
+    const sittingText = [...sittingNames.map((name) => name + ' · sitting out'), ...waits.map(([name, how]) => `${name} · ${how === 'soon' ? 'coming in' : 'in the next game'}`)].join(', ');
     if (sittingList.textContent !== sittingText) sittingList.textContent = sittingText;
     if (!match?.sport) prompt.hidden = true;
     roomTag.textContent = `Room ${room()}`; endButton.hidden = watching || phones.size > 0; // only when no phone is left to do it
@@ -308,7 +309,33 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!list.length && m.seats.length > 1) { const who = follow(mine), i = who ? m.seats.findIndex((s) => idOf(s) === who) : -1; if (i >= 0) return new Set([i]); } // only people who watch: the one they picked
     return list.length && list.length < m.seats.length ? new Set(list) : null;
   }
-  /** Loads the sport and puts it on a new canvas. `mine.info` holds public ids only. */
+  /** The sport on a new canvas. `mine.info` holds public ids only. game: the match that is going on, when only the picture is made again. */
+  function build(mine, game) {
+    // Behind every panel, in the place of the golf course.
+    mine.canvas = el('canvas', 'ac-view');
+    $('view').after(mine.canvas);
+    mine.started ??= mine.seats.length;
+    mine.sport = mine.module.createSport({
+      ...mine.options, options: mine.options ?? {}, sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
+      players: mine.seats.map((s) => ({ ...s.info })), started: mine.started, ...(game && { game }),
+      here: () => seatsHere(mine),
+      send(pid, msg) {
+        const seat = mine.seats.find((s) => s.pid === pid);
+        if (seat && !seat.out && match === mine) phones.get(seat.id)?.link.send(msg);
+      },
+    });
+    mine.replays = null;
+    try { mine.replays = attachReplays({ sport: mine.sport, module: mine.module, file: mine.def.file, sound }); } catch (err) { console.error(err); } // a game without replays is still a game
+    shownHud = '';
+  }
+  /** Somebody new is in the match: the same match goes on, in a picture with room for everybody. */
+  function grow(mine) {
+    const { game } = mine.sport;
+    scrap(mine);
+    build(mine, game);
+    if (!watching) for (const s of mine.seats) if (!here(s)) mine.sport.setConnected(s.pid, false);
+  }
+  /** Loads the sport. */
   async function open(mine) {
     try {
       const module = await import(`./sports/${mine.def.file}.js`);
@@ -316,21 +343,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       // Let the loading screen be painted before the game is built, so it is never a blank wait.
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
       if (match !== mine) return;
-      // Behind every panel, in the place of the golf course.
-      mine.canvas = el('canvas', 'ac-view');
-      $('view').after(mine.canvas);
-      mine.sport = module.createSport({
-        ...mine.options, options: mine.options ?? {}, sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
-        players: mine.seats.map((s) => ({ ...s.info })),
-        here: () => seatsHere(mine),
-        send(pid, msg) {
-          const seat = mine.seats.find((s) => s.pid === pid);
-          if (seat && !seat.out && match === mine) phones.get(seat.id)?.link.send(msg);
-        },
-      });
+      mine.module = module;
+      build(mine);
       if (!watching) for (const s of mine.seats) if (s.out) mine.sport.setConnected(s.pid, false);
-      try { mine.replays = attachReplays({ sport: mine.sport, module, file: mine.def.file, sound }); } catch (err) { console.error(err); } // a game without replays is still a game
-      shownHud = '';
       sync();
       changed();
     } catch (err) {
@@ -345,14 +360,17 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     end('Sorry, that game stopped working');
   }
 
-  function close() {
-    const old = match;
-    match = null;
-    if (!old) return;
+  function scrap(old) {
     try { old.sport?.dispose(); } catch (err) { console.error(err); }
     // A page may only have a few WebGL contexts; do not wait for the garbage collector.
     try { old.canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* never had one */ }
     old.canvas?.remove();
+  }
+  function close() {
+    const old = match;
+    match = null;
+    if (!old) return;
+    scrap(old);
     clearTimeout(endTimer);
     endButton.textContent = 'End game';
   }
@@ -372,6 +390,39 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const result = named(match.sport.result());
     const stats = watching ? null : statsNow();
     onResult(result, match.seats, !beatenBy(result), stats && { labels: stats.labels, rows: stats.rows.map((r) => ({ ...r, id: match.seats.find((s) => s.pid === r.id)?.id })) });
+  }
+
+  // ---------- somebody new while a game is running ----------
+  /** In the room and never in this match. Whoever chose to sit out when it began has already picked the next one. */
+  const newcomers = () => (!match || watching || match.choosing || match.over ? [] : players().filter((p) => phones.has(p.id) && !p.sitOut && !match.excluded?.includes(p.id) && !match.seats.some((s) => s.id === p.id)));
+  /** 'soon': they come in at the next good moment. 'next': this one goes on without them. null: they play, or sit out. */
+  function waitOf(id) {
+    if (!match || watching || match.choosing || match.over) return null;
+    const p = players().find((q) => q.id === id), seat = match.seats.find((s) => s.id === id);
+    if (!p || p.sitOut || (seat && !seat.out)) return null;
+    if (seat || match.excluded?.includes(id)) return 'next';
+    return match.waits?.get(id) ?? (match.sport && !match.sport.join ? 'next' : 'soon');
+  }
+  const waiting = () => (match && !watching ? players().filter((p) => phones.has(p.id) && waitOf(p.id) === 'next') : []);
+  /** What the big screens say about them: [[name, how], ...]. */
+  const waitingWords = () => (watching ? match?.waitWords ?? [] : match ? players().filter((p) => phones.has(p.id) && waitOf(p.id)).map((p) => [p.name, waitOf(p.id)]) : []);
+  /** Asks the sport (see `join` in docs/SPORTS.md). It says when the moment is good, or that they have to wait for the next game. */
+  function letIn(mine) {
+    if (mine.over || mine.replays?.active) return;
+    let grown = false, news = false;
+    for (const p of newcomers()) {
+      const pid = `p${mine.seats.length}`, info = publicOf(p, pid), how = mine.sport.join && mine.seats.length < MAX_PLAYERS ? mine.sport.join({ ...info }) : null;
+      mine.waits ??= new Map();
+      if (how === true) {
+        mine.seats.push({ pid, id: p.id, info, on: true, told: '' }); mine.waits.delete(p.id); grown = true;
+        toast(`${p.name} is in! Playing from now on`, 2200);
+      } else {
+        const word = how === false ? 'soon' : 'next';
+        if (mine.waits.get(p.id) !== word) { mine.waits.set(p.id, word); news = true; if (word === 'next') toast(`${p.name} is in the next game`, 2200); }
+      }
+    }
+    if (grown) grow(mine);
+    if (grown || news) changed();
   }
 
   /** The same game from the start, with everybody who is here now. Not in a tournament, and not while a kart track is being picked. */
@@ -406,7 +457,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   function prepareKarts() {
     if (!match?.choosing) return true;
     const keep = match.seats.filter((s) => !s.out);
-    const returning = rosterFor(players(), phones).filter((p) => match.excluded?.includes(p.id));
+    const returning = rosterFor(players(), phones).filter((p) => match.excluded?.includes(p.id) || !match.seats.some((s) => s.id === p.id)); // also somebody who came in just now
     if (!keep.length && !returning.length) { toast(NOBODY_PLAYING, 3000); return false; }
     if (keep.length !== match.seats.length || returning.length) {
       const keptPlayers = keep.map((s) => players().find((p) => p.id === s.id)).filter(Boolean);
@@ -518,6 +569,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       const replaying = Boolean(mine.replays?.tick(dt));
       ui.toggleAttribute('data-replay', replaying);
       if (!replaying) mine.sport.update(anyone ? dt : 0);
+      if (!watching) letIn(mine);
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
           mine.ping = [...mine.seats].some((s) => here(s) && !linkOf(s.id).lag.seconds) ? 0.25 : 1;
@@ -551,7 +603,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (seat && play) seat.told = JSON.stringify(play);
     return {
       menu, phase: 'sport', yourTurn: false, ...(match.choosing && match.options && { options: match.options }),
-      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), over: match.over, title: match.over ? match.sport?.result()?.title : '', stats: seat ? mine(seat.pid) : null, play },
+      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), wait: waitOf(id), over: match.over, title: match.over ? match.sport?.result()?.title : '', stats: seat ? mine(seat.pid) : null, play },
     };
   }
 
@@ -560,7 +612,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   const snapshot = () => ({
     menu,
-    arcade: match && { choosing: Boolean(match.choosing), n: match.n, id: match.def.id, mode: match.mode, ...(match.options && { options: match.options }), over: match.over, stats: statsNow(), players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), snap: match.sport?.snapshot() ?? null },
+    arcade: match && { choosing: Boolean(match.choosing), n: match.n, id: match.def.id, mode: match.mode, ...(match.options && { options: match.options }), over: match.over, stats: statsNow(), started: match.started ?? match.seats.length, waits: waitingWords(), players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), snap: match.sport?.snapshot() ?? null },
   });
 
   /** On a watching screen. Everything comes from another computer, so nothing is taken on trust. */
@@ -575,6 +627,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
         const seats = s.players.slice(0, MAX_PLAYERS).map((info) => ({ pid: info.id, id: null, info }));
         match = { n: s.n, def, mode: s.mode, options: cleanOptions(def, s.mode, s.options), seats, sport: null, canvas: null, over: false };
         open(match);
+      }
+      const words = (Array.isArray(s.waits) ? s.waits : []).slice(0, MAX_PLAYERS).filter((w) => Array.isArray(w) && typeof w[0] === 'string').map(([name, how]) => [name.slice(0, 14), how === 'soon' ? 'soon' : 'next']);
+      if (JSON.stringify(words) !== JSON.stringify(match.waitWords ?? [])) { match.waitWords = words; paint(); }
+      if (match.started === undefined && Number.isInteger(s.started) && s.started > 0 && s.started <= s.players.length) match.started = s.started;
+      if (s.players.length > match.seats.length && match.seats.length < MAX_PLAYERS && !match.replays?.active) { // somebody new came in there
+        match.seats.push(...s.players.slice(match.seats.length, MAX_PLAYERS).map((info) => ({ pid: info.id, id: null, info })));
+        if (match.sport) try { grow(match); } catch (err) { console.error(err); return close(); }
       }
       if (match.sport && s.snap) {
         try {
@@ -609,7 +668,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   return {
-    sitOut, restart,
+    sitOut, restart, canRestart,
+    /** Everybody who waits for the next game although they want to play. */
+    waiting,
     /** Watching this game, even after asking to join the next one. Before a kart race starts they can still get in. */
     satOut(id) {
       if (!match || match.choosing) return false;
