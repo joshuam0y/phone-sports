@@ -7,6 +7,7 @@ import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
 import { EMOTES } from './plaza.js';
 import { startPhoneVoice } from './voice-phone.js';
+import { ArmTracker } from './arm-live.js';
 import { createPhoneSitOut } from './sitout-phone.js';
 import { createDetector as createMoreDetector } from './motion-more.js';
 import { createDrillDetector, practiceWords } from './plaza-practice.js';
@@ -198,6 +199,7 @@ function handleSample(sample) {
     if (problemKind === 'silent' || problemKind === 'nogyro') clearProblem();
   }
   if (!$('settings').hidden) { if (Number.isFinite(sample?.rx) && Number.isFinite(sample.rz)) tryOut(sample); }
+  followArm(sample);
   if (arcade.lining(sample)) return;
   if (arcade.on) { arcade.sample(sample); return; }
   if (drill) {
@@ -492,6 +494,19 @@ let waiting = null;      // swing sent; the big screen has not moved on yet
 let resendTimer;
 let seq = 0;
 let poseAt = 0;
+
+// The hand of the player's character goes where the phone goes, in the park and in every game but golf and karts, which have their own.
+const ARM_MS = 45;
+let armAt = 0, armWas = '';
+const tracker = new ArmTracker();
+function followArm(sample) {
+  tracker.push(sample);
+  const now = performance.now(), arm = now - armAt >= ARM_MS && !document.hidden && (state?.phase === 'lobby' || arcade.on) && !arcade.driving ? tracker.arm : null;
+  if (!arm) return;
+  const [x, y, f] = [arm.x, arm.y, arm.f].map((v) => Math.round(v * 50) / 50), key = `${x},${y},${f}`;
+  if (key === armWas && now - armAt < 500) return;
+  armAt = now; armWas = key; sendFast({ t: 'arm', x, y, f });
+}
 
 const canSwing = () => screen === 'play' && !(state?.sitting && (state.phase !== 'lobby' || state.starting)) && !problemKind && $('endConfirm').hidden && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
 function detecting() {

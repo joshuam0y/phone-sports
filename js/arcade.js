@@ -579,6 +579,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     pick,
     start() { if (menu.sport === 'golf') return false; if (match?.choosing) { if (!prepareKarts()) return true; match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; open(match); changed(); return true; } if (!match) begin(); return true; },
     end: () => end(match?.over ? '' : 'Game ended'),
+    seatOf: (id) => match?.seats.find((s) => s.id === id)?.pid ?? null,
     input, sync, frame, paint, stateFor, snapshot, applySnapshot,
     debug: () => match?.sport?.debug, // for the end-to-end tests
   };

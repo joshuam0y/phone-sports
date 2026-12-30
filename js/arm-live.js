@@ -1,0 +1,56 @@
+// Where everybody's phone points right now, so that each character's hand can follow it. Pure: no DOM, no three.js.
+import { MotionDetector } from './motion.js';
+
+const num = Number.isFinite, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const flat = (v) => { const n = Math.hypot(v[0], v[2]); return n > 0.2 ? [v[0] / n, 0, v[2] / n] : null; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** On the phone: push(sample) as every detector; `arm` is where its top points: x right, y up, f ahead (toward the screen), as one length. */
+export class ArmTracker extends MotionDetector {
+  constructor() { super({ kind: 'racket' }); }
+  reset() { super.reset(); this.front = null; this.long = null; this.calmFor = 0; }
+  handle({ dt, v, twist, long }) {
+    this.long = long;
+    this.calmFor = v < 40 && Math.abs(twist) < 60 ? this.calmFor + dt : 0;
+    // Ahead is where the phone points while it is held still: people face the screen. Turned right away, it learns the new way within seconds.
+    const ahead = Math.abs(long[1]) < 0.96 ? flat(long) : null;
+    if (ahead && this.calmFor > 150) {
+      const near = this.front ? dot(ahead, this.front) : 1;
+      if (!this.front) this.front = ahead;
+      else if (near > 0.7 || this.calmFor > 1500) {
+        const k = Math.min(1, dt / 1000 * (near > 0.7 ? 0.4 : 1.5));
+        this.front = flat(this.front.map((c, i) => c + ((near < -0.9 ? ahead[i] + (i ? 0.1 : -0.1) : ahead[i]) - c) * k)) ?? ahead;
+      }
+    }
+    return null;
+  }
+  get arm() {
+    if (!this.long) return null;
+    const f = this.front ?? [0, 0, -1], l = this.long;
+    return { x: l[2] * f[0] - l[0] * f[2], y: l[1], f: dot(l, f) };
+  }
+}
+
+/** On the screen: a message from a phone made safe, or null. */
+export function cleanArm(msg) {
+  const v = [msg?.x, msg?.y, msg?.f]; if (!v.every(num)) return null;
+  const c = v.map((n) => clamp(n, -1, 1)), n = Math.hypot(...c); if (n < 0.3) return null;
+  return { x: c[0] / n, y: c[1] / n, f: c[2] / n };
+}
+
+const FRESH = 1500, arms = new Map(); // ms without news before the hand goes back to what it did by itself
+export const setArm = (id, arm, now = performance.now()) => { arms.set(id, { ...arm, at: now }); };
+export const armOf = (id, now = performance.now()) => { const a = arms.get(id); if (a && now - a.at > FRESH) { arms.delete(id); return null; } return a ?? null; };
+
+/**
+ * The hand of a character that looks along +z (its right is -x), for a phone that points along `arm`: {pos, axis}.
+ * The elbow stays beside the body and the forearm goes where the phone goes; raised or taken back, the whole arm comes along.
+ * hand: 1 = right-handed.
+ */
+export function armPose(arm, hand = 1) {
+  const up = Math.max(0, arm.y), back = Math.max(0, -arm.f), low = Math.max(0, -arm.y);
+  return {
+    pos: [-hand * 0.4 - arm.x * 0.42, 0.98 + arm.y * 0.36 + up * up * 0.3 + back * 0.28 - low * 0.05, 0.14 + arm.f * 0.38],
+    axis: [-arm.x, arm.y, arm.f],
+  };
+}

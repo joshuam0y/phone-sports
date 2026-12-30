@@ -109,7 +109,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
       const closers = [];
       const queued = [];
       const fast = role === 'watcher' ? null : fastChannel(conn, (msg) => {
-        if (msg.t !== 'pose') return;
+        if (msg.t !== 'pose' && msg.t !== 'arm') return;
         link.seen();
         listeners.forEach((fn) => fn(msg));
       });

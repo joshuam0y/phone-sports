@@ -11,7 +11,7 @@ export function paintSky(st, stops) {
 }
 /** Everybody's character; keep(i) follows changes of clothes. */
 export function createCast(st, players) {
-  const list = players.map((p) => { const c = createCharacter(p.avatar, p.color); c.look = JSON.stringify(p.avatar); st.scene.add(c.group); return c; });
+  const list = players.map((p) => { const c = createCharacter(p.avatar, p.color); c.look = JSON.stringify(p.avatar); c.who = p.id; c.handed = p.handed === 'left' || p.left ? -1 : 1; st.scene.add(c.group); return c; });
   return {
     list,
     keep(i) { const c = list[i], look = JSON.stringify(players[i].avatar); if (c.look !== look) { c.look = look; c.setAvatar(players[i].avatar); } return c; },

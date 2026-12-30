@@ -98,7 +98,7 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
         look = plaza.yard.look();
         for (const e of events) { happened(e); scene.event(e); }
       }
-      const list = players().map((p) => ({ ...(watching ? eased[p.id] : plaza.person(p.id)), id: p.id, name: p.name, color: p.color, avatar: p.avatar })).filter((p) => Number.isFinite(p.x));
+      const list = players().map((p) => ({ ...(watching ? eased[p.id] : plaza.person(p.id)), id: p.id, name: p.name, color: p.color, avatar: p.avatar, handed: p.handed })).filter((p) => Number.isFinite(p.x));
       // Somebody who has already left still gets their place on the podium.
       for (const c of ceremony ?? []) if (!list.some((p) => p.id === c.id)) list.push({ ...c, x: 0, z: 5, h: 0, face: null, speed: 0, emote: null });
       if (!watching && practicing) {

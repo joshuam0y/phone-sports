@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { createCharacter } from '../scene-character.js';
 import { leapHeight } from './rally-core.js';
+import { armOf, armPose } from '../arm-live.js';
 import { clamp, damp, lerp, smooth, roundedBox, mergeColored } from '../scene-util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -79,12 +80,15 @@ export class RacketPlayer {
     const leap = leapHeight(p, time); jump += leap;
     let turn = 0, lean = 0.12 + 0.1 * run, crouch = 0.0;
 
-    const ready = P(h3 * 0.2, 1.0, 0.46, h3 * -0.35, 0.85, 0.35);
-    let goal = ready, sharp = 14;
+    // The racket is where the player's phone is, all the time; only the hit itself is the game's.
+    const live = p.human && !p.bot ? armOf(p.id) : null, held = live && armPose(live, this.hand);
+    const ready = held ? P(...held.pos, ...held.axis) : P(h3 * 0.2, 1.0, 0.46, h3 * -0.35, 0.85, 0.35);
+    let goal = ready, sharp = held ? 24 : 14;
     if (joy > 0.3) { goal = P(h3 * 0.5, 1.85, 0.05, h3 * 0.2 + Math.sin(time * 12) * 0.3, 1, 0); }
     else if (sad > 0.3) { goal = P(h3 * 0.42, 0.62, 0.1, 0, -1, 0.35); lean = 0.32; }
     const back = high ? P(h3 * 0.4, 1.62, -0.22, h3 * 0.1, -0.35, -0.9) : P(side3 * 0.55, 0.98, -0.2, side3 * 0.75, 0.55, -0.5);
-    if (serving && !swinging) goal = this.sportId === 'tennis' ? mixP(P(0, 0, 0, 0, 0, 0), ready, P(h3 * 0.42, 1.55, -0.2, h3 * 0.1, 0.4, -0.8), prep) : P(h3 * 0.52, 0.85, -0.1, h3 * 0.3, -0.35, -0.6);
+    if (held && !swinging) { turn = clamp(-live.x, -1, 1) * 0.35 - h3 * Math.max(0, -live.f) * 0.4; if (!high && ball && ball.y < 0.7) crouch = prep * (0.7 - ball.y) * 0.45; }
+    else if (serving && !swinging) goal = this.sportId === 'tennis' ? mixP(P(0, 0, 0, 0, 0, 0), ready, P(h3 * 0.42, 1.55, -0.2, h3 * 0.1, 0.4, -0.8), prep) : P(h3 * 0.52, 0.85, -0.1, h3 * 0.3, -0.35, -0.6);
     else if (prep > 0 && !swinging) { goal = mixP(P(0, 0, 0, 0, 0, 0), ready, back, prep); turn = (high ? h3 : side3) * 0.55 * prep; if (!high && ball && ball.y < 0.7) crouch = prep * (0.7 - ball.y) * 0.45; }
 
     if (swinging) {

@@ -481,6 +481,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   return {
     lining,
     get on() { return Boolean(sport); },
+    get driving() { return play?.detect === 'steer'; },
     get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open; },
     get handed() { return hand; },
     /** Before golf reads a state message. */

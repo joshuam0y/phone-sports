@@ -181,7 +181,7 @@ export function createPlazaScene(view, plazaSpots) {
   function person(p) {
     let c = people.get(p.id);
     if (!c) { c = new Character(p.avatar, p.color); c.ring.visible = true; c.spin = 0; c.group.rotation.y = 0; people.set(p.id, c); scene.add(c.group); } else { c.setColor(p.color); c.setAvatar(p.avatar); }
-    c.used = true;
+    c.used = true; c.who = p.id; c.handed = p.handed === 'left' ? -1 : 1;
     return c;
   }
   function walk(p, dt) {

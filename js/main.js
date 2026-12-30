@@ -1,3 +1,4 @@
+import { cleanArm, setArm } from './arm-live.js';
 import { surfaceAt } from './course.js';
 import { createCrowd } from './crowd.js';
 import { CLUBS, launch, stepBall } from './physics.js';
@@ -225,6 +226,7 @@ function sitOut(id, on) {
 
 function handleInput(id, msg, link) {
   if (msg.t === 'leaveRoom') { restingChoices.delete(id); const leaver = game.players.find((p) => p.id === id); if (leaver) delete leaver.sitOut; return; }
+  if (msg.t === 'arm') { const arm = cleanArm(msg), seat = arcade.seatOf(id); if (arm) { setArm(id, arm); if (seat) setArm(seat, arm); } return; }
   if (msg.t === 'sitOut') { if (typeof msg.on === 'boolean') sitOut(id, msg.on); return; }
   const sender = game.players.find((p) => p.id === id);
   if (!arcade.active && game.phase !== 'lobby' && sender?.golfOut && ['swing', 'practice', 'pose', 'club', 'aim', 'skip', 'next'].includes(msg.t)) {

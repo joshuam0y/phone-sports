@@ -1,6 +1,7 @@
 // Blocky golfer built from avatar data. Local axes: +z faces the ball, +x points at the target, y up.
 import * as THREE from '../vendor/three.module.js';
 import { cleanAvatar } from './avatar.js';
+import { armOf, armPose } from './arm-live.js';
 import { clamp, lerp, smooth, damp, roundedBox, mergeColored } from './scene-util.js';
 import { armParts, at, headParts, legParts, torsoParts } from './scene-outfit.js';
 
@@ -231,7 +232,19 @@ export class Character {
       else a.pos.set(a.s * lerp(0.36 * this.wide + 0.07, 0.52 + sway, k), lerp(0.58 + breathe, 1.9, k), lerp(0.08, 0.1, k));
       this.limb(a, a.s, wave ? -1 : 0, -0.4);
     }
+    if (mode === 'idle') this.reach(dt);
     if (this.mood > 0.01 && this.emoteName) this.act(EMOTE[this.emoteName](t), this.mood);
+  }
+
+  /** The hand goes where the player's phone points (arm-live.js). `who` is set by the scene; without news from a phone nothing changes. */
+  reach(dt) {
+    const live = this.who ? armOf(this.who) : null;
+    this.held = (this.held ?? 0) + ((live ? 1 : 0) - (this.held ?? 0)) * damp(8, dt);
+    if (live) { const p = armPose(live, this.handed ?? 1).pos; (this.at ??= new THREE.Vector3(...p)).lerp(v4.set(...p), damp(20, dt)); }
+    if (this.held < 0.01 || !this.at) return;
+    const a = this.arms[(this.handed ?? 1) > 0 ? 0 : 1], sh = v1.set(a.s * 0.35, 0.53, 0).applyEuler(this.upper.rotation).add(this.upper.position);
+    a.pos.lerp(this.at, this.held).sub(sh).clampLength(0.2, 0.72).add(sh);
+    this.limb(a, a.s, -0.5, -0.4);
   }
 
   /** Blend from the idle pose into an emote. */
@@ -249,7 +262,8 @@ export class Character {
     this.m.legs[0].rotation.x = swing; this.m.legs[1].rotation.x = -swing;
     this.body.position.y += Math.abs(Math.cos(time * 11 + this.phase)) * 0.05 * speed;
     this.upper.rotation.x += 0.1 * speed;
-    for (const a of this.arms) { a.pos.z += -a.s * swing * 0.45; this.limb(a, a.s, 0, -0.4); }
+    for (const a of this.arms) { if ((this.held ?? 0) > 0.5 && a === this.arms[(this.handed ?? 1) > 0 ? 0 : 1]) continue; // it follows the phone
+      a.pos.z += -a.s * swing * 0.45; this.limb(a, a.s, 0, -0.4); }
   }
 
   dispose() {
