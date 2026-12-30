@@ -8,6 +8,8 @@ const WIND = 0.8;         // share of the wind the ball feels
 const ROLL_SLOPE = 0.7;   // share of gravity that acts along a slope (rolling sphere = 5/7)
 const CUP_RADIUS = 0.25;  // generous on purpose
 const CUP_SPEED = 2.8;    // faster than this and the ball runs over the hole
+export const CATCH = 0.6;  // a slow putt this close to the hole is drawn in, so nobody has to tap in
+const CATCH_SPEED = 0.8;
 const MAX_STEP = 1 / 60;
 const WALL = 0.1;         // how close the ball gets to a mini golf wall
 const RAD = Math.PI / 180;
@@ -40,7 +42,8 @@ const canopy = (tree) => tree.h * 0.22;
 
 // ---------- suggestions ----------
 
-function target(hole, pos) {
+/** Where to aim: the hole, or the furthest good spot on the way to it. */
+export function target(hole, pos) {
   const { cup, path } = hole;
   if (hole.mini) {
     // The furthest point down the lane with a clear, straight run.
@@ -144,7 +147,7 @@ export function launch({ hole, pos, club, power, faceDeg, aim, wind }) {
     vx: Math.sin(dir) * flat, vy: speed * Math.sin(loft), vz: -Math.cos(dir) * flat,
     spinBack: c.lift, spinSide: c.loft ? err * 0.00006 : 0, grip: c.grip,
     wind: { x: num(wind?.x, 0), z: num(wind?.z, 0) },
-    mode: c.loft ? 'fly' : 'roll', rollTime: 0, events: [], skipTrees: [], hitTrees: [],
+    putt: !c.loft, mode: c.loft ? 'fly' : 'roll', rollTime: 0, events: [], skipTrees: [], hitTrees: [],
   };
   // A ball lying under a tree can always be played out.
   hole.trees.forEach((t, i) => {
@@ -297,7 +300,8 @@ function finish(ball, mode, event) {
   if (event) ball.events.push(event);
 }
 
-function slope(hole, x, z) {
+/** How steep the ground is: rise per metre towards +x and +z. */
+export function slope(hole, x, z) {
   const e = 0.1;
   return [
     (heightAt(hole, x + e, z) - heightAt(hole, x - e, z)) / (2 * e),
@@ -349,6 +353,13 @@ function rollStep(hole, ball, dt) {
   ball.rollTime += dt;
   // Friction creeps up after a while so a ball can never trickle for ever.
   const friction = GROUND[surface].friction * (1 + Math.max(0, ball.rollTime - 9) * 0.5);
+  const cx = hole.cup.x - ball.x, cz = hole.cup.z - ball.z, near = Math.hypot(cx, cz), pace = Math.hypot(ball.vx, ball.vz);
+  if (ball.putt && near < CATCH && near > 0 && pace < CATCH_SPEED && !(ball.clear > 0)) { // it curls in
+    const k = Math.min(1, dt * 8), v = Math.max(pace, 0.6);
+    ball.vx += (cx / near * v - ball.vx) * k; ball.vz += (cz / near * v - ball.vz) * k;
+    ball.x += ball.vx * dt; ball.z += ball.vz * dt; ball.vy = 0; ball.y = heightAt(hole, ball.x, ball.z);
+    return;
+  }
   const [gx, gz] = slope(hole, ball.x, ball.z);
   const ax = -G * ROLL_SLOPE * gx, az = -G * ROLL_SLOPE * gz;
   let vx = ball.vx + ax * dt, vz = ball.vz + az * dt;

@@ -472,6 +472,30 @@ function buildProps(hole, ground, th) {
   return { group, turn: (dt) => { wheel.rotation.z += dt * 0.12; } };
 }
 
+/** For the quick games: circles round the flag, and lines with numbers across a long fairway. */
+function buildTargets(hole, ground) {
+  const group = new THREE.Group(), flat = (geo, color, opacity, x, z) => {
+    const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+    m.position.set(x, ground(x, z) + 0.02, z); m.renderOrder = 1; group.add(m); return m;
+  };
+  const rings = hole.rings ?? [], colors = [0xff3d8b, 0xffffff, 0xff9fc6];
+  rings.forEach((r, i) => flat(new THREE.RingGeometry(rings[i - 1] ?? 0.4, r, 72), colors[i % 3], i === 1 ? 0.6 : 0.72, hole.cup.x, hole.cup.z));
+  for (const yd of hole.boards ?? []) {
+    const d = yd * 0.9144, z = hole.tee.z - d, k = 1 + d / 110, wide = hole.width * 2;
+    flat(new THREE.PlaneGeometry(wide, 0.7 * k), 0xffffff, 0.75, hole.tee.x, z);
+    const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 128;
+    const c = canvas.getContext('2d'); c.fillStyle = yd % 100 ? '#0c8f97' : '#e8337f'; c.beginPath(); c.roundRect(4, 4, 248, 120, 46); c.fill(); c.lineWidth = 9; c.strokeStyle = '#ffffff'; c.stroke();
+    c.fillStyle = '#ffffff'; c.font = '900 92px "Arial Rounded MT Bold", Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(yd), 128, 69);
+    const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+    for (const s of [-1, 1]) {
+      const x = hole.tee.x + s * (hole.width + 1.5), y = ground(x, z), board = new THREE.Mesh(new THREE.PlaneGeometry(4.4 * k, 2.2 * k), new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide }));
+      const pole = new THREE.Mesh(new THREE.CapsuleGeometry(0.12 * k, 1.6 * k, 4, 10), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+      board.position.set(x, y + 2.7 * k, z); pole.position.set(x, y + 0.8 * k, z - 0.15); pole.castShadow = true; board.material.userData.textures = [map]; group.add(board, pole);
+    }
+  }
+  return group;
+}
+
 /** Build everything for one hole. env: shared uniforms {time, wind, ball}. */
 export function buildHole(scene, hole, env) {
   const root = new THREE.Group(), th = themeOf(hole);
@@ -483,6 +507,8 @@ export function buildHole(scene, hole, env) {
   root.add(pin.pinGroup, props.group);
   const mini = hole.mini ? buildMini(hole, ground) : null;
   if (mini) root.add(mini.group);
+  if (hole.rings || hole.boards) root.add(buildTargets(hole, ground));
+  pin.pinGroup.visible = !hole.noFlag;
   scene.add(root);
   return { hole, theme: th, turn: mini?.turn ?? props.turn, root, ground, trees, ...pin, dispose: () => disposeTree(root) };
 }

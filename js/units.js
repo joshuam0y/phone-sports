@@ -7,4 +7,14 @@ export function farParts(metres) {
   return [String(yards(metres)), 'yards'];
 }
 export const far = (metres) => farParts(metres).join(' ');
+/** After a shot, in plain words: ['142 yards', '12 from the flag']. The unit is only said twice when it changes. */
+export function shotParts(metres, left) {
+  const [n, unit] = farParts(metres), [m, other] = farParts(left);
+  return [`${n} ${unit}`, `${m}${unit === other ? '' : ` ${other}`} from the flag`];
+}
+/** The parts of a message like "On the green! 142 yards, 12 from the flag": what comes first, how far, and the rest. */
+export function readShot(message) {
+  const m = /^(.+?)([.!]) (\d+ (?:yards|feet|foot))(?:, (.+))?$/.exec(message ?? '');
+  return m && { head: m[2] === '!' ? `${m[1]}!` : m[1], far: m[3], rest: m[4] ?? '' };
+}
 export const mph = (metresPerSecond) => Math.round(metresPerSecond * 2.23694);

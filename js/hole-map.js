@@ -1,14 +1,14 @@
 // A small map of the hole from where the ball lies: the flag is always at the top, so left on the map is left on the course.
 // Drawn on the phone and on the big screen. holeView is pure maths; drawHole needs a canvas.
-import { COURSES, surfaceAt } from './course.js';
+import { ALL_COURSES, surfaceAt } from './course.js';
 import { THEMES } from './themes.js';
 
 /** A hole as [course, number], to name it to a phone, and back. */
 export function holeKey(hole) {
-  for (const [course, holes] of Object.entries(COURSES)) { const i = holes.indexOf(hole); if (i >= 0) return [course, i]; }
+  for (const [course, holes] of Object.entries(ALL_COURSES)) { const i = holes.indexOf(hole); if (i >= 0) return [course, i]; }
   return null;
 }
-export const holeFrom = (key) => (Array.isArray(key) && Object.hasOwn(COURSES, key[0]) ? COURSES[key[0]][key[1]] ?? null : null);
+export const holeFrom = (key) => (Array.isArray(key) && Object.hasOwn(ALL_COURSES, key[0]) ? ALL_COURSES[key[0]][key[1]] ?? null : null);
 
 /** How the course lies on a map of w x h pixels: from the ball at the bottom to the flag at the top, bends included. */
 export function holeView(hole, pos, w, h, land = null) {
@@ -58,8 +58,10 @@ export function drawHole(canvas, { hole, pos, land = null, color = '#ff5a36', ot
     for (const [c, l] of [['#12321f', 6], ['#ffffff', 3.5]]) { g.strokeStyle = c; g.lineWidth = l; g.setLineDash([1, 8]); g.beginPath(); g.moveTo(bx, by); g.lineTo(lx, ly); g.stroke(); } g.setLineDash([]);
     for (const [c, l] of [['#12321f', 7], ['#ffd23f', 4]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.arc(lx, ly, 9, 0, 7); g.stroke(); }
   }
+  if (!hole.noFlag) {
   g.lineCap = 'butt'; g.strokeStyle = '#12321f'; g.lineWidth = 5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, cy - 25); g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.stroke();
   g.fillStyle = '#ff3b2f'; g.strokeStyle = '#12321f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx + 1, cy - 26); g.lineTo(cx + 18, cy - 19); g.lineTo(cx + 1, cy - 12); g.closePath(); g.fill(); g.stroke();
+  }
   for (const o of others) if (o.pos) { const [x, y] = v.to(o.pos); dot(x, y, 5, o.color); }
   dot(bx, by, 7.5, '#ffffff', color);
 }
