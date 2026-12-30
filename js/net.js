@@ -1,9 +1,11 @@
 // Peer-to-peer connections. PeerJS's public broker only introduces the devices;
-// game messages then travel directly between them. There is no relay, so two networks that
-// both block direct connections cannot be linked. Add a TURN server to ICE to fix that.
+// game messages then travel directly between them. If a strict network blocks the direct route,
+// a relay (TURN) set up in ice.js passes the traffic along instead.
+import { peerOptions } from './ice.js';
+
 const PREFIX = 'swinggolf-v1-';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
-const ICE = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] } };
+const ICE = peerOptions(); // STUN first, plus a relay if one is set up in ice.js
 const MAX_QUEUE = 20;
 const MAX_BACKLOG = 65536; // bytes
 const PING_MS = 2000;
@@ -61,7 +63,7 @@ function fastChannel(conn, onData) {
 
 const isMessage = (m) => m && typeof m === 'object' && typeof m.t === 'string';
 
-export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError }) {
+export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError, onCall }) {
   let peer;
   let closed = false;
   let retry;
@@ -73,6 +75,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError 
     peer = new Peer(PREFIX + code, ICE);
     peer.on('open', () => { named = true; onOpen?.(code); });
     peer.on('connection', accept);
+    if (onCall) peer.on('call', (call) => { try { onCall(call); } catch { try { call.close(); } catch { /* ignore */ } } });
     peer.on('disconnected', () => {
       // Lost the broker, not the players. Get back on it so new phones can join.
       clearTimeout(retry);
@@ -175,6 +178,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
     finish(err.type === 'peer-unavailable' ? 'not-found' : err.type || 'error');
   });
   return {
+    get peer() { return peer; },
     send(msg) { if (conn?.open) conn.send(msg); },
     sendFast(msg) {
       if (!fastWorks || fast?.readyState !== 'open') return this.send(msg);
@@ -185,13 +189,16 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
 }
 
 export function joinAsPhone(code, { name, id, avatar, handed, ...callbacks }) {
-  const session = join(code, { role: 'phone', id }, {
+  let session;
+  session = join(code, { role: 'phone', id }, {
     ...callbacks,
     onOpen() { // always async, so `session` is assigned by now
       session.send({ t: 'hello', name, id, avatar, handed });
       callbacks.onOpen?.();
     },
   });
+  session.hostId = PREFIX + cleanCode(code);
+  session.playerId = id;
   return session;
 }
 

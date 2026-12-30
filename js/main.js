@@ -20,6 +20,7 @@ import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
+import { startScreenVoice, answerVoice, voiceMessage, voiceLeft } from './voice-screen.js';
 import { intensityOf } from './venue-music.js';
 import QR from '../vendor/qrcode.js';
 
@@ -185,10 +186,12 @@ function onPhone(link) {
       return;
     }
     if (!id || phones.get(id)?.link !== link) return;
+    if (voiceMessage(id, msg)) return;
     handleInput(id, msg, link);
   });
   link.onClose(() => {
     if (!id || phones.get(id)?.link !== link) return;
+    voiceLeft(id);
     phones.delete(id);
     if (range === id) { range = null; endPractice(); }
     if (game.phase === 'lobby' && !arcade.active && !moving) game.players = game.players.filter((p) => p.id !== id);
@@ -1068,6 +1071,7 @@ function openRoom(wanted, onReady) {
     code: wanted,
     onOpen(c) { showRoom(c); save(); onReady?.(c); onReady = null; },
     onPhone,
+    onCall: answerVoice,
     onWatcher(w) {
       watchers.add(w);
       w.onClose(() => watchers.delete(w));
@@ -1109,5 +1113,6 @@ function newCode() {
     toast('Couldn’t get a new code. Try again.', 2200);
   }, 10000);
 }
+startScreenVoice({ playerNames: () => new Map(game.players.map((p) => [p.id, p.name])) });
 window.__screenTest = Object.assign(arcade, { lobby, party, view, sound, golf: () => game, __swing: (power) => swing(game.players[game.turn].id, power, 0) }); // for the end-to-end tests
 requestAnimationFrame(frame);
