@@ -461,7 +461,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   const playOf = (seat) => {
-    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, pad, leap, hoops } = match.sport.phoneState(seat.pid);
+    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, hoops, pad, leap } = match.sport.phoneState(seat.pid);
     const replay = Boolean(match.replays?.active); // it plays to the end, unless somebody skips it
     return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
   };

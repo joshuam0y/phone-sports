@@ -1,8 +1,8 @@
 // Half a court with a hoop, balls that can be put anywhere, a crowd and a scoreboard, in one of several places.
-// The places are a list (PLACES, in the order of votes.court in js/catalog.js): each has its floor, light, sky and surroundings.
+// The places are a list (PLACES, in the order of the court option in js/catalog.js): each has its floor, light, sky and surroundings.
 import { THREE, Stage, Crowd, sign, text, at, box, cyl, lerp, roundedBox, rng } from './baseball-kit.js';
 import { ARC, BALL, BOARD, RIM } from './basketball-shot.js';
-import { sportById } from '../catalog.js';
+import { choicesOf } from '../catalog.js';
 import { clockText } from '../clock.js';
 import { painted, withMap } from './scenery.js';
 
@@ -20,7 +20,7 @@ export const PLACES = {
   roof: { sky: [[0, '#070b22'], [0.35, '#141a45'], [0.55, '#2c2a6b'], [0.75, '#4b3a86'], [1, '#4b3a86']], fog: ['#1c1c4a', 30, 150],
     light: { sky: '#a9b4ff', ground: '#4a3a7a', ambient: 1.75, sun: '#dfe6ff', power: 2.4, from: [5, 16, 9] }, floor: ['#23264f', '#3b2f7d', '#16182f', '#37f0e0'], ground: '#2b2d4a', stand: ['#2c3060', '#3b4180'], build: roof },
 };
-const IDS = sportById('basketball').votes.court.map((c) => c.id);
+const IDS = choicesOf('basketball', 'court').map((c) => c.id);
 
 /** Windows, lamps and signs shine by themselves; the rest is lit. Everything of a place is two or three meshes. */
 function skyline(kit, rows, light) {
@@ -110,7 +110,7 @@ export function createCourt(canvas, { board = [], place = 0 } = {}) {
       g.fillStyle = key; g.fillRect(X(-2.45), 0, 4.9 * k, Z(4.2)); g.beginPath(); g.arc(X(0), Z(4.2), 1.8 * k, 0, 7); g.fill();
       g.strokeStyle = line; g.lineWidth = 0.09 * k; arc(); g.strokeRect(X(-2.45), -10, 4.9 * k, Z(4.2) + 10); g.beginPath(); g.arc(X(0), Z(4.2), 1.8 * k, 0, 7); g.stroke();
       g.beginPath(); g.arc(X(0), Z(0), 1.25 * k, 0, Math.PI); g.stroke(); g.strokeRect(0.2 * k, Z(-1.55), w - 0.4 * k, h - Z(-1.55) - 0.2 * k);
-      g.save(); g.globalAlpha = 0.9; text(g, sportById('basketball').votes.court[n].name.toUpperCase(), X(0), Z(9.7), 0.95 * k, line, 'center', w * 0.8); g.restore();
+      g.save(); g.globalAlpha = 0.9; text(g, choicesOf('basketball', 'court')[n].name.toUpperCase(), X(0), Z(9.7), 0.95 * k, line, 'center', w * 0.8); g.restore();
     }); old.push(map); floor.material.map = map; floor.material.needsUpdate = true;
     st.solid([[box(90, 0.2, 60, 0, -0.12, 14), q.ground], [box(W + 0.7, 0.1, D + 0.7, 0, -0.06, D / 2 - 2), NAVY]], { cast: false, parent: group });
     const kit = { group, set: [], lit: [], beams: [], r: rng(11) }; q.build(kit);

@@ -4,7 +4,7 @@
 import { clamp, createMatch, lerp, num, round } from './match.js';
 import { add, of, tallies } from '../tally.js';
 import { ARC, JUMP, TIPS, along, flight, judge, jumpHeight } from './basketball-shot.js';
-import { sportById } from '../catalog.js';
+import { choicesOf, sportById } from '../catalog.js';
 import { createHoopsGame } from './basketball-game-core.js';
 export * from './basketball-shot.js';
 
@@ -35,7 +35,7 @@ export function createBasketball(options) {
   const g = createMatch({ ...options, mode: 'racks' }, () => ({
     score: 0, made: 0, shots: 0, streak: 0, long: 0, x: 0, z: 9, state: 'wait', since: 0, at: 0, ball: 0, slot: 0, shift: 0, sway: 0, flicks: [], clean: 0, last: null, tip: 0, money: CONTEST.money, sure: false,
   }));
-  const courts = sportById('basketball').votes.court, chosen = courts.findIndex((c) => c.id === options.court);
+  const courts = choicesOf('basketball', 'court'), chosen = courts.findIndex((c) => c.id === options.court);
   const { random, players } = g, jumps = options.jump === true, n = players.length;
   // Up to five shoot at once. Six to eight take two turns, so nobody waits longer than one clock.
   const heats = n > 5 ? 2 : 1, each = Math.ceil(n / heats);

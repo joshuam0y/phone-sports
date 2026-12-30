@@ -25,7 +25,7 @@ test('the phone finishes drawing the menu alone and with friends', () => {
       };
       vm.runInNewContext(body + '\npaintMenu();', context);
       if (players >= 2 && id !== 'karts') {
-        const picks = ['golf', 'hunting', 'track', 'volleyball', 'sword'].includes(id); // these are chosen by the leader, the rest start in the standard mode
+        const picks = ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball'].includes(id); // these are chosen by the leader, the rest start in the standard mode
         assert.equal($('pickModes').hidden, !picks, id);
         assert.equal($('setModes').hidden, !picks, id);
       }

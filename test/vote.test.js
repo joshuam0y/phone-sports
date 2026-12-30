@@ -1,7 +1,7 @@
 // The group vote: questions, pointing, ties and what comes out of it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOG, cleanOptions, modesFor, sportById } from '../js/catalog.js';
+import { CATALOG, cleanOptions, modesFor, optionsFor, sportById } from '../js/catalog.js';
 import { CARDS, HOLD_TIME, SETTLE, SURPRISE, VOTE_TIME, WON_TIME, cardAt, cardOf, cleanVote, columnsOf, createVote, hopPlan, modeCards, pickGames, questionOf, wordsOf } from '../js/vote.js';
 
 function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
@@ -34,7 +34,9 @@ test('modes: four cards at most, known ones, nothing cooperative in a tournament
   assert.ok(!modesFor(sportById('tennis'), 2, true).some((m) => ['easy', 'normal', 'hard'].includes(m.id)));
   assert.deepEqual(modesFor(sportById('tennis'), 6).map((m) => m.id), ['versus']);
   assert.ok(!modesFor(sportById('bowling'), 8).some((m) => m.id === 'full'));
-  assert.deepEqual(modeCards(sportById('karts'), { players: 3 }), ['park', 'city', 'volcano', 'candy']);
+  const four = ['a', 'b', 'c', 'd']; assert.deepEqual(modeCards({ id: 'four', modes: four.map((id) => ({ id, name: id })) }, { players: 3 }), four);
+  const tracks = modeCards(sportById('karts'), { players: 3, random: seeded(4) }); assert.equal(tracks.length, CARDS); assert.equal(tracks.at(-1), SURPRISE); // eight tracks: three of them, or a surprise
+  assert.equal(new Set(Array.from({ length: 40 }, (_, i) => modeCards(sportById('karts'), { players: 3, random: seeded(i + 1) }).slice(0, 3)).flat()).size, 8, 'every track has its turn');
   assert.equal(modeCards(sportById('golf'), { players: 3, random: seeded(3) }).at(-1), 'any');
   // a new mode of tomorrow is on the cards by itself
   assert.deepEqual(modeCards({ id: 'new', modes: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }, { players: 3 }), ['a', 'b', SURPRISE]);
@@ -173,4 +175,12 @@ test('courts, maps and how it ends: every list of a sport is one more question, 
   assert.ok(['street', 'beach', 'roof', 'moon', 'snow'].includes(v.result.options.court)); assert.ok(['7', '11'].includes(v.result.options.end));
   assert.deepEqual(cleanOptions(sport, 'solo', { court: 'moon', end: '7', evil: 1 }), { court: 'moon', ball: 'orange' });
   assert.equal(cleanOptions(sportById('tennis'), 'easy', { a: 1 }), null);
+});
+
+test('courts, arenas and how a game ends are on the ballot; without a choice the place is a different one each game', () => {
+  const hoops = sportById('basketball'), sword = sportById('sword');
+  assert.deepEqual(optionsFor(hoops, 'one').map((o) => o.id), ['end', 'court']); assert.deepEqual(optionsFor(hoops, 'racks').map((o) => o.id), ['court']);
+  assert.deepEqual(optionsFor(sword, 'fight').map((o) => o.id), ['arena']); assert.deepEqual(optionsFor(sword, 'melee'), []);
+  assert.deepEqual(cleanOptions(hoops, 'one', null), { end: '21' }); assert.deepEqual(cleanOptions(hoops, 'one', { end: '11', court: 'beach' }), { end: '11', court: 'beach' });
+  assert.deepEqual(cleanOptions(sword, 'fight', { arena: 'castle' }), { arena: 'castle' }); assert.deepEqual(cleanOptions(sword, 'fight', { arena: 'the moon' }), {});
 });

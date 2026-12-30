@@ -73,7 +73,7 @@ function game(g) {
   };
 }
 
-/** end, court: one id of each list in `votes` of the catalog. Without them: the first end, any court. */
+/** end, court: one id of each list in `options` of the catalog. Without them: the first end, any court. */
 export function createSport({ mode, canvas, players, end, court, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
   const g = createBasketball({ mode, players, random, end, court, jump: true }), real = g.mode !== 'racks', parts = real ? game(g) : contest(g);
   const view = real ? createHoopsScene(canvas, { bodies: g.bodies, teams: g.teams, ends: parts.ends, place: g.court }) : createBasketballScene(canvas, { players: g.players, heats: g.heats, place: g.court });

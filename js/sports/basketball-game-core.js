@@ -1,12 +1,12 @@
-// Basketball 1 on 1 and 2 on 2, on half a court (pure, no DOM). How it ends and where it is played: `votes` in js/catalog.js.
+// Basketball 1 on 1 and 2 on 2, on half a court (pure, no DOM). How it ends and where it is played: `options` in js/catalog.js.
 // Everybody runs by themselves; a person decides when to go faster (pump), cross over or steal (swipe), jump, block, pass and shoot.
 // Computers fill the empty places. More people than places: teams change after every basket. See docs/SPORTS.md.
 import { clamp, createMatch, gauss, lerp, num, round } from './match.js';
-import { sportById } from '../catalog.js';
+import { choicesOf } from '../catalog.js';
 import { add, of, tallies } from '../tally.js';
 import { ARC, JUMP, TIPS, along, flight, judge, jumpHeight } from './basketball-shot.js';
 
-const { end: ENDS, court: COURTS } = sportById('basketball').votes;
+const ENDS = choicesOf('basketball', 'end'), COURTS = choicesOf('basketball', 'court');
 export const GAME = { shot: 14, sudden: 60 };
 export const TEAMS = [{ name: 'Orange team', color: '#ff7a2e' }, { name: 'Blue team', color: '#3b8de0' }];
 export const LOB = { near: 3.4, far: 3.2, time: 0.85, before: 0.6 }; // an alley-oop: how close to the hoop the one is who flies, how far away who throws, and how early to jump

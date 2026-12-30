@@ -1,5 +1,7 @@
 // The sports on the menu. Kept apart from the sport modules so that both pages can show the menu
 // without loading a 3D scene. Pure data, no DOM. test/arcade.test.js checks it against the modules.
+import { ARENAS } from './sports/sword-arenas.js';
+
 const RALLY = [
   { id: 'easy', name: 'Computer: easy' }, { id: 'normal', name: 'Computer: normal' }, { id: 'hard', name: 'Computer: hard' },
   { id: 'versus', name: '1 against 1' }, { id: 'doubles', name: 'Doubles' },
@@ -32,11 +34,10 @@ export const CATALOG = [
     modes: [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }, { id: 'short', name: 'Short game' }],
     icon: '<path d="M34 60q-7-14 1-27 4-6 1-13a9 9 0 1 1 16 0q-3 7 1 13 8 13 1 27z" fill="#fffdf3"/><path d="M36 25h16" stroke="#e8432e" stroke-width="5"/><circle cx="21" cy="44" r="17" fill="#ff5a36"/><path d="M16 37h.1M24 35h.1M21 43h.1" stroke="#3a2f7d" stroke-width="5" stroke-linecap="round"/>' },
   { id: 'basketball', name: 'Basketball', blurb: 'The three point contest, or a real game: 1 on 1 and 2 on 2.', color: '#b8431f', file: 'basketball', inputs: ['shoot'],
-    // For a vote or the host: how a game to points ends, and where it is played. createSport takes one id of each as {end, court}; without them it is the first end and any court.
-    votes: {
-      end: [{ id: '21', name: 'First to 21', target: 21, time: 180 }, { id: '11', name: 'First to 11', target: 11, time: 180 }, { id: '3min', name: '3 minutes', target: 0, time: 180 }, { id: '5min', name: '5 minutes', target: 0, time: 300 }],
-      court: [{ id: 'sunset', name: 'Sunset street' }, { id: 'gym', name: 'The old gym' }, { id: 'beach', name: 'Beach court' }, { id: 'roof', name: 'Rooftop at night' }],
-    },
+    options: [
+      { id: 'end', name: 'Game length', ask: 'How does the game end?', modes: ['one', 'two'], choices: [{ id: '21', name: 'First to 21', target: 21, time: 180 }, { id: '11', name: 'First to 11', target: 11, time: 180 }, { id: '3min', name: '3 minutes', target: 0, time: 180 }, { id: '5min', name: '5 minutes', target: 0, time: 300 }] },
+      { id: 'court', name: 'Court', ask: 'Which court?', any: true, choices: [{ id: 'sunset', name: 'Sunset street' }, { id: 'gym', name: 'The old gym' }, { id: 'beach', name: 'Beach court' }, { id: 'roof', name: 'Rooftop at night' }] },
+    ],
     modes: [{ id: 'racks', name: 'Three point contest' }, { id: 'one', name: '1 on 1' }, { id: 'two', name: '2 on 2' }],
     icon: '<circle cx="32" cy="32" r="26" fill="#ff9a3d"/><path d="M6 32h52M32 6v52M13 14q15 18 0 36M51 14q-15 18 0 36" fill="none" stroke="#5c2412" stroke-width="4"/>' },
   { id: 'darts', name: 'Darts', blurb: 'Pop balloons and ducks in the treehouse, or play the real board.', color: '#226b4a', file: 'darts', inputs: ['dart'], tour: 'party',
@@ -46,6 +47,7 @@ export const CATALOG = [
     modes: [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }],
     icon: '<path d="M14 40V22Q14 6 32 6h6q17 0 17 18 0 10-9 16z" fill="#ff5a36"/><path d="M14 20q-9 0-9 9 0 10 13 10l12-6" fill="#ff7d5c" stroke="#8c1f1f" stroke-width="3"/><rect x="14" y="42" width="31" height="16" rx="5" fill="#fffdf3"/><path d="M22 50h15" stroke="#a3263f" stroke-width="4" stroke-linecap="round"/>' },
   { id: 'sword', name: 'Swordplay', blurb: 'Your phone is the sword. Slash, block and splash!', color: '#1f6f8b', file: 'sword', inputs: ['sword'], crowd: { 2: 'fight', 3: 'melee' }, tour: { 1: 'slice', 2: 'fight', 3: 'melee', 4: 'melee', 5: 'slice', 6: 'slice', 7: 'slice', 8: 'slice' },
+    options: [{ id: 'arena', name: 'Arena', ask: 'Where do you fight?', any: true, modes: ['fight'], choices: ARENAS.map(({ id, name }) => ({ id, name })) }],
     modes: [{ id: 'duel', name: 'Splash duel' }, { id: 'fight', name: 'Fight' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }],
     icon: '<path d="M22 42L46 8l10-3-1 10-25 35z" fill="#fffdf3" stroke="#26324a" stroke-width="3" stroke-linejoin="round"/><path d="M27 43L49 12" stroke="#8fd6ea" stroke-width="4" stroke-linecap="round"/><path d="M14 34l22 17" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"/><path d="M23 45L11 58" stroke="#ff5a36" stroke-width="9" stroke-linecap="round"/>' },
   { id: 'archery', name: 'Archery', blurb: 'Hold, aim, let go. Mind the wind.', color: '#4b7a1e', file: 'archery', inputs: ['bow'],
@@ -113,13 +115,15 @@ export function modesFor(sport, players, contest = false) {
 /**
  * More to choose than the mode: maps, courts, arenas, how long, how it ends. A sport lists them as
  * options: [{ id: 'court', name: 'Court', ask: 'Which court?', modes: ['one'] (only for these; left out: all), choices: [{ id, name, picture (a file, may be left out) }] }].
- * The first choice is the usual one. The group votes on each list, the host can pick from it, and createSport gets options: { court: 'beach' }.
+ * The first choice is the usual one; with any: true it is a different one each game until somebody chooses. The group votes on each list, the host can pick from it, and createSport gets options: { court: 'beach' }.
  */
+/** One list of a sport, by name. */
+export const choicesOf = (sportId, id) => sportById(sportId).options.find((o) => o.id === id).choices;
 export const optionsFor = (sport, mode) => (sport?.options ?? []).filter((o) => o.choices?.length && (!o.modes || o.modes.includes(mode)));
 /** One known choice for every list, or null for a sport without any. */
 export function cleanOptions(sport, mode, raw) {
   const lists = optionsFor(sport, mode);
-  return lists.length ? Object.fromEntries(lists.map((o) => [o.id, (o.choices.find((c) => c.id === raw?.[o.id]) ?? o.choices[0]).id])) : null;
+  return lists.length ? Object.fromEntries(lists.map((o) => [o.id, (o.choices.find((c) => c.id === raw?.[o.id]) ?? (o.any ? null : o.choices[0]))?.id]).filter(([, id]) => id)) : null;
 }
 
 /** A menu choice that is certain to exist, or null for an unknown sport. */
