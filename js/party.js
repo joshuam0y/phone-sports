@@ -68,6 +68,9 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     return true;
   }
   let awardLeft = AWARD_TIME;
+  const GONE = 60; // seconds without anybody: that tournament is over
+  let empty = 0;
+  const nobody = () => !players().some((p) => p.connected !== false);
   /** Everybody votes on all the games before the first one starts. */
   const needsVote = () => Boolean(tour?.total) && ['play', 'standings'].includes(tour.stage) && tour.sports.length < tour.total;
 
@@ -121,13 +124,13 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
   // ---------- the panel in the lobby ----------
   let shown = '';
   function paint() {
-    const v = view(), panel = $('tourPanel');
+    const v = view(), panel = $('tourPanel'), alone = !watching && nobody();
     $('lobby').dataset.stage = v?.stage ?? 'menu';
-    const key = JSON.stringify(v);
+    const key = JSON.stringify([v, alone]);
     if (key === shown) return;
-    const was = shown && JSON.parse(shown), before = was?.award ? 'awards' : was?.stage;
+    const was = shown && JSON.parse(shown)[0], before = was?.award ? 'awards' : was?.stage;
     shown = key;
-    panel.hidden = !v || v.stage === 'plan' || Boolean(v.award);
+    panel.hidden = !v || v.stage === 'plan' || Boolean(v.award) || alone;
     paintAward(v?.award);
     if (panel.hidden) return;
     const last = v.stage === 'trophy', first = v.list.filter((p) => p.place === 1);
@@ -176,7 +179,14 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     get programme() { return (tour?.sports ?? []).map((id) => sportById(id).name).join(', then '); },
     get chosenMode() { return tour?.modes?.[tour.stage === 'standings' ? tour.index + 1 : tour.index] ?? null; },
     /** Only while the park is on the big screen. */
-    tick(dt) { if (!watching && tour?.stage === 'trophy' && tour.awards?.[tour.award] && (awardLeft -= dt) <= 0) nextAward(); },
+    tick(dt) {
+      if (watching) return;
+      empty = tour && nobody() ? empty + dt : 0;
+      if (empty > GONE) { empty = 0; stop(); return; }
+      if (tour?.stage === 'trophy' && tour.awards?.[tour.award] && (awardLeft -= dt) <= 0) nextAward();
+    },
+    /** A new room: nothing of the old one is left. */
+    forget() { bests = {}; stop(); },
     apply(raw) { const before = JSON.stringify(seen); seen = cleanView(raw); return JSON.stringify(seen) !== before; },
     save: () => ({ tour, bests }),
     restore(raw) {

@@ -1,7 +1,6 @@
 /* The phone as a toy controller: a white shell, grips in your own colour, a small dark screen on top and chunky buttons.
    Loaded after phone.css and arcade.css, only by the phone page. Sizes and places belong to those two; this is the look. */
 :root { --ink:#2b1b4d; --paper:#fffafc; --green:#0f8f96; --deep:#35245f; --flag:#ff3d8b; --well:#dcc3d3; --glass:#2a1a5e;
-  --display:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif;
   --shell:linear-gradient(160deg,#fff 0,#fff4f9 40%,#ffe3ee 80%,#d9f5f3);
   --sunk:inset 0 6px 11px #0004,0 2px 0 #fff; --lit:inset 0 3px 0 #ffffff70; }
 body { background:#fff0f5; }
@@ -90,7 +89,7 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 
 /* ---------- in a match: a scoreboard on the little screen, one short line, a big lens ---------- */
 #play[data-sport] #arcade { order:1; } #play[data-sport] #controls { order:2; } #play[data-sport] #controls:not(:has(#social)) { display:none; }
-#acWords { display:flex; flex-direction:column; justify-content:center; text-align:center; } #acWords #acStatus { margin-top:2px; font:800 clamp(24px,5svh,40px)/1.05 "DIN Condensed","Roboto Condensed","Arial Narrow",var(--display); letter-spacing:.03em; font-variant-numeric:tabular-nums; }
+#acWords { display:flex; flex-direction:column; justify-content:center; text-align:center; } #acWords #acStatus { margin-top:2px; font:700 clamp(24px,5svh,40px)/1.05 var(--digits); letter-spacing:.03em; font-variant-numeric:tabular-nums; }
 #acWords:has(#acStatus:empty) #acPrompt { margin-block:auto; }
 #arcade[data-cue=Backhand] #acPrompt, #arcade[data-cue=Forehand] #acPrompt, #arcade[data-cue=Overhead] #acPrompt { align-self:center; margin-left:0; }
 #acGrip > div { padding-inline:46px; } @container (min-height:235px) { #acIcon { width:min(46cqh,190px); height:min(46cqh,190px); padding:9%; } }
@@ -112,7 +111,7 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 #slidePad { --team:#12a5e8; --ice:#bfeeff; position:fixed; inset:0; z-index:3; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(8px,2.2svh,20px); padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)); color:var(--ink); background:var(--shell); touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 #slidePad[data-side="1"] { --team:#ec3a92; --ice:#ffd3e8; } #slidePad[hidden] { display:none; }
 #slidePad header { align-self:stretch; display:flex; align-items:center; justify-content:space-between; gap:12px; }
-#spScore { flex:1; padding:4px 14px; text-align:center; color:#ffdca8; background:var(--glass); border:7px solid var(--deep); border-radius:22px; font:800 clamp(28px,5svh,42px)/1.1 "DIN Condensed","Roboto Condensed","Arial Narrow",var(--display); font-variant-numeric:tabular-nums; }
+#spScore { flex:1; padding:4px 14px; text-align:center; color:#ffdca8; background:var(--glass); border:7px solid var(--deep); border-radius:22px; font:700 clamp(28px,5svh,42px)/1.1 var(--digits); font-variant-numeric:tabular-nums; }
 #spLeave { min-height:48px; padding:4px 18px; font-size:17px; color:#fff; background:linear-gradient(#6d57a8,#523f8c); border-radius:99px; box-shadow:0 4px 0 #33265f,inset 0 2px 0 #ffffff40; }
 #spRink { position:relative; box-sizing:border-box; flex:none; width:min(calc(100vw - 32px),calc(100svh - 190px)); aspect-ratio:1; overflow:hidden; background:radial-gradient(circle,#5a6a9a38 0 2px,#0000 2.5px) 0 0/22px 22px,var(--ice); border:12px solid var(--deep); border-radius:34px; box-shadow:0 3px 0 #fff,inset 0 0 0 4px var(--team); }
 #spGoal { position:absolute; left:-19%; top:50%; width:38%; aspect-ratio:1; transform:translateY(-50%); border-radius:50%; border:6px solid var(--team); background:color-mix(in srgb,var(--team) 26%,#0000); } #slidePad[data-side="1"] #spGoal { left:auto; right:-19%; }

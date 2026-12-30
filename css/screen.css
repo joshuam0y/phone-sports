@@ -1,5 +1,5 @@
 :root { --ink:#2b1b4d; --paper:#fffafc; --green:#0c8088; --flag:#ff3d8b; --sun:#ffc36b;
-  --display:"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif; }
+ }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; height:100vh; overflow:hidden; background:#ffc2d9; color:var(--ink); font:600 18px/1.4 var(--display); }

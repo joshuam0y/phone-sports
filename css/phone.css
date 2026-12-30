@@ -1,5 +1,5 @@
 :root { --ink:#2b1b4d; --paper:#fffafc; --green:#0c8088; --deep:#3a2470; --flag:#ff3d8b; --sun:#ffc36b; --me:#0c8088;
-  --display:"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif; }
+ }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
 [hidden] { display:none !important; }
 html,body { position:fixed; inset:0; margin:0; overflow:hidden; overscroll-behavior:none; }
@@ -209,7 +209,7 @@ body[data-voice] { right:auto; width:calc(100% / var(--fit,1)); transform:scale(
 @media (orientation:landscape) and (max-height:520px) { #lesson #lessonFace { grid-column:1; grid-row:1; align-self:start; justify-self:center; } }
 #lineUp { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:28px; padding:24px; text-align:center; color:var(--ink); background:var(--paper); } #lineUp[hidden], #lineHint[hidden] { display:none; }
 #lineUp h2 { margin:0; font-size:clamp(30px,9vw,44px); line-height:1.15; }
-#lineUp > i { width:min(46vw,34vh); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; background:conic-gradient(#13a3a6 calc(var(--p,0) * 360deg),#2b1b4d22 0); } #lineUp > i b { width:80%; height:80%; border-radius:50%; display:grid; place-items:center; background:var(--paper); font:900 min(26vw,19vh)/1 system-ui; } #lineUp > i b::before { content:"\00d7"; color:#d8372a; } #lineUp[data-done=true] > i b::before { content:"\2713"; color:#13a3a6; }
+#lineUp > i { width:min(46vw,34vh); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; background:conic-gradient(#13a3a6 calc(var(--p,0) * 360deg),#2b1b4d22 0); } #lineUp > i b { width:80%; height:80%; border-radius:50%; display:grid; place-items:center; background:var(--paper); font:900 min(26vw,19vh)/1 var(--display); } #lineUp > i b::before { content:"\00d7"; color:#d8372a; } #lineUp[data-done=true] > i b::before { content:"\2713"; color:#13a3a6; }
 #lineHint { position:fixed; z-index:39; left:16px; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); min-height:64px; border-radius:18px; border:3px solid var(--ink); color:var(--ink); background:#ffc36b; font-size:20px; font-weight:800; }
 
 /* Golf: how hard to swing, as a wide green zone on the bar. */

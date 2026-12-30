@@ -6,6 +6,7 @@ import { RacketPlayer } from './rally-players.js';
 import { randomAvatar } from '../avatar.js';
 import { createSportQuality } from '../quality.js';
 import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored } from '../scene-util.js';
+import { FONT } from '../fonts.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const MAX_PIXELS = 1600 * 1000;
@@ -60,7 +61,7 @@ export function createRallyScene(canvas, match, { view = null, here = () => null
     const key = text + color;
     if (!words.has(key)) {
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');
-      x.font = '900 84px "Arial Rounded MT Bold","Trebuchet MS",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      x.font = `900 84px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
       x.lineWidth = 20; x.strokeStyle = '#14203a'; x.strokeText(text, 256, 66, 490); x.fillStyle = color; x.fillText(text, 256, 66, 490);
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; words.set(key, t);
     }

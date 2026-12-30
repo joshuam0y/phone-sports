@@ -1321,7 +1321,7 @@ async function showRoom(roomCode) {
   $('joinLink').href = url;
   $('joinLink').textContent = url.replace(/^https?:\/\//, '');
   // The library builds this SVG from our own URL, so it is safe to insert.
-  $('qr').innerHTML = await QR.toString(url, { type: 'svg', margin: 1, color: { dark: '#12321f', light: '#fffdf3' } });
+  $('qr').innerHTML = await QR.toString(url, { type: 'svg', margin: 1, color: { dark: '#2b1b4d', light: '#ffffff' } });
 }
 
 /** How many friends' computers are in this room. */
@@ -1471,6 +1471,7 @@ function newCode() {
     door.clear();
     restingChoices.clear();
     practicing.clear();
+    party.forget(); // a new room starts without the old standings
     toast(`New room code: ${c}. Everyone scans it to join again.`, 3200);
     setTimeout(() => { for (const link of dropped) link.close?.(); old.close(); moving = false; }, 800);
     changed();

@@ -3,8 +3,8 @@ import * as THREE from '../vendor/three.module.js';
 import { ball as sphere } from './scene-outfit.js';
 import { mergeColored, roundedBox } from './scene-util.js';
 import { BALL, BLOCKS, GATE, PITCH, SLIDE, START, TRAMPOLINES, YARD } from './playground.js';
+import { FONT } from './fonts.js';
 
-const FONT = '"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const COLORS = ['#ff5a36', '#ff9a2e', '#ffd23f', '#52c95a', '#35b6e8', '#7a6af0', '#ff6fb5'];
 const MID = (PITCH.z0 + PITCH.z1) / 2;
 

@@ -32,3 +32,13 @@ test('no game against the computer or with everybody on one side in a tournament
   for (const n of [2, 3, 8]) { assert.deepEqual(ids('boxing', n), ['versus']); assert.equal(ids('hunting', n).includes('team'), false); }
   assert.ok(modesFor(sportById('boxing'), 2).some((m) => m.id === 'computer'), 'a single game may still be against the computer');
 });
+
+test('a new room starts without the old standings, and a tournament that everybody has left ends', () => {
+  const { p, room } = party(); p.voted(3);
+  p.chosen('golf', 'pin'); p.chosen('boxing', 'versus'); p.chosen('karts', 'park'); p.go(); p.score([['a'], ['b']]);
+  assert.equal(p.view().stage, 'standings');
+  const all = room.here; room.here = []; for (let i = 0; i < 30; i++) p.tick(1);
+  room.here = all; p.tick(1); assert.ok(p.view(), 'back within a minute: it goes on');
+  room.here = []; for (let i = 0; i < 62; i++) p.tick(1); assert.equal(p.view(), null);
+  room.here = all; p.voted(3); assert.ok(p.view()); p.forget(); assert.equal(p.view(), null);
+});

@@ -4,6 +4,7 @@ import { ACTS, MODES_OF_BALL } from './basketball-game-core.js';
 import { BALL, RIM } from './basketball-shot.js';
 import { GOLD, createCourt, createTags } from './basketball-court.js';
 import { createCast, fromBody, painted } from './scenery.js';
+import { FONT } from '../fonts.js';
 
 const A = Object.fromEntries(ACTS.map((k, i) => [k, i])), M = Object.fromEntries(MODES_OF_BALL.map((k, i) => [k, i]));
 
@@ -16,7 +17,7 @@ export function createHoopsScene(canvas, { bodies, teams, ends, place = 0 }) {
   const glowMap = painted(128, 128, (g) => { const k = g.createRadialGradient(64, 64, 22, 64, 64, 64); k.addColorStop(0, '#ffffff'); k.addColorStop(0.35, '#ffe36acc'); k.addColorStop(1, '#ffb00000'); g.fillStyle = k; g.fillRect(0, 0, 128, 128); });
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); glow.visible = false; glow.renderOrder = 57; scene.add(glow);
   // One big word in the air: +2, BLOCK, STEAL.
-  const cards = new Map(), card = (word, color) => { const key = word + color; if (!cards.has(key)) cards.set(key, painted(512, 160, (g) => { g.font = '800 120px "Arial Rounded MT Bold","Nunito",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 26; g.strokeStyle = '#1c1530'; g.strokeText(word, 256, 84, 470); g.fillStyle = color; g.fillText(word, 256, 84, 470); })); return cards.get(key); };
+  const cards = new Map(), card = (word, color) => { const key = word + color; if (!cards.has(key)) cards.set(key, painted(512, 160, (g) => { g.font = `800 120px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 26; g.strokeStyle = '#1c1530'; g.strokeText(word, 256, 84, 470); g.fillStyle = color; g.fillText(word, 256, 84, 470); })); return cards.get(key); };
   const pop = new THREE.Sprite(new THREE.SpriteMaterial({ map: card('+2', '#ffffff'), depthTest: false, transparent: true, fog: false })); pop.renderOrder = 75; pop.visible = false; pop.age = 9; scene.add(pop);
   const shout = (word, color, x, y, z) => { pop.material.map = card(word, color); pop.position.set(x, y, z); pop.age = 0; };
 

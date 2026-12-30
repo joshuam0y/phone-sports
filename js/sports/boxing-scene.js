@@ -2,6 +2,7 @@
 import { THREE, Stage, Crowd, createCharacter, sign, text, pose, flip, at, box, cyl, clamp, lerp, smooth, roundedBox } from './baseball-kit.js';
 import { KINDS, PUNCH, RIVALS, TIMES, countAt } from './boxing-core.js';
 import { createCast, fromBody, merged, meter, painted, withMap } from './scenery.js';
+import { FONT } from '../fonts.js';
 
 const RED = '#d93a45', CREAM = '#fff0d2', NAVY = '#26305c', GOLD = '#ffcf3f', TEAL = '#2aa39a';
 const LOOKS = [
@@ -59,10 +60,10 @@ export function createBoxingScene(canvas, { players, mode, cup = false }) {
   for (const [geo, color, z] of [[new THREE.CircleGeometry(0.17, 3).rotateZ(Math.PI / 2), RED, 0], [new THREE.PlaneGeometry(0.035, 0.1).translate(0, 0.02, 0), '#ffffff', 0.002], [new THREE.CircleGeometry(0.02, 12).translate(0, -0.055, 0), '#ffffff', 0.002]]) { const m = new THREE.Mesh(geo, flat(color)); m.position.z = z; m.renderOrder = 70 + (z ? 1 : 0); alarm.add(m); } scene.add(alarm);
   const dizzy = [0, 1].map(() => { const g = new THREE.Group(); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: i % 2 ? GOLD : '#ffffff' })); m.position.set(Math.cos(i * 1.57) * 0.36, 0, Math.sin(i * 1.57) * 0.36); g.add(m); } scene.add(g); return g; });
   const names = [0, 1].map(() => { const s = sign(st, 1.15, 0.24, 320, () => {}); s.material.transparent = true; s.material.depthTest = false; s.renderOrder = 62; return s; });
-  const label = (s, words, color) => { const key = words + color; if (s.userData.k === key) return; s.userData.k = key; const tex = s.material.map, g = tex.image.getContext('2d'), w = tex.image.width, h = tex.image.height; g.clearRect(0, 0, w, h); g.lineWidth = 9; g.lineJoin = 'round'; g.font = '800 40px "Arial Rounded MT Bold","Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#1c1530'; g.strokeText(words, w / 2, h / 2, w - 16); text(g, words, w / 2, h / 2, 40, color, 'center', w - 16); tex.needsUpdate = true; };
+  const label = (s, words, color) => { const key = words + color; if (s.userData.k === key) return; s.userData.k = key; const tex = s.material.map, g = tex.image.getContext('2d'), w = tex.image.width, h = tex.image.height; g.clearRect(0, 0, w, h); g.lineWidth = 9; g.lineJoin = 'round'; g.font = `800 40px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#1c1530'; g.strokeText(words, w / 2, h / 2, w - 16); text(g, words, w / 2, h / 2, 40, color, 'center', w - 16); tex.needsUpdate = true; };
 
   const number = sign(st, 1.15, 1.15, 256, () => {}); number.material.transparent = true; number.material.depthTest = false; number.renderOrder = 80; number.visible = false; let counted = 0, said = 0;
-  const showCount = (n) => { if (n !== said) { said = n; counted = 0; const tex = number.material.map, g = tex.image.getContext('2d'); g.clearRect(0, 0, 256, 256); g.font = '900 190px "Arial Rounded MT Bold","Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 30; g.strokeStyle = n > 7 ? '#d6246e' : '#3a2476'; g.strokeText(n, 128, 134, 220); g.fillStyle = '#ffffff'; g.fillText(n, 128, 134, 220); tex.needsUpdate = true; } };
+  const showCount = (n) => { if (n !== said) { said = n; counted = 0; const tex = number.material.map, g = tex.image.getContext('2d'); g.clearRect(0, 0, 256, 256); g.font = `900 190px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 30; g.strokeStyle = n > 7 ? '#d6246e' : '#3a2476'; g.strokeText(n, 128, 134, 220); g.fillStyle = '#ffffff'; g.fillText(n, 128, 134, 220); tex.needsUpdate = true; } };
   const v = new THREE.Vector3(), spot = [[0, 0], [0, 0]], hurt = [0, 0];
   let last = '', first = true, orbit = 0;
   const side = mode === 'versus';
