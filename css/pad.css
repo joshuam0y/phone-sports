@@ -36,8 +36,8 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 
 /* ---------- stick, jump, moves ---------- */
 #play[data-walk] #grip, #play[data-lobby] #grip { background:none; color:var(--ink); }
-#stick { background:radial-gradient(circle,#b7b3a8 0 52%,#d2cec4 68%,#e6e3dc); box-shadow:var(--sunk); } #stick svg { fill:#7d796e; }
-#stick i { width:56%; height:56%; border:0; background:radial-gradient(circle,#3d4853 0 42%,#5a6672 45% 60%,#36414b 63%); box-shadow:0 9px 0 #222a32,0 15px 13px #0006,inset 0 3px 0 #ffffff50; }
+#stick { background:radial-gradient(circle,#c3a9cf 0 52%,#dcc6e2 68%,#f1e4f3); box-shadow:var(--sunk); } #stick svg { fill:#7a5c93; }
+#stick i { width:56%; height:56%; border:0; background:radial-gradient(circle,#4a3a86 0 42%,#6a55b0 45% 60%,#3d2f73 63%); box-shadow:0 9px 0 #2b1b4d,0 15px 13px #0006,inset 0 3px 0 #ffffff50; }
 #jump { color:#fff; background:radial-gradient(circle at 36% 24%,#ff9cc4,#ff3d8b 62%); box-shadow:0 9px 0 #a81353,0 0 0 13px #e2cbd9,0 -3px 0 13px #cda9bf,0 14px 14px 8px #0002,var(--lit); }
 #jump:active { transform:translateY(6px); box-shadow:0 3px 0 #a81353,0 -6px 0 13px #e2cbd9,0 -9px 0 13px #cda9bf,var(--lit); }
 #play[data-lobby] #emotes button { color:var(--ink); background:linear-gradient(#fff,#f8e6ee); box-shadow:0 4px 0 #cda9bf,0 0 0 2px #0000000d; }
@@ -127,3 +127,9 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 #kartWays { position:fixed; inset:0; z-index:4; box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom)); color:var(--ink); background:var(--shell); text-align:center; } #kartWays[hidden] { display:none; } #kartWays h2 { margin:0; font-size:28px; }
 #kartWays > div { flex:1; min-height:0; display:grid; grid-auto-rows:minmax(64px,1fr); gap:12px; overflow-y:auto; padding:5px; margin:-5px; } #kartWays [data-way] { display:flex; flex-direction:column; justify-content:center; gap:3px; color:var(--ink); background:linear-gradient(#fff,#ffeef4); border-radius:22px; box-shadow:0 4px 0 #e5bccb,0 0 0 2px #0000000d; } #kartWays [data-way] b { font-size:27px; line-height:1.05; } #kartWays [data-way] small { font-size:17px; line-height:1.15; }
 #kartWays [data-way][aria-pressed=true] { background:linear-gradient(#d6fffb,#9defe8); box-shadow:0 4px 0 #19b5b1,0 0 0 5px #19b5b1; } #kartWaysNext { min-height:64px; font-size:30px; border-radius:18px; } @media (orientation:landscape) { #kartWays > div { grid-template-columns:repeat(3,1fr); } }
+
+/* The park with the phone on its side: buttons on the left, stick and jump use the whole height on the right. */
+@media (orientation:landscape) and (max-height:560px) {
+  #play[data-lobby] #grip { grid-column:2; grid-row:1/span 5; align-self:start; height:calc(100svh - 28px); min-height:0; }
+  #play[data-lobby] #walk { --stick:min(50cqw,100cqh - 96px,210px); margin:auto 0 8px; }
+}

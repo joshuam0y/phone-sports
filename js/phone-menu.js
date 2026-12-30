@@ -34,7 +34,7 @@ export const pageBefore = (page) => (page === 'front' ? null : page === 'more' ?
 export const pageName = (page) => (page === 'more' ? MORE.name : spotById(page)?.name ?? '');
 
 // The few ways to play that most people want. The rest is behind More; what is chosen always shows.
-const MAIN = { golf: ['any', 'pin', 'drive'], track: ['meet', 'hept'], hunting: ['points', 'team', 'draw'], sword: ['duel', 'fight', 'crowd', 'slice'] };
+const MAIN = { golf: ['any', 'mini', 'pin', 'drive'], track: ['meet', 'hept'], hunting: ['points', 'team', 'draw'], sword: ['duel', 'fight', 'crowd', 'slice'] };
 /** What the page of one game asks: {main: modes to show, asks: the questions behind More}. Karts ask for the track before the race. */
 export function questionsFor(sport, mode, players) {
   if (sport.id === 'karts') return { main: [], way: 'way', asks: [] };
