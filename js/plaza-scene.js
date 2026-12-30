@@ -6,7 +6,8 @@ import { PARK, WINGS } from './plaza-size.js';
 import { HOODS, HOOD_GATES, BENCHES, LAMPS, cameraGroup } from './plaza.js';
 import { groundAt } from './playground.js';
 import { buildYard, paintYard } from './playground-scene.js';
-import { pieceFor } from './plaza-pieces.js';
+import { pieceFor, buildBowlingPins } from './plaza-pieces.js';
+import { createDrillScene } from './plaza-drills-scene.js';
 import { Character } from './scene-character.js';
 import { buildSky, HORIZON, pineGeometry, roundGeometry } from './scene-world.js';
 import { Particles } from './scene-fx.js';
@@ -147,10 +148,12 @@ export function createPlazaScene(view, plazaSpots) {
 
   // ---- set pieces, benches, lamps, bunting: one mesh
   const parts = [], add = (g, c) => parts.push([g, c]);
+  let bowlingPinParts = null;
   const matrix = new THREE.Matrix4();
   for (const s of spots) {
     matrix.makeRotationY(s.turn).setPosition(s.x, 0, s.z);
-    pieceFor(s.id).build((g, c) => add(g.applyMatrix4(matrix), c), s.color);
+    pieceFor(s.id).build((g, c) => add(g.applyMatrix4(matrix), c), s.color, s.id === 'bowling');
+    if (s.id === 'bowling') { bowlingPinParts = []; buildBowlingPins((g, c) => bowlingPinParts.push([g.applyMatrix4(matrix), c])); }
   }
   // hedge round the outside of each neighbourhood
   for (const [x0, x1, z0, z1] of WINGS) {
@@ -175,6 +178,8 @@ export function createPlazaScene(view, plazaSpots) {
   add(lathe([[0.001, 0.1], [0.42, 0.1], [0.26, 0.5], [0.24, 1.15], [1.1, 1.5], [1.18, 1.62], [1.02, 1.6], [0.001, 1.4]], 30), stone);
   add(lathe([[0.18, 1.4], [0.12, 1.95], [0.52, 2.2], [0.56, 2.28], [0.46, 2.27], [0.001, 2.15]], 24), shade);
   solid(parts);
+  const bowlingPins = bowlingPinParts ? solid(bowlingPinParts) : null;
+  const drills = createDrillScene(scene, spots, (hide) => { if (bowlingPins) bowlingPins.visible = !hide; });
   const yard = buildYard(scene, solid);
   const water = new THREE.MeshPhongMaterial({ color: '#59c3ee', specular: 0xffffff, shininess: 80, emissive: 0x0c4a66 });
   const pools = [[2.07, 0.47], [1.05, 1.56], [0.48, 2.25]].map(([q, y]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 36).rotateX(-Math.PI / 2).translate(0, y, 0), water); scene.add(m); return m; });
@@ -294,7 +299,7 @@ export function createPlazaScene(view, plazaSpots) {
 
   const wind = { x: 0.7, y: 0.2 };
   /** people: [{id, name, color, avatar, x, z, h, face, speed, emote}]; ceremony: null or [{id, place}] from first to last. */
-  function update({ people: list, selected, insets = { left: 0, right: 0, top: 0, bottom: 0 }, ceremony = null, dt, relaxed = false, look = null }) {
+  function update({ people: list, selected, insets = { left: 0, right: 0, top: 0, bottom: 0 }, ceremony = null, dt, relaxed = false, look = null, practice = [] }) {
     if (dead) return;
     dt = clamp(dt || 0, 0, 0.1); time += dt;
     for (const c of people.values()) c.used = false;
@@ -318,6 +323,7 @@ export function createPlazaScene(view, plazaSpots) {
     }
     drops.instanceMatrix.needsUpdate = true;
     yard.update(look, list, time, dt);
+    drills.update(practice, dt || 0, Boolean(ceremony));
     for (const b of balloons) b.position.y = b.userData.y + Math.sin(time * 0.35 + b.position.x) * 1.2;
     sky.userData.update(dt, wind); fx.update(dt, wind);
 

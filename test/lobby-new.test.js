@@ -106,7 +106,7 @@ test('practice: standing at a sport starts it for that player only, walking away
   pr.place('a', null);
   assert.equal(pr.view('a'), null);
   for (const id of ['golf', 'basketball', 'darts', 'archery', 'tennis', 'pickleball', 'badminton', 'tabletennis']) assert.ok(PRACTICE[id], id);
-  pr.place('c', 'bowling');
+  pr.place('c', 'track');
   assert.equal(pr.view('c').can, false);
   assert.equal(pr.drill('c', { t: 'drill', power: 0.8 }), null);
   assert.equal(scoreDrill('basketball', { power: 0.7, aim: 0 }).good, true);

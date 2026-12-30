@@ -111,8 +111,9 @@ const taught = new Map(); // player id -> Set of lessons seen in this room
 let nearSport = null; // the sport the leader stands on
 const practicing = createPractice(lobby.plaza.spots); // solo practice: player id -> the sport they stand at
 let practiceKey = '';
+const presentPlayers = new Set();
 /** Winners dance their way back into the park. */
-function backInPark(winners = []) { nearSport = null; lobby.sync(); lobby.celebrate(winners); }
+function backInPark(winners = []) { nearSport = null; practicing.resetExtra(); lobby.sync(); lobby.celebrate(winners); }
 function celebrate(won) {
   if (won) { sound.event('win'); throwConfetti($('arcadeHud')); } else sound.cheer(0.4);
 }
@@ -210,7 +211,8 @@ function handleInput(id, msg, link) {
   if (msg.t === 'mute') { if (id === leader) sound.setMuted(msg.on); return; }
   if (game.phase === 'lobby' && !arcade.active && lobby.input(id, msg, performance.now())) return;
   if (msg.t === 'drill') {
-    if (game.phase === 'lobby' && !arcade.active && practicing.drill(id, msg)) changed();
+    const r = game.phase === 'lobby' && !arcade.active ? practicing.drill(id, msg) : null;
+    if (r && !r.control) changed();
     return;
   }
   if (game.phase === 'lobby' && party.view() && (msg.t === 'practice' || (msg.t === 'range' && msg.on))) return; // the evening has its own order
@@ -673,7 +675,7 @@ function paint() {
   const over = game.phase === 'holeOver' || game.phase === 'gameOver';
   if (over) paintCard();
   if (game.phase === 'gameOver' && lastPhase !== 'gameOver') celebrate(true);
-  if (!inLobby || arcade.active) lobby.close();
+  if (!inLobby || arcade.active) { lobby.close(); if (!watching) practicing.resetExtra(); }
   if ($('lobby').hidden) lobby.hideTags();
   sound.music(!$('lobby').hidden);
   sound.ambience(arcade.active ? 'crowd' : golfing ? 'park' : null);
@@ -739,13 +741,18 @@ function frame(now) {
   if (inPlaza) {
     $('nameTag').hidden = true;
     const selected = tour ? tour.sports[tour.stage === 'standings' ? tour.index + 1 : tour.index] : arcade.menu.sport;
-    lobby.frame(dt, { selected, ceremony: trophy ? tour.list.map((p) => ({ ...p, id: realId(p.id) })) : null, relaxed });
     if (!watching) { // walking up to a sport starts practicing it, for that player only
       let moved = false;
       for (const p of game.players) moved = practicing.place(p.id, party.view() ? null : lobby.plaza.near(p.id)) || moved;
+      if (practicing.active) {
+        presentPlayers.clear();
+        for (const p of game.players) presentPlayers.add(p.id);
+        if (practicing.update(dt, presentPlayers)) moved = true;
+      }
       const key = game.players.map((p) => JSON.stringify(practicing.view(p.id))).join('|');
       if (moved || key !== practiceKey) { practiceKey = key; if (moved) changed(); }
     }
+    lobby.frame(dt, { selected, ceremony: trophy ? tour.list.map((p) => ({ ...p, id: realId(p.id) })) : null, relaxed, practicing: watching ? null : practicing });
     if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
     requestAnimationFrame(frame);
     return;
