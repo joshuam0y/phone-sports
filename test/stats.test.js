@@ -66,11 +66,14 @@ function volley(seed, miss = 0) {
   }
   return { m, told, t: table(V.statsOf(m)).p0 };
 }
-test('stats: volleyball counts bumps, sets, spikes, spike points, misses and good serves', () => {
-  const { t, told, m } = volley(5);
-  assert.equal(Number(t.Bumps), told.bump); assert.equal(Number(t.Spikes), told.spike); assert.ok(Number(t['Spike points']) > 0 && Number(t['Spike points']) <= m.score[0]);
-  assert.equal(t['Good serves'], `${told.serve} of ${told.serve}`);
-  const bad = volley(6, 0.5); assert.equal(Number(bad.t['Bumps missed'] ?? 0) + Number(bad.t['Other misses'] ?? 0), bad.told.whiff); assert.ok(bad.told.whiff > 0);
+test('stats: volleyball says what somebody won, and shares as percentages', () => {
+  const { t, told, m } = volley(5), kills = m.players[0].tally.kills ?? 0, share = (v) => Number(/^(\d+)%$/.exec(v)[1]);
+  assert.ok(kills > 0); assert.equal(share(t['Spikes scored']), Math.round(100 * kills / told.spike));
+  assert.ok(Number(t['Points won']) >= kills && Number(t['Points won']) <= m.score[0], JSON.stringify(t));
+  assert.equal(share(t['Balls saved']), 100); assert.equal(Number(t.Sets), told.set); assert.equal(t['Good serves'], undefined);
+  assert.ok(share(t['Serves in']) >= 0 && share(t['Serves in']) <= 100); assert.equal(m.players[0].tally.serves, told.serve);
+  const bad = volley(6, 0.5), did = bad.m.players[0].tally; assert.equal((did.bumpsMissed ?? 0) + (did.missed ?? 0), bad.told.whiff); assert.ok(bad.told.whiff > 0);
+  assert.ok(share(bad.t['Balls saved']) < 100);
 });
 
 test('stats: rackets count serves, returns, winners and the longest rally, also over a whole cup', () => {

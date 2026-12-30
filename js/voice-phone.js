@@ -48,6 +48,11 @@ export function startPhoneVoice({ getSession, send }) {
   talk.textContent = 'Hold to talk';
   document.body.append(talk);
 
+  // The same switch at the top of the screen, for everybody. What went wrong is said right under it.
+  const top = $('openVoice'), said = Object.assign(document.createElement('p'), { id: 'voiceSaid', hidden: true }); let saidTimer;
+  said.setAttribute('role', 'status'); document.body.append(said);
+  if (top) top.onclick = () => tile.onclick();
+
   const tracks = () => stream?.getAudioTracks() ?? [];
   const setMicLive = (live) => { for (const t of tracks()) t.enabled = live; };
 
@@ -62,6 +67,11 @@ export function startPhoneVoice({ getSession, send }) {
       n.hidden = !state.problem && !asking;
       n.textContent = asking ? 'Allow the microphone if your phone asks.' : state.problem;
     }
+    top?.setAttribute('aria-pressed', String(state.on));
+    if (top) top.lastElementChild.textContent = state.on ? 'On' : 'Talk';
+    said.hidden = !state.problem && !asking; said.textContent = asking ? 'Allow the microphone if your phone asks.' : state.problem;
+    clearTimeout(saidTimer); if (state.problem) saidTimer = setTimeout(() => { said.hidden = true; }, 7000);
+    document.body.toggleAttribute('data-voice', state.on);
     talk.hidden = !state.on;
     talk.classList.toggle('talking', state.talking);
     talk.textContent = state.talking ? 'Talking…' : 'Hold to talk';
@@ -87,7 +97,7 @@ export function startPhoneVoice({ getSession, send }) {
     closeCall();
     try {
       setMicLive(state.talking);
-      const made = peer.call(session.hostId, stream, { metadata: { role: 'voice', id: session.playerId } });
+      const made = peer.call(session.hostId, stream, { metadata: { role: 'voice', id: session.playerId, at: new URLSearchParams(location.search).get('at') ?? '' } });
       if (!made) throw new Error('no call');
       call = made;
       callPeer = peer;

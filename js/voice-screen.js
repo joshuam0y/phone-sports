@@ -6,8 +6,12 @@ import * as sound from './sound.js';
 const talkers = createTalkers();
 const calls = new Map();  // player id -> media call
 const audio = new Map();  // player id -> <audio>
+/** A short name for this computer. It is in the link of its own code, so a phone's voice is not played back in the room it comes from. */
+export const SCREEN = Math.random().toString(36).slice(2, 5).padEnd(3, '0');
+const voices = new Map();  // player id -> { stream, at }: what the host's computer hears
+const heard = new Map();   // player id -> name, as the host's computer told it
+const screens = new Map(); // friend's computer -> { call(stream, options), calls: Map(player id -> call) }
 let names = () => new Map(); // id -> name
-let unlocked = false;
 let prompt = null;
 
 function showPrompt(show) {
@@ -32,12 +36,11 @@ function playAll() {
 }
 
 export function unlock() {
-  unlocked = true;
   playAll();
 }
 
 function paint() {
-  const talking = new Set(talkers.ids().map((id) => names().get(id)).filter(Boolean));
+  const talking = new Set(talkers.ids().map((id) => names().get(id) ?? heard.get(id)).filter(Boolean));
   const mark = (el, on) => {
     const dot = el.querySelector(':scope > .voice-dot');
     if (on && !dot) { const s = document.createElement('span'); s.className = 'voice-dot'; s.setAttribute('aria-label', 'talking'); el.append(s); }
@@ -68,9 +71,21 @@ function drop(id, call) {
   calls.delete(id);
   const el = audio.get(id);
   if (el) { el.pause(); el.srcObject = null; el.remove(); audio.delete(id); }
+  voices.delete(id);
+  for (const s of screens.values()) { try { s.calls.get(id)?.close(); } catch { /* already closed */ } s.calls.delete(id); }
   talkers.set(id, false);
   schedule();
 }
+
+/** The host's computer passes a voice on to a friend's computer, unless the speaker sits right there. */
+function pass(w, id) {
+  const s = screens.get(w), v = voices.get(id);
+  if (!s || !v || !w.peerId || (v.at && v.at === w.screen)) return;
+  try { s.calls.get(id)?.close(); } catch { /* already closed */ }
+  try { const c = s.call(v.stream, { metadata: { role: 'voice', id } }); if (c) s.calls.set(id, c); } catch { /* the game goes on without it */ }
+}
+export function voiceScreen(w, call) { screens.set(w, { call, calls: new Map() }); for (const id of voices.keys()) pass(w, id); }
+export function voiceScreenLeft(w) { for (const c of screens.get(w)?.calls.values() ?? []) { try { c.close(); } catch { /* already closed */ } } screens.delete(w); }
 
 export function startScreenVoice({ playerNames }) {
   if (playerNames) names = playerNames;
@@ -83,11 +98,14 @@ export function answerVoice(call) {
   try {
     const id = typeof call.metadata?.id === 'string' ? call.metadata.id.slice(0, 64) : '';
     if (call.metadata?.role !== 'voice' || !id) { call.close(); return; }
+    const at = String(call.metadata.at ?? '').slice(0, 4);
     drop(id, null);
     calls.set(id, call);
     call.answer(); // listen only; the big screen sends nothing back
     call.on('stream', (remote) => {
       if (calls.get(id) !== call) return;
+      voices.set(id, { stream: remote, at });
+      for (const w of screens.keys()) pass(w, id);
       let el = audio.get(id);
       if (!el) {
         el = document.createElement('audio');
@@ -98,7 +116,8 @@ export function answerVoice(call) {
         audio.set(id, el);
       }
       el.srcObject = remote;
-      if (unlocked) playAll(); else showPrompt(true);
+      el.muted = at === SCREEN; // they are in this room: no echo. It still has to play, or nothing is passed on
+      playAll(); // the button only shows when the browser really refuses
     });
     call.on('close', () => drop(id, call));
     call.on('error', () => drop(id, call));
@@ -108,6 +127,7 @@ export function answerVoice(call) {
 /** A phone said it started or stopped talking. Returns true if the message was about voice. */
 export function voiceMessage(id, msg) {
   if (msg?.t !== 'voice') return false;
+  if (typeof msg.name === 'string') heard.set(id, msg.name.slice(0, 20)); // a friend's computer does not know the ids
   talkers.set(id, msg.on === true);
   schedule();
   return true;

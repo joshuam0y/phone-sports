@@ -124,6 +124,8 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
       if (fast) conn.send({ t: 'ping', fast: true, all: true });
       const client = {
         id: null,
+        peerId: role === 'watcher' && !conn.relayed ? conn.peer : null, // where a friend's computer can be called; not through the relay
+        screen: String(conn.metadata?.screen ?? '').slice(0, 4),
         send(msg) { if (conn.open) conn.send(msg); },
         get busy() { return (conn.dataChannel?.bufferedAmount ?? 0) > MAX_BACKLOG; },
         on(fn) { listeners.push(fn); queued.splice(0).forEach((m) => fn(m)); },
@@ -144,10 +146,10 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
   };
 
   start();
-  return { close() { closed = true; clearTimeout(retry); relay?.close(); peer.destroy(); } };
+  return { call: (id, stream, options) => (id && peer.open ? peer.call(id, stream, options) : null), close() { closed = true; clearTimeout(retry); relay?.close(); peer.destroy(); } };
 }
 
-function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
+function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
   const code = cleanCode(rawCode);
   const peer = new Peer(ICE);
   let conn;    // the way that opened first; until then nothing is sent
@@ -208,6 +210,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
   }
   // A phone that needed the relay last time does not wait for it again.
   const detour = setTimeout(goAround, neededRelay() ? 0 : DIRECT_MS);
+  if (onCall) peer.on('call', (call) => { if (call.peer === PREFIX + code) onCall(call); else call.close(); }); // only from the room we are in
   peer.on('open', () => {
     if (done || conn || direct) return;
     direct = peer.connect(PREFIX + code, { reliable: true, metadata, serialization: 'json' });
@@ -239,12 +242,12 @@ const ROUTE = 'pocket-needs-relay';
 const neededRelay = () => { try { return sessionStorage.getItem(ROUTE) === '1'; } catch { return false; } };
 const remember = (yes) => { try { sessionStorage.setItem(ROUTE, yes ? '1' : '0'); } catch { /* private mode */ } };
 
-export function joinAsPhone(code, { name, id, avatar, handed, ...callbacks }) {
+export function joinAsPhone(code, { name, id, avatar, handed, color, ...callbacks }) {
   let session;
   session = join(code, { role: 'phone', id }, {
     ...callbacks,
     onOpen() { // always async, so `session` is assigned by now
-      session.send({ t: 'hello', name, id, avatar, handed });
+      session.send({ t: 'hello', name, id, avatar, handed, color });
       callbacks.onOpen?.();
     },
   });
@@ -253,6 +256,6 @@ export function joinAsPhone(code, { name, id, avatar, handed, ...callbacks }) {
   return session;
 }
 
-export function joinAsWatcher(code, callbacks) {
-  return join(code, { role: 'watcher' }, callbacks);
+export function joinAsWatcher(code, { screen, ...callbacks }) {
+  return join(code, { role: 'watcher', screen }, callbacks);
 }

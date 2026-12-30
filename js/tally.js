@@ -8,6 +8,8 @@ export function most(p, key, v) { if (p && Number.isFinite(v)) (p.tally ??= {})[
 export const got = (p, key) => p.tally?.[key] ?? 0;
 /** "7 of 9", or nothing when it was never tried. */
 export const of = (a, b) => (b > 0 ? `${a} of ${b}` : '');
+/** "75%", or nothing when it was never tried. */
+export const percent = (a, b) => (b > 0 ? `${Math.round(100 * a / b)}%` : '');
 
 const LIMIT = { columns: 10, people: 8, label: 18, value: 14 };
 const nothing = (v) => v === '' || v === '0';

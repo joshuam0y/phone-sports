@@ -1,7 +1,8 @@
 import { BODIES, COLOURS, WHEEL_KINDS, EXTRAS } from './sports/kart-core.js';
 
 const LOOK_KEY = 'pocket-kart-look';
-const PARTS = [['body', 'Car', BODIES], ['colour', 'Colour', COLOURS.map((c) => c[0])], ['wheels', 'Wheels', WHEEL_KINDS], ['extra', 'Extra', EXTRAS]];
+const LEVELS = ['easy', 'normal', 'hard'];
+const PARTS = [['body', 'Car', BODIES], ['colour', 'Color', COLOURS.map((c) => c[0])], ['wheels', 'Wheels', WHEEL_KINDS], ['extra', 'Extra', EXTRAS]];
 function savedLook() { try { return JSON.parse(localStorage.getItem(LOOK_KEY)) ?? {}; } catch { return {}; } }
 function saveLook(v) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(v)); } catch { /* private mode */ } }
 
@@ -10,7 +11,7 @@ function saveLook(v) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(v)); 
 const SEND_MS = 30, STILL_MS = 400; // steering is told when it changes, and now and then anyway
 
 /** button(id): pressed. steer(x): tell the big screen. sound: {tone}. who(): the player's {avatar, color}. */
-export function createKartPad({ make, button, steer, sound, leave, who }) {
+export function createKartPad({ make, button, steer, sound, leave, who, leads }) {
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
     <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a bend</small></span></button>
     <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><small id="kartFlipHint">Flick phone toward you to flip!</small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
@@ -41,21 +42,24 @@ export function createKartPad({ make, button, steer, sound, leave, who }) {
     <div id="garageStage" aria-hidden="true"></div>
     <div id="garageTabs" role="group" aria-label="What to change">${PARTS.map(([part, name]) => `<button type="button" data-tab="${part}">${name}</button>`).join('')}</div>
     <div id="garageParts">${PARTS.map(([part, name, names]) => `<div class="gTiles" data-part="${part}" role="group" aria-label="${name}" hidden>${part === 'colour'
-    ? [['My colour', 'var(--mine)'], ...COLOURS].map(([word, c], i) => `<button type="button" data-value="${i - 1}"><i style="--c:${c}">${i ? '' : '\u2605'}</i><b>${word}</b></button>`).join('')
+    ? [['My color', 'var(--mine)'], ...COLOURS].map(([word, c], i) => `<button type="button" data-value="${i - 1}"><i style="--c:${c}">${i ? '' : '\u2605'}</i><b>${word}</b></button>`).join('')
     : names.map((word, i) => `<button type="button" data-value="${i}"><canvas width="8" height="8" aria-hidden="true"></canvas><b>${word}</b></button>`).join('')}</div>`).join('')}</div>
     <button type="button" id="garageDrift" role="switch"><span><b></b><small></small></span><i aria-hidden="true"></i></button>
+    <div id="garageLevel" role="group" aria-label="How good the computers are" hidden><b>Computers</b>${LEVELS.map((l) => `<button type="button" data-level="${l}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div>
     <button type="button" id="garageDone">Done</button></section>`);
   document.body.append(garage);
   const old = savedLook(), known = (v, n, low) => (Number.isInteger(v) && v >= low && v < n ? v : low);
-  const look = { ...Object.fromEntries(PARTS.map(([part, , names]) => [part, known(old[part], names.length, part === 'colour' ? -1 : 0)])), driftAuto: old.driftAuto !== false };
+  const look = { ...Object.fromEntries(PARTS.map(([part, , names]) => [part, known(old[part], names.length, part === 'colour' ? -1 : 0)])), driftAuto: old.driftAuto !== false, level: LEVELS.includes(old.level) ? old.level : 'normal' };
   const stage = garage.querySelector('#garageStage'), autoDrift = garage.querySelector('#garageDrift'), done = garage.querySelector('#garageDone');
+  let taken = []; // paints other people have
   let inGarage = false, sentLook = false, tab = 'body', preview = null, opened = false, ticket = 0, drawn = '';
   const mine = () => { const c = who?.().color; return /^#[0-9a-f]{3,8}$/i.test(c ?? '') ? c : '#ff5a36'; };
   const carColour = () => COLOURS[look.colour]?.[1] ?? mine();
   const tell = () => saveLook(look);
   function sendLook() {
-    for (const [part] of PARTS) if (look[part] >= 0) button(`look:${part}:${look[part]}`);
+    for (const [part] of PARTS) button(`look:${part}:${look[part] >= 0 ? look[part] : 'none'}`);
     button(look.driftAuto ? 'driftmode:auto' : 'driftmode:manual');
+    if (leads?.()) button(`level:${look.level}`); // the host says how good the computers are
   }
   function paintGarage() {
     garage.style.setProperty('--mine', mine()); garage.style.setProperty('--car', carColour());
@@ -64,6 +68,12 @@ export function createKartPad({ make, button, steer, sound, leave, who }) {
       row.hidden = row.dataset.part !== tab;
       for (const b of row.children) b.setAttribute('aria-pressed', String(Number(b.dataset.value) === look[row.dataset.part]));
     }
+    for (const b of garage.querySelectorAll('[data-part="colour"] button')) { // one kart in each paint
+      const gone = taken.includes(Number(b.dataset.value)); b.dataset.taken = String(gone); b.setAttribute('aria-disabled', String(gone));
+      b.dataset.name ??= b.querySelector('b').textContent; set(b.querySelector('b'), gone ? 'Taken' : b.dataset.name);
+    }
+    garage.querySelector('#garageLevel').hidden = !leads?.();
+    for (const b of garage.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', String(b.dataset.level === look.level));
     autoDrift.setAttribute('aria-checked', String(look.driftAuto)); set(autoDrift.querySelector('b'), `Auto drift: ${look.driftAuto ? 'On' : 'Off'}`);
     set(autoDrift.querySelector('small'), look.driftAuto ? 'The car drifts by itself in bends' : 'You tap Drift in the bends');
     const ready = garage.dataset.done === 'true';
@@ -115,7 +125,8 @@ export function createKartPad({ make, button, steer, sound, leave, who }) {
     const b = e.target.closest('button'); if (!b) return;
     sound.tone(520, 700, 0.05, 0.16);
     if (b.dataset.tab) tab = b.dataset.tab;
-    else if (b.dataset.value) { const part = b.parentElement.dataset.part; look[part] = Number(b.dataset.value); button(`look:${part}:${look[part]}`); }
+    else if (b.dataset.level) { look.level = b.dataset.level; button(`level:${look.level}`); }
+    else if (b.dataset.value) { const part = b.parentElement.dataset.part; if (b.dataset.taken === 'true') return; look[part] = Number(b.dataset.value); button(`look:${part}:${look[part] >= 0 ? look[part] : 'none'}`); }
     else if (b === autoDrift) { look.driftAuto = !look.driftAuto; button(look.driftAuto ? 'driftmode:auto' : 'driftmode:manual'); }
     else if (b === done) { button('done'); garage.dataset.done = 'true'; }
     tell(); paintGarage();
@@ -135,6 +146,8 @@ export function createKartPad({ make, button, steer, sound, leave, who }) {
       if (shop !== inGarage) { inGarage = shop; garage.hidden = !shop; if (shop) { sentLook = false; garage.dataset.done = 'false'; tab = 'body'; } }
       if (shop) {
         pad.hidden = true;
+        taken = Array.isArray(play.garage?.taken) ? play.garage.taken : [];
+        if (taken.includes(look.colour)) look.colour = -1; // somebody was first: back to your own colour
         if (!sentLook) { sentLook = true; sendLook(); }
         const left = /\d+/.exec(play.status ?? '')?.[0], soon = left ? `\nStarts in ${left} second${left === '1' ? '' : 's'}` : '';
         set(garage.querySelector('#garageLeft'), garage.dataset.done === 'true' ? `You can still change things.${soon ? `${soon}, or sooner.` : ''}` : `Tap what you like, then Done.${soon ? `${soon}.` : ''}`);

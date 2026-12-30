@@ -27,7 +27,7 @@ import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
-import { startScreenVoice, answerVoice, voiceMessage, voiceLeft } from './voice-screen.js';
+import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, SCREEN } from './voice-screen.js';
 import { intensityOf } from './venue-music.js';
 import QR from '../vendor/qrcode.js';
 
@@ -162,7 +162,7 @@ function freeName(raw, id) {
   }
 }
 
-function seat(id, name, rawAvatar) {
+function seat(id, name, rawAvatar, wish) {
   const avatar = cleanAvatar(rawAvatar);
   const existing = game.players.find((p) => p.id === id);
   if (existing) {
@@ -172,7 +172,7 @@ function seat(id, name, rawAvatar) {
     return existing;
   }
   if (game.players.length >= rules.MAX_PLAYERS && !rules.freeSeat(game)) return null;
-  const color = rules.COLORS.find((c) => !game.players.some((p) => p.color === c));
+  const free = (c) => !game.players.some((p) => p.color === c), color = rules.COLORS.includes(wish) && free(wish) ? wish : rules.COLORS.find(free);
   golfAdd(game, { id, name: freeName(name, id), color, avatar });
   return game.players.find((p) => p.id === id);
 }
@@ -184,7 +184,7 @@ function onPhone(link) {
       id = link.id;
       if (kicked.has(id)) { link.send({ t: 'kicked' }); return; }
       const hadSeat = game.players.some((p) => p.id === id);
-      const player = seat(id, msg.name, msg.avatar);
+      const player = seat(id, msg.name, msg.avatar, msg.color);
       if (player && !hadSeat && restingChoices.has(id)) {
         player.sitOut = true;
         if (!arcade.active) golfSitOut(game, id);
@@ -206,12 +206,12 @@ function onPhone(link) {
       return;
     }
     if (!id || phones.get(id)?.link !== link) return;
-    if (voiceMessage(id, msg)) return;
+    if (voiceMessage(id, msg)) { for (const w of watchers) w.send({ t: 'voice', id, on: msg.on === true, name: game.players.find((p) => p.id === id)?.name ?? '' }); return; }
     handleInput(id, msg, link);
   });
   link.onClose(() => {
     if (!id || phones.get(id)?.link !== link) return;
-    voiceLeft(id);
+    voiceLeft(id); for (const w of watchers) w.send({ t: 'voice', id, on: false });
     phones.delete(id);
     if (range === id) { range = null; endPractice(); }
     if (game.phase === 'lobby' && !arcade.active && !moving) game.players = game.players.filter((p) => p.id !== id);
@@ -303,6 +303,12 @@ function handleInput(id, msg, link) {
     case 'avatar': {
       const player = game.players.find((p) => p.id === id);
       if (player && game.phase !== 'flight' && phones.get(id)?.mayDress(performance.now())) { player.avatar = cleanAvatar(msg.avatar); changed(); }
+      break;
+    }
+    case 'color': { // in the park only: during a game everybody is known by their colour
+      const player = game.players.find((p) => p.id === id);
+      if (player && game.phase === 'lobby' && !arcade.active && rules.COLORS.includes(msg.color) && !game.players.some((p) => p !== player && p.color === msg.color)) player.color = msg.color;
+      if (player) { phones.get(id)?.link.send({ t: 'you', color: player.color, name: player.name, version: VERSION }); changed(); }
       break;
     }
     case 'react':
@@ -1073,6 +1079,8 @@ function glide(dt) {
   for (const axis of ['x', 'y', 'z']) ball[axis] += (target[axis] - ball[axis]) * k;
 }
 
+sound.unlock(); // plays at once where the browser allows it; elsewhere with the first click, tap or key anywhere
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sound.state() === 'waiting') sound.unlock(); });
 addEventListener('keydown', () => sound.unlock());
 let soundAtPress = sound.state();
 addEventListener('pointerdown', () => { soundAtPress = sound.state(); sound.unlock(); }, true);
@@ -1089,8 +1097,8 @@ $('end').onclick = () => {
   $('end').blur();
 };
 function paintSound() {
-  const [icon, words] = { muted: ['🔇', 'Sound is off'], on: ['🔊', 'Sound is on'], waiting: ['🔈', 'Click for sound'] }[sound.state()];
-  for (const b of document.querySelectorAll('.sound-button')) { b.textContent = sound.state() === 'waiting' ? `${icon} ${words}` : icon; b.title = words; b.setAttribute('aria-label', words); }
+  const [icon, words] = { muted: ['🔇', 'Sound is off'], on: ['🔊', 'Sound is on'], waiting: ['🔊', 'Sound starts by itself'] }[sound.state()];
+  for (const b of document.querySelectorAll('.sound-button')) { b.textContent = icon; b.title = words; b.setAttribute('aria-label', words); }
 }
 for (const b of document.querySelectorAll('.sound-button')) b.onclick = () => {
   b.blur();
@@ -1132,7 +1140,7 @@ watchForUpdates(() => game.phase === 'lobby' && !practice && !range && !arcade.a
 // ---------- connect ----------
 async function showRoom(roomCode) {
   code = roomCode;
-  const url = new URL(`phone.html?room=${code}`, location.href).href;
+  const url = new URL(`phone.html?room=${code}&at=${SCREEN}`, location.href).href;
   $('code').textContent = code;
   $('roomTag').textContent = `Room ${code} · Invite`;
   $('joinLink').href = url;
@@ -1158,7 +1166,7 @@ function waitingFor(words) {
 function roomClosed() {
   gone = true;
   waitingFor('This room closed.');
-  $('roomWhose').textContent = 'Type your friend’s new code';
+  $('roomWhose').textContent = 'Type your friend’s new code'; $('code').textContent = ''; // the old one is dead
   $('joinRoom').hidden = false; $('joinFriend').hidden = true; $('roomMore').hidden = false; $('roomMore').open = true;
   $('help').textContent = 'This room closed. Join another one, or start your own.';
   if (game.phase !== 'lobby' || arcade.active) location.replace('./');
@@ -1176,9 +1184,12 @@ function watch() {
   if (gone) return;
   waitingFor('Connecting…');
   joinAsWatcher(watchCode, {
+    screen: SCREEN,
+    onCall: answerVoice,
     onOpen: () => { shut = 0; $('qr').dataset.off = 'false'; $('copyWatch').hidden = false; showRoom(watchCode); $('help').textContent = 'You’re in your friend’s room. Scan the code to play too.'; $('roomWhose').textContent = 'Your friend’s room'; },
     onMessage(msg) {
       if (msg.t === 'closed' || msg.t === 'room') return roomClosed();
+      if (msg.t === 'voice') return voiceMessage(String(msg.id), msg);
       if ((msg.t === 'chat' || msg.t === 'react') && typeof msg.text === 'string') return showChat(msg);
       if (msg.t !== 'snap' || !Array.isArray(msg.game?.players)) return;
       const before = JSON.stringify(game);
@@ -1246,7 +1257,8 @@ function openRoom(wanted, onReady) {
       watchers.add(w);
       if (game.phase === 'lobby' && !arcade.active) { toast('A friend’s computer is connected!', 2400); sound.event('join'); }
       paintScreens();
-      w.onClose(() => { watchers.delete(w); paintScreens(); });
+      voiceScreen(w, (stream, options) => room.call(w.peerId, stream, options)); // friends' computers hear everybody too
+      w.onClose(() => { watchers.delete(w); voiceScreenLeft(w); paintScreens(); });
       sendSnapshot();
     },
     onError() { if (!$('qr').querySelector('svg')) $('qr').textContent = 'Can’t reach the pairing service. Check your internet; retrying…'; },

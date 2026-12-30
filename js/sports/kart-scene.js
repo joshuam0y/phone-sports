@@ -3,7 +3,7 @@
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, mergeColored, pose, rng, randomAvatar, FONT } from './baseball-kit.js';
 import { painted } from './scenery.js';
 import { trackOf } from './kart-tracks.js';
-import { COLOURS, hazardOff } from './kart-core.js';
+import { PAINTS, hazardOff } from './kart-core.js';
 import { buildWorld, strip } from './kart-scenery.js';
 
 const TAU = Math.PI * 2, SIZE = 1.22, wrap = (a) => a - TAU * Math.round(a / TAU);
@@ -190,7 +190,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   const hazards = track.hazards.map((h) => { const [col, size] = hazardLook[h.kind] ?? hazardLook.ball;
     const geo = h.kind === 'barrier' ? new THREE.BoxGeometry(3.2, 1.3, 0.7) : h.kind === 'candy' ? new THREE.TorusGeometry(1.1, 0.45, 8, 18) : new THREE.SphereGeometry(size, 16, 12);
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col, emissive: h.kind === 'barrier' || h.kind === 'rock' ? col : '#000000', emissiveIntensity: 0.35 })); m.castShadow = true; scene.add(m); return { h, m, size }; });
-  const moveHazards = (time) => { for (const { h, m, size } of hazards) { const off = hazardOff(track, h, time), p = track.spot(h.s, off); const hop = h.kind === 'rock' ? Math.abs(Math.sin(time * 2.2 + h.phase)) * 1.6 : h.kind === 'ball' ? Math.abs(Math.sin(time * 3 + h.phase)) * 0.5 : 0; m.position.set(p.x, p.y + size * 0.8 + hop, p.z); m.rotation.y = -track.at(h.s).dir; m.rotation.x += h.kind === 'ball' ? 0.05 : 0; if (h.kind === 'candy') m.rotation.z = time * 1.5; } };
+  const moveHazards = (time) => { for (const { h, m, size } of hazards) { const off = hazardOff(track, h, time), p = track.spot(h.s, off); const hop = h.kind === 'rock' ? Math.abs(Math.sin(time * 2.2 + h.phase)) * 0.5 : h.kind === 'ball' ? Math.abs(Math.sin(time * 3 + h.phase)) * 0.5 : 0; m.position.set(p.x, p.y + size * 0.8 + hop, p.z); m.rotation.y = -track.at(h.s).dir; m.rotation.x += h.kind === 'ball' ? 0.05 : 0; if (h.kind === 'candy') m.rotation.z = time * 1.5; } };
   moveHazards(0);
 
   // ---- on the road: boost pads, ramps, presents, thrown things
@@ -322,13 +322,13 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     if (shut || !f?.k) return; dt = clamp(dt || 0, 0, 0.1); st.time += dt; const view = (f.view?.length ? f.view : [0]).filter((k) => cast[k]).slice(0, 8), key = view.join() + `/${W}x${H}`; if (key !== shownView) layout(view); const focus = new Set(view);
     cast.forEach((c, i) => { const k = f.k[i]; c.g.visible = !!k;
       const lk = f.looks?.[i]; if (lk) { const key = lk.slice(0, 4).join(); if (key !== c.lookKey) { c.lookKey = key; const [body, colour, wk, ex] = lk; c.kind = body; c.wheelKind = wk;
-        const col = colour >= 0 && COLOURS[colour] ? COLOURS[colour][1] : c.color;
+        const col = PAINTS[colour] ?? c.color; c.shown = col;
         // The body shape only depends on the body, its colour and the driver: wheels and extras are separate, so leave the body alone when only those changed.
         if (c.pending) { c.builtKind = c.kind; c.builtCol = col; } else if (c.kind !== c.builtKind || col !== c.builtCol) { c.builtKind = c.kind; c.builtCol = col; c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, col, c.trim, c.avatar || {}); c.far.geometry = coarse(c.m.geometry, FAR); }
         for (let j = 0; j < 4; j++) wheels.setColorAt(c.i * 4 + j, wheelTint(wk, col)); wheels.instanceColor.needsUpdate = true;
         if (c.extraMesh) { c.g.remove(c.extraMesh); c.extraMesh.geometry.dispose(); c.extraMesh = null; }
         if (ex > 0) { c.extraMesh = extraShape(ex); c.g.add(c.extraMesh); } } }
-      if (k) drive(c, k, dt, f, focus.has(i)); if (c.src.avatar && (st.frames + i * 7) % 60 === 0) { const l = JSON.stringify(c.src.avatar); if (l !== c.look) { c.look = l; c.avatar = c.src.avatar; c.builtKind = -1; c.lookKey = ''; if (!c.pending) { c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, c.color, c.trim, c.src.avatar); c.far.geometry = coarse(c.m.geometry, FAR); } } } });
+      if (k) drive(c, k, dt, f, focus.has(i)); if (c.src.avatar && (st.frames + i * 7) % 60 === 0) { const l = JSON.stringify(c.src.avatar); if (l !== c.look) { c.look = l; c.avatar = c.src.avatar; c.builtKind = -1; c.lookKey = ''; if (!c.pending) { c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, c.shown ?? c.color, c.trim, c.src.avatar); c.far.geometry = coarse(c.m.geometry, FAR); } } } });
     // Names over heads: when karts bunch up, lift the ones behind so no name covers another.
     { const tags = cast.filter((c) => c.tag && c.g.visible).sort((a, b) => a.i - b.i); for (let pass = 0; pass < 3; pass++) for (let a = 0; a < tags.length; a++) for (let b = a + 1; b < tags.length; b++) { const p = tags[a].tag.position, q = tags[b].tag.position; if (Math.hypot(p.x - q.x, p.z - q.z) < 3.2 && Math.abs(p.y - q.y) < 0.75) { if (p.y <= q.y) q.y = p.y + 0.75; else p.y = q.y + 0.75; } } }
     wheels.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = true; if (wake[0]) wake[0].instanceMatrix.needsUpdate = true; things(f, dt); arrows.offset.y -= dt * 1.5; world.update(dt); moveHazards(f.ph === 'race' || f.ph === 'over' ? f.t : 0); dots.update(dt); marks.update(); saveShared(); st.fx.update(dt, AIR);

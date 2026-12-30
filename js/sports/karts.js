@@ -60,7 +60,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (k.done) return { detect: 'steer', prompt: `You came ${nth(k.place)}!`, status: nth(k.place) };
       if (g.phase === 'garage') {
         const p = g.players[g.slotOf(p0.id)], left = Math.max(0, Math.ceil(GARAGE - g.time)), waiting = g.players.filter((q) => !q.ready && q.connected !== false).length;
-        return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, driftAuto: p.driftAuto, ready: p.ready, left }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
+        return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, driftAuto: p.driftAuto, ready: p.ready, left, taken: g.taken(p0.id), level: g.level }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
       }
       if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', stroke: 'lineup', prompt: 'Hold it how you like. Ready…', status: `${track.laps} laps`, buttons: [drift, { id: 'flip' }] };
       return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: jump && !k.flip ? 'Flick it toward you: flip!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };

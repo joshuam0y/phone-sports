@@ -1,7 +1,7 @@
 // Sand volleyball: rules, flight, computers. Pure: no DOM, no three.js. Metres and seconds; the net lies along x at z = 0.
 // Team 0 plays at z > 0. Players run by themselves; people bump, set, spike, block and serve, one thing at a time.
 import { clamp, lerp } from '../scene-util.js';
-import { add, got, of, tallies } from '../tally.js';
+import { add, got, percent, tallies } from '../tally.js';
 
 export const COURT = { W: 8, L: 14, net: 2.25, r: 0.16 };
 export const MODES = [
@@ -38,17 +38,21 @@ function note(m, type, e) {
   const real = (p) => (p?.human && !p.bot ? p : null), p = real(m.players[e.seat]);
   if (type === 'whiff') add(p, e.kind === 'bump' ? 'bumpsMissed' : 'missed');
   if (type === 'hit') {
-    m.noted = e.seat; m.notedKind = e.label === 'Into the net' ? 'net' : e.kind;
+    m.noted = e.seat; m.lastHit = e.kind; m.notedKind = e.label === 'Into the net' ? 'net' : e.kind;
     add(p, { serve: 'serves', bump: 'bumps', set: 'sets', spike: 'spikes', block: 'blocks', over: 'overs' }[e.kind]);
-    if (e.kind === 'serve' && e.q >= 0.7) add(p, 'strong');
     if (e.dive) add(p, 'digs');
   }
   if (type === 'point') {
     const by = m.players[e.reason === 'Ace!' ? m.server : m.noted];
-    if (by?.team === e.team) { if (e.reason === 'Ace!') add(real(by), 'aces'); else if (m.notedKind === 'spike') add(real(by), 'kills'); }
+    if (by?.team === e.team) { if (e.reason === 'Ace!') add(real(by), 'aces'); else if (m.notedKind === 'spike') add(real(by), 'kills'); else if (m.notedKind === 'block') add(real(by), 'stuffs'); }
+    else if (by && m.lastHit === 'serve') add(real(by), 'servesLost'); // into the net or out
   }
 }
-export const statsOf = (m) => tallies(m.players.filter((p) => p.human), [['Aces', 'aces'], ['Good serves', (p) => of(got(p, 'strong'), got(p, 'serves'))], ['Bumps', 'bumps'], ['Bumps missed', 'bumpsMissed'], ['Digs', 'digs'], ['Sets', 'sets'], ['Spikes', 'spikes'], ['Spike points', 'kills'], ['Blocks', 'blocks'], ['Other misses', 'missed']]);
+export const statsOf = (m) => tallies(m.players.filter((p) => p.human), [
+  ['Points won', (p) => got(p, 'aces') + got(p, 'kills') + got(p, 'stuffs')], ['Aces', 'aces'],
+  ['Serves in', (p) => percent(got(p, 'serves') - got(p, 'servesLost'), got(p, 'serves'))],
+  ['Balls saved', (p) => percent(got(p, 'bumps'), got(p, 'bumps') + got(p, 'bumpsMissed'))], ['Dives', 'digs'], ['Sets', 'sets'],
+  ['Spikes scored', (p) => percent(got(p, 'kills'), got(p, 'spikes'))], ['Blocks', 'blocks']]);
 const emit = (m, type, data = {}) => { note(m, type, data); m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
 const team = (m, t) => m.players.filter((p) => p.team === t);
 const levelOf = (m, p) => (m.together && p.team === 0 ? MATE : m.level);

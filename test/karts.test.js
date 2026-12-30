@@ -58,7 +58,8 @@ for (const { id } of MODES) test(`races on ${id}: right length, nobody stuck, a 
       for (const k of g.karts) assert.ok(Number.isFinite(k.x + k.y + k.z) && k.y > g.track.at(k.s).y - 2.5 && k.y < g.track.at(k.s).y + 8);
     });
     const times = g.karts.map((k) => k.final).sort((a, b) => a - b);
-    assert.ok(times[0] > 85 && times[0] < 118, `${id}: won in ${clockText(times[0])}`);
+    assert.equal(trackOf(id).laps, 3, 'three laps on every track');
+    assert.ok(times[0] > 85 && times[0] < (id === 'volcano' ? 130 : 118), `${id}: won in ${clockText(times[0])}`);
     assert.ok(times[7] - times[0] < 22, `${id}: the last is ${(times[7] - times[0]).toFixed(1)} s behind`);
     assert.equal(g.result().rows.length, 12); // twelve karts
     wins.push(g.karts[0].place); if (process.env.SHOW) console.log(id, seed, 'place', g.karts[0].place, times.map((x) => x.toFixed(1)).join(' '));
@@ -139,4 +140,35 @@ test('the headline says the place when a computer wins, and the winner when a pe
     for (let i = 0; i < 120; i++) g.update(1 / 30);
     assert.match(g.result().title, want); assert.equal(g.result().headline, true);
   }
+});
+
+// ---------- what stands in the road, who has which paint, and how good the computers are ----------
+import { hazardOff, PAINTS, CPU } from '../js/sports/kart-core.js';
+for (const { id } of MODES) test(`blocks on ${id}: solid, a kart stops against one and gets round it, never through`, () => {
+  trackOf(id).hazards.forEach((h, n) => { for (const aim of [-1, 0, 1]) {
+    const g = createKarts({ mode: id, players: people(1), random: seeded(4 + n) }); g.input('p0', { t: 'button', id: 'done' });
+    while (g.phase !== 'race' || g.clock < 1) g.update(1 / 30);
+    g.karts.forEach((q, i) => { if (i) { q.x += 500; q.done = 1; } });
+    const k = g.karts[0], half = { ball: 1.5, barrier: 1.6, rock: 1.4, candy: 1.55 }[h.kind], long = { ball: 1.5, barrier: 0.4, rock: 1.4, candy: 0.5 }[h.kind];
+    let off = hazardOff(g.track, h, g.clock + 0.3) + aim; const c = g.track.spot(h.s - 8, off);
+    Object.assign(k, { x: c.x, y: c.y, z: c.z, dir: c.dir, s: h.s - 8, off, v: 24, vy: 0, air: false, hop: false }); let hit = false, past = false;
+    for (let i = 0; i < 90 && !past; i++) {
+      g.update(1 / 30); const ds = k.s - h.s, d = Math.abs(k.off - hazardOff(g.track, h, g.clock));
+      hit ||= g.events.some((e) => e[1] === 'bump'); past = ds > 3;
+      assert.ok(Math.abs(ds) > long + 0.5 || d > half + 0.4, `${h.kind}: inside it at ${ds.toFixed(1)}, ${d.toFixed(1)}`);
+    }
+    assert.ok(hit, 'it is felt'); assert.ok(past, 'nobody gets stuck on it');
+  } });
+});
+test('paint: people first, computers take what is left, and nobody shares one', () => {
+  const g = createKarts({ mode: 'park', players: people(2), random: seeded(8) }), bots = () => g.frame().looks.slice(2).map((l) => l[1]);
+  assert.equal(new Set(bots()).size, 10);
+  for (let c = 0; c < 10; c++) { g.input('p0', { t: 'button', id: `look:colour:${c}` }); assert.equal(g.frame().looks[0][1], c); assert.ok(!bots().includes(c), `a computer kept paint ${c}`); assert.equal(new Set(bots()).size, 10); assert.ok(bots().every((b) => PAINTS[b])); }
+  g.input('p1', { t: 'button', id: 'look:colour:9' }); assert.equal(g.frame().looks[1][1], -1, 'somebody was first'); assert.deepEqual(g.taken('p1'), [9]);
+  g.input('p0', { t: 'button', id: 'look:colour:none' }); assert.equal(g.frame().looks[0][1], -1); g.input('p1', { t: 'button', id: 'look:colour:9' }); assert.equal(g.frame().looks[1][1], 9);
+});
+test('computers: Easy, Normal and Hard, picked in the garage', () => {
+  const g = createKarts({ mode: 'park', players: people(1), random: seeded(8) }); assert.equal(g.level, 'normal');
+  for (const l of Object.keys(CPU)) { g.input('p0', { t: 'button', id: `level:${l}` }); assert.equal(g.level, l); } g.input('p0', { t: 'button', id: 'level:silly' }); assert.equal(g.level, 'hard');
+  assert.ok(CPU.easy.least < CPU.normal.least && CPU.normal.least < CPU.hard.least && CPU.easy.hunt < CPU.normal.hunt && CPU.normal.hunt < CPU.hard.hunt);
 });

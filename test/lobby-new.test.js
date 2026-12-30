@@ -167,3 +167,9 @@ test('a closed room is over: nobody goes back in or follows by itself, and no co
   assert.match(over, /hangUp\(\)/); assert.match(over, /room = ''/);
   assert.doesNotMatch(main, /Back to my own room/);
 });
+
+test('a phone is in the room before the motion question is answered, so a friend who says no is still seen', () => {
+  const phone = readFileSync(new URL('../js/phone.js', import.meta.url), 'utf8'), body = phone.slice(phone.indexOf('async function join()'), phone.indexOf('function enter()'));
+  assert.ok(body.indexOf('askForMotion()') < body.indexOf('enter();') && body.indexOf('enter();') < body.indexOf('await answer'));
+  assert.match(phone.slice(phone.indexOf('async function comeIn()'), phone.indexOf('function paintMotion()')), /enter\(\)/);
+});

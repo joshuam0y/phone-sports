@@ -8,6 +8,7 @@ import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } fr
 import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
 import { EMOTES } from './plaza.js';
+import { COLORS } from './rules.js';
 import { startPhoneVoice } from './voice-phone.js';
 import { ArmTracker } from './arm-live.js';
 import { GyroZero } from './gyro-zero.js';
@@ -255,6 +256,7 @@ function handleSample(sample) {
 }
 
 const PROBLEMS = {
+  tap: ['You’re in! One last tap', 'Turn on motion so the game can feel your swings. Choose Allow if your phone asks.', []],
   denied: ['Motion is switched off', 'The game can’t feel your swing without it. Your iPhone remembers “Don’t Allow” until Safari is fully closed.', [
     'Swipe up from the bottom and pause, then flick Safari off the top of the screen.',
     'Scan the code again, tap to join, and choose Allow.',
@@ -297,7 +299,9 @@ function problem(kind) {
   $('problemText').textContent = text;
   $('problemSteps').replaceChildren(...steps.map((s) => Object.assign(document.createElement('li'), { textContent: s })));
   // One tap to the other browser, which has its own answer to the motion question.
-  $('problemOther').hidden = !other || kind === 'nogyro';
+  $('problemRetry').textContent = kind === 'tap' ? 'Turn on motion' : 'Try again';
+  $('problemLater').hidden = !wanted; // in the room already: walking around works without it
+  $('problemOther').hidden = !other || ['nogyro', 'tap'].includes(kind);
   if (other) { $('problemOther').textContent = `Open in ${other.name}`; $('problemOther').href = linkFor(location.href.split('?')[0] + ($('codeInput').value ? `?room=${encodeURIComponent($('codeInput').value)}` : ''), other); }
   $('problem').hidden = false;
 }
@@ -329,11 +333,11 @@ function connect() {
   const current = () => mine === attempt;
   try {
     session = joinAsPhone(room, {
-      name: myName, id, avatar, handed: arcade.handed,
+      name: myName, id, avatar, handed: arcade.handed, color: myColor,
       onOpen() {
         if (!current()) return;
         connected = true;
-        connectingSince = failures = shutSince = 0;
+        connectingSince = failures = shutSince = 0; lostWhy = '';
         avatarToSend = false; // it went along with the hello
         setLink('');
         voice.linked();
@@ -361,7 +365,7 @@ function lost(reason) {
   connectingSince = 0;
   session = null;
   if (!wanted) return;
-  failures++;
+  failures++; lostWhy = reason;
   shutSince = reason === 'not-found' ? shutSince || Date.now() : 0;
   if (shutSince && Date.now() - shutSince > 25000) return roomOver(); // a big screen that only refreshed is back long before this
   setLink(reason === 'not-found' ? `Room ${room} isn’t open. Still trying…` : 'Connection lost. Reconnecting…', reason === 'not-found');
@@ -405,8 +409,16 @@ function sendFast(msg) { if (connected) session?.sendFast(msg); }
 function setLink(text, canChange = false) {
   $('link').hidden = !text;
   $('linkText').textContent = text;
-  $('changeCode').hidden = !canChange;
+  // Never been in: the controller must not look as if it works. Over the whole screen, with the reason and what helps.
+  const out = Boolean(text) && !state, slow = out && failures > 0;
+  $('link').toggleAttribute('data-out', out);
+  $('linkTitle').hidden = !out; $('linkTitle').textContent = slow ? 'Not in the room yet' : `Joining room ${room}…`;
+  $('linkHelp').hidden = !slow;
+  if (slow) $('linkHelp').textContent = `Is ${room} the code on your big screen? If not, close this page and scan it again. ${lostWhy === 'not-found' ? '' : 'If it is, turn off Wi-Fi on this phone and use mobile data.'}`;
+  $('linkWhy').hidden = !slow; $('linkWhy').textContent = `Version ${VERSION} · ${lostWhy || 'waiting'} · try ${failures}`;
+  $('changeCode').hidden = !canChange && !slow;
 }
+let lostWhy = ''; // why the last try did not work
 
 function hangUp() {
   if (connected) session?.send({ t: 'leaveRoom' });
@@ -422,6 +434,7 @@ function hangUp() {
   waiting = null;
   arcade.reset();
   practice = false;
+  $('motionOff').hidden = true;
 }
 
 // ---------- game state from the big screen ----------
@@ -766,7 +779,10 @@ function refresh() {
 // ---------- the character ----------
 const PARTS = { skin: 'Skin', hair: 'Hair', hairColor: 'Hair color', hat: 'Hat', face: 'Face', glasses: 'Glasses', shirt: 'Color', pants: 'Color', build: 'Size',
   beard: 'Beard', top: 'Style', bottom: 'Style', shoes: 'Shoes', extra: 'Extra', costume: 'Costume' };
-let category = CATEGORIES[0];
+// Your colour comes first: it is on your name, your score and your kart. The big screen decides who has which.
+const ME = { id: 'me', name: 'Color', parts: [] }, TABS = [ME, ...CATEGORIES];
+let category = ME;
+let myColor = COLORS.includes(store.get('color')) ? store.get('color') : '';
 let makerFrom = 'home';
 let preview = null;
 let previewTicket = 0;
@@ -868,7 +884,7 @@ function closePreview() {
 addEventListener('resize', () => { try { preview?.resize?.(); } catch { /* next change redraws */ } });
 
 function openMaker() {
-  makerFrom = screen;
+  makerFrom = screen; category = ME;
   $('settings').hidden = true;
   show('maker');
   paintAvatar();
@@ -884,6 +900,7 @@ function paintMaker() {
   }
   $('choices').scrollTop = 0;
   $('choices').setAttribute('aria-label', category.name);
+  if (category === ME) return paintColors();
   $('choices').replaceChildren(...category.parts.map((part) => {
     const colors = COLOR_PARTS.includes(part);
     const box = Object.assign(document.createElement('div'), { className: colors ? 'swatches' : 'words' });
@@ -906,6 +923,16 @@ function paintMaker() {
   }));
   paintWorn();
 }
+function paintColors() {
+  const others = (state?.seats ?? []).filter((s) => s && !s.me).map((s) => s.color), now = (state?.seats ?? []).find((s) => s?.me)?.color ?? myColor;
+  const box = Object.assign(document.createElement('div'), { className: 'swatches', id: 'myColors' });
+  box.append(Object.assign(document.createElement('h3'), { textContent: 'Your color' }), ...COLORS.map((c, i) => {
+    const gone = others.includes(c), b = Object.assign(document.createElement('button'), { type: 'button', textContent: gone ? 'Taken' : '', disabled: gone });
+    b.dataset.color = c; b.style.setProperty('--c', c); b.setAttribute('aria-label', `Color ${i + 1}${gone ? ', taken' : ''}`); b.setAttribute('aria-pressed', String(c === now));
+    return b;
+  }));
+  $('choices').replaceChildren(box);
+}
 function paintWorn() {
   for (const b of $('choices').querySelectorAll('button')) b.setAttribute('aria-pressed', String(avatar[b.dataset.part] === b.dataset.option));
 }
@@ -916,7 +943,7 @@ function sendAvatar() {
   send({ t: 'avatar', avatar });
 }
 
-$('tabs').replaceChildren(...CATEGORIES.map(({ id: key, name }) => {
+$('tabs').replaceChildren(...TABS.map(({ id: key, name }) => {
   const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
   b.dataset.category = key;
   b.setAttribute('role', 'tab');
@@ -924,12 +951,19 @@ $('tabs').replaceChildren(...CATEGORIES.map(({ id: key, name }) => {
 }));
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (b) { category = CATEGORIES.find((c) => c.id === b.dataset.category); paintMaker(); }
+  if (b) { category = TABS.find((c) => c.id === b.dataset.category); paintMaker(); }
 });
 const UNDER_COSTUME = ['hair', 'hairColor', 'hat', 'top', 'shirt', 'bottom', 'pants', 'shoes', 'extra'];
 $('choices').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.color) {
+    myColor = b.dataset.color; store.set('color', myColor);
+    document.documentElement.style.setProperty('--me', myColor);
+    send({ t: 'color', color: myColor });
+    for (const q of $('choices').querySelectorAll('button')) q.setAttribute('aria-pressed', String(q === b));
+    return;
+  }
   avatar = { ...avatar, [b.dataset.part]: b.dataset.option };
   if (UNDER_COSTUME.includes(b.dataset.part)) avatar.costume = 'none'; // picking a hat takes the costume off
   paintWorn();
@@ -939,15 +973,18 @@ $('randomize').onclick = () => { avatar = randomAvatar(Math.random, { full: true
 $('makerDone').onclick = () => {
   if (makerFrom === 'home' && typed) {
     store.set('avatar', JSON.stringify(avatar));
+    try { sessionStorage.setItem('pocket-come-in', '1'); } catch { /* one more tap then */ }
     return freshPage();
   }
   closePreview();
+  const firstTime = !hasAvatar;
   hasAvatar = true;
   store.set('avatar', JSON.stringify(avatar));
   paintThumbs();
   if (wanted) { avatarToSend = true; sendAvatar(); }
   show(makerFrom);
   paintHome();
+  if (makerFrom === 'home' && firstTime) join(); // this tap was for joining
 };
 for (const button of ['homeAvatar', 'editCharacter', 'settingsAvatar']) $(button).onclick = openMaker;
 
@@ -1023,19 +1060,32 @@ async function join() {
   document.activeElement?.blur();
   const answer = askForMotion(); // first, while this still counts as the tap
   unlockAudio();
-  $('join').disabled = true;
+  enter(); // in the room whatever the answer: everybody sees who is here, and walking needs no motion
   const result = await answer;
-  $('join').disabled = false;
-  if (result !== 'granted') { problem(result === 'missing' ? 'missing' : 'denied'); return; }
+  if (!wanted) return; // left again meanwhile
+  if (result !== 'granted') { problem(result === 'missing' ? 'missing' : 'denied'); paintMotion(); return; }
   holdUpright();
   clearProblem();
-  listen();
+  listen(); paintMotion();
+}
+function enter() {
   $('myName').textContent = myName;
   show('play');
   stayAwake();
   failures = 0;
   connect();
 }
+/** Straight in after making a character, without looking for another button. Only motion still needs a tap. */
+async function comeIn() {
+  if (!room || !hasAvatar || !readHome()) return;
+  enter();
+  if (ANDROID && await askForMotion().catch(() => 'denied') === 'granted') { if (wanted) listen(); } else if (wanted && !listening) problem('tap');
+  paintMotion();
+}
+/** In the room, but the phone cannot be felt: said at the top until it can. */
+function paintMotion() { $('motionOff').hidden = !wanted || listening; }
+$('motionOff').onclick = () => problem('tap');
+$('problemLater').onclick = () => { clearProblem(); paintMotion(); };
 $('join').onclick = join;
 $('joinForm').onsubmit = (e) => { e.preventDefault(); document.activeElement?.blur(); };
 
@@ -1045,7 +1095,7 @@ $('problemRetry').onclick = async () => {
   const result = await answer;
   if (result !== 'granted') { problem(result === 'missing' ? 'missing' : 'denied'); return; }
   clearProblem();
-  if (wanted) listen();
+  if (wanted) { holdUpright(); listen(); paintMotion(); }
   else join();
 };
 
@@ -1336,3 +1386,4 @@ $('codeInput').value = room;
 paintThumbs();
 paintHome();
 show('home');
+try { if (sessionStorage.getItem('pocket-come-in')) { sessionStorage.removeItem('pocket-come-in'); comeIn(); } } catch { /* the button is there */ }

@@ -233,7 +233,10 @@ export function createOutdoorsScene(canvas, { players }) {
     const span = n === 1 ? 0 : (n - 1) * gap + 2.4;
     const narrow = Math.max(1, 16 / 9 / Math.max(0.5, st.camera.aspect));
     const k = Math.max(1, narrow, span / 8.6 * narrow);
-    st.shot([0, 1.5 + 1.9 * k, 0.5 + 8.7 * k], [0, 1.75, 0.5], 3, dt, 46);
+    // Water first: from above and over the shoulder, so nobody's back hides the float and the fish. A catch is shown from closer to eye level.
+    const proud = f.fish?.length && f.fish.every((q) => STATES[q[0]] === 'show');
+    if (proud) st.shot([0, 1.5 + 1.9 * k, 0.5 + 8.7 * k], [0, 1.75, 0.5], 3, dt, 46);
+    else st.shot([n === 1 ? 1.5 : 0, 3 + 3.4 * k, 1 + 7.6 * k], [n === 1 ? 0.2 : 0, 0.5, -0.4], 3, dt, 46);
     overlay.hidden = f.ph !== 'play' || cards.every((card) => card.hidden);
     if (!overlay.hidden) {
       let top = 16;

@@ -99,7 +99,7 @@
 #sports > div > * { flex:none; } #sports #pickTiles { flex:0 1 auto; min-height:90px; overflow-y:auto; margin:0 -20px; padding:8px 20px 10px; } #pickTiles, #pickTiles * { touch-action:pan-y; }
 @media (max-height:520px) { #sports > div { padding-top:12px; gap:8px; } #sports #pickDone { min-height:54px; } #pickModes { gap:5px; } #pickModes button { min-height:42px; font-size:14px; } }
 /* The park keeps the phone simple: walk, jump, pick, start, and one menu for the rest. */
-#play[data-lobby] #tools > :not(#openMenu,#openPeople), #play[data-lobby] #extras { display:none; }
+#play[data-lobby] #tools > :not(#openMenu,#openPeople,#openVoice), #play[data-lobby] #extras { display:none; }
 #openMenu { min-width:92px !important; font-size:18px !important; }
 #menuTiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } #menuTiles button { display:flex; align-items:center; gap:10px; min-height:clamp(50px,10svh,76px); padding:6px 12px; font-size:17px; line-height:1.1; text-align:left; background:#e9e4cb; } #menuTiles button[hidden] { display:none; } #menuTiles b { font-size:26px; }
 @media (max-height:520px) { #menu > div { gap:10px; padding-top:14px; } #menuTiles { gap:7px; } }
@@ -278,3 +278,9 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 /* In a game only what helps the game: inviting, clothes and the name wait for the park. */
 #play:not([data-lobby]) :is(#invite,#editCharacter) { display:none; } #extras:not(:has(> button:not([hidden]):not(#editCharacter))) { display:none; }
 #play:not([data-lobby]) #openPeople { display:none; } #openPeople em { font-style:normal; }
+
+#garageLevel { display:grid; grid-template-columns:auto 1fr 1fr 1fr; gap:6px; align-items:center; flex:none; } #garageLevel[hidden] { display:none; } #garageLevel b { font-size:15px; } #garageLevel button { min-height:44px; padding:4px; font-size:16px; color:#fffdf3; background:#3a2e66; box-shadow:none; border-radius:12px; } #garageLevel button[aria-pressed=true] { color:#1c1530; background:#ffd23f; }
+.gTiles [data-taken=true] { opacity:.35; }
+/* Room for the Hold to talk button at the bottom, so it lies on nothing. */
+body[data-voice] :is(#play[data-walk],#kartGarage,#kartPad) { padding-bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px); }
+body[data-voice] #kartGarage #garageStage { min-height:60px; } body[data-voice] #kartPad { box-sizing:border-box; }
