@@ -565,7 +565,7 @@ function followArm(sample) {
   armAt = now; armWas = key; sendFast({ t: 'arm', x, y, f, turn });
 }
 
-const canSwing = () => screen === 'play' && !(state?.sitting && (state.phase !== 'lobby' || state.starting)) && !problemKind && $('endConfirm').hidden && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
+const canSwing = () => screen === 'play' && !(state?.sitting && (state.phase !== 'lobby' || state.starting)) && !problemKind && $('endConfirm').hidden && $('menu').hidden && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
 function detecting() {
   if (arcade.on || !canSwing()) return false;
   return practice || (myTurn() && !waiting) || (drill?.sport === 'golf' && state?.phase === 'lobby');
@@ -719,7 +719,7 @@ function paintGolf(shown) {
   drawHole($('map'), { hole, pos: m.pos, land, color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : undefined });
 }
 
-let endFor = '';
+let endFor = '', menuFrom = null;
 function refresh() {
   const phase = state?.phase;
   const lobby = phase === 'lobby';
@@ -740,14 +740,15 @@ function refresh() {
   else stopAim();
   const strolling = lobby && !practice; // walking around the plaza
   $('play').toggleAttribute('data-lobby', strolling);
-  $('emotes').hidden = $('openMenu').hidden = !strolling;
-  if (!strolling) $('menu').hidden = true;
+  $('emotes').hidden = !strolling;
+  if (strolling !== menuFrom) { menuFrom = strolling; $('menu').hidden = true; showEmotes(false); } // the park and a game have different menus
   $('howTo').hidden = !strolling;
   $('start').hidden = !lobby || !state?.leading;
   $('start').disabled = state?.action?.ready === false;
   const finished = phase === 'sport' ? Boolean(state?.sport?.over) : phase === 'gameOver';
   const endKey = phase === 'sport' ? 'sport' + state.sport?.n : 'golf';
   $('endGame').hidden = screen !== 'play' || !state?.leading || lobby || finished;
+  $('openMenu').hidden = !$('endGame').hidden; // the host has End game in the same place
   $('kartEnd').hidden = $('endGame').hidden;
   $('kartLeave').hidden = !$('endGame').hidden;
   if ($('endGame').hidden || endFor !== endKey) $('endConfirm').hidden = true;
@@ -1200,8 +1201,10 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('stic
 addEventListener('blur', dropStick);
 $('jump').addEventListener('pointerdown', () => send({ t: 'jump' }));
 
+function showEmotes(on) { $('emotes').toggleAttribute('data-open', on); $('emoteOpen').setAttribute('aria-expanded', String(on)); $('emoteOpen').textContent = on ? '✕' : '🙂'; }
+$('emoteOpen').onclick = () => showEmotes(!$('emotes').hasAttribute('data-open'));
 $('emotes').append(...EMOTES.map((m) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.icon, onclick: () => { send({ t: 'emote', name: m.id }); tone(620, 760, 0.06, 0.12); } });
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.icon, onclick: () => { showEmotes(false); send({ t: 'emote', name: m.id }); tone(620, 760, 0.06, 0.12); } });
   b.dataset.emote = m.id; b.setAttribute('aria-label', m.name);
   b.append(Object.assign(document.createElement('small'), { textContent: m.name }));
   return b;
@@ -1223,14 +1226,15 @@ function hear({ t, name, color, text: raw }) {
   $('chatLog').append(li);
   while ($('chatLog').children.length > 40) $('chatLog').firstChild.remove();
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
-  if ($('chat').hidden) $('unread').hidden = $('menuUnread').hidden = false;
+  if ($('chat').hidden) unread(true);
 }
 let heardTimer;
 function closeChat() { $('chatInput').blur(); $('chat').hidden = true; refresh(); }
 const chatButton = (label, onclick) => Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick });
 $('reactions').append(...REACTIONS.map((r) => chatButton(r, () => send({ t: 'react', text: r }))));
 $('quick').append(...QUICK.map((q) => chatButton(q, () => { send({ t: 'chat', text: q }); closeChat(); })));
-$('openChat').onclick = () => { $('chat').hidden = false; $('unread').hidden = $('menuUnread').hidden = true; $('chatLog').scrollTop = $('chatLog').scrollHeight; refresh(); };
+function unread(on) { $('unread').hidden = $('menuUnread').hidden = !on; $('endGame').toggleAttribute('data-unread', on); }
+$('openChat').onclick = () => { $('chat').hidden = false; unread(false); $('chatLog').scrollTop = $('chatLog').scrollHeight; refresh(); };
 $('closeChat').onclick = closeChat;
 $('chatForm').onsubmit = (e) => {
   e.preventDefault();
@@ -1249,7 +1253,7 @@ $('park').onclick = () => send({ t: 'end' });
 $('phoneSound').onclick = () => { quiet = !quiet; store.set('quiet', quiet ? '1' : '0'); tone(660, 990, 0.12, 0.25); refresh(); };
 $('screenSound').onclick = () => send({ t: 'mute', on: state?.sound !== 'muted' });
 $('openMenu').onclick = () => {
-  for (const b of $('menuTiles').children) b.hidden = !['parkGuide', 'rename', 'voiceChat', 'sitOut'].includes(b.dataset.does) && $(b.dataset.does).hidden;
+  for (const b of $('menuTiles').children) b.hidden = !menuFrom && !['openPeople', 'openChat', 'invite', 'openSettings', 'voiceChat', 'sitOut'].includes(b.dataset.does) || !['parkGuide', 'rename', 'voiceChat', 'sitOut'].includes(b.dataset.does) && $(b.dataset.does).hidden;
   $('parkWords').hidden = true; $('menu').hidden = false; $('closeMenu').focus({ preventScroll: true });
 };
 // A new name without leaving the game: tap the name at the top, or Name in the menu.
@@ -1309,13 +1313,15 @@ $('endGame').onclick = $('kartEnd').onclick = () => {
   endFor = state.phase === 'sport' ? 'sport' + state.sport?.n : 'golf';
   const pad = $('kartPad');
   $('endConfirm').dataset.side = pad && !pad.hidden ? (pad.dataset.side ?? 'flat') : 'flat';
-  $('endMore').hidden = !$('kartPad') || $('kartPad').hidden;
+  $('endMore').hidden = !$('kartPad') || $('kartPad').hidden; $('endPair').hidden = !$('endMore').hidden;
   $('restartGame').hidden = Boolean(state.tour) || Boolean(state.sport?.choosing);
   $('endConfirm').hidden = false;
   refresh();
   $('endNo').focus({ preventScroll: true });
 };
 $('endMore').onclick = () => { $('endConfirm').hidden = true; $('kartLeave').click(); refresh(); };
+$('endChat').onclick = () => { $('endConfirm').hidden = true; $('openChat').click(); };
+$('endSettings').onclick = () => { $('endConfirm').hidden = true; $('openSettings').click(); };
 $('endNo').onclick = () => { $('endConfirm').hidden = true; refresh(); };
 $('restartGame').onclick = () => {
   if ($('endConfirm').hidden) return;

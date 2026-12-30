@@ -41,6 +41,7 @@ function makePhone() {
   return g;
 }
 
+const READ = 3.4; // seconds
 /** onStep(n): which line of the lesson is being shown. */
 export function createCoach(canvas, { avatar, color, onStep }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
@@ -59,7 +60,7 @@ export function createCoach(canvas, { avatar, color, onStep }) {
   }
   tv.position.set(0.1, 1.5, 2.5);
 
-  let lesson = null, time = 0, last = 0, raf = 0, shown = -1, close = 1, dead = false;
+  let age = 0, lesson = null, time = 0, last = 0, raf = 0, shown = -1, close = 1, dead = false;
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), hand = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3(), eye2 = new THREE.Vector3(), look2 = new THREE.Vector3();
 
   function pose(m, dt) {
@@ -109,7 +110,9 @@ export function createCoach(canvas, { avatar, color, onStep }) {
     if (now - last < 24) return; // about 40 fps is plenty, and saves battery
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
-    time += dt;
+    // Each step stays long enough to read its line: the player holds the last pose until then.
+    age += dt;
+    if (!lesson || momentOf(lesson, time + dt).step === shown || age >= READ) { if (lesson && momentOf(lesson, time + dt).step !== shown) age = 0; time += dt; }
     draw(dt);
   };
   const resize = () => {
@@ -123,7 +126,7 @@ export function createCoach(canvas, { avatar, color, onStep }) {
   raf = requestAnimationFrame(loop);
   return {
     show(next, left) {
-      lesson = next; time = 0; shown = -1; close = 1;
+      lesson = next; time = age = 0; shown = -1; close = 1;
       tv.visible = Boolean(next.tv); ball.visible = Boolean(next.ball);
       canvas.style.transform = left ? 'scaleX(-1)' : '';
     },

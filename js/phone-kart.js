@@ -40,12 +40,12 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
   const garage = make(`<section id="kartGarage" hidden aria-label="Make your kart">
     <header><h2>Make your kart</h2><p id="garageLeft"></p></header>
     <div id="garageStage" aria-hidden="true"></div>
-    <div id="garageTabs" role="group" aria-label="What to change">${PARTS.map(([part, name]) => `<button type="button" data-tab="${part}">${name}</button>`).join('')}</div>
+    <div id="garageTabs" role="group" aria-label="What to change">${PARTS.map(([part, name]) => `<button type="button" data-tab="${part}">${name}</button>`).join('')}<button type="button" data-tab="race">Race</button></div>
     <div id="garageParts">${PARTS.map(([part, name, names]) => `<div class="gTiles" data-part="${part}" role="group" aria-label="${name}" hidden>${part === 'colour'
     ? [['My color', 'var(--mine)'], ...COLOURS].map(([word, c], i) => `<button type="button" data-value="${i - 1}"><i style="--c:${c}">${i ? '' : '\u2605'}</i><b>${word}</b></button>`).join('')
-    : names.map((word, i) => `<button type="button" data-value="${i}"><canvas width="8" height="8" aria-hidden="true"></canvas><b>${word}</b></button>`).join('')}</div>`).join('')}</div>
-    <button type="button" id="garageDrift" role="switch"><span><b></b><small></small></span><i aria-hidden="true"></i></button>
-    <div id="garageLevel" role="group" aria-label="How good the computers are" hidden><b>Computers</b>${LEVELS.map((l) => `<button type="button" data-level="${l}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div>
+    : names.map((word, i) => `<button type="button" data-value="${i}"><canvas width="8" height="8" aria-hidden="true"></canvas><b>${word}</b></button>`).join('')}</div>`).join('')}
+    <div id="garageRace" hidden><button type="button" id="garageDrift" role="switch"><span><b></b><small></small></span><i aria-hidden="true"></i></button>
+    <div id="garageLevel" role="group" aria-label="How good the computers are" hidden><b>Computers</b>${LEVELS.map((l) => `<button type="button" data-level="${l}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div></div></div>
     <button type="button" id="garageDone">Done</button></section>`);
   document.body.append(garage);
   const old = savedLook(), known = (v, n, low) => (Number.isInteger(v) && v >= low && v < n ? v : low);
@@ -72,6 +72,7 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
       const gone = taken.includes(Number(b.dataset.value)); b.dataset.taken = String(gone); b.setAttribute('aria-disabled', String(gone));
       b.dataset.name ??= b.querySelector('b').textContent; set(b.querySelector('b'), gone ? 'Taken' : b.dataset.name);
     }
+    garage.querySelector('#garageRace').hidden = tab !== 'race';
     garage.querySelector('#garageLevel').hidden = !leads?.();
     for (const b of garage.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', String(b.dataset.level === look.level));
     autoDrift.setAttribute('aria-checked', String(look.driftAuto)); set(autoDrift.querySelector('b'), `Auto drift: ${look.driftAuto ? 'On' : 'Off'}`);
@@ -149,8 +150,8 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
         taken = Array.isArray(play.garage?.taken) ? play.garage.taken : [];
         if (taken.includes(look.colour)) look.colour = -1; // somebody was first: back to your own colour
         if (!sentLook) { sentLook = true; sendLook(); }
-        const left = /\d+/.exec(play.status ?? '')?.[0], soon = left ? `\nStarts in ${left} second${left === '1' ? '' : 's'}` : '';
-        set(garage.querySelector('#garageLeft'), garage.dataset.done === 'true' ? `You can still change things.${soon ? `${soon}, or sooner.` : ''}` : `Tap what you like, then Done.${soon ? `${soon}.` : ''}`);
+        const left = /\d+/.exec(play.status ?? '')?.[0];
+        set(garage.querySelector('#garageLeft'), left ? `Starts in ${left} s` : '');
         paintGarage();
         return;
       }
