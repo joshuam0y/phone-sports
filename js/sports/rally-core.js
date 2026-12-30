@@ -336,7 +336,7 @@ export const heat = (m) => clamp((m.shots - 2) / 9, 0, 1.3) * m.warm;
 export const windowOf = (m) => m.window * (1 - 0.5 * heat(m));
 
 // ---- hitting --------------------------------------------------------------
-function launch(m, p, from, { lx, lz, T, spin = 0, curve = 0, dump = false, assist = true, plan, label, q = 1, kind = 'drive' }) {
+function launch(m, p, from, { lx, lz, T, spin = 0, curve = 0, dump = false, assist = true, plan, label, q = 1, kind = 'drive', leap = false }) {
   const { c } = m, s = sideOf(p.team), air = { g: c.g * (1 + 0.3 * spin), k: c.k, ax: 0 };
   // lx, lz: target in the opponents' half, lx as seen by the hitter.
   const to = { x: s * lx, y: c.top + c.r, z: -s * lz };
@@ -347,13 +347,14 @@ function launch(m, p, from, { lx, lz, T, spin = 0, curve = 0, dump = false, assi
     for (let i = 0; i < 50; i++) {
       first = aimSeg(from, to, T, air);
       const h = netHeight(c, first);
-      if (!assist || h === null || h > c.net + c.clear) break;
+      if (!assist || h === null || h > c.net + (leap ? c.clear * 0.5 : c.clear)) break;
       T += 0.04;
     }
   }
   const path = tracePath(c, first, { spin, width: m.width, plan });
   const serve = m.phase === 'serve';
   m.shot = { id: (m.shotId = (m.shotId || 0) + 1), t0: m.time, by: p.seat, team: p.team, serve, spin, kind, slowAt: 0, slowFor: 0, next: 0, ...path };
+  if (leap) m.shot.leap = true;
   judge(m);
   m.shots++; m.pending = null; m.lastHit = { seat: p.seat, q };
   if (serve) { m.phase = 'rally'; m.phaseAt = m.time; }
@@ -444,6 +445,9 @@ function humanHit(m, p, msg, err) {
   let depth = lerp(0.52, 0.84, Math.min(1, pw)) + 0.05 * lift, T = lerp(c.slow, c.fast, Math.min(1, pw) * (0.6 + 0.4 * q)), kind = 'drive';
   // An overhead that still climbs when it is fastest is a clear, not a smash.
   if (over && lift < 0.5 && k.y > (c.top ? 1.15 : 1.6) && pw > 0.35) { kind = 'smash'; T = lerp(c.fast, c.smash, Math.min(1, pw) * q); depth = 0.72; }
+  const jumped = m.time - (p.leapAt ?? -9), leaping = kind === 'smash' && m.sportId === 'badminton' && jumped > LEAP.first && jumped < LEAP.counts;
+  if (leaping) { T *= 0.74; depth = 0.7; from.y += LEAP.reach; } // from higher up: faster and steeper
+  else if (kind === 'smash') { /* as it is */ }
   else if (lift > 0.45) { kind = 'lob'; T *= 1.12 + 0.2 * lift; depth = Math.max(depth, 0.74); }
   else if (pw < 0.4 && lift < 0.2) { kind = 'drop'; depth = c.kitchen ? 0.24 : 0.36; T = lerp(c.fast, c.slow, 0.35); }
   if (weak) { kind = 'lob'; T = c.slow * 1.15; depth = 0.62; } else if (clean && kind === 'drive') T *= 0.94;
@@ -456,14 +460,14 @@ function humanHit(m, p, msg, err) {
   if (pw > 1.02) lz += c.L * 0.03 * (1 - q);
   const dump = q < 0.38 && m.random() < (0.38 - q) * 1.1;
   const label = weak ? (k.fore ? 'Forehand side!' : 'Backhand side!') : clean && kind === 'drive' && Math.abs(e) < 0.24 ? 'Great backhand!' : Math.abs(e) < 0.24 ? (kind === 'smash' ? 'Smash!' : 'Perfect!') : e < -0.62 ? 'Early' : e > 0.62 ? 'Late' : kind === 'smash' ? 'Smash!' : 'Good';
-  launch(m, p, from, { lx, lz, T, spin, curve: clamp(aim, -1, 1) * -Math.max(0, -spin) * 1.2, dump, q, kind, label });
+  launch(m, p, from, { lx, lz, T, spin, curve: clamp(aim, -1, 1) * -Math.max(0, -spin) * 1.2, dump, q, kind, leap: leaping, label: leaping && !dump ? 'Jump smash!' : label });
   emit(m, 'feel', { id2: p.id, kind: q > 0.85 ? 'good' : 'hit' });
 }
 
 function botHit(m, p) {
   const { c, contact: k, level: v } = m, s = sideOf(p.team), from = shotPos(m.shot, m.time), half = m.width / 2;
   const hard = clamp(k.stress, 0, 1.1), pace = clamp(v.pace + gauss(m) * 0.18, 0, 1);
-  const fast = m.shot.kind === 'smash' ? 0.12 : 0;
+  const fast = m.shot.leap ? 0.22 : m.shot.kind === 'smash' ? 0.12 : 0;
   const miss = m.random() < v.err + v.stress * hard * hard + fast * (1 - v.pace) + v.tire * heat(m);
   const how = m.random();
   if (miss && how < 0.25) { m.contact = null; p.swing = { t: m.time, at: m.time + 0.05, side: k.side, high: k.high }; emit(m, 'whiff', { seat: p.seat }); return; }
@@ -484,6 +488,18 @@ function botHit(m, p) {
     else lx = Math.sign(lx) * (half + c.spread * (0.15 + 0.25 * m.random()));
   }
   launch(m, p, from, { lx, lz, T, spin, dump, q: miss ? 0.3 : 0.8, kind });
+}
+
+// Badminton: a quick lift of the hand is a jump. For a moment after it an overhead becomes a jump smash.
+// A smash's own upward swing also lifts the hand, so a jump must come `first` seconds before the hit.
+export const LEAP = { first: 0.22, air: 0.75, up: 0.62, counts: 1.1, reach: 0.35 };
+/** How high somebody is off the floor right now, in metres. */
+export const leapHeight = (p, t) => { const u = (t - (p.leapAt ?? -9)) / LEAP.air; return u > 0 && u < 1 ? LEAP.up * 4 * u * (1 - u) : 0; };
+/** A jump by itself changes nothing, so jumping for fun, or by accident, never costs a point. */
+export function leap(m, id, lagSec = 0) {
+  const p = m.players.find((q) => q.human && q.id === id);
+  if (!p || p.bot || m.sportId !== 'badminton' || m.phase !== 'rally' || m.time - (p.leapAt ?? -9) < LEAP.air) return false;
+  m.idle = 0; p.leapAt = m.time - Math.min(0.1, clamp(+lagSec || 0, 0, 0.35)); return true;
 }
 
 /** A swing message from a phone. Returns what became of it. */
@@ -519,6 +535,8 @@ export function swing(m, id, msg, lagSec = 0) {
     if (err >= -windowOf(m)) m.maybe = { k, seat: p.seat, msg: { power: msg.power, side: msg.side, lift: msg.lift, spin: msg.spin }, err };
     return 'setup';
   }
+  // The flick up of a jump can feel like a stroke of its own. It comes before the ball is here, so it is no miss.
+  if (err < -windowOf(m) && m.time - (p.leapAt ?? -9) < 0.45) return 'setup';
   if (Math.abs(err) > windowOf(m)) {
     show(m.time + 0.06, k.side, k.high); p.lock = m.time + 0.3;
     emit(m, 'whiff', { seat: p.seat, label: err < 0 ? 'Too early' : 'Too late', x: k.x, y: k.y, z: k.z });
@@ -756,7 +774,7 @@ export function pack(m) {
   s.shot = h && { id: h.id, t0: r3(h.t0), by: h.by, team: h.team, serve: h.serve, kind: h.kind, good: h.good, landing: h.landing, sa: r3(h.slowAt), sf: r3(h.slowFor), sk: r3(h.slowK ?? SLOW),
     segs: h.segs.map((g) => SEG.map((f) => r3(g[f]))), ev: h.events.slice(0, 4).map((e) => [r3(e.u), e.type, r3(e.x), r3(e.y), r3(e.z)]) };
   s.k = k && [k.seat, r3(k.t), r3(k.x), r3(k.y), r3(k.z), k.side, +k.fore, +k.high];
-  s.p = m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, p.swing ? r3(p.swing.t) : -9, p.swing ? r3(p.swing.at) : -9, p.swing?.side || 1, +!!p.swing?.high + 2 * !!p.swing?.under]);
+  s.p = m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, p.swing ? r3(p.swing.t) : -9, p.swing ? r3(p.swing.at) : -9, p.swing?.side || 1, +!!p.swing?.high + 2 * !!p.swing?.under, r3(p.leapAt ?? -9)]);
   s.ev = m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel');
   return s;
 }
@@ -765,7 +783,7 @@ export function unpack(m, s) {
   const h = s.shot;
   m.shot = h && { ...h, slowAt: h.sa, slowFor: h.sf, slowK: h.sk, segs: h.segs.map((g) => Object.fromEntries(SEG.map((f, i) => [f, g[i]]))), events: h.ev.map(([u, type, x, y, z]) => ({ u, type, x, y, z })) };
   m.contact = s.k && { seat: s.k[0], t: s.k[1], x: s.k[2], y: s.k[3], z: s.k[4], side: s.k[5], fore: !!s.k[6], high: !!s.k[7] };
-  s.p.forEach((a, i) => { const p = m.players[i]; if (p) { [p.nx, p.nz, p.vx, p.vz] = a; p.bot = !!a[4]; p.swing = a[6] > -9 ? { t: a[5], at: a[6], side: a[7], high: a[8] === 1, under: a[8] === 2 } : null; } });
+  s.p.forEach((a, i) => { const p = m.players[i]; if (p) { [p.nx, p.nz, p.vx, p.vz] = a; p.bot = !!a[4]; p.swing = a[6] > -9 ? { t: a[5], at: a[6], side: a[7], high: a[8] === 1, under: a[8] === 2 } : null; p.leapAt = a[9] ?? -9; } });
   for (const e of s.ev) if (e.id > m.eventId) { m.eventId = e.id; m.events.push(e); }
   if (m.events.length > 40) m.events.splice(0, m.events.length - 40);
 }

@@ -41,17 +41,48 @@ test('flip: a cooldown stops a second flick straight after the first', () => {
   assert.equal(c.hits, 2, 'flick after the cooldown');
 });
 
-test('flip: on the ground the kart hops and flips, and landing gives a boost', () => {
-  const g = createKarts({ mode: 'park', players: people(1), random: seeded(3) });
+/** One person racing on their own wheels, two seconds in. */
+function racing(seed = 3) {
+  const g = createKarts({ mode: 'park', players: people(1), random: seeded(seed) });
   for (const id of ['driftmode:manual', 'done']) g.input('p0', { t: 'button', id });
   let t = 0; while ((g.phase !== 'race' || g.clock < 2) && t < 200) { g.update(1 / 30); t += 1 / 30; }
-  const k = g.karts[0];
-  assert.equal(g.phase, 'race'); assert.equal(k.air, false);
-  g.input('p0', { t: 'button', id: 'flip' });
-  assert.ok(k.air && k.flip, 'flips off the ground');
+  assert.equal(g.phase, 'race'); assert.equal(g.karts[0].air, false);
+  return { g, k: g.karts[0], flick: () => g.input('p0', { t: 'button', id: 'flip' }), flips: () => g.events.filter((e) => e[1] === 'flip' && e.includes(0)).length };
+}
+const jump = (k) => { k.vy = 6; k.y += 0.6; };
+
+test('flip: on the ground a flick does nothing, and neither does one in the small hop of a drift', () => {
+  const { g, k, flick } = racing();
+  flick(); assert.equal(k.air, false); assert.equal(k.flip, false);
+  for (let i = 0; i < 15; i++) { g.update(1 / 30); assert.equal(k.flip, false); }
+  k.air = k.hop = true; k.vy = 4.2; k.y += 0.05;
+  flick(); assert.equal(k.flip, false, 'a hop is not a jump');
+});
+
+test('flip: during a jump the kart flips, and landing gives a boost', () => {
+  const { g, k, flick } = racing();
+  jump(k); g.update(1 / 30); assert.ok(k.air && !k.flip);
+  flick(); assert.ok(k.flip);
   assert.ok(g.events.some((e) => e[1] === 'flip'), 'flip event for the animation');
   let boosted = false;
-  for (let i = 0; i < 60 && !boosted; i++) { g.update(1 / 30); if (!k.air && k.boost > 0.5) boosted = true; }
+  for (let i = 0; i < 90 && !boosted; i++) { g.update(1 / 30); if (!k.air && k.boost > 0.5) boosted = true; }
   assert.ok(boosted, 'boost on landing');
   assert.equal(k.flip, false);
+});
+
+test('flip: a flick just before the takeoff still counts, an old one does not', () => {
+  const soon = racing(); soon.flick(); for (let i = 0; i < 5; i++) soon.g.update(1 / 30); jump(soon.k); soon.g.update(1 / 30);
+  assert.equal(soon.k.flip, true);
+  const old = racing(); old.flick(); for (let i = 0; i < 20; i++) old.g.update(1 / 30); jump(old.k); old.g.update(1 / 30);
+  assert.equal(old.k.flip, false);
+});
+
+test('flip: computer drivers flip too, and only in the air', () => {
+  let flips = 0;
+  for (const mode of ['park', 'city', 'volcano', 'candy']) {
+    const g = createKarts({ mode, players: people(1), random: seeded(9) }); g.input('p0', { t: 'button', id: 'done' });
+    const was = g.karts.map(() => false);
+    for (let t = 0; t < 110; t += 1 / 30) { g.update(1 / 30); g.karts.forEach((k, i) => { if (k.flip && !was[i]) { assert.ok(k.air); if (k.who < 0) flips++; } was[i] = k.flip; }); }
+  }
+  assert.ok(flips >= 4, `${flips} flips`);
 });

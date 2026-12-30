@@ -1,6 +1,7 @@
 // Rackets and the racket-sport poses of the blocky characters.
 import * as THREE from '../../vendor/three.module.js';
 import { createCharacter } from '../scene-character.js';
+import { leapHeight } from './rally-core.js';
 import { clamp, damp, lerp, smooth, roundedBox, mergeColored } from '../scene-util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -75,6 +76,7 @@ export class RacketPlayer {
     const side3 = -side, h3 = -this.hand, st = Math.sin(this.phase), run = this.run, joy = Math.max(0, this.mood), sad = Math.max(0, -this.mood);
     const sw = p.swing, since = sw ? time - sw.at : 9, swinging = sw && since < 0.75;
     let jump = Math.abs(Math.sin(time * 6.2 + this.phase * 0)) * 0.34 * joy + Math.abs(st) * 0.05 * run;
+    const leap = leapHeight(p, time); jump += leap;
     let turn = 0, lean = 0.12 + 0.1 * run, crouch = 0.0;
 
     const ready = P(h3 * 0.2, 1.0, 0.46, h3 * -0.35, 0.85, 0.35);
@@ -93,7 +95,7 @@ export class RacketPlayer {
       goal = P(0, 0, 0, 0, 0, 0);
       mixP(goal, b2, hit, k); mixP(goal, goal, follow, f); mixP(goal, goal, ready, out);
       turn = dir * lerp(0.55, -0.5, Math.max(k * 0.6, f)) * (1 - out); sharp = 60;
-      if (sw.high) jump += Math.max(0, (this.hitY || 0) - 2.2) * (1 - smooth(0.05, 0.3, since));
+      if (sw.high && !leap) jump += Math.max(0, (this.hitY || 0) - 2.2) * (1 - smooth(0.05, 0.3, since));
       else if ((this.hitY || 1) < 0.7) crouch = (0.7 - this.hitY) * 0.45 * (1 - out);
     }
     const a = this.first ? 1 : damp(sharp, dt); this.first = false;
@@ -108,7 +110,7 @@ export class RacketPlayer {
     c.head.rotation.set(-lean * 0.6 - (high ? 0.35 * prep : 0) + sad * 0.35 - crouch * 0.5, -turn * 0.8, 0);
     c.m.legs.forEach((l, i) => {
       const k = i ? 1 : -1;
-      l.position.y = hip; l.rotation.set(st * k * 0.75 * run + crouch * (i ? -0.7 : 0.7), 0, k * (0.06 + 0.12 * (1 - run) + crouch * 0.25));
+      l.position.y = hip; l.rotation.set(st * k * 0.75 * run + crouch * (i ? -0.7 : 0.7) + leap * (i ? 1.5 : 0.7), 0, k * (0.06 + 0.12 * (1 - run) + crouch * 0.25));
     });
     const main = c.arms[this.hand > 0 ? 0 : 1], off = c.arms[this.hand > 0 ? 1 : 0];
     // Keep the hand within reach of the shoulder.

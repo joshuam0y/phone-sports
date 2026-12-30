@@ -105,3 +105,14 @@ test('boxing and swordplay put people against each other by default, and the lea
   for (let n = 3; n <= 8; n++) assert.equal(usualMode('sword', n), 'melee');
   for (const mode of ['duel', 'crowd', 'slice', 'melee']) assert.deepEqual(cleanChoice('sword', mode), { sport: 'sword', mode });
 });
+
+test('a jump gets through to racket sports only', () => {
+  assert.deepEqual(cleanInput({ t: 'leap', seq: 3, evil: 1 }, ['racket']), { t: 'leap' });
+  assert.equal(cleanInput({ t: 'leap' }, ['bowl']), null);
+});
+
+test('the phone is told when it may jump: playOf passes on every word it needs', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../js/arcade.js', import.meta.url), 'utf8'), playOf = source.slice(source.indexOf('const playOf = '), source.indexOf('/** True when the message was for the menu'));
+  assert.match(playOf, /pad, leap \} = match\.sport\.phoneState/); assert.match(playOf, /leap && !replay && \{ leap \}/);
+});

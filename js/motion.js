@@ -79,11 +79,12 @@ export const TUNING = {
 };
 
 // The same detector, set for each racket game: how fast a full stroke is, and how small one may be.
+// leap: m/s upward from which a lift of the hand is a jump, if it also starts with a push of `sharp` m/s^2.
 // over: does the game have overhead strokes? A table tennis bat held up is not one.
 export const RACKETS = {
   tennis: { fullRate: 1100, solo: 650 },
   pickleball: { fullRate: 880, min: 90, solo: 580, windLight: 1.08, carry: 60 },
-  badminton: { fullRate: 1000, solo: 680, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
+  badminton: { leap: 1.5, sharp: 26, fullRate: 1000, solo: 680, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
   tabletennis: { fullRate: 950, min: 80, solo: 700, refractory: 220, over: false, minArc: 7, windArc: 7, windRatio: 1, windLight: 1.08, carry: 60 },
 };
 
@@ -228,8 +229,21 @@ export class MotionDetector {
     return this.handle(now);
   }
 
+  /** True once after a quick lift of the hand: a jump, in badminton. Never a stroke by itself. */
+  leapt() { const l = this.leap === true; if (l) this.leap = false; return l; }
+  // How fast the hand is going up, in m/s, forgotten within a moment so that errors do not add up.
+  #lift({ t, dt, pull }) {
+    this.rising = Math.max(0, ((this.rising ?? 0) + pull[1] * dt / 1000) * Math.exp(-dt / 300));
+    // A flick up starts sharply; the arm going back for a smash rises just as fast, but gently.
+    this.push1 = (this.push1 ?? 0) + (pull[1] - (this.push1 ?? 0)) * Math.min(1, dt / 30);
+    if (this.push1 > this.limits.sharp) this.sharpAt = t;
+    if (this.rising < 0.6) this.leapReady = true;
+    if (this.rising >= this.limits.leap && t - (this.sharpAt ?? -Infinity) < 150 && this.leapReady !== false && t - (this.leapAt ?? -Infinity) > 900) { this.leap = true; this.leapReady = false; this.leapAt = t; }
+  }
+
   /** One reading in world terms. The detectors in motion-more.js have their own. */
   handle(now) {
+    if (this.limits.leap) this.#lift(now);
     if (this.kind === 'bowl') {
       if (this.hold) this.#track(now);
       return null;

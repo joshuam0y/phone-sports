@@ -238,6 +238,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     const active = ready();
     const event = active?.push(active?.kind === 'hunt' && orientation ? { ...s, orientation } : s);
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
+    if (active?.leapt?.() && play?.leap) { send({ t: 'leap' }); say('Jump!'); navigator.vibrate?.(20); }
     if (event) swung(event);
     if (detector?.kind === 'steer') pad.moved(detector, performance.now());
     if (detector?.point && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); const p = detector.point, key = p.x.toFixed(3) + p.y.toFixed(3); if (key !== pointed || aimAt - pointedAt > 500) { pointed = key; pointedAt = aimAt; send({ t: 'aim', on: true, x: round(p.x), y: round(p.y) }); } }
@@ -315,12 +316,26 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   // ---------- karts: pick a track before the race ----------
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   const release = document.querySelector('meta[name="version"]')?.content ?? '';
-  const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:url('assets/tracks/${id}.jpg?v=${release}') center/cover, linear-gradient(160deg, ${b}, ${a})"></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
+  const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:url('assets/tracks/${id}.jpg?v=${release}') center/cover, linear-gradient(160deg, ${b}, ${a})"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="assets/tracks/${id}.mp4?v=${release}"></video></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
   document.body.append(trackPick);
+  // The chosen track plays a short silent film of itself, over its picture. Without a film the picture stays.
+  const films = [...trackPick.querySelectorAll('video')];
+  for (const v of films) {
+    v.muted = true; // the attribute alone does not count for a page made in script, and only silent films may start by themselves
+    v.onplaying = () => { if (!v.paused) v.classList.add('runs'); };
+    v.onerror = () => v.classList.remove('runs');
+  }
+  function showFilm(mode) {
+    for (const v of films) {
+      if (mode && !document.hidden && v.closest('[data-mode]').dataset.mode === mode) { if (v.paused) v.play()?.catch(() => {}); }
+      else if (!v.paused || v.currentTime) { v.pause(); v.classList.remove('runs'); v.currentTime = 0; }
+    }
+  }
+  document.addEventListener('visibilitychange', () => showFilm(trackPick.hidden ? null : menu.mode));
   trackPick.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !state?.leading) return;
     if (b.id === 'kartTracksNext') send({ t: 'start' });
-    else if (b.dataset.mode) send({ t: 'pick', sport: 'karts', mode: b.dataset.mode });
+    else if (b.dataset.mode) { menu = cleanChoice('karts', b.dataset.mode) ?? menu; showFilm(b.dataset.mode); send({ t: 'pick', sport: 'karts', mode: b.dataset.mode }); } // the tap itself starts the film: some phones allow it no other way
   });
 
   // ---------- one big picture for the party games ----------
@@ -403,6 +418,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     pad.paint(sport && !sport.over ? play : null, driving());
     const choosing = Boolean(sport?.choosing);
     trackPick.hidden = !choosing;
+    showFilm(choosing ? menu.mode : null);
     if (choosing) {
       const mode = menu.mode;
       for (const b of trackPick.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !state?.leading; }

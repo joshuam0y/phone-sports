@@ -1,5 +1,5 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
-import { SPORT, RALLY_MODES, serveWords, createMatch, step, swing, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
+import { SPORT, RALLY_MODES, serveWords, createMatch, step, swing, leap, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
 import { createRallyScene } from './rally-scene.js';
 import { createCup } from '../bracket.js';
 import { withCup } from '../cup-stage.js';
@@ -35,7 +35,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
   };
   function onEvent(e) {
     scene.event(e);
-    if (e.type === 'hit') { HIT[sportId](e.q); if (e.kind === 'smash') noise(0.22, 700, 0.5); if (e.label === 'Perfect!') tone(1320, 0.14, { gain: 0.08, delay: 0.03 }); }
+    if (e.type === 'hit') { HIT[sportId](e.q); if (e.kind === 'smash') noise(0.22, 700, 0.5); if (e.label === 'Jump smash!') { noise(0.3, 420, 0.7); tone(660, 0.2, { type: 'triangle', to: 1320, gain: 0.2 }); } if (e.label === 'Perfect!') tone(1320, 0.14, { gain: 0.08, delay: 0.03 }); }
     if (e.type === 'bounce') { if (sportId === 'tabletennis') tone(1950, 0.03, { type: 'triangle', to: 1700, gain: 0.22 }); else if (sportId === 'badminton') noise(0.05, 500, 0.3); else tone(sportId === 'tennis' ? 190 : 420, 0.07, { to: 90, gain: 0.2 }); }
     if (e.type === 'net' || e.type === 'cord') noise(0.12, 420, 0.5);
     if (e.type === 'whiff') noise(0.16, 900, 0.18);
@@ -106,7 +106,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
       scene.render(dt);
     },
-    input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, msg, lagSec); },
+    input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, msg, lagSec); if (!watching && msg?.t === 'leap') leap(m, playerId, lagSec); },
     setConnected(playerId, on) { setConnected(m, playerId, on); },
     setHanded(playerId, handed) { for (const q of roster) if (q.id === playerId) q.handed = handed; const p = me(playerId); if (p) p.left = handed === 'left'; },
     setView: scene.setView,
@@ -126,6 +126,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       out.status = `${points(p.team)} : ${points(1 - p.team)}`;
       if (m.phase === 'over') { out.prompt = m.winner === p.team ? 'You won!' : 'You lost this one'; return out; }
       out.detect = 'racket';
+      if (sportId === 'badminton') out.leap = m.phase === 'rally';
       const serve = m.phase === 'serve' && m.server === p.seat, hit = m.phase === 'rally' && m.contact?.seat === p.seat;
       out.yourTurn = serve || hit;
       // Tells the phone which way the arm is about to move (js/motion.js, expect).

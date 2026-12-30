@@ -104,11 +104,11 @@ export function createKarts({ mode, players, random = Math.random }) {
     if (msg.id === 'flip') flip(k);
     if (msg.id === 'item' && g.phase === 'race') use(k);
   };
-  /** A fast flick of the phone toward you: a flip in the air, or a hop that flips on the ground. Landing gives a boost. */
+  /** A fast flick of the phone toward you: a flip, but only during a jump. Flicked just before the takeoff it still counts. Landing gives a boost. */
   function flip(k) {
     if (g.phase !== 'race' || k.done || k.spin > 0 || k.flip) return;
-    if (!k.air) { k.vy = 5.2; k.y += 0.05; k.air = true; k.drift = 0; k.charge = 0; }
-    k.flip = k.trick = true; k.hop = false; g.event('flip', '', k.i);
+    if (!k.air || k.hop) { k.flipSoon = g.time + 0.35; return; }
+    k.flip = k.trick = true; k.flipSoon = 0; g.event('flip', '', k.i);
   }
   function hop(k) {
     if (g.phase === 'grid') { k.early = g.time; return; }
@@ -191,12 +191,12 @@ export function createKarts({ mode, players, random = Math.random }) {
       if (k.item === BALL ? near : k.item === JELLY ? chased : k.item === SODA ? calm : true) use(k); else k.wait = 0.4;
     }
     k.flipIn -= dt;
-    if (k.flipIn <= 0) { k.flipIn = 7 + random() * 8; if (g.phase === 'race' && !k.done && !k.air && k.v > 14 && Math.abs(track.at(k.s + 12).bend) < 0.01) flip(k); }
+    if (k.flipIn <= 0 && k.air && !k.hop && k.vy > 1) { k.flipIn = 7 + random() * 8; if (g.phase === 'race' && !k.done && k.v > 14) flip(k); }
     return clamp(err * 2.3, -1, 1);
   }
 
   // ---------- driving ----------
-  function drive(k, dt, pack, best, slow) {
+  function drive(k, dt, pack, best, slow, ace) {
     const me = human(k) && !k.done, c = track.at(k.s);
     const person = me ? g.players[k.who] : null;
     const tilt = me && g.phase === 'race' ? tiltEffect(person.pitch) : { speed: 1, turn: 1 };
@@ -207,8 +207,8 @@ export function createKarts({ mode, players, random = Math.random }) {
     const gap = Math.max(0, pack - k.prog);
     let help = gap < 40 ? gap * 0.0015 : Math.min(0.18, 0.06 + (gap - 40) * 0.0011);
     if (k.idle > 4) help = Math.min(help, 0.03);
-    // Most computers race the best person, a few percent faster or slower. The last three keep the slowest person company.
-    if (!me && best !== null) { const pal = k.pal && slow !== null, d = (pal ? slow - 14 + 22 * Math.sin(g.clock / 6 + k.i * 2.1) : best) - k.prog; help = pal ? (d < 0 ? Math.max(-1, d / 22) * 0.18 : Math.min(1, d / 120) * 0.055) : clamp(d / 120, -1, 1) * 0.055; }
+    // Most computers race the best person, a few percent faster or slower, and hard when that person gets away. Automatic drift boosts out of every bend, so against it they are quicker. The last three keep the slowest person company.
+    if (!me && best !== null) { const pal = k.pal && slow !== null, d = (pal ? slow - 14 + 22 * Math.sin(g.clock / 6 + k.i * 2.1) : best) - k.prog; help = pal ? (d < 0 ? Math.max(-1, d / 22) * 0.18 : Math.min(1, d / 120) * 0.055) : clamp(d / 120, -1, 1) * 0.055 + clamp((d - 30) / 70, 0, 1) * 0.09 + (ace ? 0.035 : 0); }
     const rough = Math.abs(k.off) > c.w && !k.air && k.boost <= 0 && k.big <= 0 && track.cutAt(k.s, k.off) < 0.5;
     let top = DRIVE.top * (me ? 1 : k.done ? 0.8 : k.skill) * (1 + help) * (1 - 0.07 * Math.abs(k.steer));
     if (rough) top *= DRIVE.rough;
@@ -263,7 +263,7 @@ export function createKarts({ mode, players, random = Math.random }) {
         if (k.trick) speedUp(k, 0.9);
       }
       k.air = k.hop = k.trick = k.flip = false; k.y = floor; k.vy = clamp((floor - was) / dt, -6, 9);
-    } else if (!k.air) { k.air = true; k.drift = k.charge = 0; }
+    } else if (!k.air) { k.air = true; k.drift = k.charge = 0; if (k.flipSoon > g.time) flip(k); }
 
     for (const p of track.pads) { const u = sideTo(p.s, k.s); if (!k.air && u > 0 && u < p.len && Math.abs(k.off - p.off) < p.w + 0.6) { if (k.boost < 0.5) g.event('boost', '', k.i); k.boost = Math.max(k.boost, 0.85); } }
     k.slowed = Math.max(0, (k.slowed ?? 0) - dt);
@@ -312,9 +312,10 @@ export function createKarts({ mode, players, random = Math.random }) {
     if (g.phase === 'over') { for (const k of g.karts) drive(k, dt, k.prog, null, null); bumps(); return; }
     g.clock += dt;
     const racing = g.karts.filter((k) => !k.done), people = racing.filter(human), pack = order()[3].prog;
+    const ace = people.some((k) => g.players[k.who].driftAuto && people.every((q) => q.prog <= k.prog)); // the best person has automatic drift
     const best = people.length ? Math.max(...people.map((k) => k.prog)) : null, awake = people.filter((k) => k.idle <= 4), slow = awake.length ? Math.min(...awake.map((k) => k.prog)) : null;
     for (const b of g.boxes) b.wait = Math.max(0, b.wait - dt);
-    for (const k of g.karts) drive(k, dt, pack, best, slow);
+    for (const k of g.karts) drive(k, dt, pack, best, slow, ace);
     bumps(); moveThings(dt); rank();
     if (g.left > 0) g.left = Math.max(0, g.left - dt);
     const someone = g.karts.some((k) => k.who >= 0 && human(k)), waiting = g.karts.some((k) => k.who >= 0 && !k.done && (human(k) || !someone));
