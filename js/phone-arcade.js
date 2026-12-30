@@ -206,18 +206,29 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       detector = kind ? createDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
       dropHold();
     }
-    detector?.expect(play.stroke, play.side);
+    // A new match centres the hunting pointer again, even when it is the same sport.
+    const word = kind === 'hunt' && typeof play?.stroke === 'string' && play.stroke.startsWith('centre') ? play.stroke + '/' + sport.n : play?.stroke;
+    detector?.expect(word, play.side);
     return detector;
+  }
+
+  let orientation = null;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('deviceorientation', (e) => {
+      if (Number.isFinite(e.alpha) && Number.isFinite(e.beta)) orientation = { alpha: e.alpha, beta: e.beta, gamma: Number.isFinite(e.gamma) ? e.gamma : 0 };
+      else if (e.alpha === null && e.beta === null) orientation = null;
+    });
   }
 
   function sample(s) {
     if (Math.hypot(s?.rx, s?.ry, s?.rz) > BUSY_RATE) busyUntil = performance.now() + BUSY_MS;
-    const event = ready()?.push(s);
+    const active = ready();
+    const event = active?.push(active?.kind === 'hunt' && orientation ? { ...s, orientation } : s);
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
     if (event) swung(event);
     if (detector?.kind === 'steer') pad.moved(detector, performance.now());
     if (detector?.point && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); const p = detector.point, key = p.x.toFixed(3) + p.y.toFixed(3); if (key !== pointed || aimAt - pointedAt > 500) { pointed = key; pointedAt = aimAt; send({ t: 'aim', on: true, x: round(p.x), y: round(p.y) }); } }
-    if (detector?.kind === 'rod') reeling(detector.reel);
+    if (detector?.kind === 'rod') reeling(detector.reel, detector.tilt);
     if (detector?.kind === 'box') guard(detector.guard);
     if (detector?.kind === 'sword') blade(detector.blade);
     if (holding !== null && detector?.aim && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); aiming(detector.aim); }
@@ -230,11 +241,11 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     aimed = Boolean(aim);
     send({ t: 'aim', on: aimed, ...(aim && { x: round(aim.x), y: round(aim.y), draw: round(aim.draw), steady: round(aim.steady) }) });
   }
-  let pointed = '', pointedAt = 0, reeled = 0, reelAt = 0;
-  function reeling(v) { // how fast the hand goes round, when it changes and now and then anyway
-    const now = performance.now(); v = Math.round(v * 20) / 20;
-    if (now - reelAt < (v === 0 && reeled ? 0 : AIM_MS) || (v === reeled && now - reelAt < 500)) return;
-    reeled = v; reelAt = now; send({ t: 'reel', v });
+  let pointed = '', pointedAt = 0, reeled = 0, reelAt = 0, tilted = 0;
+  function reeling(v, tilt = 0) { // how fast the hand goes round, when it changes and now and then anyway
+    const now = performance.now(); v = Math.round(v * 20) / 20; tilt = Math.round(tilt * 20) / 20;
+    if (now - reelAt < (v === 0 && reeled ? 0 : AIM_MS) || (v === reeled && tilt === tilted && now - reelAt < 500)) return;
+    reeled = v; tilted = tilt; reelAt = now; send({ t: 'reel', v, tilt });
   }
   function guard(on) {
     if (on === guarded) return;

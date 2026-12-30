@@ -1,0 +1,96 @@
+// Hunting pointer from device orientation. The back of an upright portrait phone points at the screen.
+const D = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const REACH = 25; // degrees from the middle to either edge
+export const EDGE_WAIT = 2.5; // seconds holding still near an edge before the middle comes to you
+
+/** Shortest signed turn from b to a, in degrees (-180..180), across 0/360. */
+export function angleDiff(a, b = 0) {
+  const d = (((a - b) % 360) + 360) % 360;
+  return d >= 180 ? d - 360 : d;
+}
+
+/** World direction of a device-fixed vector. W3C rotation: Z(alpha), X(beta), Y(gamma). */
+export function worldDirection(o, v = [0, 0, -1]) {
+  const a = o.alpha * D, b = o.beta * D, g = (Number.isFinite(o.gamma) ? o.gamma : 0) * D;
+  const x1 = Math.cos(g) * v[0] + Math.sin(g) * v[2];
+  const y1 = v[1];
+  const z1 = -Math.sin(g) * v[0] + Math.cos(g) * v[2];
+  const x2 = x1;
+  const y2 = Math.cos(b) * y1 - Math.sin(b) * z1;
+  const z2 = Math.sin(b) * y1 + Math.cos(b) * z1;
+  return [Math.cos(a) * x2 - Math.sin(a) * y2, Math.sin(a) * x2 + Math.cos(a) * y2, z2];
+}
+
+export const validOrientation = (o) => Boolean(o) && Number.isFinite(o.alpha) && Number.isFinite(o.beta);
+
+/** Yaw is positive to the left; pitch is positive upward. Using the whole rotation avoids the jump of alpha and gamma near upright. */
+export function directionAngles(o, v, before = 0) {
+  const [east, north, up] = worldDirection(o, v);
+  const flat = Math.hypot(east, north);
+  return { yaw: flat > 0.08 ? Math.atan2(-east, north) / D : before, pitch: Math.atan2(up, flat) / D };
+}
+
+/**
+ * The direction that is level and forward when the round starts. Upright, that is straight out of the back of the phone;
+ * tipped back to read the screen, or held flat like a remote, it still points at the screen.
+ */
+export function forwardAxis(o) {
+  const top = worldDirection(o, [0, 1, 0])[2];
+  const back = worldDirection(o, [0, 0, -1])[2];
+  // up in device axes: y = top, z = -back. Turn it a quarter turn within the phone's long plane.
+  const y = -back, z = -top;
+  const n = Math.hypot(y, z);
+  if (n < 0.3) return [0, 0, -1];
+  return [0, y / n, z / n];
+}
+
+export function mapPointer(now, base) {
+  return {
+    x: clamp(-angleDiff(now.yaw, base.yaw) / REACH, -1, 1),
+    y: clamp(angleDiff(now.pitch, base.pitch) / REACH, -1, 1),
+  };
+}
+
+export class OrientationPointer {
+  constructor() { this.base = null; this.axis = [0, 0, -1]; this.current = null; this.x = this.y = 0; this.anchor = null; this.still = 0; this.recentred = 0; }
+
+  centre(o = this.orientation, smooth = false) {
+    if (!validOrientation(o)) { this.base = null; return; }
+    this.orientation = { ...o };
+    if (!smooth || !this.base) {
+      this.axis = forwardAxis(o);
+      this.base = directionAngles(o, this.axis);
+      this.current = { ...this.base };
+      this.x = this.y = 0;
+    } else {
+      this.base = { ...directionAngles(o, this.axis, this.current?.yaw ?? 0) };
+      this.current = { ...this.base };
+    }
+    this.anchor = { ...this.base };
+    this.still = 0;
+  }
+
+  update(o, dt, paused = false) {
+    if (!validOrientation(o)) return false;
+    this.orientation = { alpha: o.alpha, beta: o.beta, gamma: Number.isFinite(o.gamma) ? o.gamma : 0 };
+    if (!this.base) { this.centre(this.orientation); return true; }
+    this.current = directionAngles(this.orientation, this.axis, this.current.yaw);
+    const dx = -angleDiff(this.current.yaw, this.base.yaw) / REACH;
+    const dy = angleDiff(this.current.pitch, this.base.pitch) / REACH;
+    const edge = Math.abs(dx) >= 0.9 || Math.abs(dy) >= 0.9;
+    const moved = Math.hypot(angleDiff(this.current.yaw, this.anchor.yaw), angleDiff(this.current.pitch, this.anchor.pitch));
+    if (!edge || paused || moved > 2.5) {
+      this.anchor = { ...this.current };
+      this.still = 0;
+    } else {
+      this.still += Math.max(0, dt);
+      if (this.still >= EDGE_WAIT) { this.centre(this.orientation, true); this.recentred++; }
+    }
+    const to = mapPointer(this.current, this.base);
+    const k = 1 - Math.exp(-Math.max(0, dt) * 12);
+    this.x += (to.x - this.x) * k;
+    this.y += (to.y - this.y) * k;
+    return true;
+  }
+}

@@ -103,7 +103,7 @@ export const HOLD = {
   steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
   point: 'Hold it like a TV remote, top pointing at the screen. Tilt it to move your pin. Nothing to press.',
   rod: 'Hold it by the bottom edge, top pointing up, like a fishing rod. Flick forward to cast. Nothing to press.',
-  hunt: 'Hold it like a TV remote, top pointing at the screen. Tilt to aim, then give a quick little flick up to shoot. Nothing to press.',
+  hunt: 'Point your phone at the screen. Flick up to shoot.',
   box: 'Hold tight! Use a strap or a grippy case and clear two big steps of space all round. Stand the phone up in your fist, like a torch, in front of your chest. Still is your guard; punch forward, swing round or drive up.',
 };
 export const holdFor = (sport) => HOLD[sport?.inputs[0] ?? 'golf'];

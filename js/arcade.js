@@ -21,7 +21,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   // Where the phone points and whether it guards, told many times a second.
   if (msg?.t === 'aim') return inputs.some((k) => ['dart', 'bow', 'point', 'hunt'].includes(k)) ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
   if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }) } : null;
-  if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1) } : null;
+  if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1), ...(Number.isFinite(msg.tilt) && { tilt: between(msg.tilt, -1, 1) }) } : null;
   if (msg?.t === 'hunt') return inputs.includes('hunt') ? { t: 'hunt', x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null;
   if (msg?.t === 'cast' || msg?.t === 'jerk') return inputs.includes('rod') && Number.isFinite(msg.power) ? { t: msg.t, power: between(msg.power, 0, 1.1) } : null;
   if (msg?.t === 'guard') return inputs.includes('box') ? { t: 'guard', on: msg.on === true } : null;

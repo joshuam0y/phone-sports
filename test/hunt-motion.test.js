@@ -90,6 +90,6 @@ test('hunting: flicks fire only in hunting, and touching the party screen does n
   const pad = readFileSync(new URL('../js/phone-party.js', import.meta.url), 'utf8');
   assert.equal(pad.includes("Tap anywhere"), false); assert.equal(pad.includes("fire("), false);
   const screen = readFileSync(new URL('../js/sports/outdoors.js', import.meta.url), 'utf8');
-  assert.match(screen, /Tilt to aim, flick up to shoot/);
+  assert.match(screen, /Point your phone at the screen\. Flick up to shoot\./);
   assert.doesNotMatch(screen, /tap to shoot|Aim & tap|Aim and tap/i);
 });

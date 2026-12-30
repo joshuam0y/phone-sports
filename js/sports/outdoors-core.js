@@ -1,6 +1,6 @@
 // Lake & Woods: fishing, hunting, or both, everybody at once (pure, no DOM).
-// Fishing: cast with a flick, wait for the float to go under, jerk up, reel by circling the hand, ease off when the line is red.
-// Hunting: aim with the tilt, flick up to shoot. Cartoon animals puff into feathers or leaves; ones with a ribbon are friends and cost points.
+// Fishing: cast with a flick, wait for the float to go under, jerk up, tilt against the fish and circle the hand to reel.
+// Hunting: point the phone at the screen, flick up to shoot. Cartoon animals puff into feathers or leaves; ones with a ribbon are friends and cost points.
 import { clamp, createMatch, num, round } from './match.js';
 
 export const MODES = [{ id: 'fish', name: 'Fishing' }, { id: 'hunt', name: 'Hunting' }, { id: 'both', name: 'Both' }];
@@ -14,7 +14,18 @@ export const FISH = [
   ['Bluegill', 0.4, 0.5, 30], ['Perch', 0.8, 0.6, 26], ['Trout', 1.6, 0.75, 20], ['Bass', 2.8, 0.9, 12], ['Pike', 4.5, 1, 6],
   ['Old boot', 0.3, 0.4, 4], ['Giant catfish', 9.5, 1.15, 2],
 ];
-const FISHING = { fly: 0.9, bite: 2.4, show: 2.2, snap: 1.3, slack: 5 };
+// In the same order as FISH. pull, rest: seconds; speed: share of the way in per second of reeling.
+export const FIGHT = [
+  { fun: 'Bubbles Bluegill', kind: 'small', cm: 18, pull: 1.3, rest: 1.3, speed: 0.43, strain: 0.55 },
+  { fun: 'Stripy Percy', kind: 'small', cm: 24, pull: 1.3, rest: 1.3, speed: 0.40, strain: 0.58 },
+  { fun: 'Disco Trout', kind: 'medium', cm: 48, pull: 1.6, rest: 1.2, speed: 0.29, strain: 0.66 },
+  { fun: 'Big-Mouth Bruce', kind: 'medium', cm: 60, pull: 1.7, rest: 1.2, speed: 0.27, strain: 0.70 },
+  { fun: 'Sir Nibbles', kind: 'medium', cm: 78, pull: 1.7, rest: 1.2, speed: 0.25, strain: 0.74 },
+  { fun: 'Stinky Old Boot', kind: 'junk', cm: 30, pull: 0, rest: 2, speed: 0.65, strain: 0 },
+  { fun: 'Grandpa Whiskers', kind: 'giant', cm: 165, pull: 1.8, rest: 1.2, speed: 0.13, strain: 0.80 },
+];
+export const BOOT = 5, GIANT = 6;
+const FISHING = { fly: 0.9, bite: 2.4, show: 2.6, slack: 7 };
 
 function pickFish(power, random) {
   const far = clamp(power, 0, 1.1);
@@ -23,7 +34,6 @@ function pickFish(power, random) {
   while (i < weights.length - 1 && r > weights[i]) r -= weights[i++];
   return i;
 }
-const caughtWords = (name) => (name === 'Old boot' ? 'an old boot' : `a ${name.toLowerCase()}`);
 
 // ---------- hunting ----------
 export const PREY = [
@@ -46,23 +56,25 @@ export function createOutdoors(options) {
   const g = createMatch({ ...options, mode }, () => ({
     kg: 0, caught: 0, huntPts: 0, hits: 0, oops: 0,
     fs: 'cast', ft: 0, power: 0, fish: -1, biteAt: 0, nibbleAt: 0, reel: 0, reelAt: -9, prog: 0, tension: 0, red: 0, slackFor: 0, said: '', beat: 0, tune: '', lastKg: 0,
+    pull: 0, pullFor: 0, lastPull: 0, tilt: 0, lastCm: 0, fishDrift: 0,
     sx: 0, sy: 0, shotAt: -9, shots: 0,
   }));
   const { players, random } = g;
   g.limit = TIME[mode]; g.start = 0; g.prey = []; g.preyId = 0; g.nextPrey = 0; g.puffs = [];
   g.part = () => (g.phase === 'intro' ? (mode === 'hunt' ? 'hunt' : 'fish') : mode === 'both' ? (g.clock - g.start < PART ? 'fish' : 'hunt') : mode);
   const say = (p, word, tune) => { p.said = word; p.beat++; p.tune = tune ?? ''; };
-  function toCast(p, word, tune) { p.fs = 'cast'; p.ft = 0; p.reel = 0; p.prog = 0; p.tension = 0; p.red = 0; p.slackFor = 0; if (word) say(p, word, tune); }
+  function toCast(p, word, tune) { p.pull = 0; p.pullFor = 0; p.fishDrift = 0; p.fs = 'cast'; p.ft = 0; p.reel = 0; p.prog = 0; p.tension = 0; p.red = 0; p.slackFor = 0; if (word) say(p, word, tune); }
 
   function fishInput(p, msg) {
     if (msg.t === 'cast' && p.fs === 'cast') {
       p.power = clamp(num(msg.power, 0.6), 0.15, 1.1); p.fs = 'fly'; p.ft = 0; g.event('cast', '', p.id);
     } else if (msg.t === 'jerk') {
       if (p.fs === 'bite') {
-        p.fish = pickFish(p.power, random); p.fs = 'reel'; p.ft = 0; p.prog = 0; p.tension = 0.2; p.red = 0; p.slackFor = 0;
+        p.fish = pickFish(p.power, random); p.fs = 'reel'; p.ft = 0; p.prog = 0; p.tension = 0.15; p.red = 0; p.slackFor = 0;
+        p.pull = 0; p.pullFor = 0.6; p.fishDrift = 0; p.lastPull = 0;
         say(p, 'Hooked! Reel!', 'go'); g.event('hook', `${p.name} hooked a fish!`, p.id);
       } else if (p.fs === 'wait' || p.fs === 'nibble') { toCast(p, 'Too early! Cast again', 'no'); g.event('early', '', p.id); }
-    } else if (msg.t === 'reel') { p.reel = clamp(num(msg.v, 0), 0, 1); p.reelAt = g.clock; }
+    } else if (msg.t === 'reel') { p.reel = clamp(num(msg.v, 0), 0, 1); p.reelAt = g.clock; p.tilt = clamp(num(msg.tilt, 0), -1, 1); }
   }
 
   function fishStep(p, dt) {
@@ -76,18 +88,44 @@ export function createOutdoors(options) {
       if (p.ft >= p.biteAt) { p.fs = 'bite'; p.ft = 0; say(p, 'PULL UP!', 'bite'); g.event('bite', '', p.id); }
     } else if (p.fs === 'bite' && p.ft >= FISHING.bite) { toCast(p, 'It got away! Cast again', 'no'); g.event('away', '', p.id); }
     else if (p.fs === 'reel') {
-      const f = FISH[p.fish], reel = g.clock - p.reelAt < 0.7 ? p.reel : 0;
-      // Reeling pulls the fish in and tightens the line; resting lets the line slacken.
-      p.prog += reel * dt * (0.42 / f[2]);
-      p.tension = clamp(p.tension + dt * (reel * 0.62 * f[2] - (1 - reel) * 0.55), 0, 1.15);
-      if (p.tension > 0.82) { if (!p.red) say(p, 'RED! Stop reeling', 'red'); p.red += dt; } else { if (p.red && reel > 0.1) say(p, 'Good, keep reeling', ''); p.red = 0; }
-      if (p.red > FISHING.snap) { toCast(p, 'Snap! The line broke', 'no'); g.event('snap', `${p.name} broke the line`, p.id); return; }
+      const f = FISH[p.fish], fight = FIGHT[p.fish], reel = g.clock - p.reelAt < 0.7 ? p.reel : 0;
+      p.pullFor -= dt;
+      if (p.pullFor <= 0 && fight.pull > 0) {
+        if (p.pull) { p.pull = 0; p.pullFor = fight.rest; }
+        else {
+          const side = p.lastPull ? (random() < 0.75 ? -p.lastPull : p.lastPull) : (random() < 0.5 ? -1 : 1);
+          p.pull = side; p.lastPull = side; p.pullFor = fight.pull;
+          say(p, `Fish pulls ${side < 0 ? 'left' : 'right'}!`, 'tug');
+        }
+      }
+      const tilt = g.clock - p.reelAt < 1.2 ? p.tilt : 0;
+      const holding = p.pull !== 0 && tilt * -p.pull >= 0.35;
+      // The fish swims sideways; leaning the other way brings it back under control.
+      const drift = p.pull * (holding ? 0.3 : 1);
+      p.fishDrift += (drift - p.fishDrift) * (1 - Math.exp(-dt * 4));
+      // Reeling pulls the fish in. A fish that pulls hard tightens the line, much less when the rod leans against it.
+      const speed = !p.pull ? 1 : holding ? 0.95 : 0.65;
+      p.prog += reel * dt * fight.speed * speed;
+      const strain = p.pull ? (holding ? (fight.kind === 'giant' ? 0.20 : 0.10) : fight.strain) : 0.02;
+      p.tension = clamp(p.tension + dt * (reel * strain - (1 - reel) * 0.65), 0, 1);
+      if (!p.red && p.tension >= 0.72) { p.red = 1; say(p, 'RED! Stop reeling', 'red'); }
+      else if (p.red && p.tension <= 0.40) p.red = 0;
+      if (p.tension >= 1) { toCast(p, 'Snap! The line broke', 'no'); g.event('snap', p.name + ' broke the line', p.id); return; }
       p.slackFor = reel < 0.05 ? p.slackFor + dt : 0;
       if (p.slackFor > FISHING.slack) { toCast(p, 'It swam off! Cast again', 'no'); return; }
       if (p.prog >= 1) {
-        const kg = Math.round(f[1] * (0.8 + random() * 0.4) * 10) / 10;
+        const vary = random();
+        const kg = p.fish === BOOT ? 0 : Math.round(f[1] * (0.8 + vary * 0.4) * 10) / 10;
         p.fs = 'show'; p.ft = 0; p.kg += kg; p.caught++; p.lastKg = kg;
-        say(p, `${f[0]}! ${kg} kg`, 'win'); g.event(p.fish === 6 ? 'giant' : 'catch', `${p.name} caught ${caughtWords(f[0])}, ${kg} kg`, p.id);
+        p.lastCm = Math.round(fight.cm * (0.9 + vary * 0.2));
+        p.pull = 0; p.fishDrift = 0;
+        if (p.fish === BOOT) {
+          say(p, 'Stinky Old Boot!', 'junk');
+          g.event('junk', p.name + ' caught a Stinky Old Boot! ' + p.lastCm + ' cm of pure smell', p.id);
+        } else {
+          say(p, fight.fun + '! ' + p.lastCm + ' cm', 'win');
+          g.event(p.fish === GIANT ? 'giant' : 'catch', p.name + ' caught ' + fight.fun + '! ' + p.lastCm + ' cm, ' + kg + ' kg', p.id);
+        }
       }
     } else if (p.fs === 'show' && p.ft >= FISHING.show) toCast(p, 'Cast again!', 'go');
   }
@@ -152,6 +190,7 @@ export function createOutdoors(options) {
     kg: players.map((p) => round(p.kg)), huntPts: players.map((p) => p.huntPts),
     fish: players.map((p) => [STATES.indexOf(p.fs), round(p.ft), p.fish, round(p.prog), round(p.tension), round(p.power), round(p.lastKg)]),
     sights: players.map((p) => [round(p.sx), round(p.sy)]),
+    fight: players.map((p) => [p.pull, round(p.fishDrift), p.pull && p.tilt * -p.pull >= 0.35 ? 1 : 0, p.lastCm]),
     prey: g.prey.map((a) => a.map((v, i) => (i >= 4 ? round(v) : v))),
     puffs: g.puffs.map((q) => [q[0], q[1], q[2], q[3], round(q[4])]),
   });

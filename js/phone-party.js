@@ -12,6 +12,9 @@ const ICONS = {
   stop: S('<path d="M33 10h34l23 23v34L67 90H33L10 67V33z" fill="currentColor"/>'),
   fish: S('<path d="M8 50q30-36 62 0q-32 36-62 0z" fill="currentColor"/><path d="M70 50l22-18v36z" fill="currentColor"/>'),
   sight: S('<circle cx="50" cy="50" r="32"/><path d="M50 6v22M50 72v22M6 50h22M72 50h22"/><circle cx="50" cy="50" r="4" fill="currentColor"/>'),
+  left: S('<path d="M86 50H16M46 20L16 50l30 30" stroke-width="14"/>'),
+  right: S('<path d="M14 50h70M54 20l30 30-30 30" stroke-width="14"/>'),
+  boot: S('<path d="M30 12h30v43l23 12q8 5 5 19H26z"/>'),
   star: S('<path d="M50 10l12 27 29 3-22 20 6 29-25-15-25 15 6-29L9 40l29-3z" fill="currentColor"/>'),
 };
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhones have none */ } };
@@ -19,14 +22,17 @@ const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) 
 
 export function createPartyPad({ make, sound, leave, menu }) {
   const pad = make(`<section id="partyPad" hidden aria-label="Game controls"><button type="button" id="ppLeave">Menu</button>
-    <div id="ppRing"><i aria-hidden="true"></i></div><b id="ppBig" role="status"></b><p id="ppSmall"></p><div id="ppTap"></div></section>`);
+    <div id="ppRing"><i aria-hidden="true"></i></div><b id="ppBig" role="status"></b><p id="ppSmall"></p><div id="ppLine" hidden><span>Line tension</span><div><i></i></div></div><div id="ppTap"></div></section>`);
   document.body.append(pad);
   const q = (id) => pad.querySelector(id), ring = q('#ppRing'), icon = ring.firstElementChild, big = q('#ppBig'), small = q('#ppSmall'), tapLine = q('#ppTap');
+  const lineBar = q('#ppLine');
   const set = (n, v) => { if (n.textContent !== v) n.textContent = v; }, say = (v, n) => String(v ?? '').slice(0, n);
   let away = false, beat = 0;
   const TUNES = {
     up: () => { sound.tone(520, 780, 0.14, 0.3); buzz(30); }, down: () => { sound.tone(330, 210, 0.18, 0.22); }, hot: () => { sound.tone(880, 1320, 0.12, 0.34); sound.tone(1320, 1320, 0.12, 0.26, 0.13); buzz([30, 40, 30]); },
     nibble: () => { sound.tone(300, 260, 0.06, 0.22); buzz(25); }, bite: () => { for (let i = 0; i < 4; i++) sound.tone(700, 1400, 0.09, 0.5, i * 0.12); buzz([120, 40, 120, 40, 120]); },
+    tug: () => { sound.tone(440, 520, 0.1, 0.2); buzz([70, 40, 70]); },
+    junk: () => { sound.tone(420, 300, 0.16, 0.25); sound.tone(300, 130, 0.32, 0.25, 0.17); buzz(100); },
     red: () => { sound.tone(240, 200, 0.2, 0.34); buzz(180); }, go: () => { sound.tone(600, 900, 0.12, 0.28); buzz(40); }, win: () => { [660, 880, 1175].forEach((f, i) => sound.tone(f, f, 0.16, 0.3, i * 0.1)); buzz([60, 40, 90]); }, no: () => { sound.tone(280, 150, 0.3, 0.26); buzz(120); },
   };
   pad.addEventListener('touchstart', (e) => { if (!e.target.closest('#ppLeave')) e.preventDefault(); }, { passive: false });
@@ -49,6 +55,9 @@ export function createPartyPad({ make, sound, leave, menu }) {
       icon.dataset.move = p.spin === true ? 'spin' : name === 'up' ? 'jump' : '';
       const fill = Number.isFinite(p.fill) ? Math.max(0, Math.min(1, p.fill)) : -1;
       ring.dataset.on = String(fill >= 0); ring.style.setProperty('--f', `${Math.round(Math.max(0, fill) * 360)}deg`);
+      const tension = Number.isFinite(p.tension);
+      lineBar.hidden = !tension;
+      if (tension) { lineBar.querySelector('i').style.width = Math.round(Math.max(0, Math.min(1, p.tension)) * 100) + '%'; lineBar.dataset.red = String(p.tension >= 0.72); }
       set(big, say(p.big, 40)); big.dataset.long = String(big.textContent.length > 12); set(small, say(p.small, 90)); set(tapLine, say(p.hint, 70));
       const [n, tune] = Array.isArray(p.beat) ? p.beat : [0, ''];
       if (n !== beat) { beat = n; if (n && Object.hasOwn(TUNES, tune)) TUNES[tune](); }

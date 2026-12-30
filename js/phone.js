@@ -129,7 +129,14 @@ let busyUntil = 0;
 async function askForMotion() {
   if (!window.DeviceMotionEvent) return 'missing';
   if (typeof DeviceMotionEvent.requestPermission !== 'function') return ANDROID ? 'granted' : 'missing'; // Android does not ask
-  try { return await DeviceMotionEvent.requestPermission(); } catch { return 'denied'; }
+  try {
+    const motion = DeviceMotionEvent.requestPermission();
+    // Hunting points with the orientation sensor. Ask during the same tap; hunting still works with motion alone if this is refused.
+    try {
+      if (typeof window.DeviceOrientationEvent?.requestPermission === 'function') Promise.resolve(window.DeviceOrientationEvent.requestPermission()).catch(() => {});
+    } catch { /* motion alone remains */ }
+    return await motion;
+  } catch { return 'denied'; }
 }
 
 function listen() {

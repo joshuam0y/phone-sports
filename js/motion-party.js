@@ -1,5 +1,6 @@
 // The party games: the phone as a pointer (a pin, a hunter's sight) and as a fishing rod. Pure: no DOM, no clock of its own.
 import { MotionDetector, maths } from './motion.js';
+import { OrientationPointer, validOrientation } from './pointer.js';
 
 const { clamp, cross, dot, plus, size } = maths, RAD = 180 / Math.PI;
 
@@ -40,14 +41,31 @@ export class HuntDetector extends PointDetector {
   reset() {
     super.reset();
     this.history = []; this.flick = null; this.shotAt = -Infinity; this.loaded = true; this.frozen = null;
+    this.pointer = new OrientationPointer(); this.oriented = false;
+  }
+  push(sample) {
+    if (validOrientation(sample?.orientation)) { this.orientation = sample.orientation; this.oriented = true; }
+    return super.push(sample);
   }
   expect(word) {
     const was = this.word;
     super.expect(word);
-    if (this.word !== was) { this.history = []; this.flick = null; this.frozen = null; }
+    if (this.word !== was) {
+      this.history = []; this.flick = null; this.frozen = null;
+      this.pointer.centre(this.orientation);
+    }
   }
   handle(now) {
     super.handle(now);
+    if (this.oriented && this.orientation) {
+      const paused = Boolean(this.frozen || this.flick || now.t - this.shotAt < 1000 || now.v > 70);
+      const before = this.pointer.recentred;
+      this.pointer.update(this.orientation, now.dt / 1000, paused);
+      this.x = this.sx = this.pointer.x * this.limits.reachX;
+      this.y = this.sy = this.pointer.y * this.limits.reachY;
+      if (this.pointer.recentred !== before) this.history = [];
+      this.path.push({ t: now.t, x: this.pointer.x, y: this.pointer.y });
+    }
     const { t } = now, step = now.dt / 1000;
     if (!step) { this.history = []; this.flick = null; this.frozen = null; }
         const rise = this.riseY, lift = now.pull[1];
@@ -58,7 +76,11 @@ export class HuntDetector extends PointDetector {
       // Ready for another shot once this flick has ended and the hand has settled.
       if (t - this.shotAt >= 300) this.loaded = true;
     }
-    if (this.frozen) {
+    if (this.frozen && this.oriented) {
+      // The orientation pointer already knows where the phone points; only hide the quick flick itself.
+      const f = this.frozen, age = t - f.t, moved = this.travelY - f.travelY;
+      if (age > 650 || (age > 120 && moved <= 2.5)) this.frozen = null;
+    } else if (this.frozen) {
       const f = this.frozen, age = t - f.t, moved = this.travelY - f.travelY;
       // Keep the whole recoil, even when the tip went past the top edge, so coming back does not lower the sight.
       this.y = clamp(f.rawY + moved, -this.limits.reachY, this.limits.reachY);
@@ -113,7 +135,7 @@ export class HuntDetector extends PointDetector {
  * `reel` is 0..1 at any time: how briskly the hand goes round. Any lively circle counts, small or big; still is 0.
  */
 export class RodDetector extends MotionDetector {
-  reset() { super.reset(); this.sway = this.pulls = this.vy = 0; this.go = null; this.wound = null; this.said = -1e9; }
+  reset() { super.reset(); this.sway = this.pulls = this.vy = this.tilt = 0; this.go = null; this.wound = null; this.said = -1e9; }
   expect(word) { this.wait = word ?? null; }
   get reel() { const { still, full } = this.limits; return clamp((Math.max(this.pulls / 5, this.sway / 150) - still) / (full - still), 0, 1); }
   handle(now) {
@@ -123,7 +145,13 @@ export class RodDetector extends MotionDetector {
     this.sway = ease(this.sway, v + Math.abs(now.twist) * 0.4); this.pulls = ease(this.pulls, Math.max(0, pull - 0.4));
     this.vy = this.vy * Math.exp(-step / 0.25) + now.pull[1] * step; // speed of the hand, upward
     if (this.wait === 'cast') return this.#cast(now, step);
-    if (this.wait === 'wait') return this.#jerk(now, step);
+    if (this.wait === 'wait' || this.wait === 'reel') {
+      // Average out the circles of reeling; a steady lean to the right is positive, to the left negative.
+      const side = -Math.asin(clamp(this.up[0], -1, 1)) * RAD;
+      const lean = Math.sign(side) * clamp((Math.abs(side) - 5) / 15, 0, 1);
+      this.tilt += (lean - this.tilt) * (1 - Math.exp(-step / 0.28));
+      if (this.wait === 'wait') return this.#jerk(now, step);
+    }
     this.go = this.wound = null; return null;
   }
   /** One turn of the rod in one direction. */

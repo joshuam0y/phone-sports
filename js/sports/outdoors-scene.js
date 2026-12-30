@@ -1,9 +1,9 @@
 // Lake & Woods on the big screen: a pier over a lake for fishing, a meadow at the edge of the woods for hunting.
 import { THREE, Stage, sign, text } from './baseball-kit.js';
-import { PREY, preyAt } from './outdoors-core.js';
+import { PREY, preyAt, FIGHT, BOOT, GIANT } from './outdoors-core.js';
 
 const STATES = ['cast', 'fly', 'wait', 'nibble', 'bite', 'reel', 'show'];
-const FISH_COLOR = ['#6fa8dc', '#c9b458', '#8fbf7a', '#5b8f4a', '#6d7f5a', '#6b4a2a', '#3f5f7a'];
+const FISH_COLOR = ['#6fa8dc', '#f2c84b', '#ef8fa4', '#5b8f4a', '#7fa65a', '#6b4a2a', '#7b4fa0'];
 const W = 12, H = 7; // the hunting field in metres, mapped from -1..1
 const field = (x, y) => [(x * W) / 2, ((y + 1) * H) / 2];
 
@@ -17,12 +17,12 @@ export function createOutdoorsScene(canvas, { players }) {
   const lake = new THREE.Group(); st.scene.add(lake);
   const water = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), mat('#3f8fc4')); lake.add(water);
   const shore = new THREE.Mesh(new THREE.PlaneGeometry(80, 30).rotateX(-Math.PI / 2), mat('#6cb04a')); shore.position.set(0, 0.05, 19); lake.add(shore);
-  const pierW = Math.max(6, n * 1.5 + 1);
+  const gap = n === 1 ? 1.5 : n === 2 ? 3.4 : n === 3 ? 2.6 : 1.8;
+  const pierW = Math.max(6, n * gap + 1);
   const pier = new THREE.Mesh(new THREE.BoxGeometry(pierW, 0.2, 3), mat('#b07a45')); pier.position.set(0, 0.6, 4.2); lake.add(pier);
   for (const x of [-0.45, 0.45]) for (const z of [3, 5.4]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 8), mat('#7a5230')); post.position.set(x * pierW, 0.1, z); lake.add(post); }
-  const gap = Math.min(1.5, (pierW - 1) / Math.max(1, n));
   const seat = (i) => (i - (n - 1) / 2) * gap;
-  const rods = [], floats = [], lines = [], fishShow = [], bars = [];
+  const rods = [], floats = [], lines = [], fishShow = [], bars = [], nameList = [];
   players.forEach((p, i) => {
     const x = seat(i);
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 2.4, 6), mat(p.color)); rod.position.set(x, 1.4, 2.4); rod.rotation.x = -0.9; lake.add(rod); rods.push(rod);
@@ -31,10 +31,70 @@ export function createOutdoorsScene(canvas, { players }) {
     const fish = new THREE.Group(); fish.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10).scale(1.6, 0.8, 0.6), mat('#6fa8dc')));
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.3, 4).rotateZ(Math.PI / 2), mat('#6fa8dc')); tail.position.x = -0.55; fish.add(tail); fish.visible = false; lake.add(fish); fishShow.push(fish);
     const tag = sign(st, 1.3, 0.36, 256, (c, w, h) => { c.fillStyle = p.color; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 18); c.fill(); text(c, p.name, w / 2, h / 2, 38, '#fff', 'center', w - 20); });
-    tag.userData.set(p.name); tag.material.transparent = true; tag.position.set(x, 2.6, 3.2); lake.add(tag);
+    tag.userData.set(p.name); tag.material.transparent = true; nameList.push(tag); tag.position.set(x, 2.6, 3.2); lake.add(tag);
     const bar = new THREE.Group(); bar.add(new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.16), new THREE.MeshBasicMaterial({ color: '#1c1530' })));
     const fill = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.1), new THREE.MeshBasicMaterial({ color: '#5fe36a' })); fill.position.z = 0.01; bar.add(fill); bar.position.set(x, 2.22, 3.2); bar.visible = false; lake.add(bar); bars.push({ bar, fill });
   });
+
+
+  // What each player's fish is doing, and what they caught.
+  const cards = [], fighters = [], boots = [], previous = [];
+  const overlay = document.createElement('div');
+  overlay.className = 'fish-cards';
+  overlay.style.setProperty('--cols', String(n <= 4 ? n : 4));
+  overlay.hidden = true;
+  canvas.after(overlay);
+  players.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'fish-card';
+    card.style.setProperty('--c', p.color);
+    const who = document.createElement('small');
+    const contentBox = document.createElement('div');
+    const first = document.createElement('b'), second = document.createElement('span');
+    const arrow = document.createElement('i');
+    const meter = document.createElement('u');
+    meter.append(document.createElement('em'));
+    contentBox.append(first, second, meter);
+    card.append(arrow, contentBox, who);
+    card.hidden = true;
+    overlay.append(card);
+    let last = '';
+    card.showInfo = (d) => {
+      const key = JSON.stringify(d);
+      if (key === last) return;
+      last = key;
+      card.dataset.catch = String(Boolean(d.catch));
+      card.dataset.pull = String(d.pull ?? 0);
+      arrow.textContent = d.pull < 0 ? '←' : d.pull > 0 ? '→' : '';
+      arrow.hidden = !d.pull;
+      first.textContent = d.first;
+      second.textContent = d.second;
+      who.textContent = n > 1 ? p.name : '';
+      who.hidden = n <= 1;
+      meter.hidden = Boolean(d.catch);
+      meter.firstElementChild.style.width = Math.round((d.tension ?? 0) * 100) + '%';
+      meter.dataset.red = String((d.tension ?? 0) >= 0.72);
+    };
+    cards.push(card);
+
+    const fighter = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8).scale(1.7, 0.75, 0.6), mat('#6fa8dc'));
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.3, 4).rotateZ(Math.PI / 2), body.material); tail.position.x = -0.42;
+    fighter.add(body, tail); lake.add(fighter); fighters.push(fighter);
+
+    const boot = new THREE.Group(), leather = mat('#704525');
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.7, 0.36), leather); leg.position.set(-0.13, 0.12, 0);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.27, 0.4), leather); foot.position.set(0.05, -0.2, 0);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.1, 0.43), mat('#2b2140')); sole.position.set(0.05, -0.37, 0);
+    boot.add(leg, foot, sole); boot.visible = false; lake.add(boot); boots.push(boot);
+    previous.push('');
+  });
+
+  function splash(position, amount = 20) {
+    const at = { x: position.x, y: 0.08, z: position.z };
+    st.fx.emit(amount, at, { colors: ['#ffffff', '#bfe6ff', '#8ed0f5'], speed: 1.2, up: 2.5, size: 0.1, life: 0.8, gravity: 5 });
+    st.fx.ring(at, 0.85, '#e8f8ff', 0.8);
+  }
 
   // ---- meadow
   const woods = new THREE.Group(); st.scene.add(woods);
@@ -89,6 +149,8 @@ export function createOutdoorsScene(canvas, { players }) {
     lake.visible = true; woods.visible = false;
     players.forEach((p, i) => {
       const s = f.fish?.[i] ?? [0, 0, -1, 0, 0, 0.5, 0], state = STATES[s[0]] ?? 'cast', x = seat(i);
+      const [pull, drift, holding, cm] = f.fight?.[i] ?? [0, 0, 0, 0];
+      const kind = Math.max(0, s[2]), info = FIGHT[kind];
       const dist = 2.2 + s[5] * 3.2, z = 2.2 - dist;
       const fl = floats[i];
       fl.visible = state !== 'cast' && state !== 'show';
@@ -96,21 +158,86 @@ export function createOutdoorsScene(canvas, { players }) {
       if (state === 'fly') y = 0.6 * Math.sin(Math.min(1, s[1] / 0.9) * Math.PI) + 0.1;
       if (state === 'nibble') y -= 0.08;
       if (state === 'bite') y -= 0.3 + Math.sin(st.time * 18) * 0.05;
-      fl.position.set(x, y, z + (state === 'reel' ? s[3] : 0) * (dist - 1.2));
-      const tip = new THREE.Vector3(x, 2.1, 1.5);
+      const fx = x + (state === 'reel' ? drift * (n > 2 ? 0.32 : 0.8) : 0);
+      fl.position.set(fx, y, z + (state === 'reel' ? s[3] : 0) * (dist - 1.2));
+      const tip = new THREE.Vector3(x - (state === 'reel' ? drift * 0.3 : 0), 2.1, 1.5);
       lines[i].geometry.setFromPoints([tip, fl.visible ? fl.position.clone() : tip]);
-      lines[i].material.color.set(state === 'reel' && s[4] > 0.82 ? '#ff3030' : '#ffffff');
+      lines[i].material.color.set(state === 'reel' && s[4] > 0.72 ? '#ff3030' : '#ffffff');
+      rods[i].rotation.z = state === 'reel' ? -drift * 0.25 : 0;
       rods[i].rotation.x = state === 'reel' ? -0.9 - s[4] * 0.35 : -0.9;
-      const fish = fishShow[i]; fish.visible = state === 'show';
-      if (fish.visible) { const k = Math.max(0, s[2]); fish.position.set(x, 1.7 + Math.sin(st.time * 6) * 0.08, 2.6); fish.children.forEach((m) => m.material.color.set(FISH_COLOR[k] ?? '#6fa8dc')); fish.scale.setScalar(k === 6 ? 1.8 : k === 5 ? 1.1 : 0.8 + k * 0.15); fish.rotation.y = st.time * 1.5; }
-      const b = bars[i]; b.bar.visible = state === 'reel';
-      if (b.bar.visible) { b.fill.scale.x = Math.max(0.001, Math.min(1, s[4])); b.fill.position.x = -(1 - b.fill.scale.x) * 0.52; b.fill.material.color.set(s[4] > 0.82 ? '#ff3030' : s[4] > 0.6 ? '#ffd23f' : '#5fe36a'); }
+      const scales = [0.7, 0.8, 1.05, 1.15, 1.25, 1.1, n > 2 ? 1.4 : 1.8];
+      const fish = fishShow[i], boot = boots[i], fighter = fighters[i];
+      fish.visible = state === 'show' && kind !== BOOT;
+      boot.visible = state === 'show' && kind === BOOT;
+      if (state === 'show') {
+        const shown = kind === BOOT ? boot : fish;
+        const pop = Math.min(1, s[1] / 0.3);
+        shown.position.set(x, 1.25 + 0.4 * pop + Math.abs(Math.sin(s[1] * 5)) * 0.12, 4.0);
+        shown.scale.setScalar(Math.max(0.1, pop) * (scales[kind] ?? 1) * (n > 3 ? 0.75 : 1));
+        shown.rotation.set(0, Math.sin(s[1] * 4) * 0.5, Math.sin(s[1] * 9) * 0.12);
+        if (kind !== BOOT) fish.children.forEach((m) => m.material.color.set(FISH_COLOR[kind] ?? '#6fa8dc'));
+      }
+      fighter.visible = state === 'reel' && kind !== BOOT;
+      if (fighter.visible) {
+        const dir = pull || 1;
+        fighter.position.set(fl.position.x + pull * 0.4, 0.18 + Math.abs(Math.sin(st.time * 8 + i)) * (pull ? 0.22 : 0.05), Math.min(fl.position.z + 0.5, 2.4));
+        fighter.scale.set((kind === GIANT ? 1.7 : info.kind === 'medium' ? 1.1 : 0.75) * dir, kind === GIANT ? 1.7 : 1, 1);
+        fighter.rotation.z = Math.sin(st.time * 12 + i) * 0.2;
+        fighter.children[0].material.color.set(FISH_COLOR[kind] ?? '#6fa8dc');
+      }
+      if (previous[i] !== state) {
+        if (previous[i] === 'fly' && (state === 'wait' || state === 'nibble')) splash(fl.position, 14);
+        if (state === 'show') {
+          splash(new THREE.Vector3(x, 0.08, 0.9), 22);
+          const colors = kind === BOOT ? ['#8a5a32', '#a5b45a', '#ffffff'] : ['#ffd23f', '#ff5a36', '#3bb7e0', '#8be06a', '#ff7ac8'];
+          st.fx.emit(kind === GIANT ? 55 : kind === BOOT ? 16 : 32, { x, y: 1.8, z: 2.7 }, { colors, speed: 1.5, up: 2.4, size: 0.1, life: 1.3, gravity: 2.8 });
+        }
+        previous[i] = state;
+      }
+      const b = bars[i]; b.bar.visible = false; // The card above shows the line tension.
+      if (b.bar.visible) { b.fill.scale.x = Math.max(0.001, Math.min(1, s[4])); b.fill.position.x = -(1 - b.fill.scale.x) * 0.52; b.fill.material.color.set(s[4] >= 0.72 ? '#ff3030' : s[4] > 0.5 ? '#ffd23f' : '#5fe36a'); }
+
+      const card = cards[i];
+      card.visible = state === 'reel' || state === 'show';
+      if (card.visible) {
+        let d;
+        if (state === 'show') {
+          d = kind === BOOT
+            ? { first: info.fun + '!', second: cm + ' cm. Phew, stinky!', catch: true }
+            : { first: (kind === GIANT ? 'RARE! ' : '') + info.fun + '!', second: cm + ' cm  ·  ' + s[6] + ' kg', catch: true };
+        } else if (s[4] >= 0.72) {
+          d = { first: 'Stop reeling!', second: 'Let the line loosen', pull };
+        } else if (pull) {
+          d = { first: 'Fish pulls ' + (pull < 0 ? 'LEFT' : 'RIGHT'), second: holding ? 'Good! Keep holding' : 'Tilt ' + (pull < 0 ? 'RIGHT' : 'LEFT'), pull, holding };
+        } else {
+          d = { first: kind === BOOT ? 'Something heavy...' : kind === GIANT ? 'Something HUGE!' : 'Reel!', second: 'Circle to reel' };
+        }
+        d.tension = Math.round(s[4] * 50) / 50;
+        card.showInfo(d);
+      }
+      card.hidden = !(state === 'reel' || state === 'show');
     });
-    banner.position.set(0, 4.3, 1);
-    st.shot([0, 3.4, 9.2], [0, 0.9, 0.5], 3, dt, 46);
+    banner.position.set(0, 5.0, 1);
+    const span = n === 1 ? 0 : (n - 1) * gap + 2.4;
+    const narrow = Math.max(1, 16 / 9 / Math.max(0.5, st.camera.aspect));
+    const k = Math.max(1, narrow, span / 8.6 * narrow);
+    st.shot([0, 1.5 + 1.9 * k, 0.5 + 8.7 * k], [0, 1.75, 0.5], 3, dt, 46);
+    overlay.hidden = f.ph !== 'play' || cards.every((card) => card.hidden);
+    if (!overlay.hidden) {
+      let top = 16;
+      for (const hud of document.querySelectorAll('#arcadeHud .ac-title, #arcadeHud .ac-scores')) top = Math.max(top, hud.getBoundingClientRect().bottom + 8);
+      const value = Math.round(top) + 'px';
+      if (overlay.style.top !== value) overlay.style.top = value;
+    }
+    overlaysHideNames(f);
+  }
+
+  function overlaysHideNames(f) {
+    players.forEach((p, i) => { const stt = STATES[f.fish?.[i]?.[0]] ?? 'cast'; nameList[i].visible = !(f.ph === 'play' && (stt === 'reel' || stt === 'show')); });
   }
 
   function renderHunt(f, dt) {
+    overlay.hidden = true;
     lake.visible = false; woods.visible = true;
     const clock = f.clock ?? 0, seen = new Set();
     for (const a of f.prey ?? []) {
@@ -137,7 +264,7 @@ export function createOutdoorsScene(canvas, { players }) {
 
   function render(f, dt) {
     if (f.part === 'hunt') renderHunt(f, dt); else renderFish(f, dt);
-    const words = f.ph === 'intro' ? (f.part === 'hunt' ? 'Hunting! Aim and flick up' : 'Fishing! Flick to cast') : f.ph === 'over' ? "Time's up!" : `${Math.ceil(f.left ?? 0)} s`;
+    const words = f.ph === 'intro' ? (f.part === 'hunt' ? 'Point at the screen. Flick up to shoot' : 'Fishing! Flick to cast') : f.ph === 'over' ? "Time's up!" : `${Math.ceil(f.left ?? 0)} s`;
     if (banner.userData.words !== words) { banner.userData.words = words; banner.userData.set(words); }
     banner.visible = f.ph !== 'play' || Math.ceil(f.left ?? 0) <= 10;
     st.render(dt);
@@ -146,5 +273,5 @@ export function createOutdoorsScene(canvas, { players }) {
     if (kind === 'giant' || kind === 'goose' || kind === 'over') for (const x of [-2, 0, 2]) st.fx.emit(40, { x, y: 3.5, z: 2 }, { colors: ['#ffd23f', '#ff5a36', '#3bb7e0', '#8be06a'], speed: 1.8, up: 2.2, size: 0.08, life: 2.2, gravity: 2 });
     if (kind === 'bite') { const i = players.findIndex((p) => p.id === who); if (i >= 0) st.fx.emit(14, { x: floats[i].position.x, y: 0.2, z: floats[i].position.z }, { colors: ['#ffffff', '#bfe6ff'], speed: 1.2, up: 1.8, size: 0.08, life: 0.7, gravity: 3 }); }
   }
-  return { render, event, stage: st, resize: () => st.resize(), dispose: () => st.dispose() };
+  return { render, event, stage: st, resize: () => st.resize(), dispose: () => { overlay.remove(); st.dispose(); } };
 }
