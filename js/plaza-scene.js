@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { CATALOG } from './catalog.js';
 import { PARK, WINGS } from './plaza-size.js';
-import { HOODS, cameraGroup } from './plaza.js';
+import { HOODS, HOOD_GATES, BENCHES, LAMPS, cameraGroup } from './plaza.js';
 import { groundAt } from './playground.js';
 import { buildYard, paintYard } from './playground-scene.js';
 import { pieceFor } from './plaza-pieces.js';
@@ -15,7 +15,7 @@ import { clamp, damp, disposeTree, mergeColored, rng, roundedBox, wrapAngle } fr
 const FOV = 38;
 const MAX_DIST = 46; // the shared camera never pulls back further, so people never get tiny
 const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
-const MAP = { w: 66, d: 58, x: -33, z: -25, px: 28 }; // the painted part of the ground
+const MAP = { w: 96, d: 70, x: -48, z: -38, px: 28 }; // the painted part of the ground
 export const CONFETTI = ['#ff4b3e', '#ffd23c', '#3ea8ff', '#52d869', '#ff7ad1', '#ffffff'];
 // Podium places: [x, height, z]. Fourth place claps from the side.
 const PODIUM = [[0, 1.25, 4.6], [-1.75, 0.85, 4.75], [1.75, 0.5, 4.75], [3.9, 0, 5.4], [-3.9, 0, 5.4], [5.1, 0, 5], [-5.1, 0, 5], [6.3, 0, 4.6]];
@@ -28,23 +28,24 @@ function paintGround(spots) {
   const c = canvas.getContext('2d'), r = rng(4);
   c.scale(MAP.px, MAP.px); c.translate(-MAP.x, -MAP.z);
   c.fillStyle = '#74c657'; c.fillRect(MAP.x, MAP.z, MAP.w, MAP.d);
-  for (let i = -20; i < 20; i++) { c.fillStyle = i % 2 ? '#7bcd5d' : '#70c153'; c.fillRect(i * 2, MAP.z, 2, MAP.d); } // mown stripes
-  for (let i = 0; i < 900; i++) { c.fillStyle = r() < 0.5 ? '#5fb14740' : '#9be07a50'; c.beginPath(); c.ellipse(MAP.x + r() * MAP.w, MAP.z + r() * MAP.d, 0.1 + r() * 0.3, 0.05 + r() * 0.12, 0, 0, 7); c.fill(); }
-  // paving: a straight path from the fountain to each neighbourhood, and a short path on to every spot
+  for (let i = -30; i < 30; i++) { c.fillStyle = i % 2 ? '#7bcd5d' : '#70c153'; c.fillRect(i * 2, MAP.z, 2, MAP.d); } // mown stripes
+  for (let i = 0; i < 1500; i++) { c.fillStyle = r() < 0.5 ? '#5fb14740' : '#9be07a50'; c.beginPath(); c.ellipse(MAP.x + r() * MAP.w, MAP.z + r() * MAP.d, 0.1 + r() * 0.3, 0.05 + r() * 0.12, 0, 0, 7); c.fill(); }
+  // paving: a wide, straight path from the fountain plaza to every sport
   const edge = '#c9ab7c', stone = '#f0dcb4';
-  const centres = { rackets: [-13.5, 0], games: [13.5, 0], track: [0, -12], racing: [-11, 6.2] };
   const roads = (width, color) => {
-    c.strokeStyle = color; c.lineCap = 'round'; c.lineWidth = width;
-    for (const s of spots) { const [hx, hz] = centres[s.hood] ?? [0, 0]; c.beginPath(); c.moveTo(hx, hz); c.lineTo(s.x, s.z); c.stroke(); }
-    c.lineWidth = width + 0.8;
-    for (const [hx, hz] of Object.values(centres)) { c.beginPath(); c.moveTo(0, 0); c.lineTo(hx, hz); c.stroke(); }
+    c.strokeStyle = color; c.fillStyle = color; c.lineCap = 'round'; c.lineWidth = width;
+    for (const s of spots) { c.beginPath(); c.moveTo(0, 0); c.lineTo(s.x, s.z); c.stroke(); }
+    c.lineWidth = width + 1.4;
     c.beginPath(); c.moveTo(0, 3); c.lineTo(0, 30); c.stroke();
-    c.beginPath(); c.arc(0, 0, 3.1, 0, 7); c.lineWidth = width + 0.4; c.stroke();
+    c.beginPath(); c.arc(0, 0, 5.2 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
   };
-  roads(2.3, edge); roads(2, stone);
-  // a soft patch of the neighbourhood colour under each area
-  const tint = { rackets: '#c4501f22', games: '#e08a1e22', track: '#c2410c22', racing: '#b3246b22' };
-  WINGS.slice(1).forEach(([x0, x1, z0, z1], i) => { c.fillStyle = Object.values(tint)[i]; c.beginPath(); c.roundRect(x0 + 0.6, z0 + 0.6, x1 - x0 - 1.2, z1 - z0 - 1.2, 3); c.fill(); });
+  roads(3.3, edge); roads(3, stone);
+  // a soft patch of the neighbourhood colour under each sport
+  const tint = { rackets: '#c4501f26', games: '#e08a1e26', track: '#c2410c26', racing: '#b3246b26' };
+  for (const s of spots) {
+    c.fillStyle = tint[s.hood] ?? '#ffffff22';
+    c.beginPath(); c.arc(s.x, s.z, 3.3, 0, Math.PI * 2); c.fill();
+  }
   for (const s of spots) { c.save(); c.translate(s.x, s.z); c.rotate(-s.turn); pieceFor(s.id).paint(c, s.color); c.restore(); }
   paintYard(c);
   const texture = new THREE.CanvasTexture(canvas);
@@ -86,7 +87,7 @@ function buildSigns(spots) {
 
 /** Big signs where each path leaves the fountain, naming the neighbourhood. */
 function buildHoodSigns() {
-  const places = [['rackets', -7.2, 0, Math.PI / 2], ['games', 7.2, 0, -Math.PI / 2], ['track', 0, -7.2, 0], ['racing', -5.6, 4.2, Math.PI * 0.75]];
+  const places = HOOD_GATES;
   const group = new THREE.Group(), colors = { rackets: '#c4501f', games: '#d97706', track: '#c2410c', racing: '#b3246b' };
   for (const [id, x, z, turn] of places) {
     const hood = HOODS.find((h) => h.id === id), canvas = document.createElement('canvas');
@@ -96,9 +97,9 @@ function buildHoodSigns() {
     c.beginPath(); c.roundRect(12, 12, 488, 104, 24); c.fillStyle = colors[id]; c.fill();
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 58px ${FONT}`; c.fillText(hood.name, 256, 66, 470);
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
     board.position.set(x, 3.4, z); board.rotation.y = turn; group.add(board);
-    for (const k of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.4, 0.12), new THREE.MeshLambertMaterial({ color: '#8a5a34' })); post.position.set(x + Math.cos(turn) * k * 1.7, 1.7, z - Math.sin(turn) * k * 1.7); group.add(post); }
+    { const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.4, 0.14), new THREE.MeshLambertMaterial({ color: '#8a5a34' })); post.position.set(x, 1.7, z); group.add(post); }
   }
   return group;
 }
@@ -112,8 +113,8 @@ export function createPlazaScene(view, plazaSpots) {
   scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9dbd7c, 1.6));
   const sun = new THREE.DirectionalLight(0xfff1d2, 2.3);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.5;
-  Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 5, far: 120 });
-  sun.target.position.set(0, 0, 8); sun.position.copy(SUN).multiplyScalar(60).add(sun.target.position);
+  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 43, bottom: -43, near: 5, far: 200 });
+  sun.target.position.set(0, 0, -2); sun.position.copy(SUN).multiplyScalar(90).add(sun.target.position);
   scene.add(sun, sun.target);
   const sky = buildSky(SUN); scene.add(sky);
   const fx = new Particles(scene);
@@ -150,19 +151,9 @@ export function createPlazaScene(view, plazaSpots) {
     }
   }
   const bench = (x, z, turn) => { const g = [[new THREE.BoxGeometry(1.7, 0.09, 0.5).translate(0, 0.48, 0), '#c98a4b'], [new THREE.BoxGeometry(1.7, 0.4, 0.08).rotateX(-0.18).translate(0, 0.82, -0.25), '#c98a4b'], [new THREE.BoxGeometry(0.1, 0.48, 0.46).translate(-0.7, 0.24, 0), '#5b6577'], [new THREE.BoxGeometry(0.1, 0.48, 0.46).translate(0.7, 0.24, 0), '#5b6577']]; matrix.makeRotationY(turn).setPosition(x, 0, z); for (const [q, c] of g) add(q.applyMatrix4(matrix), c); };
-  bench(-5.4, -11.6, 0); bench(5.4, -11.6, 0); 
-  const lamps = [[-6.1, -2.9], [6.1, -2.9], [-6.1, 2.9], [6.1, 2.9]];
+  for (const [x, z] of BENCHES) bench(x, z, 0);
+  const lamps = LAMPS;
   for (const [x, z] of lamps) { add(new THREE.CylinderGeometry(0.05, 0.08, 3, 8).translate(x, 1.5, z), '#3b4a5e'); add(new THREE.CylinderGeometry(0.16, 0.22, 0.12, 10).translate(x, 0.06, z), '#3b4a5e'); add(new THREE.SphereGeometry(0.21, 12, 9).translate(x, 3.12, z), '#fff3c4'); }
-  // bunting between the lamps
-  const flags = [], from = V(), to = V(), p = V();
-  for (const [a, b] of [[0, 1], [0, 2], [1, 3]]) for (let i = 0; i < 14; i++) {
-    from.set(lamps[a][0], 2.95, lamps[a][1]); to.set(lamps[b][0], 2.95, lamps[b][1]);
-    const t = (i + 0.5) / 14; p.lerpVectors(from, to, t); p.y -= Math.sin(t * Math.PI) * 0.6;
-    const g = new THREE.BufferGeometry(), turn = Math.atan2(to.z - from.z, to.x - from.x), w = 0.17;
-    g.setAttribute('position', new THREE.Float32BufferAttribute([p.x - Math.cos(turn) * w, p.y, p.z - Math.sin(turn) * w, p.x, p.y - 0.42, p.z, p.x + Math.cos(turn) * w, p.y, p.z + Math.sin(turn) * w], 3));
-    flags.push([g, CONFETTI[i % 5]]);
-  }
-  const bunting = new THREE.Mesh(mergeColored(flags), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); scene.add(bunting);
   // fountain
   const stone = '#efe6d2', shade = '#cfc3a8';
   const lathe = (list, n = 40) => new THREE.LatheGeometry(list.map(([x, y]) => new THREE.Vector2(x, y)), n);
@@ -189,14 +180,14 @@ export function createPlazaScene(view, plazaSpots) {
     scene.add(m); return m;
   };
   const near = [[], []], wood = [[], []];
-  for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (i / 45 - 0.5) * 4.3, q = 1.24 + r() * 0.28; near[i % 3 ? 1 : 0].push([Math.cos(a) * PARK.rx * q, Math.sin(a) * PARK.rz * (q + 0.16), 4.6 + r() * 2.4]); }
-  for (let i = 0; i < 190; i++) { const a = r() * 6.283, d = 38 + r() * 60; if (Math.sin(a) > 0.55) continue; wood[r() < 0.5 ? 0 : 1].push([Math.cos(a) * d * 1.15, Math.sin(a) * d, 6 + r() * 6]); }
+  for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (i / 45 - 0.5) * 4.3, q = 1.24 + r() * 0.28; near[i % 3 ? 1 : 0].push([Math.cos(a) * 38 * q, Math.sin(a) * 28 * (q + 0.16), 4.6 + r() * 2.4]); }
+  for (let i = 0; i < 190; i++) { const a = r() * 6.283, d = 65 + r() * 55; if (Math.sin(a) > 0.55) continue; wood[r() < 0.5 ? 0 : 1].push([Math.cos(a) * d * 1.15, Math.sin(a) * d, 6 + r() * 6]); }
   const pine = pineGeometry(), round = roundGeometry();
   scatter(pine, near[0], true); scatter(round, near[1], true); scatter(pine, wood[0], false); scatter(round, wood[1], false);
   const bloom = [[new THREE.IcosahedronGeometry(0.07, 0).translate(0, 0.32, 0), '#ffc21a'], [new THREE.CylinderGeometry(0.012, 0.016, 0.3, 4).translate(0, 0.15, 0), '#3f8f35']];
   for (let i = 0; i < 5; i++) bloom.push([new THREE.IcosahedronGeometry(0.075, 0).scale(1, 0.5, 1).translate(Math.cos(i * 1.257) * 0.1, 0.31, Math.sin(i * 1.257) * 0.1), '#ffffff']);
   const beds = [];
-  for (const [cx, cz, n, q] of [[-3.9, -4.6, 26, 1], [3.9, -4.6, 26, 1], [-4.4, 4.7, 20, 0.8], [4.4, 4.7, 20, 0.8], [-13, -12.4, 30, 1.7], [13, -12.4, 30, 1.7]]) for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()); beds.push([cx + Math.cos(a) * d * q * 1.4, cz + Math.sin(a) * d * q * 0.7, 0.8 + r() * 0.5]); }
+  for (const [cx, cz, n, q] of [[-12.99, -0.54, 22, 1], [-11.41, -6.22, 22, 1], [-7.02, -10.94, 22, 1], [3.82, -12.43, 22, 1], [7.1, -10.89, 22, 1], [12.55, -3.39, 22, 1]]) for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()); beds.push([cx + Math.cos(a) * d * q * 1.4, cz + Math.sin(a) * d * q * 0.7, 0.8 + r() * 0.5]); }
   const flowers = scatter(mergeColored(bloom), beds, false), tints = ['#ffffff', '#ff9fc6', '#ffe14d', '#ff7a5c', '#c9a2ff'].map((c) => new THREE.Color(c));
   beds.forEach((_, i) => flowers.setColorAt(i, tints[(i * 7 + (i >> 3)) % 5]));
 
@@ -253,7 +244,7 @@ export function createPlazaScene(view, plazaSpots) {
       const framed = cameraGroup(list).map((i) => list[i]);
       const xs = framed.map((p) => p.x), zs = framed.map((p) => p.z), wide = free.w / free.h > 1.1 ? 9.5 : 7;
       x0 = Math.min(...xs) - 4; x1 = Math.max(...xs) + 4; z0 = Math.min(...zs) - 4; z1 = Math.max(...zs) + 1.6;
-      const mx = clamp((x0 + x1) / 2, -20, 20), mz = clamp((z0 + z1) / 2, -14, 21), tall = Math.max(0, ...list.map((p) => p.h));
+      const mx = clamp((x0 + x1) / 2, -38, 38), mz = clamp((z0 + z1) / 2, -29, 21), tall = Math.max(0, ...list.map((p) => p.h));
       head = Math.max(2.6, tall + 2.2);
       x0 = Math.min(x0, mx - wide); x1 = Math.max(x1, mx + wide); z0 = Math.min(z0, mz - 4); z1 = Math.max(z1, mz + 3);
       pitch = 0.44;

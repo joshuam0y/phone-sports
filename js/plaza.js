@@ -14,7 +14,7 @@ export const EMOTES = [
 ];
 export const FOUNTAIN = 2.5;                 // radius nobody can enter
 const RADIUS = 0.42;
-const SPEED = 4.6;
+const SPEED = 5.4;
 const REACH = 1.75;      // this close to the middle of a spot counts as standing on it
 const SETTLE = 0.3;      // seconds on a spot before it counts, so walking past picks nothing
 const PROP = 0.75;       // size of the obstacle at the back of every spot
@@ -33,15 +33,32 @@ export const SOON = [
   { id: 'donkey', name: 'Pin the Tail', color: '#b5651d' },
   { id: 'outdoors', name: 'Lake & Woods', color: '#2a7f8f' },
 ];
+/** Wide entrances to the four neighbourhoods: [hood, x, z, turn]. */
+const gate = (id, degrees, distance = 11) => {
+  const a = degrees * Math.PI / 180, x = Math.round(Math.sin(a) * distance * 100) / 100, z = Math.round(-Math.cos(a) * distance * 100) / 100;
+  return [id, x, z, Math.atan2(-x, -z)];
+};
+export const HOOD_GATES = [gate('rackets', -74.6, 17), gate('games', 48, 17), gate('track', -16.7, 16), gate('racing', -100.5, 18)];
+export const LAMPS = [[-11.08, -10.11], [0.05, -15.0], [-7.5, 6.5], [7.5, 6.5]];
+export const BENCHES = [[-10, 9.5], [12, 9.5]];
 export const hoodOf = (id) => HOODS.find((h) => h.sports.includes(id))?.id ?? null;
 
-// Where the spots of each neighbourhood stand, in the order sports are listed above.
-const PLACES = {
-  rackets: [[-19, -6.3], [-19, -2.1], [-19, 2.1], [-19, 6.3], [-24.5, -4.2], [-24.5, 0], [-24.5, 4.2]],
-  games: [[14.5, -7.2], [14.5, -2.4], [14.5, 2.4], [14.5, 7.2], [22.5, -7.2], [22.5, -2.4], [22.5, 2.4], [22.5, 7.2], [18.5, -4.8], [18.5, 0], [18.5, 4.8]],
-  track: [[-5.5, -15.5], [0, -15.5], [5.5, -15.5], [-8.2, -11.3], [8.2, -11.3], [-2.8, -11.3], [2.8, -11.3]],
-  racing: [[-11, 9], [-16, 9], [-6.5, 9.3], [-13.5, 5.6], [-8.5, 5.6]],
-};
+// Room for new sports in each neighbourhood.
+const PLACES = { rackets: 5, games: 10, track: 6, racing: 5 };
+
+/** Every sport stands on one wide arc, so no sport is behind another and each has a straight walk from the fountain. */
+function arcPlaces(count) {
+  const samples = [];
+  let length = 0, prev = null;
+  for (let i = 0; i <= 600; i++) {
+    const a = (-112 + 224 * i / 600) * Math.PI / 180;
+    const x = 33 * Math.sin(a), z = -25 * Math.cos(a);
+    if (prev) length += Math.hypot(x - prev[0], z - prev[1]);
+    const p = [x, z];
+    samples.push({ length, p }); prev = p;
+  }
+  return Array.from({ length: count }, (_, i) => samples.find((v) => v.length >= (count === 1 ? length / 2 : length * i / (count - 1)) - 1e-9).p.map((v) => Math.round(v * 100) / 100));
+}
 
 /** Every spot of the park for these sports: [{id, hood, x, z, turn, soon}], plus the ready-made spots for sports not out yet.
  * turn: rotation about y that faces the fountain. */
@@ -51,14 +68,17 @@ export function planPark(sportIds) {
   const groups = Object.fromEntries(HOODS.map((h) => [h.id, []]));
   for (const id of ids) {
     let hood = hoodOf(id) ?? 'track';
-    if (groups[hood].length >= PLACES[hood].length) hood = groups.games.length < PLACES.games.length ? 'games' : 'track';
+    if (groups[hood].length >= PLACES[hood]) hood = groups.games.length < PLACES.games ? 'games' : 'track';
     groups[hood].push(id);
   }
+  const ordered = Object.fromEntries(HOODS.map((h) => [h.id, [...h.sports.filter((id) => groups[h.id].includes(id)), ...groups[h.id].filter((id) => !h.sports.includes(id))]]));
+  // Around the park from the front left, across the back, to the front right.
+  const ring = [...ordered.racing, ...ordered.rackets.slice().reverse(), ...ordered.track, ...ordered.games.slice().reverse()];
+  const positions = arcPlaces(ring.length), places = Object.fromEntries(ring.map((id, i) => [id, positions[i]]));
   const spots = [];
   for (const h of HOODS) {
-    const order = [...h.sports.filter((id) => groups[h.id].includes(id)), ...groups[h.id].filter((id) => !h.sports.includes(id))];
-    order.forEach((id, i) => {
-      const [x, z] = PLACES[h.id][i] ?? PLACES.games.at(-1);
+    ordered[h.id].forEach((id) => {
+      const [x, z] = places[id];
       const soon = !sportIds.includes(id), info = SOON.find((s) => s.id === id);
       spots.push({ id, hood: h.id, x, z, turn: Math.atan2(-x, -z), soon, ...(soon && info ? { name: info.name, color: info.color } : {}) });
     });
@@ -83,9 +103,9 @@ export function solidsOf(spots) {
     out.push({ x: x + s * PITCH.depth, z: mid + k * PITCH.goal, r: POST });
   }
   // benches and lamps round the fountain, and the posts of the big neighbourhood signs
-  for (const [x, z, turn] of [[-7.2, 0, Math.PI / 2], [7.2, 0, -Math.PI / 2], [0, -7.2, 0], [-5.6, 4.2, Math.PI * 0.75]]) for (const k of [-1, 1]) out.push({ x: x + Math.cos(turn) * k * 1.7, z: z - Math.sin(turn) * k * 1.7, r: 0.1 });
-  for (const [x, z] of [[-6.1, -2.9], [6.1, -2.9], [-6.1, 2.9], [6.1, 2.9]]) out.push({ x, z, r: 0.14 });
-  for (const [x, z, along] of [[-5.4, -11.6, true], [5.4, -11.6, true]]) out.push({ x0: x - 0.85, x1: x + 0.85, z0: z - 0.25, z1: z + 0.25, r: 0.05 });
+  for (const [, x, z, turn] of HOOD_GATES) out.push({ x, z, r: 0.12 });
+  for (const [x, z] of LAMPS) out.push({ x, z, r: 0.14 });
+  for (const [x, z] of BENCHES) out.push({ x0: x - 0.85, x1: x + 0.85, z0: z - 0.25, z1: z + 0.25, r: 0.05 });
   for (const s of spots) {
     const c = Math.cos(s.turn), n = Math.sin(s.turn);
     const at = (lx, lz) => ({ x: s.x + lx * c + lz * n, z: s.z - lx * n + lz * c });

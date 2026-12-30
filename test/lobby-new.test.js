@@ -26,8 +26,8 @@ test('the park has four neighbourhoods, each a short straight walk from the foun
   assert.equal(HOODS.length, 4);
   for (const s of spots) {
     assert.ok(inside(s.x, s.z), `${s.id} inside`);
-    assert.ok(Math.hypot(s.x, s.z) > FOUNTAIN + 2 && Math.hypot(s.x, s.z) < 26, `${s.id} near`);
-    for (const o of spots) if (o !== s) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 3.6, `${s.id} and ${o.id} apart`);
+    assert.ok(Math.hypot(s.x, s.z) > FOUNTAIN + 2 && Math.hypot(s.x, s.z) < 35, `${s.id} near`);
+    for (const o of spots) if (o !== s) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 6.5, `${s.id} and ${o.id} apart`);
     // the straight line from the fountain to the spot stays in the park
     for (let t = 0.2; t <= 1; t += 0.05) assert.ok(inside(s.x * t, s.z * t), `${s.id} straight path`);
   }
@@ -132,4 +132,24 @@ test('a new room code drops everyone in the old room, and their phones say so', 
   assert.match(body, /game\.players = \[\]/);
   const phone = readFileSync(new URL('../js/phone.js', import.meta.url), 'utf8');
   assert.match(phone, /case 'closed':[\s\S]{0,200}This room closed\. Scan the new code to join\./);
+});
+
+test('every straight path from the fountain to a sport is wide and clear', () => {
+  const spots = createPlaza(ids).spots;
+  for (const s of spots) {
+    assert.ok(inside(s.board.x, s.board.z), s.id + ' sign inside the park');
+    for (const o of solidsOf(spots)) {
+      for (let d = 4; d <= Math.hypot(s.x, s.z); d += 0.5) {
+        const t = d / Math.hypot(s.x, s.z), x = s.x * t, z = s.z * t;
+        let cx, cz;
+        if (o.x !== undefined) { cx = o.x; cz = o.z; }
+        else {
+          const dx = o.x1 - o.x0, dz = o.z1 - o.z0, l = dx * dx + dz * dz || 1;
+          const u = Math.max(0, Math.min(1, ((x - o.x0) * dx + (z - o.z0) * dz) / l));
+          cx = o.x0 + u * dx; cz = o.z0 + u * dz;
+        }
+        assert.ok(Math.hypot(x - cx, z - cz) - (o.r ?? 0) > 1.0, s.id + ' clear path at ' + d);
+      }
+    }
+  }
 });
