@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBasketball, needFor, JUMP } from '../js/sports/basketball-core.js';
-import { sportById } from '../js/catalog.js';
+import { sportById, choicesOf } from '../js/catalog.js';
 
 const DT = 1 / 60, people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: '#fff', connected: true }));
 const game = (mode, n, more = {}) => { let s = 9; return createBasketball({ mode, jump: true, players: people(n), random: () => (s = (s * 16807) % 2147483647) / 2147483647, ...more }); };
@@ -27,7 +27,7 @@ test('a flick forward alone never loses the ball by mistake while somebody pumps
   const g = game('one', 1), p = open(g, 0, 8), z = p.z; for (let i = 0; i < 4; i++) { g.input('p0', { t: 'hoops', kind: 'pump', power: 0.6 }); run(g, 0.2); } assert.equal(g.ball.mode, 'hold'); assert.ok(p.z < z - 0.8, `${p.z}`);
 });
 test('the ends and the courts are a list for a vote, and each end works', () => {
-  const { end, court } = sportById('basketball').votes; assert.equal(new Set(court.map((c) => c.id)).size, court.length); assert.ok(court.length >= 4);
+  const { end, court } = { end: choicesOf('basketball', 'end'), court: choicesOf('basketball', 'court') }; assert.equal(new Set(court.map((c) => c.id)).size, court.length); assert.ok(court.length >= 4);
   court.forEach((c, i) => { for (const mode of ['racks', 'one']) assert.equal(game(mode, 1, { court: c.id }).court, i); });
   for (const e of end) {
     const g = game('one', 1, { end: e.id }); assert.equal(g.end.id, e.id); const t = until(g, () => g.phase === 'over', 900);

@@ -45,7 +45,7 @@ export function createPartyPad({ make, sound, leave, menu, fire = () => {} }) {
     if (!rate || e.target.closest('#ppLeave')) return;
     clearInterval(again); thumb = e.pointerId; pad.dataset.down = 'true'; press(); again = setInterval(press, rate);
   });
-  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => { if (e.pointerId === thumb) lift(); });
+  for (const t of ['pointerup', 'pointercancel']) globalThis.addEventListener?.(t, (e) => { if (e.pointerId === thumb) lift(); });
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
   q('#ppLeave').onclick = () => {
     // The leader goes straight to End game. Closing that brings the party controls back.

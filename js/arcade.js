@@ -319,7 +319,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       mine.canvas = el('canvas', 'ac-view');
       $('view').after(mine.canvas);
       mine.sport = module.createSport({
-        sportId: mine.def.id, mode: mine.mode, options: mine.options ?? {}, canvas: mine.canvas, watching, sound, toast,
+        ...mine.options, options: mine.options ?? {}, sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
         players: mine.seats.map((s) => ({ ...s.info })),
         here: () => seatsHere(mine),
         send(pid, msg) {

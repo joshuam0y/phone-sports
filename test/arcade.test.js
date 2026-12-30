@@ -130,3 +130,14 @@ test('difficulty: always easy, normal, hard, and normal is what you get without 
   }
   assert.ok(seen >= 5);
 });
+
+test('what the group chose from the lists of a sport reaches the game itself', async () => {
+  const { readFileSync } = await import('node:fs');
+  // Every game is started with the choices by name...
+  assert.match(readFileSync(new URL('../js/arcade.js', import.meta.url), 'utf8'), /createSport\(\{\s*\.\.\.mine\.options,/);
+  // ...and every sport that has lists asks for them by that name.
+  for (const sport of CATALOG) for (const list of sport.options ?? []) {
+    const head = readFileSync(new URL(`../js/sports/${sport.file}.js`, import.meta.url), 'utf8').match(/export function createSport\(\{(.*)\}\) \{/)[1];
+    assert.match(head, new RegExp(`\\b${list.id}\\b`), `${sport.id} never reads ${list.id}`);
+  }
+});
