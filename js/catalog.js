@@ -13,7 +13,7 @@ const RALLY = [
 export const KART_TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8'],
   ['moon', 'Moon Station', '#c2c6d4', '#101a3a'], ['crater', 'Fire Mountain', '#ff5a14', '#3a1c2a'], ['castle', 'Spooky Castle', '#3d7350', '#3a2a66'], ['coaster', 'Coaster City', '#d8433a', '#9fe3e6']];
 /** What to play with karts: id, name, and one short line about it. The first one is the usual one. */
-export const KART_WAYS = [['race', 'Race', 'Three laps. First one home wins.'], ['battle', 'Battle', 'Hit the others. Keep your hearts.']];
+export const KART_WAYS = [['race', 'Race', 'Three laps. First one home wins.'], ['battle', 'Battle', 'Hit the others. Keep your hearts.'], ['trial', 'Time trial', 'Race the ghost of the best lap.']];
 export const CATALOG = [
   { id: 'golf', name: 'Golf', blurb: 'Five courses: lake, adventure, desert canyon, snowy peaks and neon night.', color: '#1f7a3b', file: null, inputs: [], crowd: 'one',
     modes: [{ id: 'any', name: 'Surprise course' }, { id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'one', name: 'One hole' }],

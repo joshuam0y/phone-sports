@@ -41,5 +41,5 @@ test('kart music: the race frame says how far round the leader is and the gap to
   assert.equal(f.run.length, 3);
   assert.equal(f.run[2], 3);
   assert.ok(f.run.every(Number.isFinite));
-  assert.equal(f.k[0].length, 23);
+  assert.equal(f.k[0].length, 23); // see K in kart-scene.js
 });
