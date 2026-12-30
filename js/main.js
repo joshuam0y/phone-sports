@@ -130,7 +130,7 @@ const golfFinish = () => golfPlaces(game.players.filter((p) => p.golfOut !== 'st
 
 // ---------- saving, so a refresh of the big screen does not end the round ----------
 function save() {
-  if (watching || game.phase === 'flight') return;
+  if (watching || leaving || game.phase === 'flight') return;
   sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked], resting: [...restingChoices], taught: [...taught].map(([id, keys]) => [id, [...keys]]), menu: arcade.menu, party: party.save() }));
 }
 function restore() {
@@ -1108,19 +1108,18 @@ async function copyInvite() {
 }
 $('copyWatch').onclick = copyInvite;
 $('newCode').hidden = watching;
-$('newCode').onclick = () => { newCode(); $('newCode').blur(); };
+$('newCode').onclick = () => { if (watching) return location.assign('./'); newCode(); $('newCode').blur(); };
 $('roomTag').onclick = () => { copyInvite(); $('roomTag').blur(); };
 $('joinRoom').onsubmit = (e) => {
   e.preventDefault();
   const typed = $('roomInput').value, wanted = cleanCode(/[?&](?:room|watch)=([A-Za-z0-9]+)/.exec(typed)?.[1] ?? typed); // a code, or a whole invite link
-  const wrong = !wanted || wanted.length < 4 ? 'Type the code from your friend’s screen.' : wanted === (code || watchCode) ? 'That is the room you are in now.' : '';
+  const wrong = !wanted || wanted.length < 4 ? 'Type the code from your friend’s screen.' : wanted === (code || watchCode) && !gone ? 'That is the room you are in now.' : '';
   $('joinError').textContent = wrong; $('joinError').hidden = !wrong;
-  if (!wrong) location.assign(`./?room=${wanted}`);
+  if (!wrong) { leaveRoom(); setTimeout(() => location.assign(`./?room=${wanted}`), 250); } // a moment, so everybody here hears that this room closed
 };
 // Every computer opens a room of its own. To play with somebody at another house, one of the two goes to the other's room.
-if (watching) { $('joinFriend').textContent = 'Back to my own room'; $('roomMore').hidden = true; }
+if (watching) $('newCode').textContent = 'Leave and start my own room';
 $('joinFriend').onclick = () => {
-  if (watching) return location.assign('./');
   const open = $('joinRoom').hidden;
   $('joinRoom').hidden = !open; $('joinFriend').setAttribute('aria-expanded', String(open));
   if (open) $('roomInput').focus(); else $('joinFriend').blur();
@@ -1143,13 +1142,43 @@ async function showRoom(roomCode) {
   for (const box of document.querySelectorAll('.mini-qr')) box.innerHTML = $('qr').innerHTML;
 }
 
+/** How many friends' computers are in this room. */
+function paintScreens() {
+  const n = watchers.size;
+  $('screens').hidden = !n; $('screens').textContent = n === 1 ? '💻 A friend’s computer is connected' : `💻 ${n} friends’ computers are connected`;
+}
+let shut = 0, gone = false; // how often in a row nobody was at that code, and whether it is over
+/** Not in the room (yet): no code to scan, so nobody thinks they are in. */
+function waitingFor(words) {
+  $('qr').dataset.off = 'true'; $('qr').replaceChildren(Object.assign(document.createElement('span'), { textContent: words }));
+  $('roomWhose').textContent = 'Not connected yet'; $('code').textContent = watchCode; $('copyWatch').hidden = true;
+  $('help').textContent = `${words} Room ${watchCode}`;
+}
+/** The room is over: never back in by itself. */
+function roomClosed() {
+  gone = true;
+  waitingFor('This room closed.');
+  $('roomWhose').textContent = 'Type your friend’s new code';
+  $('joinRoom').hidden = false; $('joinFriend').hidden = true; $('roomMore').hidden = false; $('roomMore').open = true;
+  $('help').textContent = 'This room closed. Join another one, or start your own.';
+  if (game.phase !== 'lobby' || arcade.active) location.replace('./');
+}
+/** This computer goes to another room: its own one closes for everybody in it, and its code is not used again. */
+function leaveRoom() {
+  if (watching) return;
+  for (const { link } of phones.values()) link.send({ t: 'closed' });
+  for (const w of watchers) w.send({ t: 'closed' });
+  leaving = true;
+  sessionStorage.removeItem(SAVE_KEY);
+}
+let leaving = false;
 function watch() {
-  $('help').textContent = 'Connecting to your friend’s game…';
-  showRoom(watchCode);
+  if (gone) return;
+  waitingFor('Connecting…');
   joinAsWatcher(watchCode, {
-    onOpen: () => { $('help').textContent = 'You’re in your friend’s room. Scan the code to play too.'; $('roomWhose').textContent = 'Your friend’s room'; },
+    onOpen: () => { shut = 0; $('qr').dataset.off = 'false'; $('copyWatch').hidden = false; showRoom(watchCode); $('help').textContent = 'You’re in your friend’s room. Scan the code to play too.'; $('roomWhose').textContent = 'Your friend’s room'; },
     onMessage(msg) {
-      if (msg.t === 'room' && cleanCode(msg.code)) return location.replace(`./?room=${cleanCode(msg.code)}`);
+      if (msg.t === 'closed' || msg.t === 'room') return roomClosed();
       if ((msg.t === 'chat' || msg.t === 'react') && typeof msg.text === 'string') return showChat(msg);
       if (msg.t !== 'snap' || !Array.isArray(msg.game?.players)) return;
       const before = JSON.stringify(game);
@@ -1179,7 +1208,10 @@ function watch() {
       if (practiceChanged || tourChanged || briefChanged || JSON.stringify(game) !== before) paint();
     },
     onClose(reason) {
-      $('help').textContent = reason === 'not-found' ? 'That room isn’t open. Ask your friend for a new link. Retrying…' : 'Connection lost. Reconnecting…';
+      if (gone) return;
+      shut = reason === 'not-found' ? shut + 1 : 0;
+      if (shut > 4) return roomClosed(); // a friend who only refreshed is back long before this
+      waitingFor(reason === 'not-found' ? 'That room isn’t open. Trying again…' : 'Connection lost. Trying again…');
       if (game.phase !== 'lobby') toast('Reconnecting…');
       setTimeout(watch, 3000);
     },
@@ -1212,7 +1244,9 @@ function openRoom(wanted, onReady) {
     onCall: answerVoice,
     onWatcher(w) {
       watchers.add(w);
-      w.onClose(() => watchers.delete(w));
+      if (game.phase === 'lobby' && !arcade.active) { toast('A friend’s computer is connected!', 2400); sound.event('join'); }
+      paintScreens();
+      w.onClose(() => { watchers.delete(w); paintScreens(); });
       sendSnapshot();
     },
     onError() { if (!$('qr').querySelector('svg')) $('qr').textContent = 'Can’t reach the pairing service. Check your internet; retrying…'; },
@@ -1231,7 +1265,7 @@ function newCode() {
     settled = true;
     // Everyone in the old room is dropped; their phones say to scan the new code. Nobody is taken along.
     for (const { link } of phones.values()) { link.send({ t: 'closed' }); }
-    for (const w of watchers) w.send({ t: 'room', code: c });
+    for (const w of watchers) w.send({ t: 'closed' });
     const dropped = [...phones.values()].map((p) => p.link);
     phones.clear();
     game.players = [];

@@ -333,7 +333,7 @@ function connect() {
       onOpen() {
         if (!current()) return;
         connected = true;
-        connectingSince = failures = 0;
+        connectingSince = failures = shutSince = 0;
         avatarToSend = false; // it went along with the hello
         setLink('');
         voice.linked();
@@ -344,6 +344,17 @@ function connect() {
   } catch { lost('error'); }
 }
 
+let shutSince = 0; // since when nobody is at that code
+/** The room is over: stop trying it, and ask for the new code. */
+function roomOver() {
+  hangUp();
+  shutSince = 0; room = ''; roomFromLink = false;
+  $('codeInput').value = '';
+  history.replaceState(null, '', 'phone.html');
+  show('home'); paintHome();
+  $('homeError').textContent = 'This room closed. Scan the new code to join.';
+}
+
 function lost(reason) {
   voice.unlinked();
   connected = synced = false;
@@ -351,6 +362,8 @@ function lost(reason) {
   session = null;
   if (!wanted) return;
   failures++;
+  shutSince = reason === 'not-found' ? shutSince || Date.now() : 0;
+  if (shutSince && Date.now() - shutSince > 25000) return roomOver(); // a big screen that only refreshed is back long before this
   setLink(reason === 'not-found' ? `Room ${room} isn’t open. Still trying…` : 'Connection lost. Reconnecting…', reason === 'not-found');
   clearTimeout(retryTimer);
   // A hidden page stays quiet, so two tabs on one phone don't keep pushing each other out.
@@ -465,10 +478,8 @@ function onMessage(msg) {
       connect();
       break;
     }
-    case 'closed': // the big screen made a new room code
-      hangUp();
-      show('home');
-      $('homeError').textContent = 'This room closed. Scan the new code to join.';
+    case 'closed': // the big screen left or made a new room code. (This room closed. Scan the new code to join.)
+      roomOver();
       break;
     case 'kicked':
       hangUp();

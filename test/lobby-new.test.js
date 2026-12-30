@@ -155,3 +155,15 @@ test('every straight path from the fountain to a sport is wide and clear', () =>
     }
   }
 });
+
+test('a closed room is over: nobody goes back in or follows by itself, and no code shows before a computer is really in', () => {
+  const main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'), phone = readFileSync(new URL('../js/phone.js', import.meta.url), 'utf8');
+  const leave = main.slice(main.indexOf('function leaveRoom()'), main.indexOf('let leaving'));
+  assert.match(leave, /phones\.values\(\)\) link\.send\(\{ t: 'closed'/); assert.match(leave, /watchers\) w\.send\(\{ t: 'closed'/); assert.match(leave, /removeItem\(SAVE_KEY\)/);
+  assert.doesNotMatch(main, /w\.send\(\{ t: 'room'/);
+  const watch = main.slice(main.indexOf('\nfunction watch()'));
+  assert.ok(watch.indexOf('showRoom(watchCode)') > watch.indexOf('onOpen'), 'the code to scan comes after the connection');
+  const over = phone.slice(phone.indexOf('function roomOver()'), phone.indexOf('function lost('));
+  assert.match(over, /hangUp\(\)/); assert.match(over, /room = ''/);
+  assert.doesNotMatch(main, /Back to my own room/);
+});

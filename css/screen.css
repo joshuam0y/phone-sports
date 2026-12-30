@@ -139,3 +139,6 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #joinFriend { margin-top:8px; color:#fff; background:var(--green); box-shadow:0 4px 0 #0e3d20; font-size:16px !important; } .ticket #copyWatch { margin-top:2px; }
 #joinRoom { display:grid; grid-template-columns:1fr auto; gap:6px 8px; margin-top:12px; text-align:left; } #joinRoom :is(label,p) { grid-column:1/-1; } #joinRoom p { color:#c23a1b; }
 #joinRoom input { min-width:0; font:inherit; font-size:18px; padding:8px 12px; border:3px solid var(--ink); border-radius:12px; background:#fff; color:var(--ink); }
+
+#screens { margin:2px 0 8px; font-weight:bold; color:var(--green); } #screens[hidden] { display:none; }
+#qr[data-off=true] { display:grid; place-items:center; aspect-ratio:1.6; font-size:clamp(18px,1.7vw,28px); font-weight:bold; line-height:1.25; }
