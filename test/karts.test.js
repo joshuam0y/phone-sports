@@ -51,7 +51,7 @@ function race(mode, n, seed, driver = steady, watch = () => {}) {
 
 const wins = [];
 for (const { id } of MODES) test(`races on ${id}: right length, nobody stuck, a steady person has a fair chance`, () => {
-  for (let seed = 1; seed <= (Number(process.env.RACES) || 1); seed++) {
+  for (let seed = 1; seed <= (Number(process.env.RACES) || 2); seed++) {
     const slow = Array(12).fill(0); // twelve karts
     const g = race(id, 1, seed * 977, steady, (g) => {
       if (g.phase === 'race' && g.clock > 5) g.karts.forEach((k, i) => { slow[i] = k.v < 4 ? slow[i] + 1 : 0; assert.ok(slow[i] < 60, `${id}: kart ${i} is stuck`); });
