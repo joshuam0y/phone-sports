@@ -17,6 +17,7 @@ import { createArchery } from '../js/sports/archery-core.js';
 import { createKarts } from '../js/sports/kart-core.js';
 import { createDonkey } from '../js/sports/donkey-core.js';
 import { createOutdoors } from '../js/sports/outdoors-core.js';
+import { createHunt } from '../js/sports/hunt-core.js';
 import { createTrack } from '../js/sports/track-core.js';
 import * as golf from '../js/rules.js';
 
@@ -32,7 +33,7 @@ test('stats: what nobody did is left out, and texts from another computer are cu
 });
 
 test('stats: every sport and mode gives a table that fits, at the start and later on', () => {
-  const make = { baseball: createBaseball, bowling: createBowling, basketball: createBasketball, darts: createDarts, boxing: createBoxing, sword: createSword, archery: createArchery, karts: createKarts, donkey: createDonkey, outdoors: createOutdoors, track: createTrack };
+  const make = { baseball: createBaseball, bowling: createBowling, basketball: createBasketball, darts: createDarts, boxing: createBoxing, sword: createSword, archery: createArchery, karts: createKarts, donkey: createDonkey, fishing: createOutdoors, hunting: createHunt, track: createTrack };
   const fits = (s, n, name) => {
     assert.ok(s.labels.length <= 10, name); assert.equal(s.rows.length, n, name);
     for (const l of s.labels) assert.ok(l.length <= 18, `${name}: ${l}`);

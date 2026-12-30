@@ -31,7 +31,7 @@ test('another sport can plug in with one line', () => {
   assert.equal(trackFor('track'), before.track);
   assert.equal(trackFor('track'), 'tabletennis');
   assert.equal(trackFor('donkey'), 'darts');
-  assert.equal(trackFor('outdoors'), 'darts');
+  assert.equal(trackFor('fishing'), 'darts'); assert.equal(trackFor('hunting'), 'archery');
 });
 
 test('racket sports build up at match point and when the score is close', () => {

@@ -20,7 +20,7 @@ const ICONS = {
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhones have none */ } };
 const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 150; };
 
-export function createPartyPad({ make, sound, leave, menu }) {
+export function createPartyPad({ make, sound, leave, menu, fire = () => {} }) {
   const pad = make(`<section id="partyPad" hidden aria-label="Game controls"><button type="button" id="ppLeave">Menu</button>
     <div id="ppRing"><i aria-hidden="true"></i></div><b id="ppBig" role="status"></b><p id="ppSmall"></p><div id="ppLine" hidden><span>Line tension</span><div><i></i></div></div><div id="ppTap"></div></section>`);
   document.body.append(pad);
@@ -36,6 +36,15 @@ export function createPartyPad({ make, sound, leave, menu }) {
     red: () => { sound.tone(240, 200, 0.2, 0.34); buzz(180); }, go: () => { sound.tone(600, 900, 0.12, 0.28); buzz(40); }, win: () => { [660, 880, 1175].forEach((f, i) => sound.tone(f, f, 0.16, 0.3, i * 0.1)); buzz([60, 40, 90]); }, no: () => { sound.tone(280, 150, 0.3, 0.26); buzz(120); },
   };
   pad.addEventListener('touchstart', (e) => { if (!e.target.closest('#ppLeave')) e.preventDefault(); }, { passive: false });
+  // The whole pad is one big button in games that say so. Holding it down keeps shooting.
+  let rate = 0, thumb = null, again = 0;
+  const lift = () => { thumb = null; clearInterval(again); pad.dataset.down = 'false'; };
+  const press = () => { if (!rate || pad.hidden) { lift(); return; } fire(); buzz(12); };
+  pad.addEventListener('pointerdown', (e) => {
+    if (!rate || e.target.closest('#ppLeave')) return;
+    clearInterval(again); thumb = e.pointerId; pad.dataset.down = 'true'; press(); again = setInterval(press, rate);
+  });
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => { if (e.pointerId === thumb) lift(); });
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
   q('#ppLeave').onclick = () => {
     // The leader goes straight to End game. Closing that brings the party controls back.
@@ -47,6 +56,7 @@ export function createPartyPad({ make, sound, leave, menu }) {
     /** p: {icon, big, small, color, fill 0..1, hint, spin, beat: [n, tune]} from the big screen, or null. playing: the match still runs. */
     paint(p, playing) {
       if (!playing) away = false;
+      const next = p && !away ? (p.fire === 2 ? 130 : p.fire ? 280 : 0) : 0; if (next !== rate) { rate = next; if (thumb !== null) { clearInterval(again); if (rate) again = setInterval(press, rate); else lift(); } pad.toggleAttribute('data-fire', rate > 0); }
       if (!p || away) { pad.hidden = true; return; }
       pad.hidden = false;
       const color = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#3a2f7d', name = Object.hasOwn(ICONS, p.icon ?? '') ? p.icon : 'star';

@@ -7,7 +7,7 @@ import { sportById, friendsPick } from '../js/catalog.js';
 test('the phone finishes drawing the menu alone and with friends', () => {
   const source = readFileSync(new URL('../js/phone-arcade.js', import.meta.url), 'utf8');
   const body = source.slice(source.indexOf('  function paintMenu() {'), source.indexOf('  // ---------- hands ----------'));
-  for (const id of ['tennis', 'boxing', 'sword', 'golf', 'karts', 'donkey', 'outdoors', 'track']) {
+  for (const id of ['tennis', 'boxing', 'sword', 'golf', 'karts', 'donkey', 'fishing', 'hunting', 'track']) {
     for (const players of [1, 2]) {
       const sport = sportById(id);
       if (!sport) continue;
@@ -25,7 +25,7 @@ test('the phone finishes drawing the menu alone and with friends', () => {
       };
       vm.runInNewContext(body + '\npaintMenu();', context);
       if (players >= 2 && id !== 'karts') {
-        const picks = ['golf', 'outdoors', 'track', 'volleyball'].includes(id); // these four are chosen by the leader, the rest start in the standard mode
+        const picks = ['golf', 'hunting', 'track', 'volleyball'].includes(id); // these four are chosen by the leader, the rest start in the standard mode
         assert.equal($('pickModes').hidden, !picks, id);
         assert.equal($('setModes').hidden, !picks, id);
       }

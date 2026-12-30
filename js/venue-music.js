@@ -16,7 +16,8 @@ export const TRACK_OF = {
 export function registerTrack(sport, track) { TRACK_OF[sport] = track ?? null; }
 registerTrack('donkey', 'darts');
 registerTrack('volleyball', 'pickleball');
-registerTrack('outdoors', 'darts');
+registerTrack('fishing', 'darts');
+registerTrack('hunting', 'archery');
 registerTrack('track', 'tabletennis');
 /** The track for a sport, 'lobby' for the plaza, or null. */
 export function trackFor(sport) {

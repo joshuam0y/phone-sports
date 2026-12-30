@@ -1,15 +1,13 @@
-// Lake & Woods on the big screen: a pier over a lake for fishing, a meadow at the edge of the woods for hunting.
+// Fishing on the big screen: a pier over a lake.
 import { clockText } from '../clock.js';
 import { THREE, Stage, pose, sign, text } from './baseball-kit.js';
 import { createCast, paintSky } from './scenery.js';
-import { buildLake, buildWoods, makeFish } from './outdoors-scenery.js';
-import { PREY, preyAt, FIGHT, BOOT, GIANT } from './outdoors-core.js';
+import { buildLake, makeFish } from './outdoors-scenery.js';
+import { FIGHT, BOOT, GIANT } from './outdoors-core.js';
 
 const STATES = ['cast', 'fly', 'wait', 'nibble', 'bite', 'reel', 'show'];
 const ROD = 2.4, SIDE = 0.34; // the rod, and how far it is held from the middle of the body
 const FISH_COLOR = ['#6fa8dc', '#f2c84b', '#ef8fa4', '#5b8f4a', '#7fa65a', '#6b4a2a', '#7b4fa0'];
-const W = 12, H = 7; // the hunting field in metres, mapped from -1..1
-const field = (x, y) => [(x * W) / 2, ((y + 1) * H) / 2];
 
 export function createOutdoorsScene(canvas, { players }) {
   const st = new Stage(canvas, { fov: 45, sky: 0x9fd8f5 });
@@ -94,54 +92,7 @@ export function createOutdoorsScene(canvas, { players }) {
     st.fx.ring(at, 0.85, '#e8f8ff', 0.8);
   }
 
-  // ---- meadow
-  const woods = new THREE.Group(); st.scene.add(woods);
-  const forest = buildWoods(st, woods);
-  // Each place has its own sky and its own haze.
-  const skies = [[[0, '#4fb0e8'], [0.42, '#a6e0f5'], [0.6, '#fdf0cc'], [1, '#fdf0cc']], [[0, '#6cc3e8'], [0.45, '#c9eef0'], [0.65, '#f4f7d2'], [1, '#f4f7d2']]].map((stops) => { const drop = paintSky(st, stops); return { picture: st.scene.background, drop }; });
-  const haze = [new THREE.Fog('#d3ecdf', 45, 170), new THREE.Fog('#dff2d2', 24, 95)];
-  function place(k) { st.scene.background = skies[k].picture; st.scene.fog = haze[k]; lake.visible = k === 0; woods.visible = k === 1; }
-
-  const animals = new Map();
-  function makeAnimal(kind, ribbon) {
-    const g = new THREE.Group();
-    const add = (geo, color, x = 0, y = 0) => { const m = new THREE.Mesh(geo, mat(color)); m.castShadow = true; m.position.set(x, y, 0); g.add(m); return m; };
-    const eye = (x, y, z, q = 0.06) => { for (const s of [-1, 1]) { const w = add(new THREE.SphereGeometry(q, 10, 8), '#ffffff', x, y), i = add(new THREE.SphereGeometry(q * 0.6, 8, 6), '#1c1530', x + q * 0.4, y); w.position.z = s * z; i.position.z = s * (z + q * 0.6); } };
-    if (kind === 0 || kind === 3) {
-      const c = kind === 3 ? '#ffd23f' : '#4aa3df';
-      add(new THREE.SphereGeometry(0.42, 14, 10).scale(1.25, 0.85, 0.8), c);
-      add(new THREE.SphereGeometry(0.24, 12, 8), kind === 3 ? '#ffe27a' : '#3b8fc4', 0.45, 0.28);
-      add(new THREE.ConeGeometry(0.08, 0.26, 6).rotateZ(-Math.PI / 2), '#f2a33d', 0.76, 0.26);
-      add(new THREE.SphereGeometry(0.26, 10, 8).scale(1, 0.35, 0.8), kind === 3 ? '#f2c12e' : '#2f7fb0', -0.05, 0.12).name = 'wing';
-      add(new THREE.ConeGeometry(0.16, 0.4, 4).rotateZ(Math.PI / 2), c, -0.6, 0.1);
-      add(new THREE.SphereGeometry(0.34, 12, 8).scale(1.15, 0.7, 0.8), '#fff6e0', 0.06, -0.12); eye(0.53, 0.34, 0.17);
-    } else if (kind === 1) {
-      add(new THREE.SphereGeometry(0.34, 14, 10).scale(1.2, 0.9, 0.8), '#c8b39a');
-      add(new THREE.SphereGeometry(0.22, 12, 8), '#d6c3ac', 0.36, 0.18);
-      add(new THREE.SphereGeometry(0.07, 8, 6).scale(1, 2.4, 1), '#d6c3ac', 0.32, 0.52); add(new THREE.SphereGeometry(0.07, 8, 6).scale(1, 2.4, 1), '#d6c3ac', 0.44, 0.52);
-      add(new THREE.SphereGeometry(0.12, 8, 6), '#fff', -0.42, 0.05); add(new THREE.SphereGeometry(0.04, 8, 6), '#ff8fa8', 0.58, 0.17); eye(0.45, 0.25, 0.15, 0.05);
-      for (const x of [-0.2, 0.2]) add(new THREE.SphereGeometry(0.12, 8, 6).scale(1.5, 0.6, 1), '#d6c3ac', x, -0.27);
-    } else {
-      add(new THREE.SphereGeometry(0.5, 14, 10).scale(1.4, 0.8, 0.7), '#b5793f');
-      for (const x of [-0.45, -0.2, 0.25, 0.5]) add(new THREE.CylinderGeometry(0.06, 0.05, 0.6, 6), '#8a5a2c', x, -0.55);
-      add(new THREE.CylinderGeometry(0.1, 0.13, 0.5, 6).rotateZ(-0.5), '#b5793f', 0.62, 0.35);
-      add(new THREE.SphereGeometry(0.22, 12, 8).scale(1.3, 0.9, 0.8), '#c68a4c', 0.85, 0.62);
-      add(new THREE.SphereGeometry(0.1, 8, 6), '#f4efe2', -0.72, 0.1); add(new THREE.SphereGeometry(0.4, 12, 8).scale(1.35, 0.55, 0.7), '#e8c9a0', 0, -0.14); add(new THREE.SphereGeometry(0.06, 8, 6), '#2b2140', 1.13, 0.6); eye(0.92, 0.7, 0.14, 0.05);
-      for (const [x, y] of [[-0.35, 0.26], [-0.1, 0.32], [0.15, 0.28], [-0.22, 0.14], [0.05, 0.16]]) for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.045, 6, 5), '#f4e2c0', x, y).position.z = s * 0.26;
-      for (const s of [-1, 1]) { const horn = add(new THREE.CylinderGeometry(0.02, 0.035, 0.42, 5).rotateX(s * 0.4), '#e8d3a8', 0.76, 1); horn.position.z = s * 0.14; const twig = add(new THREE.CylinderGeometry(0.015, 0.025, 0.22, 5).rotateZ(-0.8), '#e8d3a8', 0.85, 1.05); twig.position.z = s * 0.17; const ear = add(new THREE.SphereGeometry(0.08, 8, 6).scale(0.6, 0.6, 1.7), '#b5793f', 0.7, 0.76); ear.position.z = s * 0.22; }
-    }
-    if (ribbon) { const bow = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.06, 6, 14), mat('#ff4fa0')); bow.position.set(-0.1, 0.42, 0.3); g.add(bow); }
-    woods.add(g); return g;
-  }
-  const sights = players.map((p) => {
-    const g = new THREE.Group(), basic = new THREE.MeshBasicMaterial({ color: p.color, depthTest: false });
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 8, 28), basic));
-    for (const [x, y, w, h] of [[0, 0.46, 0.05, 0.22], [0, -0.46, 0.05, 0.22], [0.46, 0, 0.22, 0.05], [-0.46, 0, 0.22, 0.05]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic); m.position.set(x, y, 0); g.add(m); }
-    const tag = sign(st, 1.1, 0.3, 220, (c, w, h) => { c.fillStyle = p.color; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 16); c.fill(); text(c, p.name, w / 2, h / 2, 36, '#fff', 'center', w - 18); });
-    tag.userData.set(p.name); tag.material.transparent = true; tag.material.depthTest = false; tag.renderOrder = 11; woods.remove(tag); g.add(tag); tag.position.set(0, 0.78, 0);
-    g.position.z = 1.5; g.renderOrder = 10; woods.add(g); return g;
-  });
-  let puffKey = '';
+  const dropSky = paintSky(st, [[0, '#4fb0e8'], [0.42, '#a6e0f5'], [0.6, '#fdf0cc'], [1, '#fdf0cc']]); st.scene.fog = new THREE.Fog('#d3ecdf', 45, 170);
 
   const banner = sign(st, 5.4, 0.8, 900, (c, w, h) => { c.fillStyle = '#fff6e0'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 30); c.fill(); text(c, banner.userData.words, w / 2, h / 2, 66, '#2b4a2a', 'center', w - 50); });
   banner.userData.words = ''; banner.renderOrder = 20; banner.material.depthTest = false; banner.material.transparent = true;
@@ -157,7 +108,7 @@ export function createOutdoorsScene(canvas, { players }) {
   }
 
   function renderFish(f, dt) {
-    place(0); lakeside.update(st.time, dt);
+    lakeside.update(st.time, dt);
     players.forEach((p, i) => {
       const s = f.fish?.[i] ?? [0, 0, -1, 0, 0, 0.5, 0], state = STATES[s[0]] ?? 'cast', x = seat(i);
       const [pull, drift, holding, cm] = f.fight?.[i] ?? [0, 0, 0, 0];
@@ -251,31 +202,6 @@ export function createOutdoorsScene(canvas, { players }) {
     players.forEach((p, i) => { const stt = STATES[f.fish?.[i]?.[0]] ?? 'cast'; nameList[i].visible = !(f.ph === 'play' && (stt === 'reel' || stt === 'show')); });
   }
 
-  function renderHunt(f, dt) {
-    overlay.hidden = true;
-    place(1); forest.update(st.time);
-    const clock = f.clock ?? 0, seen = new Set();
-    for (const a of f.prey ?? []) {
-      seen.add(a[0]);
-      let g = animals.get(a[0]);
-      if (!g) { g = makeAnimal(a[1], a[2]); animals.set(a[0], g); }
-      const [x, y] = preyAt(a, clock), [fx, fy] = field(x, y);
-      g.position.set(fx, fy, 0); g.rotation.z = 0;
-      g.scale.x = a[3] < 0 ? -1 : 1;
-      if (a[8]) { const u = Math.min(1, (clock - a[8]) / 0.6); g.rotation.z = u * 1.4 * (a[3] < 0 ? 1 : -1); g.position.y -= u * 0.8; }
-      const wing = g.getObjectByName('wing'); if (wing) wing.rotation.x = Math.sin(st.time * 14 + a[0]) * 0.7;
-    }
-    for (const [id, g] of animals) if (!seen.has(id)) { woods.remove(g); animals.delete(id); }
-    sights.forEach((s, i) => { const p = f.sights?.[i] ?? [0, 0], [fx, fy] = field(p[0], p[1]); s.position.x += (fx - s.position.x) * Math.min(1, dt * 28); s.position.y += (fy - s.position.y) * Math.min(1, dt * 28); });
-    // puffs of feathers or leaves where something was hit
-    const key = (f.puffs ?? []).map((q) => q.join(',')).join(';');
-    if (key !== puffKey) {
-      for (const q of f.puffs ?? []) if (!puffKey.includes(q.join(','))) { const [fx, fy] = field(q[1], q[2]); st.fx.emit(26, { x: fx, y: fy, z: 0.6 }, { colors: q[3] === -1 ? ['#ff4fa0', '#ffffff'] : q[3] === 1 || q[3] === 2 ? ['#8fdc6a', '#d8b35a', '#6cb04a'] : ['#ffffff', '#d8ecff', '#ffd23f'], speed: 1.6, up: 1.2, size: 0.12, life: 1, gravity: 2.2 }); }
-      puffKey = key;
-    }
-    st.shot([0, 3.5, 12.5], [0, 3.4, 0], 3, dt, 45);
-  }
-
   /** The words hang in front of the camera, at the top in the middle, whatever shape the window has. */
   function holdUp() {
     const cam = st.camera, far = 6, h = Math.tan(cam.fov * Math.PI / 360) * far, size = Math.min(h * cam.aspect * 0.86 / 5.4, h * 0.3 / 0.8);
@@ -283,8 +209,8 @@ export function createOutdoorsScene(canvas, { players }) {
   }
 
   function render(f, dt) {
-    if (f.part === 'hunt') renderHunt(f, dt); else renderFish(f, dt);
-    const words = f.ph === 'intro' ? (f.part === 'hunt' ? 'Point at the screen. Flick up to shoot' : 'Fishing! Flick to cast') : f.ph === 'over' ? "Time's up!" : clockText(f.left);
+    renderFish(f, dt);
+    const words = f.ph === 'intro' ? 'Fishing! Flick to cast' : f.ph === 'over' ? "Time's up!" : clockText(f.left);
     if (banner.userData.words !== words) { banner.userData.words = words; banner.userData.set(words); }
     banner.visible = f.ph !== 'play' || Math.ceil(f.left ?? 0) <= 10 && overlay.hidden;
     holdUp();
@@ -294,5 +220,5 @@ export function createOutdoorsScene(canvas, { players }) {
     if (kind === 'giant' || kind === 'goose' || kind === 'over') for (const x of [-2, 0, 2]) st.fx.emit(40, { x, y: 3.5, z: 2 }, { colors: ['#ffd23f', '#ff5a36', '#3bb7e0', '#8be06a'], speed: 1.8, up: 2.2, size: 0.08, life: 2.2, gravity: 2 });
     if (kind === 'bite') { const i = players.findIndex((p) => p.id === who); if (i >= 0) st.fx.emit(14, { x: floats[i].position.x, y: 0.2, z: floats[i].position.z }, { colors: ['#ffffff', '#bfe6ff'], speed: 1.2, up: 1.8, size: 0.08, life: 0.7, gravity: 3 }); }
   }
-  return { render, event, stage: st, resize: () => st.resize(), dispose: () => { overlay.remove(); skies.forEach((k) => k.drop()); cast.dispose(); st.dispose(); } };
+  return { render, event, stage: st, resize: () => st.resize(), dispose: () => { overlay.remove(); dropSky(); cast.dispose(); st.dispose(); } };
 }

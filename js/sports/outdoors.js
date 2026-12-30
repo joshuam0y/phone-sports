@@ -1,17 +1,17 @@
-// Lake & Woods: fishing, hunting, or both. See docs/SPORTS.md.
-import { createOutdoors, MODES, FIGHT, BOOT } from './outdoors-core.js';
+// Fishing. See docs/SPORTS.md.
+import { createOutdoors, FIGHT, BOOT } from './outdoors-core.js';
 import { createOutdoorsScene } from './outdoors-scene.js';
 import { createShell } from './shell.js';
 
 const HUNT_HELP = 'Point your phone at the screen. Flick up to shoot.';
 
-export const SPORTS = [{ id: 'outdoors', name: 'Lake & Woods', controller: 'rod', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'fishing', name: 'Fishing', controller: 'rod', minPlayers: 1, maxPlayers: 8, modes: [{ id: 'fish', name: 'Most weight' }] }];
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
   const g = createOutdoors({ mode, players, random }), view = createOutdoorsScene(canvas, { players: g.players });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   return createShell({
-    id: 'outdoors', g, view, watching, send, sound,
+    id: 'fishing', g, view, watching, send, sound,
     // Each player's own card already says what they hooked or caught.
     toast: (words, ms) => { if (!/ (hooked a fish!|caught )/.test(words)) toast(words, ms); }, plain: ['t', 'clock', 'left'], lists: ['prey'],
     rows: { fish: 7, fight: 4, sights: 2, prey: 9, puffs: 5 },

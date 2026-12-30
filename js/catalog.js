@@ -49,9 +49,12 @@ export const CATALOG = [
   { id: 'donkey', name: 'Pin the Tail', blurb: 'Look, blindfold, tilt your pin to the tail. Everybody at once, three rounds.', color: '#7a4bb3', file: 'donkey', inputs: ['point'],
     modes: [{ id: 'classic', name: 'Three rounds' }],
     icon: '<ellipse cx="30" cy="36" rx="20" ry="12" fill="#a6a29d"/><circle cx="47" cy="24" r="9" fill="#a6a29d"/><path d="M44 16l-2-9 6 6M51 15l3-9 1 8" fill="#a6a29d"/><path d="M11 32q-8 4-4 14" stroke="#4a4540" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M22 46v12M38 46v12" stroke="#8d8a86" stroke-width="5" stroke-linecap="round"/><circle cx="14" cy="50" r="5" fill="#ff5a36"/><path d="M14 55v6" stroke="#6b4a2a" stroke-width="3"/>' },
-  { id: 'outdoors', name: 'Lake & Woods', blurb: 'Fish from the pier, or pop cartoon animals in the woods. Everybody at once.', color: '#1f7f8c', file: 'outdoors', inputs: ['rod', 'hunt'],
-    modes: [{ id: 'fish', name: 'Fishing' }, { id: 'hunt', name: 'Hunting' }, { id: 'both', name: 'Both' }],
+  { id: 'fishing', name: 'Fishing', blurb: 'Cast from the pier, feel the bite and reel it in. Everybody at once.', color: '#1f7f8c', file: 'outdoors', inputs: ['rod'],
+    modes: [{ id: 'fish', name: 'Most weight' }],
     icon: '<path d="M6 44q13-8 26 0t26 0v14H6z" fill="#3f8fc4"/><path d="M12 50L44 12" stroke="#8a5a2c" stroke-width="4" stroke-linecap="round"/><path d="M44 12q10 10 4 24" stroke="#fffdf3" stroke-width="2" fill="none"/><ellipse cx="46" cy="42" rx="9" ry="5" fill="#ffd23f"/><path d="M37 42l-6-5v10z" fill="#f2a33d"/>' },
+  { id: 'hunting', name: 'Hunting', blurb: 'Ride through the woods, shoot what pops up and beat the Goose King. Everybody at once.', color: '#8a4a1c', file: 'hunt', inputs: ['hunt'], tour: { 1: 'points', 2: 'points', 3: 'points', 4: 'points', 5: 'points', 6: 'points', 7: 'points', 8: 'points' },
+    modes: [{ id: 'points', name: 'Most points' }, { id: 'team', name: 'Beat the boss together' }, { id: 'sides', name: 'Two teams' }, { id: 'hearts', name: 'Last one standing' }, { id: 'draw', name: 'Quick draw' }],
+    icon: '<circle cx="32" cy="32" r="25" fill="#fffdf3"/><circle cx="32" cy="32" r="18" fill="#e8432e"/><circle cx="32" cy="32" r="10" fill="#fffdf3"/><path d="M32 2v18M32 44v18M2 32h18M44 32h18" stroke="#26324a" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="32" r="4" fill="#26324a"/>' },
   { id: 'track', name: 'Track & Field', blurb: 'Run, jump and throw in the big stadium. A track meet, a heptathlon or one event.', color: '#c2410c', file: 'track', inputs: ['track'],
     modes: [{ id: 'meet', name: 'Track meet' }, { id: 'hept', name: 'Heptathlon' }, { id: '100', name: '100 m' }, { id: '200', name: '200 m' }, { id: '400', name: '400 m' }, { id: 'relay', name: '4 x 100 relay' }, { id: 'hurdles', name: '110 m hurdles' }, { id: 'javelin', name: 'Javelin' }, { id: 'discus', name: 'Discus' }, { id: 'shot', name: 'Shot put' }, { id: 'long', name: 'Long jump' }, { id: 'high', name: 'High jump' }],
     icon: '<ellipse cx="32" cy="34" rx="27" ry="19" fill="none" stroke="#fffdf3" stroke-width="5"/><ellipse cx="32" cy="34" rx="17" ry="10" fill="none" stroke="#fffdf3" stroke-width="3"/><circle cx="44" cy="14" r="6" fill="#ffd23f"/><path d="M40 20l-8 12 8 4-4 12M32 32l-10 4" stroke="#ffd23f" stroke-width="4" fill="none" stroke-linecap="round"/>' },
@@ -78,14 +81,13 @@ export const usualMode = (sportId, players) => { const s = sportById(sportId); r
 export function groupMode(sportId, players) {
   const s = sportById(sportId);
   if (!s || players < 2 || sportId === 'karts') return null;
-  if (sportId === 'outdoors') return 'both'; // friends fish and hunt together
   const tour = typeof s.tour === 'object' ? s.tour[players] ?? s.tour[String(players)] : null;
   const head = s.modes.find((m) => m.id === 'versus' || m.id === 'duel')?.id;
   return tour ?? crowdMode(s, players) ?? head ?? usualMode(sportId, players);
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'outdoors', 'track', 'volleyball'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball'].includes(sportId);
 
 /** A menu choice that is certain to exist, or null for an unknown sport. */
 export function cleanChoice(sportId, mode) {
@@ -111,7 +113,7 @@ export const HOLD = {
   steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
   point: 'Hold it like a TV remote, top pointing at the screen. Tilt it to move your pin. Nothing to press.',
   rod: 'Hold it by the bottom edge, top pointing up, like a fishing rod. Flick forward to cast. Nothing to press.',
-  hunt: 'Point your phone at the screen. Flick up to shoot.',
+  hunt: 'Point your phone at the screen. Tap it to shoot.',
   box: 'Hold tight! Use a strap or a grippy case and clear two big steps of space all round. Stand the phone up in your fist, like a torch, in front of your chest. Still is your guard; punch forward, swing round or drive up.',
 };
 export const holdFor = (sport) => HOLD[sport?.id === 'volleyball' ? 'volley' : sport?.inputs[0] ?? 'golf'];

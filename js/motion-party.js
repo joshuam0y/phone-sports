@@ -88,7 +88,7 @@ export class HuntDetector extends PointDetector {
     }
 
     let event = null;
-    if (step && this.loaded && t - this.shotAt >= 300) {
+    if (step && !this.tap && this.loaded && t - this.shotAt >= 300) {
       const upward = rise > 40;
       const lifting = lift > 2.2 && lift > 0.65 * size(now.pull) && rise > -30;
       // A quick little dip just before the flick is remembered, so the aim comes from before it.
@@ -116,6 +116,8 @@ export class HuntDetector extends PointDetector {
     while (this.history.length && this.history[0].t < t - 700) this.history.shift();
     return event;
   }
+  /** For a thumb on the glass: where the sight was a moment ago, before the tap shook the phone. */
+  get steady() { const h = this.history, last = h.at(-1); return last ? h.findLast((q) => q.t <= last.t - 50) ?? h[0] : this.point; }
   /** The aim from just before the movement began, including a short wind-down. */
   before(t) {
     const h = this.history;

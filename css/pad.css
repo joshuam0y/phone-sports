@@ -102,3 +102,9 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 #closeSettings::before { background:#eeece6; } #tabs [aria-selected=true] { background:linear-gradient(#5aa4f2,#2878e0 45%); color:#fff; } #tabs button { background:none; box-shadow:none; }
 #tryBar, #meter { box-shadow:inset 0 2px 4px #0004; }
 #kartPad:is([data-side=left],[data-side=right]) #kartMid { flex:0 0 196px; min-height:0; height:196px; } #kartPlace { font-size:19px; white-space:nowrap; }
+
+/* The whole phone is the button (hunting): a huge cap that goes down when pressed. */
+#partyPad[data-fire] #ppRing { width:min(78vw,46svh); } #partyPad[data-fire] #ppRing i { background:radial-gradient(circle at 36% 22%,#ff9a7c,#f2492b 62%); box-shadow:0 14px 0 #a92711,inset 0 5px 0 #ffffff60; }
+#partyPad[data-fire][data-down=true] { filter:none; } #partyPad[data-fire][data-down=true] #ppRing i { transform:translateY(10px); box-shadow:0 4px 0 #a92711; }
+#partyPad[data-fire] #ppSmall { min-height:1.3em; }
+@media (orientation:landscape) and (max-height:480px) { #partyPad[data-fire] #ppRing { width:78svh; } }

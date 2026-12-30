@@ -86,38 +86,6 @@ export function buildLake(st, parent, pierW) {
   };
 }
 
-export function buildWoods(st, parent) {
-  const r = rng(31), soft = [], solid = [], far = [], tiny = [];
-  soft.push([box(140, 0.2, 90, 0, -0.1, -22), '#86cc5c']);
-  // A path that winds into the trees, and the hills behind them.
-  for (let i = 0; i < 16; i++) soft.push([at(new THREE.CylinderGeometry(1.7 - i * 0.06, 1.7 - i * 0.06, 0.02, 18).scale(1.35, 1, 0.8), Math.sin(i * 0.45) * 1.6 + 0.6, 0.012 + i * 0.001, 4.5 - i * 1.35), '#e2c98f']);
-  for (const [x, z, w, h, c] of [[-34, -52, 30, 10, '#8cc58a'], [8, -60, 42, 13, '#97cc9b'], [46, -54, 32, 11, '#8ac38c']]) soft.push([at(new THREE.SphereGeometry(1, 24, 12).scale(w, h, w * 0.5), x, -h * 0.12, z), c]);
-  // Pale trees far away, clearer ones closer: the middle stays calm so that the animals stand out.
-  for (let i = 0; i < 24; i++) { const x = -30 + i * 2.6 + r(), z = -23 - r() * 7, q = 1.2 + r() * 0.8; far.push([cyl(0.2 * q, 0.3 * q, 2 * q, x, q, z, 6), '#8fa57e'], [at(r() < 0.5 ? new THREE.ConeGeometry(1.2 * q, 4 * q, 7) : new THREE.IcosahedronGeometry(1.5 * q, 1), x, 3.2 * q, z), ['#8cc48b', '#80bb84', '#98cc92'][i % 3]]); }
-  for (let i = 0; i < 13; i++) tree(solid, r, -17 + i * 2.85 + r() * 0.9, 0, -9.5 - r() * 4.5, 0.95 + r() * 0.5, i % 3 === 1);
-  for (const [x, z, q] of [[-9.6, -2.2, 1.55], [9.9, -2.6, 1.6], [-12.4, -5.5, 1.5], [12.6, -5, 1.45]]) tree(solid, r, x, 0, z, q);
-  // Bushes, logs, stones, mushrooms, ferns
-  for (const [x, z, q] of [[-6.8, -4.6, 0.8], [-5.8, -5.2, 0.55], [7.1, -4.8, 0.85], [6, -5.4, 0.5], [-1.9, -7.2, 0.6], [2.7, -7.6, 0.7], [-8.6, 1.6, 0.6], [8.8, 1.4, 0.65]]) for (const [a, b, s] of [[0, 0.5, 1], [0.8, 0.35, 0.7], [-0.75, 0.38, 0.75]]) solid.push([at(new THREE.IcosahedronGeometry(s * q, 1).scale(1.1, 0.9, 1), x + a * q, b * q, z), LEAF[(x + 20 | 0) % 4]]);
-  solid.push([at(new THREE.CylinderGeometry(0.42, 0.46, 3, 12).rotateZ(Math.PI / 2).rotateY(0.25), -6.4, 0.4, -1.9), '#8f623f'], [at(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 12).rotateZ(Math.PI / 2).rotateY(0.25), -4.93, 0.4, -2.27), '#e8c791'], [cyl(0.55, 0.68, 0.6, 6.6, 0.3, -2.1, 12), '#8f623f'], [cyl(0.5, 0.5, 0.04, 6.6, 0.61, -2.1, 12), '#e8c791']);
-  for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1; solid.push([at(new THREE.IcosahedronGeometry(0.2 + r() * 0.3, 0).scale(1.3, 0.8, 1), s * (4.4 + r() * 5), 0.08, -3 - r() * 4), '#a9adb0']); }
-  for (const [x, z, q] of [[-5.5, -1.1, 1], [-5.1, -0.9, 0.7], [5.8, -1.2, 1.1], [6.2, -0.9, 0.7], [-7.9, 0.4, 0.9], [7.7, 0.2, 0.8]]) { tiny.push([cyl(0.06 * q, 0.08 * q, 0.26 * q, x, 0.13 * q, z, 8), CREAM], [at(new THREE.SphereGeometry(0.2 * q, 12, 6, 0, 7, 0, Math.PI / 2), x, 0.24 * q, z), RED]); for (let k = 0; k < 4; k++) tiny.push([at(new THREE.SphereGeometry(0.03 * q, 5, 4), x + Math.cos(k * 1.7) * 0.12 * q, 0.38 * q, z + Math.sin(k * 1.7) * 0.12 * q), '#ffffff']); }
-  for (let i = 0; i < 190; i++) { const x = (r() - 0.5) * 24, z = 4 - r() * 13, h = 0.16 + r() * 0.2; for (const a of [-0.35, 0, 0.35]) tiny.push([at(new THREE.ConeGeometry(0.03, h, 3), x + a * 0.16, h / 2, z, 0, 0, -a), i % 2 ? '#66b04a' : '#74bd52']); }
-  for (let i = 0; i < 110; i++) { const s = r() < 0.5 ? -1 : 1; tiny.push([at(new THREE.OctahedronGeometry(0.06 + r() * 0.04), s * (2.6 + r() * 8), 0.16 + r() * 0.1, 3 - r() * 10), ['#ff7fa8', '#ffffff', GOLD, '#b58cff'][i % 4]]); }
-  st.solid(soft, { cast: false, flat: false, parent }); st.solid(far, { cast: false, receive: false, parent }); st.solid(solid, { parent }); st.solid(tiny, { cast: false, receive: false, parent });
-  // Sunbeams between the trees
-  const beam = new THREE.MeshBasicMaterial({ color: '#fff3c0', transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), beams = [];
-  for (const [x, z, w] of [[-6, -7, 1.6], [-1.6, -8, 1], [3.8, -7.4, 1.9], [8.2, -8, 1.2]]) { const g = new THREE.PlaneGeometry(w, 15); g.attributes.position.setX(2, -w); g.attributes.position.setX(3, w); const m = new THREE.Mesh(g, beam.clone()); m.position.set(x, 5, z); m.rotation.z = -0.32; parent.add(m); beams.push(m); }
-  const sky = clouds(st, parent, 8, 15, -62, 50);
-  const flies = [0, 1, 2, 3].map((i) => { const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: ['#ff9f43', '#5b8def', '#ff7ac8', '#ffe27a'][i], side: THREE.DoubleSide }); for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CircleGeometry(0.09, 8).translate(s * 0.08, 0, 0), m); g.add(w); } parent.add(g); return g; });
-  return {
-    update(t) {
-      sky.position.x = Math.sin(t * 0.015) * 8;
-      beams.forEach((b, i) => { b.material.opacity = 0.07 + Math.sin(t * 0.5 + i * 1.7) * 0.035; });
-      flies.forEach((g, i) => { const a = t * 0.5 + i * 1.7; g.position.set((i % 2 ? 1 : -1) * 6.5 + Math.sin(a) * 1.4, 0.8 + Math.sin(a * 2.3) * 0.3, 0.6 + Math.cos(a * 1.3)); g.children[0].rotation.y = Math.sin(t * 16 + i) * 1.1; g.children[1].rotation.y = -g.children[0].rotation.y; });
-    },
-  };
-}
-
 /** A friendly cartoon fish that swims towards +x. userData.paint(colour) recolours it. */
 export function makeFish(q = 1) {
   const g = new THREE.Group(), skin = new THREE.MeshLambertMaterial(), fin = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), belly = new THREE.MeshLambertMaterial({ color: '#fff6e0' }), white = new THREE.MeshBasicMaterial({ color: '#ffffff' }), ink = new THREE.MeshBasicMaterial({ color: '#1c1530' });

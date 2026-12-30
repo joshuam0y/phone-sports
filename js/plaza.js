@@ -24,22 +24,16 @@ const STICK = 0.15;
 export const HOODS = [
   { id: 'rackets', name: 'Racket sports', sports: ['tennis', 'pickleball', 'badminton', 'tabletennis', 'volleyball'] },
   { id: 'games', name: 'Balls & targets', sports: ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'golf'] },
-  { id: 'track', name: 'Track & party games', sports: ['track', 'donkey', 'outdoors', 'fishing', 'hunting', 'party'] },
+  { id: 'track', name: 'Track & party games', sports: ['track', 'donkey', 'fishing', 'hunting'] },
   { id: 'racing', name: 'Racing', sports: ['karts'] },
 ];
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
 export const SOON = [
   { id: 'track', name: 'Track & Field', color: '#c2410c' },
   { id: 'donkey', name: 'Pin the Tail', color: '#b5651d' },
-  { id: 'outdoors', name: 'Lake & Woods', color: '#2a7f8f' },
+  { id: 'fishing', name: 'Fishing', color: '#1f7f8c' },
+  { id: 'hunting', name: 'Hunting', color: '#8a4a1c' },
 ];
-/** Wide entrances to the four neighbourhoods: [hood, x, z, turn]. */
-const gate = (id, degrees, distance = 11) => {
-  const a = degrees * Math.PI / 180, x = Math.round(Math.sin(a) * distance * 100) / 100, z = Math.round(-Math.cos(a) * distance * 100) / 100;
-  return [id, x, z, Math.atan2(-x, -z)];
-};
-export const HOOD_GATES = [gate('rackets', -64.2, 17), gate('games', 51.7, 17), gate('track', -23.2, 16), gate('racing', -100.9, 18)];
-export const LAMPS = [[-9.19, -11.85], [2.09, -14.85], [-7.5, 6.5], [7.5, 6.5]];
 export const BENCHES = [[-10, 9.5], [12, 9.5]];
 export const hoodOf = (id) => HOODS.find((h) => h.sports.includes(id))?.id ?? null;
 
@@ -85,6 +79,19 @@ export function planPark(sportIds) {
   }
   return spots;
 }
+
+// The big signs and the lamps at the back stand between two sports, wherever those are, so they never block the way to one.
+const degreesOf = (s) => Math.atan2(s.x, -s.z) * 180 / Math.PI;
+const GAPS = (() => { const r = planPark(HOODS.flatMap((h) => h.sports)).map((s) => ({ at: degreesOf(s), hood: s.hood })).sort((a, b) => a.at - b.at); return r.slice(1).map((s, i) => ({ at: (r[i].at + s.at) / 2, hood: r[i].hood, inside: r[i].hood === s.hood })); })();
+const spotAt = (degrees, distance) => { const a = degrees * Math.PI / 180; return [Math.round(Math.sin(a) * distance * 100) / 100, Math.round(-Math.cos(a) * distance * 100) / 100]; };
+const gate = (id, distance) => {
+  const own = GAPS.filter((g) => g.hood === id), inner = own.filter((g) => g.inside), list = inner.length ? inner : own, g = list[(list.length - 1) >> 1], [x, z] = spotAt(g.at, distance); g.used = true;
+  return [id, x, z, Math.atan2(-x, -z)];
+};
+const lamp = (degrees, distance) => { const g = GAPS.filter((q) => !q.used).reduce((a, q) => (Math.abs(q.at - degrees) < Math.abs(a.at - degrees) ? q : a)); g.used = true; return spotAt(g.at, distance); };
+/** Wide entrances to the four neighbourhoods: [hood, x, z, turn]. */
+export const HOOD_GATES = [gate('rackets', 17), gate('games', 17), gate('track', 16), gate('racing', 18)];
+export const LAMPS = [lamp(-37, 15), lamp(8, 15), [-7.5, 6.5], [7.5, 6.5]];
 
 /** Where each sport's set piece stands (kept for callers that only know how many sports there are). */
 export function layout(count) {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { HOLD } from '../js/catalog.js';
 import { createDetector } from '../js/motion-more.js';
 
 /** A phone held like a TV remote, tipped back by 'start' degrees. Positive pitch turns the top up. */
@@ -83,13 +84,20 @@ test('hunting: aiming slowly, trembling and turning sideways do not fire', () =>
   assert.equal(down.shots.length, 0, 'a flick down');
 });
 
-test('hunting: flicks fire only in hunting, and touching the party screen does not shoot', () => {
+test('hunting: flicks fire only in hunting; with a thumb on the glass only the thumb fires, where the sight was before the tap', () => {
   const pin = phone('point');
   pin.turn(20, 150); pin.wait(300);
   assert.equal(pin.shots.length, 0);
-  const pad = readFileSync(new URL('../js/phone-party.js', import.meta.url), 'utf8');
-  assert.equal(pad.includes("Tap anywhere"), false); assert.equal(pad.includes("fire("), false);
-  const screen = readFileSync(new URL('../js/sports/outdoors.js', import.meta.url), 'utf8');
-  assert.match(screen, /Point your phone at the screen\. Flick up to shoot\./);
-  assert.doesNotMatch(screen, /tap to shoot|Aim & tap|Aim and tap/i);
+  const p = phone('hunt'); p.d.tap = true;
+  p.turn(6, 600, true); p.wait(500); const aim = { ...p.d.steady };
+  near(aim, p.d.point); p.turn(14, 150); p.wait(300); assert.equal(p.shots.length, 0, 'no flick while the thumb shoots');
+  const q = phone('hunt'); q.d.tap = true; q.wait(400); const held = { ...q.d.point };
+  q.sample(120); q.sample(120); near(q.d.steady, held, 0.02); // the jolt of the tap does not move the shot
+});
+
+test('only hunting turns the whole phone into a fire button, and it says so in one line', () => {
+  const pad = readFileSync(new URL('../js/phone-party.js', import.meta.url), 'utf8'), hunt = readFileSync(new URL('../js/sports/hunt.js', import.meta.url), 'utf8');
+  assert.match(pad, /if \(!rate \|\| pad\.hidden\)/); assert.match(pad, /if \(!rate \|\| e\.target/); assert.match(hunt, /fire: p\.power === 0 \? 2 : 1/);
+  for (const f of readdirSync(new URL('../js/sports/', import.meta.url))) if (f !== 'hunt.js') assert.doesNotMatch(readFileSync(new URL(`../js/sports/${f}`, import.meta.url), 'utf8'), /pad: \{[^}]*\bfire:/, f);
+  assert.equal(HOLD.hunt, 'Point your phone at the screen. Tap it to shoot.');
 });

@@ -154,7 +154,7 @@ export const LESSONS = {
   },
   hunt: {
     title: 'Hunting', view: 'back', tv: true,
-    steps: ['Hold your phone upright and point it at the screen.', 'Point left, right, up or down to move your sight.', 'Flick up quickly to shoot. Leave animals with a ribbon alone.'],
+    steps: ['Point your phone at the big screen. Upright or sideways, both work.', 'Move the phone to move your sight.', 'Tap anywhere on your phone to shoot. Leave the ones with a heart alone.'],
     frames: [
       F(0, 0, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(2.4, 1, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
       F(3.2, 1, [-0.24, 1.22, 0.46], [0, 0.4, 0.92], [0, 0.92, -0.4]), F(4.2, 1, [-0.16, 1.15, 0.46], [0.3, 0.1, 0.95], [0, 1, 0]),
@@ -169,7 +169,6 @@ export function lessonsFor(sportId, mode) {
   if (!sport) return [];
   if (sportId === 'baseball') return mode === 'derby' ? ['bat'] : ['bat', 'throw'];
   if (sportId === 'volleyball') return ['volley'];
-  if (sportId === 'outdoors') return ['rod', 'hunt'];
   return [sport.inputs[0] ?? 'golf'];
 }
 

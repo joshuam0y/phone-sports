@@ -8,7 +8,7 @@ import { rng } from '../js/scene-util.js';
 import { CATALOG } from '../js/catalog.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: '#ff5a36', connected: true, avatar: {}, handed: 'right' }));
-const FILES = { basketball: ['basketball', 'createBasketball'], darts: ['darts', 'createDarts'], boxing: ['boxing', 'createBoxing'], sword: ['sword', 'createSword'], archery: ['archery', 'createArchery'], karts: ['kart', 'createKarts'], donkey: ['donkey', 'createDonkey'], outdoors: ['outdoors', 'createOutdoors'], track: ['track', 'createTrack'] };
+const FILES = { basketball: ['basketball', 'createBasketball'], darts: ['darts', 'createDarts'], boxing: ['boxing', 'createBoxing'], sword: ['sword', 'createSword'], archery: ['archery', 'createArchery'], karts: ['kart', 'createKarts'], donkey: ['donkey', 'createDonkey'], fishing: ['outdoors', 'createOutdoors'], hunting: ['hunt', 'createHunt'], track: ['track', 'createTrack'] };
 const shape = (source, key) => { const m = new RegExp(`\\b${key}: (\\{[^}]*\\})`).exec(source); return m ? Function(`return ${m[1]}`)() : {}; };
 
 for (const def of CATALOG) {

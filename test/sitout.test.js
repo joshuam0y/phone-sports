@@ -347,8 +347,8 @@ test('friends can pick the relay, hunting and a golf course; without a choice, a
     return [shown, s?.options.mode];
   };
   assert.deepEqual(await play('track', 'relay'), ['relay', 'relay']);
-  assert.deepEqual(await play('outdoors', 'hunt'), ['hunt', 'hunt']);
-  assert.deepEqual(await play('outdoors'), ['both', 'both']);
+  assert.deepEqual(await play('hunting', 'hearts'), ['hearts', 'hearts']);
+  assert.deepEqual(await play('hunting'), ['points', 'points']);
   assert.equal((await play('golf', 'snow'))[0], 'snow');
   assert.deepEqual(await play('tennis', 'easy', 2), ['versus', 'versus']);
 });

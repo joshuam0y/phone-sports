@@ -169,7 +169,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     setText($('setGame'), `${s.name}: ${mode?.name ?? ''}`);
     if ($('setModes').dataset.sport !== s.id) { $('setModes').dataset.sport = s.id; $('setModes').replaceChildren(...[...$('pickModes').children].map((b) => b.cloneNode(true))); }
     for (const b of $('setModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
-    // With friends most sports start in their standard mode. Golf, Lake & Woods and Track & Field can be picked. Karts pick a track before the race.
+    // With friends most sports start in their standard mode. Golf, Hunting and Track & Field can be picked. Karts pick a track before the race.
     const alone = !(state?.players >= 2) || s.id === 'karts' || friendsPick(s.id);
     $('setModes').hidden = !free || !alone || s.id === 'karts';
     $('setSport').hidden = !free || s.id === 'karts';
@@ -209,6 +209,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       if (kind === 'hunt') detector.lined = lined;
       dropHold();
     }
+    if (kind === 'hunt') detector.tap = Boolean(play?.pad && 'fire' in play.pad) || sport.id === 'hunting'; // a thumb shoots, not a flick
     // A new match centres the hunting pointer again, even when it is the same sport.
     const word = kind === 'hunt' && typeof play?.stroke === 'string' && play.stroke.startsWith('centre') ? play.stroke + '/' + sport.n : play?.stroke;
     detector?.expect(word, play.side);
@@ -341,7 +342,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   });
 
   // ---------- one big picture for the party games ----------
-  const party = createPartyPad({ make, sound, leave: () => paint(), menu: () => {
+  const party = createPartyPad({ make, sound, fire: () => { const q = detector?.kind === 'hunt' ? detector.steady : null; if (q) swung({ t: 'hunt', x: q.x, y: q.y }); }, leave: () => paint(), menu: () => {
     const end = $('endGame');
     if (!state?.leading || !end || end.hidden) return false;
     end.click();
