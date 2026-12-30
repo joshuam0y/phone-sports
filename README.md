@@ -1,6 +1,6 @@
 # Pocket Sports
 
-Golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing and archery on your big screen, with your phone as the controller. **Play: https://joshuam0y.github.io/phone-sports/**
+Golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery and air hockey on your big screen, with your phone as the controller. **Play: https://joshuam0y.github.io/phone-sports/**
 
 1. Open the link on a computer, tablet or TV browser.
 2. Scan the QR code with an iPhone (Safari) or Android phone (Chrome) and allow motion access if asked.

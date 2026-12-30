@@ -95,6 +95,11 @@ export const PIECES = {
     paint(c) { circle(c, 0, -0.4, 2.3, '#d8552a'); circle(c, 0, -0.4, 1.9, '#e8703f'); circle(c, 0, -0.4, 1.1, '#5cb548'); },
     build(add) { for (const s of [-1, 1]) add(rod(0.05, 1.1, s * 1.2, 0.55, -2.2), '#fffdf3'); add(box(2.6, 0.08, 0.08, 0, 1.0, -2.2), '#ffd23f'); add(box(1.6, 0.3, 1.2, 0, 0.15, -1.6), '#b3246b'); },
   },
+  airhockey: {
+    paint(c) { rect(c, 0, -0.4, 4.4, 4.8, '#1d1450'); lines(c, 4, 4.4, '#ff4fa8'); for (const [x, z, k] of [[-1.5, 1.1, '#2fd4ff'], [1.4, 0.7, '#ffe14a'], [0, 1.4, '#ff4fa8']]) circle(c, x, z, 0.16, k); },
+    build(add) { add(roundedBox(2.4, 0.3, 1.44, 0.08).translate(0, 0.72, -1.8), '#24309c'); for (const s of [-1, 1]) { add(box(1.02, 0.02, 1.16, s * 0.51, 0.885, -1.8), s < 0 ? '#aeeaff' : '#ffc0de'); add(box(2.36, 0.09, 0.09, 0, 0.92, -1.8 + s * 0.64), s < 0 ? '#2fd4ff' : '#ff4fa8'); add(box(0.09, 0.09, 0.4, s * 1.12, 0.92, -1.36), WHITE); add(box(0.09, 0.09, 0.4, s * 1.12, 0.92, -2.24), WHITE); for (const z of [-0.45, 0.45]) add(box(0.2, 0.6, 0.2, s * 0.9, 0.3, -1.8 + z), '#1a1248'); }
+      add(box(0.05, 0.022, 1.16, 0, 0.887, -1.8), '#6a35c9'); for (const [x, z, k] of [[-0.65, -1.7, '#2878e0'], [0.68, -1.95, '#e8432e']]) { add(at(new THREE.CylinderGeometry(0.16, 0.17, 0.06, 20), x, 0.93, z), k); add(at(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 14), x, 1.02, z), WHITE); } add(at(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 18), 0.1, 0.92, -1.6), '#ff5a1f'); },
+  },
   archery: {
     paint(c) { c.save(); c.scale(1, 1.2); circle(c, 0, -0.3, 2.1, '#5cb548'); c.restore(); line(c, -1, 0.6, 1, 0.6, WHITE, 0.12); },
     build(add) { for (const s of [-1, 1]) add(rod(0.06, 2.3, s * 0.65, 1.1, -2.35, 0.15, s * -0.15), WOOD); add(rod(0.06, 2.1, 0, 1, -2.75, -0.3), WOOD); [[0.95, '#f2dc9b'], [0.88, WHITE], [0.7, '#23262f'], [0.53, '#38b6e8'], [0.35, '#e8432e'], [0.17, '#ffd23f']].forEach(([r, k], i) => add(disc(r, 0.2 + i * 0.015, 0, 1.45, -2.1), k)); add(rod(0.022, 0.8, 0.08, 1.52, -1.65, 1.5), WOOD); add(rod(0.022, 0.8, -0.28, 1.3, -1.65, 1.65), WOOD); },

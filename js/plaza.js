@@ -24,7 +24,7 @@ const STICK = 0.15;
 export const HOODS = [
   { id: 'rackets', name: 'Racket sports', sports: ['tennis', 'pickleball', 'badminton', 'tabletennis', 'volleyball'] },
   { id: 'games', name: 'Balls & targets', sports: ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'golf'] },
-  { id: 'track', name: 'Track & party games', sports: ['track', 'donkey', 'fishing', 'hunting'] },
+  { id: 'track', name: 'Track & party games', sports: ['track', 'donkey', 'airhockey', 'fishing', 'hunting'] },
   { id: 'racing', name: 'Racing', sports: ['karts'] },
 ];
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
@@ -44,9 +44,9 @@ const PLACES = { rackets: 5, games: 10, track: 6, racing: 5 };
 function arcPlaces(count) {
   const samples = [];
   let length = 0, prev = null;
-  for (let i = 0; i <= 600; i++) {
-    const a = (-112 + 224 * i / 600) * Math.PI / 180;
-    const x = 35 * Math.sin(a), z = -26.5 * Math.cos(a);
+  for (let i = 0; i <= 2400; i++) {
+    const a = (-110.5 + 221 * i / 2400) * Math.PI / 180;
+    const x = 34.9 * Math.sin(a), z = -28.2 * Math.cos(a);
     if (prev) length += Math.hypot(x - prev[0], z - prev[1]);
     const p = [x, z];
     samples.push({ length, p }); prev = p;
@@ -129,6 +129,7 @@ export function solidsOf(spots) {
       case 'boxing': for (const a of [-1, 1]) post(a * 1.9, -2.4); break;
       case 'sword': post(0, -2.1, 0.6); break;
       case 'karts': post(-0.2, -1.95, 0.8); post(1.35, -2.3, 0.08); break;
+      case 'airhockey': out.push({ ...at(0, -1.8), box: [1.2, 0.72], c, n }); break;
       default: post(0, -2, 0.55);
     }
     // the sign post

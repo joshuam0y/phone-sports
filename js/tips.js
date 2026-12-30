@@ -4,7 +4,7 @@ import { lessonsFor } from './lessons.js';
 // One rule for the whole game: only press when you hold something that you let go of.
 const PRESS = {
   bowl: 'Press and hold, then let go', dart: 'Press and hold, then let go', bow: 'Press and hold, then let go',
-  steer: 'Tilt to steer. Tap the big buttons', shoot: 'No pressing. Flick up, then forward', throw: 'No pressing. Just throw', box: 'No pressing. Just punch', sword: 'No pressing. Just slash', track: 'No pressing. Just pump and flick',
+  steer: 'Tilt to steer. Tap the big buttons', slide: 'Slide your thumb on the screen', shoot: 'No pressing. Flick up, then forward', throw: 'No pressing. Just throw', box: 'No pressing. Just punch', sword: 'No pressing. Just slash', track: 'No pressing. Just pump and flick',
 };
 /** Does this motion need a thumb on the screen? In words, for one lesson. */
 export const pressWords = (kind) => PRESS[kind] ?? 'No pressing. Just swing';
@@ -24,6 +24,7 @@ export const TIPS = {
   boxing: ['Hold the phone up by your chin to block.', 'Wait for the wind-up, block it, then hit back.', 'Mix straight punches, hooks and uppercuts.'],
   sword: ['Flat blade stops a chop. Upright stops a side cut.', 'A clean block makes them dizzy. Hit back!', 'Mix your directions for a combo!', 'Their guard is up? Slash along their blade.', 'Fight: one big swing beats five little ones.', 'Fight: hits and blocks fill your bar. Full? Swing big!'],
   karts: ['Tap Drift in a bend, then steer straight for a boost.', 'Tap Drift just before Go! for a rocket start.', 'Tap Drift in the air off a ramp for a boost.', 'Leading? Keep a bubble shield for later.', 'Aim for the glowing arrows on the road.'],
+  airhockey: ['Stay in front of your goal, then strike.', 'Push through the puck for a fast shot.', 'Bounce it off the side wall to get past them.', 'Lift your thumb and your paddle guards the goal.', 'The last 45 seconds have two pucks!'],
   donkey: ['Listen to your phone: warmer means you are getting closer.', 'Small tilts are enough. Go slowly near the tail.', 'Hold still for a moment to stick your pin.'],
   fishing: ['Cast farther to find bigger fish.', 'Wait for PULL UP! A nibble is not the bite.', 'Tilt away from a pulling fish. Stop when the line is red.'],
   hunting: ['Hit five in a row and your points double.', 'Pop the purple balloons: they hold a surprise.', 'A pink heart means friend. Leave that one alone.', 'Shoot the pinecones before they reach the cart.'],

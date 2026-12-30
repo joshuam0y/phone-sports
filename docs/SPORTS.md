@@ -1,6 +1,6 @@
 # Sports collection: contract for every sport
 
-The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery.
+The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery, air hockey.
 One lobby, one avatar per player, one phone page. Read DESIGN.md first (static site, ES modules, relative URLs, no build, iPhone-only controllers,
 host is authoritative, watchers mirror). Original names and art only: nothing from Nintendo or Golden Tee.
 
@@ -48,6 +48,7 @@ box:    {t:'box', seq, punch, power}                 punch 'jab'|'hook'|'upper'
 aim:    {t:'aim', on, x, y, draw, steady}            20 times a second while the button of dart or bow is held; on:false when let go without a shot
 sword:  {t:'sword', seq, power, dir}                 dir in radians: where the tip travels, 0 = right, PI/2 = up
 blade:  {t:'blade', x, y, f, on}                     where the sword points (right, up, ahead), 20 times a second while it moves; on = a block. Not answered
+slide:  {t:'slide', on, x, y}                        air hockey: the thumb on the drawing of your half, -1..1, right and away; many times a second, on:false when it lifts. No seq
 steer:  {t:'steer', x}                               karts: the phone as a wheel, -1..1, right positive; when it changes, no seq
 guard:  {t:'guard', on}                              boxing, when it changes. aim and guard carry no seq and are not answered
 button: {t:'button', id}                             one of phoneState.buttons
@@ -77,6 +78,10 @@ Phone -> host: `{t:'pick',sport,mode}` (leader, lobby) `{t:'hand',handed}` `{t:'
 Host -> phone: `state` gains `menu:{sport,mode}` and, during a match, `phase:'sport'` with `sport:{id,n,loading,playing,over,title,play}`; `play` is the
 module's phoneState. `{t:'sport',play}` when only that changes. `{t:'echo',at}` once a second: half the median round trip is `lagSec`.
 Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
+
+## Air hockey
+`airhockey-core.js` (table, pucks, paddles, computers, teams), `airhockey.js`, `airhockey-scene.js`, and on the phone `phone-slide.js`: `phoneState().rink = {side, color, big, status}` opens the thumb pad.
+One against one with two people, two a side from three on; with more than four the rest wait on the bench and change in every 15 seconds and after each goal. A paddle nobody holds guards its goal by itself. First to 7 or the lead after 3 minutes; the last 45 seconds have two pucks, and a tie is settled by the next goal.
 
 ## Cups, and people who wait
 - **Cup**: a sport for two becomes a knockout cup when 3 to 8 people play it one against one (racket sports, boxing). `js/bracket.js` (pure) has the draw, byes, places and the flow

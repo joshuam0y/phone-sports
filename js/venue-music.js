@@ -19,6 +19,7 @@ registerTrack('volleyball', 'pickleball');
 registerTrack('fishing', 'darts');
 registerTrack('hunting', 'archery');
 registerTrack('track', 'tabletennis');
+registerTrack('airhockey', 'tabletennis');
 /** The track for a sport, 'lobby' for the plaza, or null. */
 export function trackFor(sport) {
   if (!sport || sport === 'lobby') return 'lobby';
@@ -157,6 +158,10 @@ export function intensityOf(sport, s, mode) {
       if (stage >= 2 || most >= 4 && mode !== 'three') return 2;
       if (stage >= 1 || most >= 3) return closeRace(s.score, 5) || s.score?.length < 2 ? 2 : 1;
       return 0;
+    }
+    case 'airhockey': {
+      if (over || s.sudden || Math.max(0, ...nums(s.score)) >= 6 || s.late) return 2;
+      return closeRace(s.score, 1) && nums(s.score).some((x) => x > 1) ? 1 : 0;
     }
     case 'karts': {
       if (over || ph === 'over') return 2;

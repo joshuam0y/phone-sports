@@ -108,3 +108,17 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 #partyPad[data-fire][data-down=true] { filter:none; } #partyPad[data-fire][data-down=true] #ppRing i { transform:translateY(10px); box-shadow:0 4px 0 #a92711; }
 #partyPad[data-fire] #ppSmall { min-height:1.3em; }
 @media (orientation:landscape) and (max-height:480px) { #partyPad[data-fire] #ppRing { width:78svh; } }
+
+/* ---------- air hockey: your half of the table, your paddle under your thumb ---------- */
+#slidePad { --team:#12a5e8; --ice:#bfeeff; position:fixed; inset:0; z-index:3; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(8px,2.2svh,20px); padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)); color:var(--ink); background:var(--shell); touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+#slidePad[data-side="1"] { --team:#ec3a92; --ice:#ffd3e8; } #slidePad[hidden] { display:none; }
+#slidePad header { align-self:stretch; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#spScore { flex:1; padding:4px 14px; text-align:center; color:#ffe08a; background:var(--glass); border:7px solid var(--deep); border-radius:22px; font:800 clamp(28px,5svh,42px)/1.1 "DIN Condensed","Roboto Condensed","Arial Narrow",var(--display); font-variant-numeric:tabular-nums; }
+#spLeave { min-height:48px; padding:4px 18px; font-size:17px; color:#fff; background:linear-gradient(#5d6974,#434e59); border-radius:99px; box-shadow:0 4px 0 #2a333c,inset 0 2px 0 #ffffff40; }
+#spRink { position:relative; box-sizing:border-box; flex:none; width:min(calc(100vw - 32px),calc(100svh - 190px)); aspect-ratio:1; overflow:hidden; background:radial-gradient(circle,#5a6a9a38 0 2px,#0000 2.5px) 0 0/22px 22px,var(--ice); border:12px solid var(--deep); border-radius:34px; box-shadow:0 3px 0 #fff,inset 0 0 0 4px var(--team); }
+#spGoal { position:absolute; left:-19%; top:50%; width:38%; aspect-ratio:1; transform:translateY(-50%); border-radius:50%; border:6px solid var(--team); background:color-mix(in srgb,var(--team) 26%,#0000); } #slidePad[data-side="1"] #spGoal { left:auto; right:-19%; }
+#spLine { position:absolute; right:0; top:0; bottom:0; width:9px; background:#6a35c9; } #slidePad[data-side="1"] #spLine { right:auto; left:0; }
+#spWord { position:absolute; inset:0; display:grid; place-items:center; padding:0 12%; text-align:center; font-size:clamp(30px,9vw,46px); line-height:1.05; color:var(--deep); pointer-events:none; }
+#spPaddle { position:absolute; width:27%; aspect-ratio:1; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none; background:radial-gradient(circle at 42% 34%,#fff 0 17%,#0000 18%),radial-gradient(circle,color-mix(in srgb,var(--pad) 72%,#fff) 0 34%,var(--pad) 36% 78%,color-mix(in srgb,var(--pad) 65%,#000) 80%); box-shadow:0 7px 0 #0003,0 0 0 5px #fff; }
+#slidePad[data-down=true] #spPaddle { box-shadow:0 3px 0 #0003,0 0 0 9px #ffe14a; } #slidePad p { margin:0; text-align:center; font-size:22px; font-weight:800; }
+@media (orientation:landscape) and (max-height:560px) { #slidePad { flex-direction:row; } #slidePad header { align-self:center; flex-direction:column; } #spRink { width:calc(100svh - 34px); } }

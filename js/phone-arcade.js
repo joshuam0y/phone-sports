@@ -7,6 +7,7 @@ import { createLessonSheet } from './lesson-sheet.js';
 import { createKartPad } from './phone-kart.js';
 import { createPartyPad } from './phone-party.js';
 import { createPhoneVote } from './phone-vote.js';
+import { createSlidePad } from './phone-slide.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
@@ -359,14 +360,20 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   });
 
   // ---------- one big picture for the party games ----------
-  const party = createPartyPad({ make, sound, fire: () => { const q = detector?.kind === 'hunt' ? detector.steady : null; if (q) swung({ t: 'hunt', x: q.x, y: q.y }); }, leave: () => paint(), menu: () => {
+  const endMenu = () => {
     const end = $('endGame');
     if (!state?.leading || !end || end.hidden) return false;
     end.click();
     return true;
-  } });
+  };
+  const party = createPartyPad({ make, sound, fire: () => { const q = detector?.kind === 'hunt' ? detector.steady : null; if (q) swung({ t: 'hunt', x: q.x, y: q.y }); }, leave: () => paint(), menu: endMenu });
   $('acButtons').after(make('<button type="button" id="acParty" class="big" hidden>Back to the game</button>'));
   $('acParty').onclick = () => { party.back(); paint(); };
+
+  // ---------- air hockey: a paddle under the thumb ----------
+  const table = createSlidePad({ make, sound, leave: () => paint(), menu: endMenu, slide: (on, x, y) => stream({ t: 'slide', on, x: round(x), y: round(y) }) });
+  $('acButtons').after(make('<button type="button" id="acTable" class="big" hidden>Back to the table</button>'));
+  $('acTable').onclick = () => { table.back(); paint(); };
 
   // ---------- hold to bowl, or to aim ----------
   function paintHold(words, more) {
@@ -450,6 +457,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     const partying = Boolean(sport && !sport.over && play?.pad && open());
     party.paint(partying ? play.pad : null, Boolean(sport && !sport.over));
     $('acParty').hidden = !partying || party.open;
+    const sliding = Boolean(sport && !sport.over && play?.rink && open());
+    table.paint(sliding ? play.rink : null, Boolean(sport && !sport.over));
+    $('acTable').hidden = !sliding || table.open;
     panel.hidden = !sport;
     $('play').toggleAttribute('data-sport', Boolean(sport));
     $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
@@ -547,7 +557,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     sample, paint,
     /** Should this touch on the play screen be ignored? */
     blocks(e) {
-      if (play?.detect === 'steer' || play?.pad) return false; // steering is not swinging
+      if (play?.detect === 'steer' || play?.pad || play?.rink) return false; // steering is not swinging
       if ($('acHold').contains(e.target)) return false; // its press and release are the shot
       return holding !== null || performance.now() < busyUntil;
     },

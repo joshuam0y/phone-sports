@@ -71,6 +71,8 @@ export const TUNING = {
   // inward for a hook, or outward to wind one up
   // full: deg of tilt for the wheel right over; dead: deg around the middle that count as straight (motion-kart.js)
   steer: { full: 38, dead: 2.5 },
+  // air hockey: the thumb does it all (phone-slide.js); this entry lets the menu know the kind
+  slide: { fullRate: 1 },
   // reachX, reachY: deg from the middle to the edge; tip: how much a sideways tip counts next to turning; backMs: a shot is aimed this long before the tap
   point: { fullRate: 1, reachX: 27, reachY: 20, tip: 0.6, backMs: 50 }, hunt: { fullRate: 1, reachX: 24, reachY: 17, tip: 0.6, backMs: 50 },
   // deg/s. min, solo: slowest cast with and without drawing back first; jerk, any: a pull up, or any other way; lift: m/s. still, full: share of a lively circle

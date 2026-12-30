@@ -16,6 +16,7 @@ test('the park has four neighbourhoods, each a short straight walk from the foun
   for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) assert.equal(hood(id), 'rackets', id);
   for (const id of ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'golf']) assert.equal(hood(id), 'games', id);
   assert.equal(hood('karts'), 'racing');
+  assert.equal(hood('airhockey'), 'track');
   for (const id of ['track', 'donkey', 'fishing', 'hunting']) {
     const s = spots.find((q) => q.id === id); assert.equal(s.hood, 'track'); assert.equal(s.soon, !ids.includes(id));
     assert.equal(planPark(ids.filter((x) => x !== id)).find((q) => q.id === id).soon, true, id + ' coming soon when not in the catalog');
@@ -118,6 +119,7 @@ test('with friends each sport starts in its standard mode; karts keep their trac
   assert.equal(groupMode('tennis', 1), null);
   for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) assert.equal(groupMode(id, 2), 'versus');
   assert.equal(groupMode('boxing', 2), 'versus');
+  for (const n of [2, 4, 8]) assert.equal(groupMode('airhockey', n), 'versus');
   assert.equal(groupMode('sword', 2), 'duel');
   assert.equal(groupMode('sword', 3), 'melee');
   assert.equal(groupMode('karts', 4), null);

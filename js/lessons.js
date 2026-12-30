@@ -134,6 +134,15 @@ export const LESSONS = {
       F(6, 2, [-0.24, 0.98, 0.36], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36], lean: 0.15 }), F(6.25, 2, [-0.18, 1.62, 0.5], [0, 1, -0.1], [0, 0, -1], { o: [0.24, 1.26, 0.36] }), F(7, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
     ],
   },
+  slide: {
+    title: 'Air hockey', view: 'back', tv: true, palm: true,
+    steps: ['Lay your phone flat in your hand, screen up.', 'Slide your thumb. Your paddle on the TV moves the same way.', 'Push the puck into the other goal. Lift your thumb to guard.'],
+    frames: [
+      F(0, 0, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]), F(2.4, 1, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }),
+      F(3.4, 1, [-0.22, 1.1, 0.42], [-0.04, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(4.4, 1, [-0.18, 1.1, 0.42], [0.04, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }),
+      F(5.2, 2, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(5.5, 2, [-0.2, 1.12, 0.45], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(7, 2, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]),
+    ],
+  },
   point: {
     title: 'Pin the Tail', view: 'back', tv: true,
     steps: ['Hold it like a TV remote, top pointing at the screen.', 'Tilt it to move your pin. Your phone says warmer or colder.', 'Hold it still to stick the pin. Nothing to press.'],

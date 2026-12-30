@@ -165,6 +165,7 @@ export class BoxDetector extends MotionDetector {
 /** The right detector for a kind of input. */
 export function createDetector(options) {
   if (options.kind === 'steer') return new SteerDetector();
+  if (options.kind === 'slide') return { kind: 'slide', push: () => null, expect() {} }; // a thumb on the screen; the hand does not matter
   if (options.kind === 'dart' || options.kind === 'bow') return new AimDetector(options);
   if (options.kind === 'box') return new BoxDetector(options);
   if (options.kind === 'point') return new PointDetector(options);
