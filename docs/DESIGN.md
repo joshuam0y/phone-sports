@@ -1,6 +1,6 @@
-# Phone Sports: design and module contract
+# Pocket Sports: design and module contract
 
-Static site on GitHub Pages at `/phone-sports/`. **All URLs must be relative.** Plain ES modules, no build step, no CDN.
+Static site on GitHub Pages at `/pocket-sports/`. **All URLs must be relative.** Plain ES modules, no build step, no CDN.
 `index.html` = big screen. `phone.html` = controller. Phones and screens connect by WebRTC (PeerJS).
 
 - 1-4 players, one phone each, taking turns on one screen. Phones may be anywhere on the internet.

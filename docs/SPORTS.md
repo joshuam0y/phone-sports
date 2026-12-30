@@ -1,6 +1,6 @@
 # Sports collection: contract for every sport
 
-The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery, air hockey, frisbee.
+The project is becoming **Pocket Sports** (repo and Pages path `/pocket-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery, air hockey, frisbee.
 One lobby, one avatar per player, one phone page. Read DESIGN.md first (static site, ES modules, relative URLs, no build, iPhone-only controllers,
 host is authoritative, watchers mirror). Original names and art only: nothing from Nintendo or Golden Tee.
 
