@@ -15,7 +15,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), row = (n) => (n ? Math.floor(n) : 0);
   const person = (who) => row(who) < g.players.length && who !== null; // only what happens to people is heard, or it is one long din
   const shell = createShell({
-    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k'], lists: ['things'], whole: true, rows: { k: 17, things: 6, looks: 5, view: 0 },
+    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k'], lists: ['things'], whole: true, rows: { k: 21, things: 6, looks: 5, view: 0 },
     // 'good:Boost!' is a flash with words of its own
     send: (id, msg) => { const [kind, say] = msg.t === 'feel' ? String(msg.kind).split(':') : []; send(id, kind ? { ...msg, kind, ...(say && { say }) } : msg); },
     tick(f, dt) {
@@ -44,6 +44,10 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (kind === 'hop' || kind === 'trick') tone(330, 0.12, { type: 'triangle', to: 560, gain: 0.14 });
       if (kind === 'land') { tone(100, 0.12, { type: 'triangle', to: 50, gain: 0.3 }); noise(0.07, 400, 0.4); }
       if (kind === 'shield') tone(700, 0.18, { to: 1400, gain: 0.14 });
+      if (kind === 'ride') [784, 988, 1319, 988, 1319].forEach((f, i) => tone(f, 0.12, { type: 'triangle', gain: 0.16, delay: i * 0.08 }));
+      if (kind === 'ducks' || kind === 'quack') for (const d of kind === 'ducks' ? [0, 0.12, 0.24] : [0]) tone(520, 0.1, { type: 'sawtooth', to: 330, gain: 0.09, delay: d });
+      if (kind === 'gum') tone(180, 0.5, { type: 'triangle', to: 520, gain: 0.26 });
+      if (kind === 'rod') { noise(0.35, 2600, 0.18); tone(300, 0.35, { type: 'triangle', to: 900, gain: 0.16 }); }
       if (kind === 'pop') tone(1200, 0.18, { to: 300, gain: 0.14 });
       if (kind === 'lap') tone(988, 0.25, { type: 'triangle', gain: 0.18 });
       if (kind === 'finish') { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.25, { type: 'triangle', gain: 0.2, delay: i * 0.09 })); sound?.cheer?.(0.8); }
@@ -65,7 +69,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
         return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, driftAuto: p.driftAuto, ready: p.ready, left, taken: g.taken(p0.id), level: g.level }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
       }
       if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', stroke: 'lineup', prompt: 'Hold it how you like. Ready…', status: `${track.laps} laps`, buttons: [drift, { id: 'flip' }] };
-      return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: jump && !k.flip ? 'Flick it toward you: flip!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name }] : [])] };
+      return { yourTurn: true, detect: 'steer', status: `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: k.ride > 0 ? 'The flamingo drives. Enjoy!' : k.gum > 0 ? 'Stuck in gum…' : jump && !k.flip ? 'Flick it toward you: flip!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name, pic: k.item }] : [])] };
     },
   });
   const dispose = shell.dispose;

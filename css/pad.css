@@ -122,3 +122,6 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 #spPaddle { position:absolute; width:27%; aspect-ratio:1; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none; background:radial-gradient(circle at 42% 34%,#fff 0 17%,#0000 18%),radial-gradient(circle,color-mix(in srgb,var(--pad) 72%,#fff) 0 34%,var(--pad) 36% 78%,color-mix(in srgb,var(--pad) 65%,#000) 80%); box-shadow:0 7px 0 #0003,0 0 0 5px #fff; }
 #slidePad[data-down=true] #spPaddle { box-shadow:0 3px 0 #0003,0 0 0 9px #ffe14a; } #slidePad p { margin:0; text-align:center; font-size:22px; font-weight:800; }
 @media (orientation:landscape) and (max-height:560px) { #slidePad { flex-direction:row; } #slidePad header { align-self:center; flex-direction:column; } #spRink { width:calc(100svh - 34px); } }
+
+/* ---------- karts: the picture of the item on its button, and what to play ---------- */
+#kartPad .kartPic { display:block; width:min(30vw,30vh,150px); aspect-ratio:1; margin:0 auto 4px; padding:6px; box-sizing:border-box; border-radius:50%; background:#fff8f2; box-shadow:0 0 0 5px #ffffff90; } #kartPad .kartPic:empty { display:none; } .kartPic svg { width:100%; height:100%; display:block; }

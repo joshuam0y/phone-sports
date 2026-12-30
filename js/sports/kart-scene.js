@@ -5,12 +5,14 @@ import { THREE, Stage, createCharacter, at, box, cyl, clamp, lerp, smooth, damp,
 import { painted } from './scenery.js';
 import { trackOf } from './kart-tracks.js';
 import { PAINTS, hazardOff } from './kart-core.js';
+import { ART } from './kart-items.js';
+import { itemShapes } from './kart-fun.js';
 import { WORLDS, movingThings } from './kart-worlds.js';
 import { buildWorld, strip } from './kart-scenery.js';
 
 const TAU = Math.PI * 2, SIZE = 1.22, wrap = (a) => a - TAU * Math.round(a / TAU);
 const NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'], PLACE = ['', '#ffd23f', '#e8eef7', '#ffab6b', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3', '#fff6e3'];
-const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift: 8, boost: 9, spin: 10, size: 11, shield: 12, item: 13, lap: 14, place: 15, done: 16 };
+const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift: 8, boost: 9, spin: 10, size: 11, shield: 12, item: 13, lap: 14, place: 15, done: 16, ducks: 17, gum: 18, ride: 19, rod: 20 };
 
 // ---- the karts: four bodies, front is +z. Wheels: [x, z, radius, width] front and back
 const WHEELS = [[[0.72, 0.8, 0.31, 0.3], [0.78, -0.72, 0.38, 0.38]], [[0.7, 0.92, 0.29, 0.26], [0.82, -0.74, 0.42, 0.44]], [[0.78, 0.78, 0.38, 0.34], [0.8, -0.74, 0.4, 0.36]], [[0.76, 0.86, 0.33, 0.24], [0.76, -0.76, 0.36, 0.28]], [[0.74, 0.84, 0.32, 0.3], [0.78, -0.78, 0.38, 0.36]], [[0.74, 0.84, 0.34, 0.32], [0.8, -0.8, 0.4, 0.4]]];
@@ -133,13 +135,6 @@ class Marks {
   update() { if (this.dirty) { this.g.attributes.position.needsUpdate = true; this.dirty = false; } }
 }
 
-// ---- small pictures of the items: soda rocket, jelly, beach ball, bubble shield, storm cloud, giant snack
-const ART = ['', `<g transform="rotate(35 32 32)"><rect x="22" y="14" width="20" height="34" rx="6" fill="#ff4f5e"/><rect x="22" y="26" width="20" height="9" fill="#fff6e3"/><rect x="25" y="8" width="14" height="8" rx="3" fill="#dfe6ee"/><path d="M22 38l-8 12h8zM42 38l8 12h-8z" fill="#5b8def"/><path d="M26 49h12l-6 13z" fill="#ffb52e"/></g>`,
-  `<path d="M8 46c0-20 12-32 24-32s24 12 24 32c0 9-48 9-48 0z" fill="#6fdc5a"/><path d="M16 36c2-9 8-14 14-15" stroke="#e6ffd9" stroke-width="5" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="48" rx="24" ry="6" fill="#4db83c"/>`,
-  `<circle cx="32" cy="32" r="24" fill="#fff6e3"/><path d="M32 8a24 24 0 0 1 21 12L32 32zM56 34a24 24 0 0 1-13 19L32 32zM32 56a24 24 0 0 1-21-12l21-12zM8 30A24 24 0 0 1 21 11l11 21z" fill="#ff5a5a"/><circle cx="32" cy="32" r="5" fill="#ffd23f"/>`,
-  `<circle cx="32" cy="32" r="24" fill="#7fdcff" fill-opacity=".45" stroke="#e8fbff" stroke-width="4"/><path d="M17 27c2-6 6-10 12-11" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="44" cy="44" r="4" fill="#fff"/>`,
-  `<path d="M16 40a11 11 0 0 1 1-22 15 15 0 0 1 28-1 12 12 0 0 1 3 23z" fill="#7b86b5"/><path d="M33 34l-9 14h7l-4 12 14-17h-8l5-9z" fill="#ffe14d"/>`,
-  `<path d="M10 30a22 17 0 0 1 44 0z" fill="#f0a54a"/><rect x="8" y="31" width="48" height="6" rx="3" fill="#6fdc5a"/><rect x="10" y="37" width="44" height="8" rx="3" fill="#a5532e"/><path d="M10 46h44c0 7-4 9-10 9H20c-6 0-10-2-10-9z" fill="#f0a54a"/><circle cx="24" cy="22" r="1.8" fill="#fff6e3"/><circle cx="33" cy="19" r="1.8" fill="#fff6e3"/><circle cx="42" cy="23" r="1.8" fill="#fff6e3"/>`];
 const CSS = `.kart-ui{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:${FONT.replaceAll('"', "'")};font-weight:800;color:#fff;--e:#1c1530;--u:1px}
 .kart-ui .pane{position:absolute;overflow:hidden;--u:1px} .kart-ui.many .pane::after{content:'';position:absolute;inset:0;border:5px solid var(--me);box-shadow:inset 0 0 0 2px #14112b}
 .kart-ui .t{paint-order:stroke fill;-webkit-text-stroke:calc(var(--u)*8) var(--e);line-height:1;white-space:nowrap}
@@ -214,6 +209,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   const storm = kit(mergeColored([ball(0.62, 0, 0, 0), ball(0.48, 0.6, -0.08, 0.1), ball(0.46, -0.6, -0.06, 0), ball(0.42, 0.24, 0.3, -0.12), ball(0.38, -0.3, 0.26, 0.14)].map((g, i) => [g, i > 2 ? '#b4bde6' : '#8691c4']), false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x20203a, transparent: true }), 16);
   const bolt = kit(mergeColored([[box(0.13, 0.62, 0.05).rotateZ(-0.5).translate(0.04, -0.75, 0), '#ffe14d'], [box(0.4, 0.12, 0.05, 0, -1.0, 0), '#ffe14d'], [box(0.12, 0.62, 0.05).rotateZ(-0.5).translate(0, -1.3, 0), '#ffe14d']], false), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 16);
   const snack = kit(mergeColored([[at(new THREE.SphereGeometry(1, 20, 10, 0, TAU, 0, Math.PI / 2).scale(1, 0.8, 1), 0, 0.2, 0), '#f0a54a'], [cyl(1.06, 1.06, 0.18, 0, 0.12, 0), '#6fdc5a'], [cyl(1, 1, 0.26, 0, -0.1, 0), '#a5532e'], [cyl(1, 0.9, 0.36, 0, -0.4, 0), '#f0a54a']], false), st.paint, 12);
+  const fun = itemShapes(scene); // the newer items
   const burning = [], floating = [], gone = new Set(), seen = new Map(); // things by id: how they move and since when
 
   // ---- overlay
@@ -250,7 +246,8 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     c.pitch = lerp(c.pitch, air ? clamp(c.vy * 0.035, -0.4, 0.45) : up, jumped ? 1 : damp(air ? 5 : 14, dt)); c.steer = lerp(c.steer, k[K.steer], damp(14, dt)); c.slide = lerp(c.slide, k[K.drift] ? k[K.drift] * 0.42 : c.steer * 0.1 * Math.min(1, sp), damp(8, dt)); c.roll = lerp(c.roll, (air ? 0 : tilt) - (k[K.lean] || 0) * 0.16 - k[K.drift] * 0.05, damp(9, dt));
     c.squash = Math.max(0, c.squash - dt * 3.4); c.hurt = Math.max(0, c.hurt - dt * 4); c.yaw = dir + c.slide + (k[K.spin] || 0) + (f.ph === 'garage' ? st.time * 0.8 : 0); c.cheer = lerp(c.cheer, f.ph === 'over' || k[K.done] ? 1 : 0, damp(6, dt));
     const bump = Math.sin(st.time * 38 + c.i) * 0.008 * Math.min(1, sp) * (air ? 0 : 1), b = Math.sin(c.squash * Math.PI * 1.5) * c.squash * 0.24, s = SIZE * size;
-    c.g.position.set(x, k[K.y] + bump, z); if (c.flip > 0) { c.flip = Math.max(0, c.flip - dt / 0.62); } const spinFlip = c.flip > 0 ? (1 - c.flip) * Math.PI * 2 : 0;
+    c.lift = lerp(c.lift ?? 0, k[K.ride] ? 1.15 : k[K.gum] ? 0.75 + Math.sin(st.time * 5) * 0.12 : 0, damp(7, dt)); // carried by a flamingo or by gum
+    c.g.position.set(x, k[K.y] + bump + c.lift, z); if (c.flip > 0) { c.flip = Math.max(0, c.flip - dt / 0.62); } const spinFlip = c.flip > 0 ? (1 - c.flip) * Math.PI * 2 : 0;
     c.g.rotation.set(-c.pitch + spinFlip, Math.PI - c.yaw, c.roll, 'YXZ'); c.g.scale.set(s * (1 + b * 0.6), s * (1 - b), s * (1 + b * 0.4)); c.g.updateMatrixWorld(true);
     c.u.steer.value = clamp(c.steer + k[K.drift] * 0.25, -1.2, 1.2); c.u.cheer.value = c.cheer * (0.84 + Math.sin(st.time * 9 + c.i) * 0.16); c.u.hurt.value = c.hurt * 0.7;
     // wheels turn and steer
@@ -278,6 +275,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     for (const [id, kind, x, y, z, rad = 1] of f.things || []) { live.add(id); let a = seen.get(id); if (!a) { seen.set(id, a = { t: 0, x, z, roll: 0, dir: 0 }); dots.burst(7, { x, y: y + 0.5, z }, { colors: ['#ffffff', '#fff6c8'], speed: 2.4, rise: 2, size: 0.5, life: 0.4 }); } a.t += dt; const mx = x - a.x, mz = z - a.z, d = Math.hypot(mx, mz); if (d > 0.02) a.dir = Math.atan2(mx, mz); a.roll += d / Math.max(0.3, rad); a.x = x; a.z = z; const grow = smooth(0, 0.3, a.t), w = Math.sin(st.time * 6 + id) * 0.06;
       if (kind === 1) put(jelly, 'jelly', x, y + 0.03, z, rad * grow * (1 + w), rad * grow * (1.05 - w * 2));
       else if (kind === 2) put(beach, 'beach', x, y, z, rad * grow, rad * grow, a.dir, a.roll);
+      else if (kind === 4) fun.blob(x, y, z, rad * grow, w);
       else if (kind === 3) { const h = 0.72 * grow; put(storm, 'storm', x, y, z, h * (1 + w * 0.6), h * (1 - w)); if (Math.sin(st.time * 11 + id * 2) > 0.25) put(bolt, 'bolt', x, y, z, h, h, st.time * 3); if (r() < dt * 40) dots.add(x + (r() - 0.5) * h * 1.6, y - 0.5, z + (r() - 0.5) * h * 1.6, { color: '#9fd8ff', vy: -9, size: 0.16, life: 0.3, alpha: 0.9 }); }
       else put(snack, 'snack', x, y + Math.sin(st.time * 3) * 0.12, z, rad * grow, rad * grow, st.time * 1.6); }
     for (const id of seen.keys()) if (!live.has(id)) { const a = seen.get(id); dots.burst(10, { x: a.x, y: 1 + (track.near(a.x, a.z).d < 40 ? track.ground(track.near(a.x, a.z).s, 0) : 0), z: a.z }, { colors: ['#ffffff', '#bfe9ff', '#fff6c8'], speed: 3, rise: 2.6, size: 0.5, life: 0.45 }); seen.delete(id); }
@@ -285,6 +283,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     const open = String(f.boxes ?? ''); boxAt.forEach((p, i) => { back[i] = clamp(back[i] + (open[i] === '0' ? -dt * 9 : dt * 3), 0, 1); const s = back[i] * (1 + 0.25 * Math.sin(back[i] * Math.PI)); o.position.set(p.x, p.y + 1.05 + Math.sin(st.time * 2.4 + i) * 0.13, p.z); o.rotation.set(0.12, st.time * 1.3 + i * 0.7, 0.1); o.scale.setScalar(Math.max(0.001, s)); o.updateMatrix(); gift.setMatrixAt(i, o.matrix); }); gift.instanceMatrix.needsUpdate = true;
     let a = 0, b = 0; for (const c of cast) { const k = c.was; if (!k) continue; if (k[K.boost] > 0.03 && a < 23) burning[a >> 1] = c.i; if (k[K.boost] > 0.03 && a < 23) for (const j of [-0.34, 0.34]) { o.position.set(j, 0.5, -1.4); o.rotation.set(0, 0, 0); const q = Math.min(1, k[K.boost] + 0.35) * (0.85 + Math.sin(st.time * 60 + c.i + j * 9) * 0.2); o.scale.set(0.8 + q * 0.3, 0.8 + q * 0.3, 1.05 * q); o.updateMatrix(); flame.setMatrixAt(a++, M.multiplyMatrices(c.g.matrixWorld, o.matrix)); }
       if (k[K.shield] && b < 12) { floating[b] = c.i; o.position.set(c.x, c.y + 1.15 * SIZE * c.size, c.z); o.rotation.set(0, st.time, 0); o.scale.setScalar(2.15 * c.size * (1 + Math.sin(st.time * 5 + c.i) * 0.02)); o.updateMatrix(); bubble.setMatrixAt(b++, o.matrix); } }
+    fun.show(cast, K, st.time, SIZE);
     flame.count = a; flame.visible = a > 0; flame.instanceMatrix.needsUpdate = true; bubble.count = b; bubble.visible = b > 0; bubble.instanceMatrix.needsUpdate = true;
   }
 
@@ -366,6 +365,9 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     if (kind === 'launch') { dots.burst(20, { ...p, y: p.y - 0.6 }, { colors: ['#ffffff', '#ffd23f', '#ff8a2e'], look: 1, speed: 5, rise: 3, size: 0.6, life: 0.5, alpha: 1, ...wind }); say(slot, 'Big jump!'); }
     if (kind === 'land') { c.squash = 1; dust(c, 12, 3); shake(slot, 0.5); }
     if (kind === 'shield') dots.burst(16, p, { colors: ['#bfe9ff', '#ffffff', '#ffc4f6'], look: 1, speed: 4, rise: 3, size: 0.5, life: 0.5, alpha: 1, ...wind });
+    if (kind === 'ride') { say(slot, 'Flamingo ride!', '#ff8ac6'); dots.burst(24, p, { colors: ['#ff8ac6', '#ffd3ea', '#ffffff'], look: 2, speed: 5, rise: 5, g: 5, size: 0.35, life: 0.9, alpha: 1, ...wind }); }
+    if (kind === 'gum') { say(slot, 'Bubble gum!', '#ff8ac6'); dots.burst(16, p, { colors: ['#ff8ac6', '#ffd3ea'], look: 1, speed: 4, rise: 3, size: 0.6, life: 0.5, alpha: 1 }); }
+    if (kind === 'quack') dots.burst(16, p, { colors: ['#ffd84a', '#ffffff', '#ff8f5a'], look: 2, speed: 5, rise: 5, g: 8, size: 0.3, life: 0.7, alpha: 1, ...wind });
     if (kind === 'last lap') say(slot, 'Last lap!'); if (kind === 'lap' && !/last/i.test(text || '')) world.cheer.value = Math.max(world.cheer.value, 0.6);
     if (kind === 'finish' || kind === 'over') { world.cheer.value = 1.4; if (kind === 'finish') { say(slot, `${NTH[clamp(c.was?.[K.place] || 1, 1, 12)]} place!`); paper(p); } else cast.filter((q) => q.was?.[K.place] <= 3).forEach((q) => paper({ x: q.x, y: q.y + 2, z: q.z })); }
   }
