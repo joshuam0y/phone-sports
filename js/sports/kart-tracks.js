@@ -8,46 +8,48 @@
 //   low [from, to, pull]: low gravity on this stretch. falls [place, period, phase]: rocks fall there, a ring on the road warns first.
 //   swings [place, period, phase]: a pendulum over the road. split: a solid wall between the road and the shortcut, this far from its ends.
 //   bank [gain, most]: steeper bends. coast: how much a slope down speeds everybody up. steep: how steep the road may get.
+//   secret [from, to, side]: a second, narrow lane behind a hedge, on the inside of a long bend. No sign says so; it saves about a second.
+//   A ramp with a fifth value of 1 is a big one: time for a double trick.
 // p: [x, z, y, w] in driving order; the size is scaled so that a lap is `lap` metres. Places along the lap are parts of it (0..1).
 const RAW = {
   park: { name: 'Sunny Park', laps: 3, lap: 800, w: 8.5, verge: 5,
     p: [[0, 40], [0, 0], [0, -40, 1], [10, -85, 3], [48, -112, 5], [92, -100, 4], [108, -60, 2], [92, -22, 1], [98, 16, 0], [138, 38, 0], [150, 78, 1], [122, 112, 2], [76, 112, 1], [44, 92, 0], [12, 80, 0]],
-    ramps: [[0.435, 9, 1.7, 5.5], [0.64, 8, 1.5, 5]], pads: [[0.1, 0, 9], [0.5, 3, 8], [0.66, 0, 8], [0.8, -3, 8]], boxes: [[0.16, 4], [0.4, 4], [0.7, 4]],
+    secret: [0.256, 0.376, 1], ramps: [[0.435, 9, 1.7, 5.5], [0.64, 13, 3.4, 5, 1]], pads: [[0.1, 0, 9], [0.5, 3, 8], [0.66, 0, 8], [0.8, -3, 8]], boxes: [[0.16, 4], [0.4, 4], [0.7, 4]],
     cut: [0.55, 0.68, 1, 7], hazards: [[0.2, 'ball'], [0.76, 'ball']],
     decor: { sky: 'day', ground: 'grass', props: ['trees', 'flowers', 'pond', 'balloons', 'picnic'], road: '#6f7680', edge: ['#ffffff', '#ff5a36'] } },
   city: { name: 'Neon City', laps: 3, lap: 810, w: 8, verge: 1.2,
     p: [[0, 50], [0, 15], [0, -22], [0, -66], [14, -104], [54, -116], [100, -112], [128, -84], [126, -44], [98, -20, 3], [50, -16, 8], [0, -16, 10.5], [-50, -16, 8], [-96, -8, 3], [-122, 24], [-124, 76], [-100, 114], [-56, 126], [-14, 118], [0, 86]],
-    ramps: [[0.45, 9, 1.8, 5], [0.86, 8, 1.6, 5]], pads: [[0.06, -3, 8], [0.29, 0, 8], [0.6, 0, 8], [0.685, 3, 8]], boxes: [[0.13, 4], [0.5, 4], [0.8, 4]],
+    secret: [0.59, 0.71, -1], ramps: [[0.45, 13, 3.6, 5, 1], [0.86, 8, 1.6, 5]], pads: [[0.06, -3, 8], [0.29, 0, 8], [0.6, 0, 8], [0.685, 3, 8]], boxes: [[0.13, 4], [0.5, 4], [0.8, 4]],
     cut: [0.2, 0.33, 1, 8], hazards: [[0.4, 'barrier'], [0.74, 'barrier']],
     decor: { sky: 'night', ground: 'pavement', props: ['towers', 'signs', 'lamps', 'bridge'], road: '#2b2f45', edge: ['#29e6ff', '#ff3fb4'] } },
   volcano: { name: 'Lava Beach', laps: 3, lap: 1000, w: 8.5, verge: 4,
     p: [[0, 32], [0, -6], [-4, -50, 1], [-34, -90, 4], [-84, -104, 8], [-124, -78, 12], [-126, -34, 15], [-92, -12, 17], [-62, 14, 18], [-70, 54, 17], [-108, 74, 14], [-128, 112, 10], [-104, 150, 6], [-58, 154, 3], [-22, 130, 1], [26, 140, 0], [70, 158, 0], [120, 146, 0], [138, 104, 0], [112, 66, 0], [112, 24, 0], [138, -14, 0], [134, -62, 0], [98, -84, 0], [62, -62, 0], [56, -14, 0], [60, 34, 0], [56, 84, 0], [30, 110, 0], [3, 90, 0], [0, 62, 0]],
-    ramps: [[0.47, 10, 2.2, 6], [0.705, 9, 1.8, 5], [0.885, 8, 1.6, 5]], pads: [[0.06, 0, 9], [0.45, 0, 8], [0.6, -3, 8], [0.8, 0, 8], [0.862, 2, 8]], boxes: [[0.11, 4], [0.3, 4], [0.52, 4], [0.76, 4]],
+    secret: [0.055, 0.15, -1], ramps: [[0.47, 13, 3.7, 6, 1], [0.705, 9, 1.8, 5], [0.885, 8, 1.6, 5]], pads: [[0.06, 0, 9], [0.45, 0, 8], [0.6, -3, 8], [0.8, 0, 8], [0.862, 2, 8]], boxes: [[0.11, 4], [0.3, 4], [0.52, 4], [0.76, 4]],
     cut: [0.28, 0.36, 1, 8], hazards: [[0.2, 'rock'], [0.62, 'rock']],
     decor: { sky: 'sunset', ground: 'sand', props: ['palms', 'sea', 'lava', 'rocks', 'huts'], road: '#8a6f5c', edge: ['#fff1c9', '#ff7a2f'], peak: { x: -96, z: 20, y: 60 } } },
   candy: { name: 'Candy Cosmos', laps: 3, lap: 830, w: 9, verge: 1.2,
     p: [[0, 40], [0, 4], [6, -42, 3], [38, -76, 7], [84, -76, 11], [114, -44, 14], [108, -2, 15], [70, 16, 14.5], [30, 14, 12.5], [-10, 12, 12], [-52, 6, 11.5], [-84, -20, 10], [-122, -24, 7], [-146, 8, 4], [-134, 48, 2], [-96, 66, 1], [-68, 104, 0], [-30, 122, 0], [-3, 104, 0], [0, 74, 0]],
-    ramps: [[0.5, 9, 1.8, 5.5], [0.76, 10, 2.2, 6], [0.2, 8, 1.5, 5]], pads: [[0.07, 3, 8], [0.22, 0, 8], [0.35, 0, 8], [0.475, 0, 8], [0.86, 3, 8]], boxes: [[0.12, 4], [0.42, 4], [0.7, 4]],
+    secret: [0.335, 0.455, 1], ramps: [[0.5, 13, 3.6, 5.5, 1], [0.76, 10, 2.2, 6], [0.2, 8, 1.5, 5]], pads: [[0.07, 3, 8], [0.22, 0, 8], [0.35, 0, 8], [0.475, 0, 8], [0.86, 3, 8]], boxes: [[0.12, 4], [0.42, 4], [0.7, 4]],
     cut: [0.52, 0.62, -1, 8], hazards: [[0.3, 'candy'], [0.72, 'candy']],
     decor: { sky: 'space', ground: 'stars', props: ['lollipops', 'planets', 'donuts', 'sprinkles'], road: '#ff9ad5', edge: ['#ffffff', '#7af0ff'] } },
   moon: { name: 'Moon Station', laps: 3, lap: 860, w: 8.5, verge: 2,
     p: [[0, 70], [0, 30], [0, -4], [1, -40, 0], [16, -80, 2], [54, -104, 6], [96, -96, 10], [120, -60, 13], [122, -14, 14], [116, 30, 14], [88, 62, 13], [46, 54, 12], [10, 24, 11], [-28, -6, 10], [-70, -26, 8], [-112, -14, 6], [-134, 24, 4], [-128, 70, 2], [-100, 108, 0], [-56, 132, 0], [-14, 126, 0], [0, 100, 0]],
-    ramps: [[0.348, 9, 1.8, 5.5], [0.545, 9, 1.8, 5.5], [0.835, 9, 1.8, 5.5]], pads: [[0.06, 0, 9], [0.255, 2, 8], [0.28, 0, 8], [0.305, -2, 8], [0.33, 0, 8], [0.505, -2, 8], [0.526, 0, 8], [0.8, 0, 8]], boxes: [[0.12, 4], [0.47, 4], [0.67, 4]],
+    secret: [0.198, 0.312, 1], ramps: [[0.348, 9, 1.8, 5.5], [0.545, 9, 1.8, 5.5], [0.835, 9, 1.8, 5.5]], pads: [[0.06, 0, 9], [0.255, 2, 8], [0.28, 0, 8], [0.305, -2, 8], [0.33, 0, 8], [0.505, -2, 8], [0.526, 0, 8], [0.8, 0, 8]], boxes: [[0.12, 4], [0.47, 4], [0.67, 4]],
     cut: [0.69, 0.79, -1, 8], hazards: [[0.17, 'robot'], [0.9, 'robot']], low: [[0.345, 0.445, 0.42], [0.54, 0.65, 0.42]],
     decor: { sky: 'moon', ground: 'moon', props: ['station', 'craters', 'rings'], road: '#1d2c5e', edge: ['#e8f6ff', '#3fd0ff'] } },
   crater: { name: 'Fire Mountain', laps: 3, lap: 880, w: 8.5, verge: 2.5,
     p: [[90, 58], [90, 24], [90, -8], [88, -44, 1], [62, -84, 3], [16, -100, 6], [-34, -96, 9], [-78, -72, 12], [-96, -34, 15], [-76, -4, 17], [-36, 0, 19], [0, 0, 19.5], [36, 0, 18], [90, 0, 9.5], [130, 6, 5], [158, 34, 2], [160, 78, 0], [142, 116, 0], [112, 124, 0], [92, 98, 0]],
-    ramps: [[0.14, 9, 1.8, 5], [0.7, 8, 1.4, 5]], pads: [[0.06, 0, 9], [0.23, 0, 8], [0.5, 0, 9], [0.68, 0, 8], [0.88, 3, 8]], boxes: [[0.1, 4], [0.35, 4], [0.64, 4], [0.84, 4]],
+    secret: [0.797, 0.88, 1], ramps: [[0.14, 9, 1.8, 5], [0.7, 8, 1.4, 5]], pads: [[0.06, 0, 9], [0.23, 0, 8], [0.5, 0, 9], [0.68, 0, 8], [0.88, 3, 8]], boxes: [[0.1, 4], [0.35, 4], [0.64, 4], [0.84, 4]],
     cut: [0.37, 0.48, -1, 8], hazards: [[0.2, 'rock'], [0.77, 'rock']], jumps: [[0.537, 16, 2, 30, 1.5]], falls: [[0.26, 5.5, 0], [0.295, 6.5, 2.4], [0.325, 5.5, 3.6], [0.8, 6, 1.2], [0.87, 6.5, 4]],
     decor: { sky: 'ember', ground: 'lava', props: ['lava', 'crater'], road: '#4a4048', edge: ['#ffe2b0', '#ff6a1f'] } },
   castle: { name: 'Spooky Castle', laps: 3, lap: 850, w: 8.5, verge: 3.5,
     p: [[0, 60], [0, 20], [0, -24], [-12, -66, 2], [-48, -92, 4], [-92, -84, 6], [-116, -48, 7], [-108, -6, 7], [-76, 20, 6], [-62, 54, 4], [-84, 92, 2], [-78, 132, 1], [-40, 150, 0], [-6, 130, 0], [0, 96, 0]],
-    ramps: [[0.236, 9, 1.8, 5.5], [0.655, 9, 1.8, 5.5]], pads: [[0.06, 0, 9], [0.345, -13.4, 8], [0.4, -13.4, 8], [0.62, 0, 8], [0.86, -3, 8]], boxes: [[0.165, 4], [0.465, 4], [0.76, 4]],
+    secret: [0.753, 0.866, -1], ramps: [[0.236, 9, 1.8, 5.5], [0.655, 9, 1.8, 5.5]], pads: [[0.06, 0, 9], [0.345, -13.4, 8], [0.4, -13.4, 8], [0.62, 0, 8], [0.86, -3, 8]], boxes: [[0.165, 4], [0.465, 4], [0.76, 4]],
     cut: [0.29, 0.445, -1, 9], split: 22, jumps: [[0.095, 14, 2, 30, 1.5]], hazards: [[0.2, 'ghost'], [0.9, 'ghost']], swings: [[0.505, 4.4, 0], [0.54, 4.4, 1.6], [0.575, 4.4, 3.2]],
     decor: { sky: 'spooky', ground: 'grass', props: ['castle', 'pumpkins'], road: '#57566e', edge: ['#e9e2ff', '#8dff6a'] } },
   coaster: { name: 'Coaster City', laps: 3, lap: 880, w: 8, verge: 1.4, bank: [11, 0.36], coast: 0.8, steep: 0.34,
     p: [[0, 88], [0, 48], [0, 8, 0], [0, -30, 10], [3, -72, 22], [28, -106, 25], [68, -112, 25], [100, -88, 18], [110, -48, 4], [108, -6, 2], [90, 32, 7], [50, 44, 13], [0, 44, 14.5], [-50, 44, 14], [-90, 56, 9], [-108, 92, 0], [-90, 130, 0], [-50, 146, 0], [-14, 134, 0]],
-    ramps: [[0.396, 9, 1.5, 5], [0.685, 8, 1.5, 5]], pads: [[0.06, 0, 9], [0.09, 0, 8], [0.375, 0, 9], [0.565, 0, 8], [0.73, 0, 8]], boxes: [[0.21, 4], [0.45, 4], [0.76, 4]],
+    secret: [0.24, 0.349, 1], ramps: [[0.396, 9, 1.5, 5], [0.685, 8, 1.5, 5]], pads: [[0.06, 0, 9], [0.09, 0, 8], [0.375, 0, 9], [0.565, 0, 8], [0.73, 0, 8]], boxes: [[0.21, 4], [0.45, 4], [0.76, 4]],
     cut: [0.78, 0.9, -1, 8], hazards: [[0.48, 'cup'], [0.93, 'cup']], jumps: [[0.604, 14, 1.8, 28, 1.4]],
     decor: { sky: 'fair', ground: 'plaza', props: ['wheel', 'tents', 'houses'], road: '#b5654a', edge: ['#fffaf0', '#19b5b1'] } },
 };
@@ -114,20 +116,26 @@ function build(id) {
   // A shortcut: a paved lane beside the road on the inside of a bend, extra metres wide. side 1 = right, -1 = left.
   const cut = t.cut ? { s0: place(t.cut[0]), s1: place(t.cut[1]), side: t.cut[2], extra: t.cut[3] } : null;
   if (cut) cut.len = cut.s1 - cut.s0;
-  /** How far into the shortcut a spot is, 0 outside .. 1 well inside, with soft ends so it is easy to join. */
+  // The hidden lane: the hedge beside it starts as a point after `mouth` metres and is as solid as a wall. half = room to each side of its middle.
+  const secret = t.secret ? { s0: place(t.secret[0]), s1: place(t.secret[1]), side: t.secret[2], extra: 9.4 - t.verge, mouth: 30, open: 5 } : null;
+  if (secret) secret.len = secret.s1 - secret.s0;
+  const lanes = [cut, secret].filter(Boolean);
+  /** How far into a shortcut a spot is, 0 outside .. 1 well inside, with soft ends so it is easy to join. */
   const cutAt = (s, off) => {
-    if (!cut || off * cut.side < at(s).w - 0.6) return 0;
-    const u = mod(s - cut.s0); if (u > cut.len) return 0;
-    const edge = Math.min(1, u / 12, (cut.len - u) / 12);
-    const across = Math.min(1, (off * cut.side - at(s).w + 0.6) / 1.5);
-    return Math.max(0, edge) * Math.max(0, across);
+    for (const q of lanes) {
+      const u = mod(s - q.s0); if (u > q.len || off * q.side < at(s).w - 0.6) continue;
+      const edge = Math.min(1, u / 12, (q.len - u) / 12), across = Math.min(1, (off * q.side - at(s).w + 0.6) / 1.5);
+      return Math.max(0, edge) * Math.max(0, across);
+    }
+    return 0;
   };
-  /** Extra room beside the road on this side, for the shortcut. */
-  const cutRoom = (s, off) => { if (!cut || off * cut.side <= 0) return 0; const u = mod(s - cut.s0); return u <= cut.len ? cut.extra * Math.min(1, u / 12, (cut.len - u) / 12) : 0; };
+  /** Extra room beside the road on this side, for the shortcuts. */
+  const cutRoom = (s, off) => { for (const q of lanes) { const u = mod(s - q.s0); if (u <= q.len && off * q.side > 0) return q.extra * Math.min(1, u / (q.open ?? 12), (q.len - u) / 12); } return 0; };
   // Moving hazards: they slide across the road and back. Touching one slows you for a moment, never a spin.
   const hazards = (t.hazards ?? []).map(([f, kind], i) => ({ s: place(f), kind, phase: i * 1.7 }));
-  const ramps = t.ramps.map(([f, len, h, w]) => ({ s: place(f), len, h, w })); // rises over len metres, then ends in the air; w = half its width
-  const pads = t.pads.map(([f, off, len]) => ({ s: place(f), off, len, w: 1.7 })); // w = half its width
+  const ramps = t.ramps.map(([f, len, h, w, big]) => ({ s: place(f), len, h, w, big: Boolean(big) })); // rises over len metres, then ends in the air; w = half its width
+  const pads = t.pads.map(([f, off, len]) => ({ s: place(f), off, len, w: 1.7 })) // w = half its width
+    .concat(secret ? [0.4, 0.72].map((f) => ({ s: secret.s0 + secret.len * f, off: secret.side * (t.w + 5.2), len: 8, w: 1.7 })) : []); // two in the hidden lane
   const boxes = t.boxes.map(([f, many]) => ({ s: place(f), offs: Array.from({ length: many }, (_, i) => (i - (many - 1) / 2) * 3.4) })); // flat list: row by row
   // The big jumps: the road curls up over the last `run` metres before the lip at s. Then nothing for `gap` metres.
   const jumps = (t.jumps ?? []).map(([f, run, h, gap, time]) => ({ s: place(f), run, h, gap, time }));
@@ -143,6 +151,12 @@ function build(id) {
   const split = cut && t.split ? { s0: cut.s0 + t.split, len: cut.len - t.split * 2, side: cut.side } : null;
   /** The wall at this place: at = its middle (metres right of the centreline), room = how near the middle of a kart may come. Null: no wall. */
   const splitAt = (s) => { if (!split) return null; const u = mod(s - split.s0 + 6); if (u >= split.len + 12) return null; return { at: split.side * (at(s).w + 0.6), room: 1.45 * Math.min(1, u / 12, (split.len + 12 - u) / 12) }; };
+  /** The hedge of the hidden lane, in the same words; side = where the lane is. */
+  const hedgeAt = (s) => { if (!secret) return null; const m = secret.mouth, long = secret.len - m * 2, u = mod(s - secret.s0 - m + 6); return u >= long + 12 ? null : { at: secret.side * (at(s).w + 0.6), room: 1.45 * Math.min(1, u / 12, (long + 12 - u) / 12), side: secret.side }; };
+  /** Either of the two walls beside a shortcut. */
+  const wallAt = (s) => { const q = splitAt(s); return q ? { ...q, side: split.side } : hedgeAt(s); };
+  /** Is this the way into a shortcut? Its side, or 0. */
+  const mouthAt = (s) => { for (const q of lanes) if (mod(s - q.s0 + 6) < (q === secret ? q.mouth : 24) + 6) return q.side; return 0; };
   /** Height of the ground, with the slope of the bank and the ramps. */
   const ground = (s, off, c = at(s)) => {
     let y = c.y - Math.sin(c.bank) * Math.max(-c.w - 1, Math.min(c.w + 1, off)) + (jumps.length ? lift(s) : 0);
@@ -152,7 +166,7 @@ function build(id) {
   const spot = (s, off) => { const c = at(s); return { x: c.x + Math.cos(c.dir) * off, z: c.z + Math.sin(c.dir) * off, y: ground(s, off, c), dir: c.dir }; };
   // The grid: pairs behind the start line, index 0 in front.
   const grid = Array.from({ length: 12 }, (_, i) => ({ s: mod(-6 - Math.floor(i / 3) * 3.6), off: (i % 3 - 1) * 3.4 }));
-  return { id, name: t.name, laps: t.laps, verge: t.verge, w: t.w, cut, cutAt, cutRoom, hazards, length, points: r.map(([x, z, y, w]) => ({ x, z, y, w })), ramps, pads, boxes, grid, jumps, lift, gapAt, low, pull, falls, swings, split, splitAt, blocks: [...hazards, ...swings], coast: t.coast ?? 0, steep: t.steep ?? 0.2, bankMost: most, decor: t.decor, at, near, ground, spot, mod,
+  return { id, name: t.name, laps: t.laps, verge: t.verge, w: t.w, cut, cutAt, cutRoom, hazards, length, points: r.map(([x, z, y, w]) => ({ x, z, y, w })), ramps, pads, boxes, grid, jumps, lift, gapAt, low, pull, falls, swings, split, splitAt, secret, hedgeAt, wallAt, mouthAt, blocks: [...hazards, ...swings], coast: t.coast ?? 0, steep: t.steep ?? 0.2, bankMost: most, decor: t.decor, at, near, ground, spot, mod,
     boxCount: boxes.reduce((m, b) => m + b.offs.length, 0) };
 }
 
