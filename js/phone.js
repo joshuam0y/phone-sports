@@ -8,6 +8,7 @@ import { createPhoneArcade } from './phone-arcade.js';
 import { EMOTES } from './plaza.js';
 import { createDetector as createMoreDetector } from './motion-more.js';
 import { createDrillDetector, practiceWords } from './plaza-practice.js';
+import { isMorePractice } from './plaza-drills.js';
 
 const $ = (id) => document.getElementById(id);
 const AIM_STEP = 0.012;      // radians per tick while an aim button is held
@@ -179,7 +180,11 @@ function handleSample(sample) {
   if (!$('settings').hidden) { if (Number.isFinite(sample?.rx) && Number.isFinite(sample.rz)) tryOut(sample); }
   if (arcade.on) { arcade.sample(sample); return; }
   if (drill) {
-    if (drill.detector) { const e = drill.detector.push(sample); if (e) send(e); return; }
+    if (drill.detector) {
+      const e = drill.detector.push(sample);
+      if (e) { if (e.sport === 'baseball') e.pitch = state?.drill?.pitch; send(e); }
+      return;
+    }
   }
   const on = detecting();
   if (on !== wasDetecting) {
@@ -422,7 +427,7 @@ function onMessage(msg) {
 let drill = null; // {sport, detector} while this phone practices a sport in the park
 function onState(msg) {
   const want = msg.phase === 'lobby' && msg.drill?.can ? msg.drill.sport : null;
-  if (want !== (drill?.sport ?? null)) drill = want ? { sport: want, detector: want === 'golf' ? null : createDrillDetector(createMoreDetector, want) } : null;
+  if (want !== (drill?.sport ?? null)) drill = want ? { sport: want, detector: want === 'golf' ? null : createDrillDetector(createMoreDetector, want, isMorePractice(want) ? { handed: arcade.handed, strength: detector.fullRate / 800 } : undefined) } : null;
   const before = state;
   state = msg;
   arcade.state(msg);

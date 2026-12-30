@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { at, ball } from './scene-outfit.js';
 import { roundedBox } from './scene-util.js';
+import { PINS } from './plaza-drills.js';
 
 const box = (w, h, d, x = 0, y = 0, z = 0, ry = 0) => at(new THREE.BoxGeometry(w, h, d), x, y, z, 0, ry);
 const rod = (r, h, x, y, z, rx = 0, rz = 0) => at(new THREE.CylinderGeometry(r, r, h, 10), x, y, z, rx, 0, rz);
@@ -24,6 +25,9 @@ function pin(add, x, z, k = 1) {
   const prof = [[0.001, 0], [0.09, 0], [0.16, 0.25], [0.15, 0.4], [0.07, 0.6], [0.09, 0.78], [0.05, 0.9], [0.001, 0.92]].map(([a, b]) => new THREE.Vector2(a * k, b * k));
   add(new THREE.LatheGeometry(prof, 12).translate(x, 0, z), WHITE); add(at(new THREE.CylinderGeometry(0.083 * k, 0.083 * k, 0.05 * k, 12), x, 0.62 * k, z), '#ff5a36');
 }
+
+/** The bowling pins stand apart in the park, so practice can knock them down. */
+export const buildBowlingPins = (add) => { for (const [x, z] of PINS) pin(add, x, z); };
 
 /** id -> {paint(ctx): on the ground, build(add, colour): props} */
 export const PIECES = {
@@ -56,7 +60,7 @@ export const PIECES = {
   },
   bowling: {
     paint(c) { rect(c, 0, -0.5, 2.7, 5.2, '#3a2f7d'); rect(c, 0, -0.5, 1.9, 5.2, '#e9b877'); for (let i = -4; i <= 4; i++) line(c, i * 0.21, -3.1, i * 0.21, 2.1, '#c98f4b', 0.025); for (let i = -2; i <= 2; i++) { c.fillStyle = '#c2571f'; c.beginPath(); c.moveTo(i * 0.32 - 0.08, 0.3 + Math.abs(i) * 0.2); c.lineTo(i * 0.32 + 0.08, 0.3 + Math.abs(i) * 0.2); c.lineTo(i * 0.32, -0.05 + Math.abs(i) * 0.2); c.fill(); } },
-    build(add) { for (const [x, z] of [[0, -1.5], [-0.27, -1.9], [0.27, -1.9], [-0.54, -2.3], [0, -2.3], [0.54, -2.3]]) pin(add, x, z); add(ball(0.36).translate(1.5, 0.36, -0.9), '#8a44cf'); for (const [x, y] of [[1.4, 0.68], [1.55, 0.7], [1.48, 0.6]]) add(ball(0.05).translate(x, y, -0.72), '#23262f'); },
+    build(add, colour, separatePins = false) { if (!separatePins) for (const [x, z] of PINS) pin(add, x, z); add(ball(0.36).translate(1.5, 0.36, -0.9), '#8a44cf'); for (const [x, y] of [[1.4, 0.68], [1.55, 0.7], [1.48, 0.6]]) add(ball(0.05).translate(x, y, -0.72), '#23262f'); },
   },
   basketball: {
     paint(c) { rect(c, 0, -0.3, 4.4, 5, '#c8743a'); c.save(); c.translate(0, -0.3); lines(c, 4, 4.6); rect(c, 0, -1.3, 1.5, 2, '#a4502a'); c.strokeStyle = WHITE; c.beginPath(); c.arc(0, -0.3, 0.75, 0, 7); c.stroke(); c.beginPath(); c.arc(0, -2, 2.1, 0.25, Math.PI - 0.25); c.stroke(); c.restore(); },

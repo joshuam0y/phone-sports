@@ -1,11 +1,13 @@
 // Solo practice in the sports park: walking up to a sport lets that one player practice it, without changing anything for the others.
 // Pure: no DOM. The phone finds the swings (js/phone.js) and sends {t:'drill', ...}; the big screen scores them.
 import { CATALOG } from './catalog.js';
+import { MORE_PRACTICE, isMorePractice, createExtraDrill, createExtraDetector, extraInput, extraWords, updateExtra, extraSnapshot } from './plaza-drills.js';
 
 /** Sports where practicing right in the park works: the phone's usual swing, shot, flick or release, scored simply. */
 export const PRACTICE = {
   golf: 'swing', basketball: 'shoot', darts: 'dart', archery: 'bow',
   tennis: 'racket', pickleball: 'racket', badminton: 'racket', tabletennis: 'racket',
+  ...MORE_PRACTICE,
 };
 const between = (v, low, high, otherwise = 0) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : otherwise);
 const nameOf = (id) => CATALOG.find((s) => s.id === id)?.name ?? id;
@@ -57,7 +59,7 @@ export function createPractice(spots) {
       const was = at.get(id)?.sport ?? null;
       if (spot === was) return false;
       if (!spot) { at.delete(id); return true; }
-      at.set(id, { sport: spot, tries: 0, good: 0, words: '' });
+      at.set(id, { sport: spot, tries: 0, good: 0, words: '', ...(isMorePractice(spot) && !soon(spot) ? { extra: createExtraDrill(spot) } : {}) });
       return true;
     },
     leave(id) { return at.delete(id); },
@@ -66,6 +68,7 @@ export function createPractice(spots) {
     drill(id, msg) {
       const p = at.get(id);
       if (!p) return null;
+      if (p.extra) return extraInput(p, msg);
       const d = cleanDrill(msg, p.sport);
       if (!d) return null;
       const r = scoreDrill(p.sport, d);
@@ -78,8 +81,34 @@ export function createPractice(spots) {
       const p = at.get(id);
       if (!p) return null;
       const s = spots.find((q) => q.id === p.sport);
-      return { sport: p.sport, name: s?.name ?? nameOf(p.sport), soon: soon(p.sport), can: Boolean(PRACTICE[p.sport]) && !soon(p.sport), tries: p.tries, good: p.good, words: p.words };
+      return { sport: p.sport, name: s?.name ?? nameOf(p.sport), soon: soon(p.sport), can: Boolean(PRACTICE[p.sport]) && !soon(p.sport), tries: p.tries, good: p.good, words: p.words,
+        ...(p.extra ? { instruction: extraWords(p), ...(p.sport === 'baseball' ? { pitch: p.extra.pitch } : {}) } : {}) };
     },
+    /** Timed practice: pitches, rolling balls and the little kart loop. */
+    update(dt, present = null) {
+      dt = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
+      let changed = false;
+      for (const [id, p] of at) {
+        if (!p.extra) continue;
+        if (present && !present.has(id)) { at.delete(id); changed = true; continue; }
+        if (updateExtra(p, dt)) changed = true;
+      }
+      return changed;
+    },
+    /** One set of practice props per sport: whoever acted there most recently. */
+    visuals() {
+      const chosen = new Map();
+      for (const [id, p] of at) {
+        if (!p.extra) continue;
+        const old = chosen.get(p.sport);
+        if (!old || p.extra.used > old.p.extra.used) chosen.set(p.sport, { id, p });
+      }
+      const list = [...chosen.values()].sort((a, b) => a.p.extra.used - b.p.extra.used);
+      return list.map(({ id, p }) => ({ ...extraSnapshot(p.extra), instruction: extraWords(p), id }));
+    },
+    get active() { for (const p of at.values()) if (p.extra) return true; return false; },
+    /** A game took over: the next visit to the park starts these drills fresh. */
+    resetExtra() { for (const [id, p] of at) if (p.extra) at.delete(id); },
   };
 }
 
@@ -88,11 +117,13 @@ export function practiceWords(v) {
   if (!v) return '';
   if (v.soon) return `${v.name} is coming soon. Walk away to go back.`;
   if (!v.can) return `You're at ${v.name}. Walk away to go back.`;
+  if (isMorePractice(v.sport) && v.instruction) return v.instruction;
   return `Practicing ${v.name.toLowerCase()}. Walk away to stop.${v.words ? ` ${v.words}` : ''}`;
 }
 
 /** On the phone: turns motion into practice tries for the sport being practiced. Golf uses the phone's own swing detector. */
-export function createDrillDetector(createDetector, sport) {
+export function createDrillDetector(createDetector, sport, options = {}) {
+  if (isMorePractice(sport)) return createExtraDetector(createDetector, sport, options);
   const kind = PRACTICE[sport];
   if (!kind || kind === 'swing') return null;
   const d = createDetector({ kind, sport });

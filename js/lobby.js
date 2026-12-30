@@ -5,6 +5,7 @@ import { createLimiter } from './chat.js';
 import { createPlaza, cleanPeople, liftTags } from './plaza.js';
 import { createPlazaScene } from './plaza-scene.js';
 import { cleanLook } from './playground.js';
+import { cleanExtraSnapshot } from './plaza-drills.js';
 
 /** players(): everyone in the room, with public or real ids. bumped(pair), jumped(), happened(event): for sounds. */
 export function createLobby({ view, watching, players, bumped, jumped, happened = () => {} }) {
@@ -13,6 +14,7 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
   const limits = new Map();  // id -> limiter for emotes
   const tags = new Map();    // id -> element
   let look = null, scene = null, told = {}, eased = {}, insets = null, insetsFor = 0, burst = 0;
+  let practice = [], practiceOwner = null;
 
   function measure() {
     const W = innerWidth, H = innerHeight, box = (q) => document.querySelector(q)?.getBoundingClientRect() ?? { left: W, top: H, bottom: 0 };
@@ -58,6 +60,11 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
     let head = '', words = '';
     if (r) { words = r.by ? (r.words === 'GOAL!' ? `GOAL! ${name(r.by)} scores` : `${name(r.by)} ${r.words}`) : r.words; if (r.words === 'GOAL!') head = `${look.score[1]} : ${look.score[0]}`; }
     else if (run) { head = `${run[1].toFixed(1)} s`; words = `${name(run[0])} climbs to the bell${look.best ? ` · best ${look.best.t.toFixed(1)} s` : ''}`; }
+    if (practice.length && !(r?.words === 'GOAL!')) {
+      const latest = practice[practice.length - 1];
+      head = list.length > 1 ? name(practiceOwner ?? '') : '';
+      words = latest.instruction;
+    }
     box.hidden = !words;
     if (box.firstElementChild.textContent !== head) box.firstElementChild.textContent = head;
     if (box.lastElementChild.textContent !== words) box.lastElementChild.textContent = words;
@@ -79,9 +86,9 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
     sync() { if (!watching) plaza.setMembers(players().map((p) => p.id)); },
     /** Winners dance when they are back. */
     celebrate(ids) { const now = performance.now(); for (const id of ids) plaza.emote(id, 'dance', now); burst = 1; },
-    get calm() { return !burst && (watching ? !Object.values(told).some((p) => p.emote || p.speed > 0.05 || p.air) && !look?.result : plaza.calm); },
+    get calm() { return !burst && !practice.length && (watching ? !Object.values(told).some((p) => p.emote || p.speed > 0.05 || p.air) && !look?.result : plaza.calm); },
     /** ceremony: null or [{id, name, color, avatar, place}] from first to last. */
-    frame(dt, { selected, ceremony = null, relaxed }) {
+    frame(dt, { selected, ceremony = null, relaxed, practicing = null }) {
       if (!scene) { scene = createPlazaScene(view, plaza.spots); insets = null; }
       if (!insets || (insetsFor -= dt) <= 0) { measure(); insetsFor = 0.3; }
       if (watching) ease(dt);
@@ -94,17 +101,30 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
       const list = players().map((p) => ({ ...(watching ? eased[p.id] : plaza.person(p.id)), id: p.id, name: p.name, color: p.color, avatar: p.avatar })).filter((p) => Number.isFinite(p.x));
       // Somebody who has already left still gets their place on the podium.
       for (const c of ceremony ?? []) if (!list.some((p) => p.id === c.id)) list.push({ ...c, x: 0, z: 5, h: 0, face: null, speed: 0, emote: null });
+      if (!watching && practicing) {
+        practice = practicing.visuals().filter((p) => list.some((q) => q.id === p.id));
+        practiceOwner = practice.at(-1)?.id ?? null;
+      } else if (watching) {
+        for (const p of practice) {
+          // Keep the little animations moving between snapshots from the host.
+          if (p.sport !== 'karts') p.time += dt;
+        }
+      }
       if (burst) { scene.burst(1); burst = 0; }
       const roomForNames = ceremony ? { ...insets, top: Math.max(insets.top, Math.min(110, innerHeight * 0.15)) } : insets;
-      scene.update({ people: list, selected, insets: roomForNames, ceremony, dt, relaxed, look });
+      scene.update({ people: list, selected, insets: roomForNames, ceremony, dt, relaxed, look, practice });
       paintTags(list, dt);
       if (ceremony) $('parkNote').hidden = true; else paintNote(list);
     },
     hideTags,
-    close() { hideTags(); scene?.dispose(); scene = null; },
+    close() { hideTags(); scene?.dispose(); scene = null; if (!watching) { practice = []; practiceOwner = null; } },
     get open() { return Boolean(scene); },
-    snapshot: (aliasOf) => ({ people: plaza.snapshot(aliasOf), look: plaza.yard.look(aliasOf) }),
-    apply(raw) { told = cleanPeople(raw?.people); look = cleanLook(raw?.look); },
+    snapshot: (aliasOf) => ({ people: plaza.snapshot(aliasOf), look: plaza.yard.look(aliasOf), practice: practice.map(({ id, ...p }) => p), practiceOwner: practiceOwner ? aliasOf(practiceOwner) : null }),
+    apply(raw) {
+        told = cleanPeople(raw?.people); look = cleanLook(raw?.look);
+        practice = cleanExtraSnapshot(raw?.practice);
+        practiceOwner = typeof raw?.practiceOwner === 'string' && /^p[0-7]$/.test(raw.practiceOwner) ? raw.practiceOwner : null;
+      },
     debug: () => ({ scene, plaza, eased }),
   };
 }
