@@ -58,6 +58,13 @@ export function createTrackScene(canvas, { players, cast, mode }) {
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 10), new THREE.MeshBasicMaterial({ color: '#5fe36a' }));
   arrow.visible = false; scene.add(arrow);
 
+  // relay batons: one per team, held by whoever has it
+  const batons = Array.from({ length: 4 }, () => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 8), new THREE.MeshLambertMaterial({ color: '#f2c14e' }));
+    b.visible = false; scene.add(b);
+    return b;
+  });
+
   let clock = 0;
   const v = new THREE.Vector3();
 
@@ -93,14 +100,16 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       eye = [Math.sin(a) * 70, 34, Math.cos(a) * 80 + 10]; look = [0, 0, 0]; fov = 50; rate = f.ph === 'intro' ? 1.2 : 1.5;
       if (!race && f.ph === 'intro') { const s = SITES[f.event]; eye = [s.x + 14, 9, s.z + 20]; look = [s.x, 1, s.z - 8]; }
     } else if (race) {
-      const people = men.filter((r) => list[r[0]]?.person >= 0);
+      // the relay: follow the runners carrying the baton, the leg in progress
+      const carrying = f.event === 'relay' ? men.filter((r) => r[9] === 1) : [];
+      const people = carrying.length ? carrying : men.filter((r) => list[r[0]]?.person >= 0);
       const focus = people.length ? people : men;
       // step only grows with the distance run, round the bends too
       const lead = focus.reduce((a, b) => (b[7] > a[7] ? b : a), focus[0] ?? [0, 40, 0, 0, 0, 0, 0, 0]);
       const span = (rows) => rows.length ? Math.max(Math.max(...rows.map((r) => r[1])) - Math.min(...rows.map((r) => r[1])), Math.max(...rows.map((r) => r[3])) - Math.min(...rows.map((r) => r[3]))) : 0;
       // one picture while everybody is close; otherwise stay with the people
-      let group = men;
-      if (f.ph === 'race' && span(men) > 16) {
+      let group = carrying.length ? carrying : men;
+      if (f.ph === 'race' && span(men) > 16 && !carrying.length) {
         group = focus.filter((r) => Math.hypot(r[1] - lead[1], r[3] - lead[3]) <= 10);
       }
       const zs = group.map((r) => r[3]), xs = group.map((r) => r[1]);
@@ -183,6 +192,16 @@ export function createTrackScene(canvas, { players, cast, mode }) {
         arrow.position.set(who[1] + 1.4, 1.2 + Math.sin(a) * 1.6, who[3] - Math.cos(a) * 1.6);
         arrow.rotation.set(a - Math.PI / 2, 0, 0);
         arrow.material.color.set(Math.abs(f.aim - GREEN[f.event]) <= 8 ? '#5fe36a' : '#ffd23f');
+      }
+    }
+    batons.forEach((b) => { b.visible = false; });
+    if (f.event === 'relay') {
+      let k = 0;
+      for (const r of f.men) if (r[11] === 1 && k < batons.length) {
+        const b = batons[k++];
+        b.visible = true;
+        b.position.set(r[1] - Math.cos(r[4]) * 0.35, 1.05, r[3] + Math.sin(r[4]) * 0.35);
+        b.rotation.set(0.6, r[4], 0.3);
       }
     }
     camera(f, dt);

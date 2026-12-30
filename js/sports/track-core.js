@@ -14,7 +14,7 @@ export const isRace = (e) => !EVENTS[e].field;
 const straight = (e) => e === '100' || e === 'hurdles';
 
 export function createTrack({ mode = 'meet', players, random = Math.random }) {
-  if (!MODES.some((m) => m.id === mode) || mode === 'relay') mode = 'meet';
+  if (!MODES.some((m) => m.id === mode) ) mode = 'meet';
   const g = createMatch({ mode, players, random }, () => ({}));
   const n = g.players.length;
   const log = (kind, text = '', who = null) => { g.events.push([++g.eventId, kind, text, who]); if (g.events.length > 12) g.events.shift(); };
@@ -24,6 +24,29 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   g.cast = g.players.map((p, i) => ({ name: p.name, color: p.color, avatar: p.avatar, person: i }));
   for (let i = n; i < size; i++) g.cast.push({ name: names[(i - n) % names.length], color: COLORS[i % COLORS.length], avatar: null, person: -1, bot: BOTS[(i - n) % 3] });
   g.men = g.cast.map((c, i) => ({ i, person: c.person, bot: c.bot ?? null, lane: Math.min(7, i + (size < 8 ? 1 : 0)), x: 0, y: 0, z: 0, dir: 0, v: 0, pose: 0, step: 0, energy: 1, effort: 0, pumpAt: -9, dist: 0, time: null, react: 0, started: false, faults: 0, slow: false, next: 0, down: 0, stumble: 0, marks: [], best: null, pts: 0, laneShown: -1 }));
+  // ---------- 4 x 100 relay ----------
+  // Teams: up to 4 friends share one team (1 runs all four legs, 2 alternate, 4 take one leg each); 5 to 8 friends make two teams.
+  // Computers fill the other lanes, up to four teams. Each team has four runners, one per leg.
+  const relay = mode === 'relay';
+  g.teams = []; g.legs = [];
+  if (relay) {
+    const groups = n <= 4 ? [g.players.map((_, i) => i)] : [g.players.map((_, i) => i).filter((i) => i < Math.ceil(n / 2)), g.players.map((_, i) => i).filter((i) => i >= Math.ceil(n / 2))];
+    const teamCount = 4;
+    const botNames = NAMES.filter((x) => !g.players.some((p) => p.name === x));
+    for (let t = 0; t < teamCount; t++) {
+      const members = groups[t] ?? null;
+      const name = members ? (members.length === 1 ? g.players[members[0]].name : 'Team ' + g.players[members[0]].name) : botNames[t % botNames.length];
+      const color = members ? g.players[members[0]].color : COLORS[(t + 3) % COLORS.length];
+      g.teams.push({ t, members, name, color, bot: members ? null : BOTS[t % 3], legs: [0, 1, 2, 3].map((k) => (members ? members[k % members.length] : -1)), leg: 0, dist: 0, v: 0, time: null, effort: 0, pumpAt: -9, ready: [-9, -9, -9, -9], started: false, faults: 0, slow: false, late: 0, react: 0, bonus: 0, handoffs: [] });
+    }
+    g.cast = [];
+    for (const tm of g.teams) for (let k = 0; k < 4; k++) {
+      const who = tm.legs[k];
+      g.cast.push({ name: who >= 0 ? g.players[who].name : tm.name, color: tm.color, avatar: who >= 0 ? g.players[who].avatar ?? null : null, person: who, team: tm.t, leg: k });
+    }
+    g.legs = g.cast.map((c, i) => ({ i, team: c.team, leg: c.leg, person: c.person, lane: 1 + g.teams[c.team].t, x: 0, y: 0, z: 0, dir: 0, v: 0, pose: 0, step: 0, carry: false }));
+    g.men = g.teams.map((tm) => ({ i: tm.t, person: tm.members ? tm.members[0] : -1, bot: tm.bot, lane: 1 + tm.t, time: null, pts: 0, best: null, energy: 1, down: 0 }));
+  }
   g.no = 0; g.results = []; g.marks = []; g.markId = 0; g.rows = []; g.won = false;
   g.tries = n <= 2 ? 3 : n <= 6 ? 2 : 1;
   const field = () => EVENTS[g.event].field;
@@ -31,6 +54,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
 
   const put = (m, left) => { const p = place(m.lane, left, straight(g.event)); m.x = p.x; m.z = p.z; m.dir = p.dir; };
   function resetMen() {
+    if (relay) { resetRelay(); return; }
     for (const m of g.men) {
       Object.assign(m, { v: 0, step: 0, energy: 1, effort: 0, pumpAt: -9, dist: 0, time: null, started: false, next: 0, down: 0, stumble: 0, y: 0, marks: [], best: null, faults: 0, slow: false, barNext: null, missed: false });
       if (!field()) { put(m, EVENTS[g.event].metres); m.pose = 0; } else { m.laneShown = -1; m.y = -50; m.pose = 0; }
@@ -40,6 +64,114 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     g.event = g.plan[g.no]; g.marks = []; g.rows = []; g.cur = -1; g.slot = -1; g.act = 0; g.actAt = 0; g.clockRace = 0; g.item = [0, 0, -50, 0, 0, 0]; g.aim = -1; g.pow = 0; g.bar = -1; g.fell = 0;
     g.cue = g.men.map(() => -1); g.queue = null; g.won = false;
     resetMen(); g.go('intro'); log('intro', EVENTS[g.event].name);
+  }
+
+  // Relay legs: leg k runs from 100k to 100k + 100 metres. The handover zones are the painted ones, 10 m before each
+  // 100 m mark to 20 m after it. The baton is passed by itself when the runner reaches the end of the zone.
+  const LEG_END = (k) => 120 + 100 * k; // team distance where leg k hands over (90, then zone ends 30 m later)
+  const ZONE_START = (k) => 90 + 100 * k;
+  const legSpot = (lane, d) => place(lane, 400 - d, false);
+  function resetRelay() {
+    for (const tm of g.teams) Object.assign(tm, { leg: 0, dist: 0, v: 0, time: null, effort: 0, pumpAt: -9, ready: [-9, -9, -9, -9], started: false, late: tm.slow && tm.members ? 0.6 : 0, react: 0, bonus: 0, handoffs: [] });
+    for (const r of g.legs) {
+      const start = r.leg === 0 ? 0 : 100 * r.leg - 10; // waiting runners stand at the start of their zone
+      const p = legSpot(r.lane, start);
+      Object.assign(r, { x: p.x, z: p.z, dir: p.dir, y: 0, v: 0, pose: 0, step: 0, carry: r.leg === 0, d: start, gone: 0 });
+    }
+    g.men.forEach((m, i) => { m.time = null; });
+  }
+  const teamOf = (slot) => g.teams.find((tm) => tm.members && tm.members.includes(slot));
+  /** Which leg of their team this player runs: legs in turn. */
+  const legsOf = (slot) => { const tm = teamOf(slot); return tm ? [0, 1, 2, 3].filter((k) => tm.legs[k] === slot) : []; };
+
+  function relayPump(slot, power, at) {
+    const tm = teamOf(slot); if (!tm || tm.time !== null) return;
+    const k = tm.leg, next = k + 1;
+    if (tm.legs[k] === slot) {
+      const gap = at - tm.pumpAt; tm.pumpAt = at;
+      const pace = gap > 0.9 ? 0.55 : clamp((0.62 - gap) / (0.62 - 0.24), 0.3, 1);
+      tm.effort = clamp(0.35 + 0.65 * pace * (0.55 + 0.45 * clamp(power, 0, 1.1)), 0, 1);
+      tm.started = true;
+    }
+    if (next < 4 && tm.legs[next] === slot) tm.ready[next] = at;
+  }
+  const relayFading = (tm) => (g.clock - tm.pumpAt > 0.55 ? Math.max(0, tm.effort - (g.clock - tm.pumpAt - 0.55) * 1.6) : tm.effort);
+
+  function relayFalseStart(tm, slot) {
+    tm.faults++;
+    if (tm.faults === 1) {
+      log('false', g.players[slot].name + ': false start! One warning.', slot);
+      g.go('marks'); for (const q of g.teams) { q.dist = 0; q.v = 0; q.started = false; }
+      resetRelay();
+    } else { tm.slow = true; log('false', g.players[slot].name + ': second false start. You start late.', slot); }
+  }
+
+  function relayStep(dt) {
+    g.clockRace += dt;
+    const top = topSpeed.relay, fresh = [];
+    for (const tm of g.teams) {
+      const m = g.men[tm.t];
+      if (tm.time !== null) { tm.v = gather(tm.v, 1.5, dt, 2.2); tm.dist += tm.v * dt; }
+      else {
+        let effort = 0, go = false;
+        if (tm.bot) { go = g.clockRace >= tm.react; effort = go ? tm.bot.effort * (0.96 + 0.04 * Math.sin(g.clockRace * 1.7 + tm.t)) : 0; }
+        else {
+          const who = tm.legs[tm.leg];
+          const lost = !g.here(g.players[who]);
+          if (lost && g.clockRace > 0.3) { tm.started = true; effort = 0.7; }
+          else if (tm.started && g.clockRace >= tm.late) effort = relayFading(tm);
+          go = tm.started;
+        }
+        if (tm.bonus > 0) { tm.bonus -= dt; effort = Math.min(1.15, effort + 0.18); }
+        if (go && effort > 0) {
+          const want = top * share(Math.min(1, effort)) * (effort > 1 ? 1.03 : 1);
+          tm.v = gather(tm.v, want, dt);
+        } else tm.v = gather(tm.v, 0, dt);
+        tm.dist += tm.v * dt;
+        // handover: automatic at the end of the zone
+        if (tm.leg < 3 && tm.dist >= LEG_END(tm.leg)) {
+          const next = tm.leg + 1;
+          let good;
+          if (tm.bot) good = random() < tm.bot.skill;
+          else { const who = tm.legs[next]; good = g.clock - tm.ready[next] < 0.8 || !g.here(g.players[who]); }
+          tm.handoffs.push(good);
+          if (good) { tm.bonus = 1.6; log('pass', tm.name + ': great handoff!', tm.members ? tm.legs[next] : null); }
+          else { tm.v *= 0.82; log('pass', tm.name + ': baton passed', tm.members ? tm.legs[next] : null); }
+          const prev = g.legs[tm.t * 4 + tm.leg]; prev.carry = false;
+          tm.leg = next;
+          const now = g.legs[tm.t * 4 + next]; now.carry = true;
+          tm.pumpAt = tm.bot ? tm.pumpAt : (tm.legs[next] === tm.legs[next - 1] ? tm.pumpAt : -9);
+          if (!tm.bot && tm.legs[next] !== tm.legs[next - 1]) { tm.effort = 0; tm.started = true; }
+          if (tm.members && tm.legs[next] !== tm.legs[next - 1]) log('leg', 'Your leg! Pump your arm', tm.legs[next]);
+        }
+        if (tm.dist >= 400) { tm.time = g.clockRace - (tm.dist - 400) / Math.max(tm.v, 1); m.time = tm.time; fresh.push(tm); }
+      }
+      // place the four runners
+      for (let k = 0; k < 4; k++) {
+        const r = g.legs[tm.t * 4 + k];
+        if (k === tm.leg || (tm.time !== null && k === 3)) {
+          r.d = tm.dist; r.v = tm.v; r.step += tm.v * dt / 1.9; r.pose = tm.v < 0.5 && g.phase !== 'race' ? 0 : 3; r.carry = tm.time === null || k === 3;
+          if (tm.time !== null && k === 3) r.carry = true;
+        } else if (k < tm.leg) {
+          // handed over: slows down and jogs on a little
+          r.v = gather(r.v, 0, dt, 1.2); r.d += r.v * dt; r.step += r.v * dt / 1.9; r.pose = r.v < 1 ? 0 : 3; r.carry = false;
+        } else {
+          // waiting: starts running once the baton is inside the zone before them
+          const incoming = k === tm.leg + 1 && tm.dist >= ZONE_START(tm.leg) && tm.time === null;
+          if (incoming) { r.v = gather(r.v, top * 0.8, dt); r.d = Math.min(r.d + r.v * dt, LEG_END(tm.leg) + 8); r.step += r.v * dt / 1.9; r.pose = 3; }
+          else r.pose = 0;
+          r.carry = false;
+        }
+        const p = legSpot(r.lane, r.d);
+        r.x = p.x; r.z = p.z; r.dir = p.dir;
+      }
+    }
+    for (const tm of fresh) {
+      log('finish', '', tm.t);
+      if (!g.won) { g.won = true; log('win', '', tm.t); }
+    }
+    const allDone = g.teams.every((tm) => tm.time !== null);
+    if ((allDone && g.clockRace > Math.max(...g.teams.map((tm) => tm.time)) + 1.4) || g.clockRace > 12 + 400 / 3.2) endEvent();
   }
 
   // ---------- running ----------
@@ -61,6 +193,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   function startRace() {
     g.go('race'); g.clockRace = 0; log('gun');
     for (const m of g.men) { m.pose = 3; m.react = m.bot ? m.bot.react + random() * 0.08 : Infinity; if (m.slow && !m.bot) m.late = 0.6; else m.late = 0; }
+    if (relay) for (const tm of g.teams) { tm.react = tm.bot ? tm.bot.react + random() * 0.08 : Infinity; tm.late = tm.slow ? 0.6 : 0; for (const r of g.legs) if (r.leg === 0) r.pose = 3; }
   }
   function falseStart(m) {
     m.faults++;
@@ -254,6 +387,13 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     lag = clamp(num(lag, 0), 0, 0.3);
     const at = g.clock - lag;
     if (kind !== 'pump' && kind !== 'flick') return;
+    if (relay) {
+      const tm = teamOf(slot); if (!tm || kind !== 'pump') return;
+      if (g.phase === 'marks' || g.phase === 'set') { if (tm.legs[0] === slot && tm.faults < 2) relayFalseStart(tm, slot); return; }
+      if (g.phase !== 'race') return;
+      relayPump(slot, power, at);
+      return;
+    }
     if (!field()) {
       if (g.phase === 'marks' || g.phase === 'set') { if (kind === 'pump' && m.faults < 2) falseStart(m); return; }
       if (g.phase !== 'race' || m.time !== null) return;
@@ -277,7 +417,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       else { g.go('field'); nextTurn(); }
     } else if (ph === 'marks' && g.time > MARKS) { g.go('set'); g.setWait = 1.1 + random() * 1.3; for (const m of g.men) m.pose = 2; log('set'); }
     else if (ph === 'set' && g.time > g.setWait) startRace();
-    else if (ph === 'race') raceStep(dt);
+    else if (ph === 'race') { if (relay) relayStep(dt); else raceStep(dt); }
     else if (ph === 'field') fieldStep(dt);
     else if (ph === 'board' && g.time > BOARD) afterBoard();
   };
@@ -285,7 +425,12 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   // ---------- what the screen sees ----------
   g.frame = () => {
     const e = g.event, race = !field(), ph = g.phase, s = SITES[e];
-    const men = g.men.map((m) => {
+    const men = (relay ? g.legs : g.men).map((m) => {
+      if (relay) {
+        const tm = g.teams[m.team], active = m.leg === tm.leg || (tm.time !== null && m.leg === 3);
+        const pose = m.leg === 0 && ph === 'marks' ? 1 : m.leg === 0 && ph === 'set' ? 2 : m.pose;
+        return [m.i, round(m.x), 0, round(m.z), round(m.dir), round(m.v), pose, round(m.step), m.lane, active && ph !== 'intro' ? 1 : 0, 1, m.carry && ph !== 'intro' ? 1 : 0];
+      }
       let y = m.y, lane = race ? m.lane : m.laneShown;
       if (!race && (m.laneShown < 0 || m.person < 0)) { lane = -1; y = -50; }
       if (!race && (ph === 'board' || ph === 'over') && m.person >= 0) { lane = 0; y = 0; }
@@ -306,17 +451,29 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     if (g.phase !== 'over') return null;
     const many = g.plan.length > 1, race = !field(), list = g.final ?? [];
     const top = list[0];
+    const nameOf = (m) => (relay ? g.teams[m.i].name : g.cast[m.i].name);
     const val = (m) => (many ? m.pts : valueOf(m));
     return {
-      title: top ? g.cast[top.m.i].name + ' wins!' : 'Track & Field',
+      title: top ? nameOf(top.m) + ' wins!' : 'Track & Field',
       ...(race && !many && { lowWins: true }),
       headline: true,
-      rows: list.map((x) => ({ name: g.cast[x.m.i].name, text: many ? x.m.pts + ' pts' : show(g.event, valueOf(x.m)), winner: Boolean(top) && val(x.m) === val(top.m) })),
+      rows: list.map((x) => ({ name: nameOf(x.m), text: many ? x.m.pts + ' pts' : show(g.event, valueOf(x.m)), winner: Boolean(top) && val(x.m) === val(top.m) })),
     };
   };
   g.soloScore = () => (g.plan.length > 1 ? g.men[0].pts : valueOf(g.men[0]) ?? 0);
   g.lowIsBest = g.plan.length === 1 && !EVENTS[g.plan[0]].field;
   g.show = (v) => (g.plan.length > 1 ? v + ' pts' : show(g.plan[0], v));
+  /** For the phone: what this player should be doing in the relay right now. */
+  g.relayTurn = (slot) => {
+    if (!relay) return null;
+    const tm = teamOf(slot); if (!tm) return null;
+    if (tm.time !== null) return 'done';
+    if (g.phase === 'marks' || g.phase === 'set') return tm.legs[0] === slot ? 'start' : 'wait';
+    if (g.phase !== 'race') return 'watch';
+    if (tm.legs[tm.leg] === slot) return 'run';
+    if (tm.leg < 3 && tm.legs[tm.leg + 1] === slot && tm.dist >= ZONE_START(tm.leg) - 25) return 'soon';
+    return 'wait';
+  };
   beginEvent();
   return g;
 }

@@ -5,7 +5,7 @@ import { createTrackScene } from './track-scene.js';
 import { createShell } from './shell.js';
 import { withWaiting } from '../cup-stage.js';
 
-export const SPORTS = [{ id: 'track', name: 'Track & Field', controller: 'track', minPlayers: 1, maxPlayers: 8, modes: MODES.filter((m) => m.id !== 'relay').map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'track', name: 'Track & Field', controller: 'track', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 const THROWS = ['javelin', 'discus', 'shot'];
 const KEY = 'pocket-track-best';
@@ -55,12 +55,13 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
           const energy = Math.max(0, Math.min(1, f.men.find((r) => r[0] === i)?.[10] ?? m.energy));
           text = Math.round(energy * 100) + '%';
         }
-        return { name: g.cast[i].name, color: g.cast[i].color, text, active: race ? f.ph === 'race' : i === f.cur, off: m.person >= 0 && !f.on[m.person] };
+        return { name: f.event === 'relay' ? g.teams[i].name : g.cast[i].name, color: f.event === 'relay' ? g.teams[i].color : g.cast[i].color, text, active: race ? f.ph === 'race' : i === f.cur, off: m.person >= 0 && !f.on[m.person] };
       });
       let prompt = '';
       if (f.ph === 'intro') prompt = e.how;
       else if (f.ph === 'marks') prompt = 'On your marks...';
       else if (f.ph === 'set') prompt = 'Set... wait for the bang!';
+      else if (f.ph === 'race' && f.event === 'relay') prompt = 'Pump your arm to run your leg!';
       else if (f.ph === 'race') prompt = f.event === 'hurdles' ? 'Pump to run. Flick up at each hurdle!' : 'Pump your arm to run!';
       else if (f.ph === 'field' && f.act === 1 && f.men.find((r) => r[0] === f.cur)[3] - SITES[f.event].z > (f.event === 'long' ? 7 : 6)) prompt = 'Pump your arm to run up';
       else if (f.ph === 'field') prompt = f.act === 0 ? (THROWS.includes(f.event) ? 'Throw when the arrow is green!' : 'Pump your arm to run up') : f.act === 1 ? (f.event === 'long' ? 'Flick up at the white board!' : 'Flick up in front of the bar!') : '';
@@ -72,6 +73,15 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const best = single && g.players.length >= 1 ? readBests()[g.plan[0]] : undefined;
       const status = [f.event === '400' && f.ph === 'race' && m.time === null ? 'Energy ' + Math.round(m.energy * 10) * 10 + '%' : '', f.of > 1 ? `${m.pts} pts` : '', best !== undefined ? `Your best ${show(g.plan[0], best)}` : ''].filter(Boolean).join(' · ');
       if (g.phase === 'over') return { prompt: 'Game over', status };
+      if (f.event === 'relay') {
+        const turn = g.relayTurn(slot);
+        if (f.ph === 'intro') return { detect: 'track', prompt: e.how, status };
+        if (turn === 'start') return { yourTurn: true, detect: 'track', prompt: 'Keep still until the bang!', status };
+        if (turn === 'run' || turn === 'soon') return { yourTurn: true, detect: 'track', prompt: 'Your leg! Pump your arm', status };
+        if (turn === 'wait') return { detect: 'track', prompt: 'Wait for your leg', status };
+        if (turn === 'done') return { prompt: 'You finished!', status };
+        return { prompt: 'Watch the big screen', status };
+      }
       if (race) {
         if (f.ph === 'intro') return { detect: 'track', prompt: e.how, status };
         if (f.ph === 'marks' || f.ph === 'set') return { yourTurn: true, detect: 'track', prompt: 'Keep still until the bang!', status };
