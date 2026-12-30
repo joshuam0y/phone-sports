@@ -16,12 +16,22 @@ export function signAngle(x, z, camera) {
   return Math.abs(dx) + Math.abs(dz) < 1e-6 ? 0 : Math.atan2(dx, dz);
 }
 
+/** How much bigger a board gets when the camera is far away, so it can still be read. */
+export function signScale(x, z, camera) {
+  const d = Math.hypot(camera.x - x, (camera.y ?? 18) - 3, camera.z - z);
+  return Math.min(1.55, Math.max(1, d / 46));
+}
+
+const LIP = 0.085; // the thick lower edge, as a share of the height
+/** A chunky painted board: a thick lower edge, a cream frame, the sport's own colour with light from above. */
 function background(c, W, H, color, radius) {
-  c.fillStyle = PAPER; c.beginPath(); c.roundRect(3, 3, W - 6, H - 6, radius); c.fill();
-  const b = Math.round(H * 0.035);
-  c.fillStyle = color || INK; c.beginPath(); c.roundRect(b, b, W - 2 * b, H - 2 * b, radius * 0.8); c.fill();
-  const d = b * 2;
-  c.fillStyle = INK; c.beginPath(); c.roundRect(d, d, W - 2 * d, H - 2 * d, radius * 0.6); c.fill();
+  const lip = Math.round(H * LIP), b = Math.round(H * 0.045), face = H - lip;
+  const plate = (fill, x, y, w, h, r) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  plate('#5d3a1f', 2, lip, W - 4, H - lip - 2, radius);
+  plate(PAPER, 2, 2, W - 4, face - 2, radius);
+  plate(color || INK, b, b, W - 2 * b, face - 2 * b, radius * 0.72);
+  plate('#ffffff24', b, b, W - 2 * b, (face - 2 * b) * 0.46, radius * 0.72);
+  plate('#00000030', b, face - b - H * 0.05, W - 2 * b, H * 0.05, radius * 0.3);
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff';
 }
 
@@ -33,8 +43,8 @@ function textLayout(c, name, W, H, iconFor, extra = false, maxSize = 160) {
   let best = null;
   for (const lines of splits) {
     const icon = iconFor ? iconFor(lines.length) : 0;
-    const top = icon ? H * 0.06 + icon + H * 0.02 : H * 0.13;
-    const bottom = H - (iconFor ? H * 0.07 : H * 0.13);
+    const top = icon ? H * 0.075 + icon + H * 0.03 : H * 0.1;
+    const bottom = H * (1 - LIP) - (iconFor ? H * 0.06 : H * 0.1);
     const units = lines.length + (extra ? 0.65 : 0);
     let size = Math.min(maxSize, (bottom - top) / (units * 1.08));
     c.font = `900 100px ${FONT}`;
@@ -54,7 +64,11 @@ function writeText(c, plan, W, extra) {
   let y = (plan.top + plan.bottom) / 2 - units * lineH / 2;
   c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = `900 ${plan.size}px ${FONT}`;
-  for (const line of plan.lines) { c.fillText(line, W / 2, y + lineH / 2); y += lineH; }
+  const drop = Math.max(3, plan.size * 0.06);
+  for (const line of plan.lines) {
+    c.fillStyle = '#00000073'; c.fillText(line, W / 2, y + lineH / 2 + drop); // stands out from the board
+    c.fillStyle = '#ffffff'; c.fillText(line, W / 2, y + lineH / 2); y += lineH;
+  }
   if (extra) { c.font = `800 ${Math.floor(plan.size * 0.55)}px ${FONT}`; c.fillText(extra, W / 2, y + lineH * 0.325); }
 }
 
@@ -69,14 +83,14 @@ export function buildSigns(spots) {
     const x0 = i % cols * W, y0 = Math.floor(i / cols) * H;
     c.save(); c.translate(x0, y0);
     background(c, W, H, s.color, 64);
-    const plan = textLayout(c, s.name, W, H, (n) => s.soon ? (n === 1 ? 96 : 64) : (n === 1 ? 140 : 88), Boolean(s.soon), 158);
-    const iconY = H * 0.06;
-    c.fillStyle = PAPER; c.beginPath(); c.roundRect(W / 2 - plan.icon / 2 - 12, iconY - 4, plan.icon + 24, plan.icon + 8, 24); c.fill();
+    const plan = textLayout(c, s.name, W, H, (n) => s.soon ? (n === 1 ? 110 : 76) : (n === 1 ? 168 : 112), Boolean(s.soon), 158);
+    const iconY = H * 0.075;
+    for (const [fill, down] of [['#00000045', 6], [PAPER, 0]]) { c.fillStyle = fill; c.beginPath(); c.roundRect(W / 2 - plan.icon / 2 - 16, iconY - 6 + down, plan.icon + 32, plan.icon + 12, plan.icon * 0.3); c.fill(); }
     writeText(c, plan, W, s.soon ? 'Coming soon' : '');
     c.restore();
     const icon = new Image();
     icon.onload = () => { c.drawImage(icon, x0 + W / 2 - plan.icon / 2, y0 + iconY, plan.icon, plan.icon); texture.needsUpdate = true; };
-    icon.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 64 64">${s.icon}</svg>`)}`;
+    icon.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 64 64">${s.icon}</svg>`)}`;
 
     // Grow upward from above the players' heads, and keep one post on the middle of the existing sign.
     const d = Math.hypot(s.x, s.z) || 1, out = 3.6, { w, h, bottom } = SPORT_SIGN, y = bottom + h / 2;
@@ -86,9 +100,9 @@ export function buildSigns(spots) {
       uv.push((x0 + (u + 1) / 2 * W) / canvas.width, 1 - (y0 + (1 - v) / 2 * H) / canvas.height);
     }
     idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    posts.push([new THREE.BoxGeometry(0.12, bottom, 0.12).translate(x, bottom / 2, z), WOOD]);
-    boards.push({ id: s.id, x, y, z, w, h, n });
+    posts.push([new THREE.BoxGeometry(0.26, bottom + 0.2, 0.26).translate(x, (bottom + 0.2) / 2, z), WOOD]);
     s.board = { x, y: y + h / 2, z };
+    boards.push({ id: s.id, x, y, z, w, h, n, top: s.board });
   });
   const g = new THREE.BufferGeometry();
   const position = new THREE.Float32BufferAttribute(pos, 3);
@@ -97,16 +111,17 @@ export function buildSigns(spots) {
   const m = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide }); m.userData.textures = [texture];
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'park-sport-signs';
-  let lastX = NaN, lastZ = NaN;
+  let lastX = NaN, lastY = NaN, lastZ = NaN;
   function update(camera) {
-    if (camera.x === lastX && camera.z === lastZ) return;
-    lastX = camera.x; lastZ = camera.z;
+    if (camera.x === lastX && camera.z === lastZ && camera.y === lastY) return;
+    lastX = camera.x; lastY = camera.y; lastZ = camera.z;
     for (const b of boards) {
-      const a = signAngle(b.x, b.z, camera), co = Math.cos(a), si = Math.sin(a);
+      const a = signAngle(b.x, b.z, camera), co = Math.cos(a), si = Math.sin(a), big = signScale(b.x, b.z, camera), low = b.y - b.h / 2;
+      b.top.y = low + b.h * big;
       let k = b.n;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const along = u * b.w / 2;
-        position.setXYZ(k++, b.x + along * co, b.y + v * b.h / 2, b.z - along * si);
+        const along = u * b.w / 2 * big;
+        position.setXYZ(k++, b.x + along * co, low + (v + 1) / 2 * b.h * big, b.z - along * si);
       }
     }
     position.needsUpdate = true;
@@ -135,11 +150,14 @@ export function buildHoodSigns() {
     board.position.set(x, bottom + h / 2, z);
     board.rotation.set(0, signAngle(x, z, USUAL_CAMERA), 0);
     group.add(board); boards.push(board);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, bottom, 0.14), new THREE.MeshLambertMaterial({ color: WOOD }));
-    post.position.set(x, bottom / 2, z); group.add(post);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, bottom + 0.2, 0.32), new THREE.MeshLambertMaterial({ color: WOOD }));
+    post.position.set(x, (bottom + 0.2) / 2, z); group.add(post);
   }
   const update = (camera) => {
-    for (const board of boards) board.rotation.set(0, signAngle(board.position.x, board.position.z, camera), 0);
+    for (const board of boards) {
+      const { x, z } = board.position, big = signScale(x, z, camera);
+      board.rotation.set(0, signAngle(x, z, camera), 0); board.scale.setScalar(big); board.position.y = HOOD_SIGN.bottom + HOOD_SIGN.h / 2 * big;
+    }
   };
   update(USUAL_CAMERA);
   return { group, boards, update };
