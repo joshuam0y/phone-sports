@@ -1,8 +1,10 @@
 // Tournament night on the big screen: choosing the sports, the panel with the standings, what comes next.
 // The rules and points are in tournament.js; main.js starts the sports and says how they ended.
+import { drawAvatar } from './avatar-flat.js';
 import { iconOf, sportById, CATALOG } from './catalog.js';
+import { AWARD_TIME, awardsFor, gameLog, soloAward } from './awards.js';
 import { pickGames } from './vote.js';
-import { MAX_SPORTS, MIN_SPORTS, actionFor, cleanTour, cleanView, createTour, isReady, joinTour, keepBest, nextSport, prizesFor, scoreTour, tourMode, tourView } from './tournament.js';
+import { MAX_SPORTS, MIN_SPORTS, actionFor, cleanTour, cleanView, createTour, isReady, joinTour, keepBest, nextSport, prizesFor, scoreTour, standings, tourMode, tourView } from './tournament.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -10,6 +12,7 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+const STAR = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6l8 17 19 2-14 13 4 19-17-10-17 10 4-19L5 25l19-2z" fill="#ffd23f" stroke="#fffdf3" stroke-width="3" stroke-linejoin="round"/></svg>';
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 /** players(): everyone in the room. canPlan(): the lobby is open. play(sport, mode, chosen): starts it, false when it cannot. begin(): the big button. */
@@ -45,6 +48,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
 
   /** The leader's big button. False when there is no tournament to act on. */
   function go() {
+    if (nextAward()) return true;
     if (draft) {
       if (!isReady(draft) || !players().length) return true;
       tour = createTour({ sports: draft, players: players(), n: Date.now() });
@@ -55,6 +59,14 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     else return false;
     return true;
   }
+  /** The next award on the big screen, after the last one the trophy. False when there is none. */
+  function nextAward() {
+    if (watching || tour?.stage !== 'trophy' || !tour.awards?.[tour.award]) return false;
+    tour.award++; awardLeft = AWARD_TIME;
+    changed();
+    return true;
+  }
+  let awardLeft = AWARD_TIME;
   /** The sport nobody has voted for yet is the one that would be next. */
   const needsVote = () => Boolean(tour?.total) && ((tour.stage === 'play' && !tour.sports[tour.index]) || (tour.stage === 'standings' && !tour.sports[tour.index + 1]));
 
@@ -71,6 +83,10 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     joinTour(tour, players());
     const name = tour.players.find((p) => p.id === groups[0]?.[0])?.name ?? tour.players[0].name;
     scoreTour(tour, groups, tour.solo ? keepBest(bests, tour.sports[tour.index], name, words, lowWins) : null);
+    (tour.log ??= [])[tour.index] = gameLog(tour.sports[tour.index], groups, stats);
+    if (tour.stage !== 'trophy') return;
+    tour.award = 0; awardLeft = AWARD_TIME;
+    tour.awards = tour.solo ? soloAward(tour.log, tour.players[0], tour.lines.filter((l) => l?.isNew).length) : awardsFor(tour.log, standings(tour));
   }
 
   function input(msg, leading) {
@@ -86,6 +102,20 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     return true;
   }
 
+  // ---------- one award at a time, before the trophy ----------
+  function paintAward(a) {
+    let box = $('award');
+    if (!box) { if (!a) return; box = el('section', ''); box.id = 'award'; box.setAttribute('role', 'status'); box.onclick = () => nextAward(); $('lobby').append(box); }
+    box.hidden = !a;
+    if (!a) { box.replaceChildren(); return; }
+    const who = el('div', 'aw-who'), medal = el('div', 'aw-medal'), words = el('div', 'aw-words'), sport = a.sport && sportById(a.sport);
+    who.append(drawAvatar(a.avatar)); medal.innerHTML = sport ? iconOf(sport) : STAR; // our own drawings
+    medal.style.setProperty('--c', sport?.color ?? '#b3246b'); box.style.setProperty('--c', a.color);
+    words.append(el('small', '', `Award ${a.i + 1} of ${a.of}`), el('h2', '', a.title), el('b', '', a.name), el('p', '', a.words));
+    const card = el('div', 'aw-card'); card.append(who, medal, words); box.replaceChildren(card);
+    sound.event('pick');
+  }
+
   // ---------- the panel in the lobby ----------
   let shown = '';
   function paint() {
@@ -93,9 +123,10 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     $('lobby').dataset.stage = v?.stage ?? 'menu';
     const key = JSON.stringify(v);
     if (key === shown) return;
-    const before = shown && JSON.parse(shown)?.stage;
+    const was = shown && JSON.parse(shown), before = was?.award ? 'awards' : was?.stage;
     shown = key;
-    panel.hidden = !v || v.stage === 'plan';
+    panel.hidden = !v || v.stage === 'plan' || Boolean(v.award);
+    paintAward(v?.award);
     if (panel.hidden) return;
     const last = v.stage === 'trophy', first = v.list.filter((p) => p.place === 1);
     if (last && before !== 'trophy') onTrophy();
@@ -140,6 +171,8 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     /** What everybody has voted for next. */
     chosen(sport, mode, options) { if (!needsVote()) return; tour.sports.push(sport); (tour.modes ??= [])[tour.sports.length - 1] = mode; (tour.options ??= [])[tour.sports.length - 1] = options ?? null; },
     get chosenMode() { return tour?.modes?.[tour.stage === 'standings' ? tour.index + 1 : tour.index] ?? null; },
+    /** Only while the park is on the big screen. */
+    tick(dt) { if (!watching && tour?.stage === 'trophy' && tour.awards?.[tour.award] && (awardLeft -= dt) <= 0) nextAward(); },
     apply(raw) { const before = JSON.stringify(seen); seen = cleanView(raw); return JSON.stringify(seen) !== before; },
     save: () => ({ tour, bests }),
     restore(raw) {

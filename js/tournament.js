@@ -121,6 +121,12 @@ export function keepBest(bests, sport, name, text, lowWins = false) {
 // ---------- what every screen and phone may know about it ----------
 const nameOf = (id) => sportById(id)?.name.toLowerCase() ?? '';
 
+/** The award on the big screen right now, before the trophy: {i, of, name, color, avatar, title, words, sport}, or null. */
+function awardView(tour) {
+  const a = tour.stage === 'trophy' ? tour.awards?.[tour.award] : null;
+  return a ? { i: tour.award, of: tour.awards.length, name: a.name, color: a.color, avatar: a.avatar, title: a.title, words: a.words, sport: a.sport } : null;
+}
+
 /** aliasOf turns a real id into a public one. draft: the leader is still choosing. */
 export function tourView(tour, draft, aliasOf) {
   if (draft) return { stage: 'plan', sports: draft, index: 0, solo: false, list: [], lines: [] };
@@ -129,7 +135,7 @@ export function tourView(tour, draft, aliasOf) {
   return {
     stage: tour.stage, sports: tour.sports, index: tour.index, solo: tour.solo,
     list: standings(tour).map((p, i) => ({ id: aliasOf(p.id) ?? `t${i}`, name: p.name, color: p.color, avatar: p.avatar, total: p.points, place: p.place, points: tour.players.find((q) => q.id === p.id).points.slice(0, done) })),
-    lines: tour.lines.slice(0, done), total: tour.total ?? tour.sports.length,
+    lines: tour.lines.slice(0, done), total: tour.total ?? tour.sports.length, award: awardView(tour),
   };
 }
 
@@ -148,6 +154,7 @@ export function cleanView(raw) {
     })),
     lines: list(raw.lines, MAX_SPORTS).map((l) => (l && typeof l === 'object' ? { text: words(l.text), isNew: l.isNew === true, best: l.best && typeof l.best === 'object' ? { text: words(l.best.text) } : null } : null)),
     total: whole(raw.total, MAX_SPORTS) || (cleanTour(raw.sports) ?? []).length,
+    award: raw.award && typeof raw.award === 'object' && raw.stage === 'trophy' ? { i: whole(raw.award.i, 7), of: whole(raw.award.of, 8), name: words(raw.award.name), color: color(raw.award.color), avatar: cleanAvatar(raw.award.avatar), title: words(raw.award.title), words: words(raw.award.words), sport: sportById(raw.award.sport)?.id ?? null } : null,
   };
 }
 
@@ -158,6 +165,7 @@ export function actionFor(view, sportId) {
     case 'plan': return { label: isReady(view.sports) ? 'Start the tournament' : `Pick ${MIN_SPORTS - view.sports.length} more`, ready: isReady(view.sports) };
     case 'play': return { label: view.sports[view.index] ? `Play ${nameOf(view.sports[view.index])}` : 'Vote for the first game', ready: true };
     case 'standings': return { label: view.sports[view.index + 1] ? `Next: ${nameOf(view.sports[view.index + 1])}` : 'Vote for the next game', ready: true };
+    case 'trophy': if (view.award) return { label: view.award.i + 1 < view.award.of ? 'Next award' : 'Show the trophy', ready: true }; // falls through
     default: return { label: 'Back to the park', ready: true };
   }
 }

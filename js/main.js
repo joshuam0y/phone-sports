@@ -95,7 +95,7 @@ const arcade = createArcade({
     const list = seats.map((s) => ({ id: s.id, name: s.info.name })), right = stands.settle(placesFrom(result, list)[0] ?? []);
     if (right.length) setTimeout(() => toast(`${game.players.filter((p) => right.includes(p.id)).map((p) => p.name).join(' and ')} guessed right!`, 3200), 1200);
     if (!party.running) return;
-    party.score(placesFrom(result, list), result.rows.find((r) => String(r.name).includes(list[0].name))?.text, result.lowWins === true);
+    party.score(placesFrom(result, list), result.rows.find((r) => String(r.name).includes(list[0].name))?.text, result.lowWins === true, stats);
   },
   party: () => party,
 });
@@ -929,7 +929,7 @@ function frame(now) {
   fanRow.paint(arcade.active ? stands.fans() : []);
   // When everybody in the plaza stands still, half the frames are enough.
   const inPlaza = !arcade.active && game.phase === 'lobby' && !practice && !onRange(range);
-  const tour = inPlaza ? party.view() : null, trophy = tour?.stage === 'trophy';
+  const tour = inPlaza ? party.view() : null, trophy = tour?.stage === 'trophy' && !tour.award;
   const relaxed = inPlaza && lobby.calm && !trophy;
   if (relaxed && (resting = !resting)) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (now - previous) / 1000);
@@ -946,6 +946,7 @@ function frame(now) {
 
   if (inPlaza) {
     $('nameTag').hidden = true;
+    party.tick(dt);
     votes.frame(dt);
     const selected = tour ? tour.sports[tour.stage === 'standings' ? tour.index + 1 : tour.index] : arcade.menu.sport;
     if (!watching) { // walking up to a sport starts practicing it, for that player only
