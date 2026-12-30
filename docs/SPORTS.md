@@ -91,7 +91,7 @@ Phone -> host: `{t:'move',x,y}` `{t:'jump'}` `{t:'emote',name}` (lobby); `{t:'to
 State for phones adds `tour`, `action {label, ready}`, `sound`, `replay`; snapshots for watching screens add `plaza` (people by public id, see `cleanPeople`), `tour` (see `cleanView`) and `replay`.
 
 ## Sand volleyball (`volley-core.js`, `volley-scene.js`, `volley-players.js`, `volley.js`)
-Two a side (more with more than 4 people), first to 7, computers fill the empty places. The player runs by themselves; the phone plays bump and set (`stroke: 'under'`, any lift counts, see `scoop` in `js/motion.js`) and spike (`'over'`, a flick up is the jump, the swing down the hit). Too early never costs anything. After 14 hits a rally heats up so that it ends.
+Two a side (more with more than 4 people), first to 7, computers fill the empty places. The player runs by themselves; the phone plays bump and set (`stroke: 'under'`, any lift counts, see `scoop` in `js/motion.js`) and spike (`'over'`, a flick up is the jump, the swing down the hit). Too early never costs anything. A spike goes where the hitter was turned to at the jump (`aimOf`), straight ahead finds the open spot; a person's block works best turned the way it goes. After 14 hits a rally heats up so that it ends.
 
 ## Bodies follow the phone (`js/arm-live.js`)
 The phone sends where it points and how far its player has turned (`turn`, radians to the right). `bodyTurn` and `seenFrom` turn a character's hips and shoulders with it. In badminton and volleyball a serve also goes where the player is turned to.

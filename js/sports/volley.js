@@ -42,7 +42,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
       for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
       scene.render(dt);
     },
-    input(id, msg, lagSec = 0) { if (watching) return; if (msg?.t === 'racket') swing(m, id, { ...msg, aim: armOf(id)?.turn }, lagSec); else if (msg?.t === 'leap') leap(m, id, lagSec); },
+    input(id, msg, lagSec = 0) { if (watching) return; if (msg?.t === 'racket') swing(m, id, { ...msg, aim: armOf(id)?.turn }, lagSec); else if (msg?.t === 'leap') leap(m, id, lagSec, armOf(id)?.turn); },
     setConnected(id, on) { setConnected(m, id, on); },
     setHanded(id, handed) { const p = me(id); if (p) p.left = handed === 'left'; },
     hud() {

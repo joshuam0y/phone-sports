@@ -19,9 +19,15 @@ const MATE = { run: 1, err: 0.02, dig: 0.4, power: 0.6, jump: 0.7, block: 0.1 };
 const HIGH = { bump: 1.0, set: 2.1, spike: 2.95 };
 /** The jump: seconds in the air, metres up, and how long before the hit it has to start to count. */
 export const LEAP = { air: 0.8, up: 0.75, first: 0.2, counts: 1.0 };
+/** A flick up can feel like a swing too: this close together they are one, in seconds. */
+const FLICK = 0.17;
 export const leapHeight = (p, t) => { const u = (t - p.leapAt) / LEAP.air; return u > 0 && u < 1 ? LEAP.up * 4 * u * (1 - u) : 0; };
 export const sideOf = (team) => (team === 0 ? 1 : -1);
 const WORDS = { bump: 'Scoop up!', set: 'Push up!', spike: 'Flick up, then swing!', block: 'Flick up to block!' };
+
+/** Where somebody is turned to when they spike or block: -1 left to 1 right, 0 when about straight ahead. */
+const AHEAD = 0.35;
+export const aimOf = (turn) => { const t = Number(turn) || 0, a = Math.abs(t); return a < AHEAD ? 0 : Math.sign(t) * clamp(0.45 + (a - AHEAD) * 0.9, 0, 1); };
 
 const gauss = (m) => (m.random() + m.random() + m.random() - 1.5) / 0.75;
 const emit = (m, type, data = {}) => { m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
@@ -119,7 +125,7 @@ function openLane(m, side, deep) {
 }
 function act(m, p, kind) { p.act = kind; p.actAt = m.time; }
 
-function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '' }) {
+function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '', aim = 0 }) {
   const s = sideOf(p.team), from = ballPos(m), other = 1 - p.team;
   act(m, p, kind); if (m.touches === 0) m.blocker = -1;
   m.touches++; m.lastSeat = p.seat;
@@ -131,10 +137,10 @@ function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '' 
     fly(m, from, { x, y: HIGH.spike, z: s * clamp(0.95 + Math.abs(gauss(m)) * (1 - q) * 1.2, 0.8, 2.6) }, 1.65);
     plan(m, p.team, 'spike'); guard(m, other, x);
   } else if (leaping) {
-    const deep = lerp(0.5, 0.82, m.random()), lx = Math.abs(e) < 0.3 ? openLane(m, p.team, deep) : Math.sign(e) * lerp(0.8, 3.3, Math.abs(e));
+    const deep = lerp(0.5, 0.82, m.random()), lx = aim ? aim * 3.3 : Math.abs(e) < 0.3 ? openLane(m, p.team, deep) : Math.sign(e) * lerp(0.8, 3.3, Math.abs(e));
     if (q < 0.4 && m.random() < 0.3) return netted(m, p, from);
     const b = fly(m, from, overTo(m, p.team, deep, lx + gauss(m) * (1 - q)), lerp(0.95, 0.6, clamp(power, 0, 1) * q) * (1 - 0.35 * heat(m)), { over: true });
-    crossOver(m, other, clamp(0.35 + q * power * 0.75, 0, 1)); tryBlock(m, b, from);
+    crossOver(m, other, clamp(0.35 + q * power * 0.75, 0, 1)); b.aim = aim * s; tryBlock(m, b, from);
   } else {
     fly(m, from, overTo(m, p.team, lerp(0.55, 0.85, m.random()), gauss(m) * 2.2 + e), 1.5, { over: true }); crossOver(m, other, 0.05);
   }
@@ -154,12 +160,15 @@ function guard(m, side, x) {
 }
 function tryBlock(m, b, from) {
   const p = m.players[m.blocker]; if (!p || b.cross === null) return;
-  b.blockAt = b.t0 + b.cross; b.blockBot = p.bot && m.random() < levelOf(m, p).block; if (b.blockBot) p.leapAt = b.blockAt - 0.32;
+  b.blockAt = b.t0 + b.cross; b.blockBot = p.bot && m.random() < levelOf(m, p).block * (b.aim ? 0.6 : 1); if (b.blockBot) p.leapAt = b.blockAt - 0.32;
 }
 function resolveBlock(m) {
   const b = m.ball, p = m.players[m.blocker]; b.blockAt = null; if (!p) return;
   const c = at(b, b.cross), up = p.bot ? b.blockBot : leapHeight(p, m.time) > 0.3;
-  if (!up || Math.abs(p.x - c.x) > 1.15 || m.random() > 0.85) return;
+  if (!up || Math.abs(p.x - c.x) > 1.15) return;
+  // Turned the way the spike goes, a person nearly always gets it; the other way, never.
+  const mine = p.bot ? b.aim : (p.leapAim ?? 0) * sideOf(p.team), same = !mine === !b.aim && mine * b.aim >= 0;
+  if (mine * b.aim < 0 || m.random() > (same ? 0.9 : 0.4)) return;
   const s = sideOf(p.team); act(m, p, 'block'); m.blocker = -1;
   fly(m, c, { x: clamp(c.x + gauss(m) * 1.2, -3.6, 3.6), y: COURT.r, z: -s * lerp(1.4, 3.6, m.random()) }, 0.95);
   emit(m, 'hit', { seat: p.seat, kind: 'block', q: 1, label: 'Block!', x: c.x, y: c.y, z: c.z }); crossOver(m, 1 - p.team, 0.45);
@@ -191,23 +200,25 @@ export const windowOf = (m) => m.level.window;
 export function swing(m, id, msg = {}, lagSec = 0) {
   const p = personOf(m, id); if (!p) return null;
   const power = clamp(Number(msg.power) || 0, 0.2, 1.1);
-  if (m.phase === 'serve' && m.server === p.seat) { if (m.time - m.phaseAt < 0.5) return null; serve(m, p, power, clamp((Number(msg.aim) || 0) * (p.team === 0 ? 1.4 : -1.4), -1, 1)); return 'serve'; }
+  if (m.phase === 'serve' && m.server === p.seat) { if (m.time - m.phaseAt < 0.5) return null; serve(m, p, power, clamp((Number(msg.aim) || 0) * 1.4, -1, 1)); return 'serve'; }
   const k = m.contact; if (m.phase !== 'rally' || k?.seat !== p.seat || k.hit || !k.reach) return null;
   const err = heard(m, lagSec) - k.t, W = windowOf(m);
   if (err < -W) return 'early';
+  if (k.kind === 'spike' && err < 0 && m.time - p.leapAt < FLICK) return 'setup'; // still the flick up of the jump
   const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && k.t - p.leapAt > LEAP.first - Math.max(0, err) && k.t - p.leapAt < LEAP.counts;
   const q = clamp(1 - 0.6 * e * e, 0.2, 1), good = Math.abs(e) < 0.3;
   const label = k.kind === 'spike' ? (leaping ? (good ? 'Perfect spike!' : 'Spike!') : 'Over!') : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
-  k.hit = { q, power, e, leaping, label };
+  k.hit = { at: m.time, q, power, e, leaping, label, aim: leaping ? p.leapAim ?? 0 : 0 }; // turned to at the jump: the swing itself twists the arm
   if (m.time >= k.t) play(m);
   return 'hit';
 }
 /** A flick up: a jump. For a bump or a set, which go up anyway, it is the hit itself. */
-export function leap(m, id, lagSec = 0) {
+export function leap(m, id, lagSec = 0, turn = 0) {
   const p = personOf(m, id), k = m.contact; if (!p || m.phase !== 'rally') return null;
   if (k?.seat === p.seat && k.kind !== 'spike') return swing(m, id, { power: 0.6 }, lagSec);
   if (m.time - p.leapAt < LEAP.air) return null;
-  p.leapAt = heard(m, Math.min(lagSec, 0.1)); return 'leap';
+  if (k?.seat === p.seat && k.hit && m.time - k.hit.at < FLICK && m.time < k.t) k.hit = null; // that swing was this flick up: the real one follows
+  p.leapAt = heard(m, Math.min(lagSec, 0.1)); p.leapAim = aimOf(turn); return 'leap';
 }
 function play(m) {
   const k = m.contact, p = m.players[k.seat], h = k.hit;

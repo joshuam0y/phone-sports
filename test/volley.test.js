@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as V from '../js/sports/volley-core.js';
 import { MotionDetector } from '../js/motion.js';
 import { rng } from '../js/scene-util.js';
+import { ArmTracker } from '../js/arm-live.js';
 import { EVERYDAY, perform, random } from './arm-model.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, connected: true }));
@@ -99,4 +100,55 @@ test('volleyball: standing ready, or lifting the phone slowly to read it, is not
     for (const s of perform(e.start, [[e.ms, {}]], { seed: i + 1, waves: e.waves }).samples) { d.push(s); if (d.leapt()) wrong++; }
   }
   assert.equal(wrong, 0);
+});
+
+/** Where a jump spike by p0 lands, to the right as the hitter sees it. turn: how far the hitter is turned, in radians. */
+function spikeTo(turn, seed, team = 0) {
+  const m = reach('spike', seed * 50, team ? { mode: 'versus', n: 2, until: (q) => q.phase === 'rally' && q.contact?.kind === 'spike' && q.contact.reach && !q.contact.hit && q.players[q.contact.seat].id === 'p1' && q.contact.t - q.time > 0.6 } : {});
+  const k = m.contact, who = m.players[k.seat].id; m.blocker = -1; while (m.time < k.t - 0.4) V.step(m, 1 / 120);
+  V.leap(m, who, 0, turn); while (m.time < k.t) V.step(m, 1 / 120); V.swing(m, who, { power: 0.9 }); V.step(m, 1 / 60);
+  const b = m.ball; return { x: (b.x + b.vx * b.end) * V.sideOf(m.players[k.seat].team), z: b.z + b.vz * b.end };
+}
+test('volleyball: a spike goes where the hitter is turned to, from either side of the net, and stays in', () => {
+  for (const team of [0, 1]) for (let s = 1; s <= 8; s++) {
+    const left = spikeTo(-0.9, s, team), right = spikeTo(0.9, s, team);
+    assert.ok(left.x < -1.2 && right.x > 1.2, `team ${team}: ${left.x} ${right.x}`);
+    for (const b of [left, right]) assert.ok(Math.abs(b.x) <= V.COURT.W / 2 && Math.abs(b.z) <= V.COURT.L / 2);
+  }
+  assert.equal(V.aimOf(0.2), 0); assert.equal(V.aimOf(undefined), 0); assert.ok(V.aimOf(-0.5) < -0.4);
+});
+
+test('volleyball: a block works best turned the way the spike goes, and never the other way', () => {
+  const blocks = (spike, turn) => { let n = 0; for (let s = 1; s <= 25; s++) {
+    // p0 spikes straight at p1, who is at the net
+    const m = reach('spike', s * 40, { mode: 'versus', n: 2, until: (q) => q.phase === 'rally' && q.contact?.kind === 'spike' && q.contact.reach && !q.contact.hit && q.players[q.contact.seat].id === 'p0' && q.contact.t - q.time > 0.6 });
+    const k = m.contact, p = m.players.find((q) => q.id === 'p1'); m.blocker = p.seat; m.blockX = k.x;
+    while (m.time < k.t - 0.4) V.step(m, 1 / 120); V.leap(m, 'p0', 0, spike); while (m.time < k.t - 0.15) V.step(m, 1 / 120); V.leap(m, 'p1', 0, turn);
+    while (m.time < k.t) V.step(m, 1 / 120); V.swing(m, 'p0', { power: 0.9 }); for (let i = 0; i < 40; i++) V.step(m, 1 / 60);
+    if (m.events.some((e) => e.kind === 'block' && e.t > k.t - 0.01)) n++;
+  } return n; };
+  // The hitter's right is the blocker's left.
+  const same = blocks(0.9, -0.9), wrong = blocks(0.9, 0.9), ahead = blocks(0.9, 0), plain = blocks(0, 0);
+  assert.equal(wrong, 0); assert.ok(same > ahead && same >= 12, `${same} ${ahead}`); assert.ok(plain >= 12, `${plain}`);
+});
+
+test('volleyball: a jump while facing ahead is not taken for a turn, and a turned one is, with either hand', () => {
+  for (const left of [false, true]) for (const turn of [0, 50, -50]) for (let i = 0; i < 15; i++) {
+    const arm = new ArmTracker(), d = new MotionDetector({ kind: 'racket', sport: 'volleyball', handed: left ? 'left' : 'right' }); d.expect('over');
+    const keys = [...(turn ? [[300, { trunk: turn }]] : []), [180, { elev: 105, elbow: 105, plane: 40, trunk: turn + (left ? 15 : -15) }], [180, {}]];
+    let at = null; for (const s of perform({ elev: 30, elbow: 95, grip: 75 }, keys, { left: false, seed: i + 1 }).samples) { arm.push(s); d.push(s); if (d.leapt()) at ??= arm.arm.turn; }
+    assert.ok(at !== null); assert.equal(Math.sign(V.aimOf(at)), Math.sign(-turn) + 0, `${turn}: ${at}`);
+  }
+});
+
+test('volleyball: the flick up of a jump is never taken for the spike itself', () => {
+  for (const first of ['swing', 'leap']) {
+    const m = reach('spike'), k = m.contact, who = m.players[k.seat].id; while (m.time < k.t - 0.3) V.step(m, 1 / 120);
+    if (first === 'leap') assert.equal(V.leap(m, who), 'leap');
+    V.swing(m, who, { power: 0.5 }); V.step(m, 0.03);
+    if (first === 'swing') assert.equal(V.leap(m, who), 'leap');
+    assert.ok(!k.hit, first);
+    while (m.time < k.t) V.step(m, 1 / 120); assert.equal(V.swing(m, who, { power: 0.9 }), 'hit'); V.step(m, 1 / 60);
+    assert.match(m.events.filter((e) => e.type === 'hit').at(-1).label, /spike/i, first);
+  }
 });
