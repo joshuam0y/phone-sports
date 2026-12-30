@@ -103,7 +103,7 @@ export const HOLD = {
   bat: 'Both hands round the bottom edge, top pointing up by your back shoulder, like a bat. Swing level, right across.',
   throw: 'Hold it by the bottom edge with the top pointing up. Throw forward with a quick flick, and keep hold of it!',
   bowl: 'Lay it along your palm, top pointing at the screen, thumb on the button. Swing your arm back, then forward, and lift your thumb at the bottom.',
-  shoot: 'Hold it by the bottom edge in front of your chest, screen toward you. When the ring closes, snap your wrist forward toward the hoop, like letting a basketball go. Keep hold of it!',
+  shoot: 'Hold it by the bottom edge in front of your chest, screen toward you. Flick up to jump. At the top, flick forward toward the hoop. Keep hold of it!',
   dart: 'Hold it like a TV remote, top pointing at the board, thumb on the button. Hold the button and tilt to aim, then flick forward and lift your thumb. Keep hold of the phone!',
   bow: 'Hold it like a TV remote, top pointing at the target. Hold the button to draw the bow, tilt to aim, keep still, then lift your thumb.',
   sword: 'Hold the bottom edge like a sword, top toward the screen. Clear two big steps of space and keep hold of it!',

@@ -115,10 +115,10 @@ export function createBasketballScene(canvas, { players, mode }) {
     swing = Math.max(0, swing - dt * 1.8); basket.scale.set(size * (1 + Math.sin(swing * 14) * swing * 0.12), 1 + Math.sin(swing * 20) * swing * 0.3, size * (1 + Math.sin(swing * 14) * swing * 0.12));
     let used = 0;
     const put = (x, y, z, gold, turn) => { const m = balls[used++]; if (!m) return; m.visible = true; m.material = looks[gold ? 1 : 0]; m.position.set(x, y, z); m.rotation.set(turn, 0.6, 0); };
-    f.p.forEach(([i, x, z, state, age, gold, streak, beat]) => {
+    f.p.forEach(([i, x, z, state, age, gold, streak, beat, high = 0]) => {
       const c = players[i] && cast.keep(i); if (!c) return;
       const u = ui[i], active = f.ph === 'play' && (mode === 'timed' || i === f.turn), face = Math.atan2(f.hoop - x, -z), lefty = f.lefty[i], put2 = (p) => pose(c, lefty ? flip(p) : p);
-      c.group.position.set(x, 0, z); let hands = null;
+      c.group.position.set(x, high, z); let hands = null;
       if (f.ph === 'over' || (f.ph === 'break' && mode === 'timed')) { c.group.rotation.y = Math.PI; c.animate(f.score[i] === Math.max(...f.score) ? 'cheer' : 'idle', t, dt); }
       else if (state === 0) { c.group.rotation.y = Math.atan2(c.group.position.x - (c.px ?? x), c.group.position.z - (c.pz ?? z) - 1e-4); runPose(c, t); }
       else if (!active && f.ph !== 'intro') { c.group.rotation.y = 2.4; c.animate('idle', t, dt); }
@@ -126,9 +126,9 @@ export function createBasketballScene(canvas, { players, mode }) {
         c.group.rotation.y = face;
         if (state === 3) { // up, wrist over, and down again
           const up = smooth(0, 0.12, age), down = smooth(0.35, 0.6, age), y = lerp(lerp(1.35, 1.98, up), 1.1, down);
-          put2({ right: [-0.16, y, lerp(0.35, 0.42, up)], left: [0.18, y - 0.12, lerp(0.35, 0.3, up)], lift: Math.sin(clamp(age / 0.5, 0, 1) * Math.PI) * 0.28, head: [-0.3 * up * (1 - down), 0], legs: [[0.05, -0.05], [-0.05, 0.05]] });
+          put2({ right: [-0.16, y, lerp(0.35, 0.42, up)], left: [0.18, y - 0.12, lerp(0.35, 0.3, up)], lift: high ? 0 : Math.sin(clamp(age / 0.5, 0, 1) * Math.PI) * 0.28, head: [-0.3 * up * (1 - down), 0], legs: [[0.05, -0.05], [-0.05, 0.05]] });
         } else {
-          const got = state === 2 ? smooth(0, 0.35, age) : 0, dip = state === 2 && beat < 0.35 && beat > 0 ? 1 - beat / 0.35 : 0, y = lerp(1.0, 1.32, got) - dip * 0.1;
+          const got = state === 2 ? smooth(0, 0.35, age) : 0, dip = state === 2 && beat < 0.35 && beat > 0 ? 1 - beat / 0.35 : 0, y = lerp(1.0, 1.32, got) - (high ? 0 : dip * 0.1) + high * 0.9;
           hands = [0, y + 0.03, 0.44]; put2({ right: [-0.15, y, 0.4], left: [0.15, y, 0.4], lean: 0.08, drop: 0.06 + dip * 0.07, legs: [[0.25, -0.08], [0.1, 0.08]], head: [-0.2, 0] });
         }
       }
@@ -137,7 +137,7 @@ export function createBasketballScene(canvas, { players, mode }) {
       // The ring closes on the white circle; flick when they meet.
       const on = active && state !== 0; u.g.visible = on;
       if (on) {
-        u.g.position.set(x, 2.42 + (players.length > 6 && i % 2 ? 0.55 : 0), z).addScaledVector(v.set(-x, 0, -z).normalize(), 0.4); u.g.quaternion.copy(st.camera.quaternion);
+        u.g.position.set(x, 2.42 + high + (players.length > 6 && i % 2 ? 0.55 : 0), z).addScaledVector(v.set(-x, 0, -z).normalize(), 0.4); u.g.quaternion.copy(st.camera.quaternion);
         const far = clamp(beat / BEAT, 0, 1), hot = state === 2 && Math.abs(beat) < 0.14;
         u.close.visible = state === 2 && beat < BEAT; u.close.scale.setScalar(lerp(0.2, 0.75, far)); u.close.material.opacity = lerp(1, 0.25, far);
         u.dot.material.opacity = hot ? 0.75 : 0; u.aim.scale.setScalar(hot ? 1.12 : 1);

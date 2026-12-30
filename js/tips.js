@@ -4,7 +4,7 @@ import { lessonsFor } from './lessons.js';
 // One rule for the whole game: only press when you hold something that you let go of.
 const PRESS = {
   bowl: 'Press and hold, then let go', dart: 'Press and hold, then let go', bow: 'Press and hold, then let go',
-  steer: 'Tilt to steer. Tap the big buttons', shoot: 'No pressing. Just flick', throw: 'No pressing. Just throw', box: 'No pressing. Just punch', sword: 'No pressing. Just slash', track: 'No pressing. Just pump and flick',
+  steer: 'Tilt to steer. Tap the big buttons', shoot: 'No pressing. Flick up, then forward', throw: 'No pressing. Just throw', box: 'No pressing. Just punch', sword: 'No pressing. Just slash', track: 'No pressing. Just pump and flick',
 };
 /** Does this motion need a thumb on the screen? In words, for one lesson. */
 export const pressWords = (kind) => PRESS[kind] ?? 'No pressing. Just swing';
@@ -19,7 +19,7 @@ export const TIPS = {
   volleyball: ['Spike: flick up to jump, then swing down.', 'Swing as the ring closes. Too early? Just swing again.', 'At the net? Flick up to block their spike.', 'Turn left or right, then jump, to aim your spike.'],
   baseball: ['Swing when the ring closes on the ball.', 'Swing a little upward for a home run.', 'Not every pitch is worth a swing.'],
   bowling: ['Let go at the bottom of your swing.', 'Turn your wrist as you let go to curve the ball.', 'Smooth beats hard. Watch where the first ball goes.'],
-  basketball: ['Three in a row: double points. Six in a row: triple!', 'A harder flick goes farther. A softer one falls short.', 'Flick when the dotted line turns green.', 'Gold balls count double. Take your time with those.', 'The last five seconds count double.'],
+  basketball: ['Three in a row: double points. Six in a row: triple!', 'A harder flick goes farther. A softer one falls short.', 'Flick forward at the top of your jump: one extra point.', 'Gold balls count double. Take your time with those.', 'The last five seconds count double.'],
   darts: ['Get the ring on it first. Then any flick will do.', 'Hit with all three darts for 30 extra points.', 'Golden balloons are small, but worth 50.', 'On the real board, the triple ring beats the bullseye.'],
   boxing: ['Hold the phone up by your chin to block.', 'Wait for the wind-up, block it, then hit back.', 'Mix straight punches, hooks and uppercuts.'],
   sword: ['Flat blade stops a chop. Upright stops a side cut.', 'A clean block makes them dizzy. Hit back!', 'Mix your directions for a combo!', 'Their guard is up? Slash along their blade.'],
