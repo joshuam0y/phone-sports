@@ -1,6 +1,7 @@
 // Tournament night on the big screen: choosing the sports, the panel with the standings, what comes next.
 // The rules and points are in tournament.js; main.js starts the sports and says how they ended.
 import { iconOf, sportById, CATALOG } from './catalog.js';
+import { pickGames } from './vote.js';
 import { MAX_SPORTS, MIN_SPORTS, actionFor, cleanTour, cleanView, createTour, isReady, joinTour, keepBest, nextSport, prizesFor, scoreTour, tourMode, tourView } from './tournament.js';
 
 function el(tag, className, text) {
@@ -11,8 +12,8 @@ function el(tag, className, text) {
 }
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
-/** players(): everyone in the room. canPlan(): the lobby is open. play(sport, mode): starts it, false when it cannot. */
-export function createParty({ watching, players, aliasOf, canPlan, play, liked, changed, toast, sound, onTrophy }) {
+/** players(): everyone in the room. canPlan(): the lobby is open. play(sport, mode, chosen): starts it, false when it cannot. begin(): the big button. */
+export function createParty({ watching, players, aliasOf, canPlan, play, begin = () => {}, liked, changed, toast, sound, onTrophy }) {
   const $ = (id) => document.getElementById(id);
   let tour = null, draft = null, seen = null; // seen: what a watching screen was told
   let bests = {};
@@ -38,8 +39,8 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
   }
   function start() {
     joinTour(tour, players());
-    const id = tour.sports[tour.index], sport = sportById(id);
-    if (!play(id, tourMode(sport, players().length, liked(id)))) toast('Somebody has to join first', 1800);
+    const id = tour.sports[tour.index], sport = sportById(id), chosen = tour.modes?.[tour.index];
+    if (!play(id, chosen ?? tourMode(sport, players().length, liked(id)), Boolean(chosen), tour.options?.[tour.index])) toast('Somebody has to join first', 1800);
   }
 
   /** The leader's big button. False when there is no tournament to act on. */
@@ -54,6 +55,9 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
     else return false;
     return true;
   }
+  /** The sport nobody has voted for yet is the one that would be next. */
+  const needsVote = () => Boolean(tour?.total) && ((tour.stage === 'play' && !tour.sports[tour.index]) || (tour.stage === 'standings' && !tour.sports[tour.index + 1]));
+
   function stop(words) {
     if (!tour && !draft) return;
     tour = draft = null;
@@ -62,7 +66,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
   }
 
   /** groups: real ids by finish. words: what one player alone scored. */
-  function score(groups, words = '', lowWins = false) {
+  function score(groups, words = '', lowWins = false, stats = null) {
     if (!tour || tour.stage !== 'play') return;
     joinTour(tour, players());
     const name = tour.players.find((p) => p.id === groups[0]?.[0])?.name ?? tour.players[0].name;
@@ -77,6 +81,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
       if (msg.act === 'plan' && !draft) { draft = []; changed(); }
       if (msg.act === 'toggle') toggle(msg.sport);
       if (msg.act === 'surprise') surprise();
+      if (msg.act === 'random') { draft = pickGames(Math.max(MIN_SPORTS, Math.min(MAX_SPORTS, Math.round(Number(msg.n)) || MIN_SPORTS)), { players: players().length, contest: players().length > 1 }); begin(); }
     }
     return true;
   }
@@ -94,9 +99,9 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
     if (panel.hidden) return;
     const last = v.stage === 'trophy', first = v.list.filter((p) => p.place === 1);
     if (last && before !== 'trophy') onTrophy();
-    const words = v.stage === 'play' ? `Sport ${v.index + 1} of ${v.sports.length}`
-      : v.solo ? (last ? 'Tour complete!' : `${v.index + 1} of ${v.sports.length} done`)
-        : last ? `${first.map((p) => p.name).join(' and ')} ${first.length > 1 ? 'share the trophy!' : 'wins the trophy!'}` : `Standings after ${v.index + 1} of ${v.sports.length}`;
+    const words = v.stage === 'play' ? `Game ${v.index + 1} of ${v.total}`
+      : v.solo ? (last ? 'Tour complete!' : `${v.index + 1} of ${v.total} done`)
+        : last ? `${first.map((p) => p.name).join(' and ')} ${first.length > 1 ? 'share the trophy!' : 'wins the trophy!'}` : `Standings after ${v.index + 1} of ${v.total}`;
     const table = el('table');
     if (v.solo) {
       v.sports.forEach((id, i) => {
@@ -129,12 +134,18 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
     plan() { if (canPlan() && !tour) { draft = []; changed(); } },
     get planning() { return view()?.stage === 'plan'; },
     get running() { return running(); },
+    /** A tournament where everybody votes before every game. */
+    voted(total) { if (canPlan() && !tour) { draft = null; tour = createTour({ sports: [], total, players: players(), n: Date.now() }); changed(); } },
+    get needsVote() { return !watching && needsVote(); },
+    /** What everybody has voted for next. */
+    chosen(sport, mode, options) { if (!needsVote()) return; tour.sports.push(sport); (tour.modes ??= [])[tour.sports.length - 1] = mode; (tour.options ??= [])[tour.sports.length - 1] = options ?? null; },
+    get chosenMode() { return tour?.modes?.[tour.stage === 'standings' ? tour.index + 1 : tour.index] ?? null; },
     apply(raw) { const before = JSON.stringify(seen); seen = cleanView(raw); return JSON.stringify(seen) !== before; },
     save: () => ({ tour, bests }),
     restore(raw) {
       if (raw?.bests && typeof raw.bests === 'object') bests = { ...raw.bests };
       const t = raw?.tour;
-      if (t && isReady(cleanTour(t.sports)) && Array.isArray(t.players) && Array.isArray(t.lines) && t.sports[t.index]) tour = t;
+      if (t && (t.total ? cleanTour(t.sports)?.length : isReady(cleanTour(t.sports))) && Array.isArray(t.players) && Array.isArray(t.lines) && t.sports[t.index]) tour = t;
     },
     /** The sport the big button would start, or null when it would not start one. */
     get upcoming() {

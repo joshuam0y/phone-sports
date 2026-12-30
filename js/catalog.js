@@ -89,6 +89,28 @@ export function groupMode(sportId, players) {
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
 export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword'].includes(sportId);
 
+// What a group may vote on. A sport may say `fit` itself: { least, most: how many people a mode is fun with (not named: everybody), together: modes with all on one side, so nobody can win a tournament round }.
+const LEVELS = ['easy', 'normal', 'hard']; // against the computer, with everybody on one side
+const RALLY_FIT = { most: { easy: 2, normal: 2, hard: 2, doubles: 4 }, together: ['easy', 'normal', 'hard'] };
+const FIT = { tennis: RALLY_FIT, pickleball: RALLY_FIT, badminton: RALLY_FIT, tabletennis: RALLY_FIT, volleyball: { most: { easy: 4, normal: 4, hard: 4 }, together: ['easy', 'normal', 'hard'] }, bowling: { most: { full: 4 } } };
+/** The modes of a sport that fit this many people; contest: only those with a winner among them. A new mode fits everybody until FIT says otherwise. */
+export function modesFor(sport, players, contest = false) {
+  const { least = {}, most = {}, together = LEVELS } = sport.fit ?? FIT[sport.id] ?? {};
+  return sport.modes.filter((m) => players >= (least[m.id] ?? 1) && players <= (most[m.id] ?? Infinity) && !(contest && together.includes(m.id)));
+}
+
+/**
+ * More to choose than the mode: maps, courts, arenas, how long, how it ends. A sport lists them as
+ * options: [{ id: 'court', name: 'Court', ask: 'Which court?', modes: ['one'] (only for these; left out: all), choices: [{ id, name, picture (a file, may be left out) }] }].
+ * The first choice is the usual one. The group votes on each list, the host can pick from it, and createSport gets options: { court: 'beach' }.
+ */
+export const optionsFor = (sport, mode) => (sport?.options ?? []).filter((o) => o.choices?.length && (!o.modes || o.modes.includes(mode)));
+/** One known choice for every list, or null for a sport without any. */
+export function cleanOptions(sport, mode, raw) {
+  const lists = optionsFor(sport, mode);
+  return lists.length ? Object.fromEntries(lists.map((o) => [o.id, (o.choices.find((c) => c.id === raw?.[o.id]) ?? o.choices[0]).id])) : null;
+}
+
 /** A menu choice that is certain to exist, or null for an unknown sport. */
 export function cleanChoice(sportId, mode) {
   const sport = typeof sportId === 'string' && sportById(sportId);

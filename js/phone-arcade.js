@@ -1,11 +1,12 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
-import { CATALOG, HOLD, cleanChoice, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
+import { CATALOG, HOLD, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
 import { createKartPad } from './phone-kart.js';
 import { createPartyPad } from './phone-party.js';
+import { createPhoneVote } from './phone-vote.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
@@ -68,13 +69,14 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('board').after(panel);
   const sheet = make(`<section id="sports" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sportsTitle" hidden><div>
     <h2 id="sportsTitle">Pick a sport</h2><div id="pickTiles" role="group" aria-label="Sport"></div>
-    <div id="pickModes" role="group" aria-label="Mode"></div><button type="button" id="pickDone" class="big">Done</button></div></section>`);
+    <div id="pickModes" role="group" aria-label="Mode"></div><div id="pickOptions" hidden></div><button type="button" id="pickDone" class="big">Done</button></div></section>`);
   $('settings').before(sheet);
   const tourSheet = make(`<section id="tourSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden><div>
     <h2 id="tourTitle">Tournament night</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Sports"></div>
     <div class="pair"><button type="button" id="tourSurprise">Surprise me</button><button type="button" id="tourCancel">Cancel</button></div><button type="button" id="tourStart" class="big"></button></div></section>`);
   $('settings').before(tourSheet);
   const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => send({ t: 'ready', n }), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h), onLine: () => lineUp() });
+  const vote = createPhoneVote({ make, setText, send, sound, refresh, centre: () => lineUp() });
   /** The lesson of what is on now, whenever somebody asks for it. */
   const review = () => lesson.review(sport ? { sport: sport.id, mode: menu.mode } : state?.phase === 'lobby' ? menu : { sport: 'golf' }, hand);
   const tourBox = make('<div id="tourBox" hidden><b></b><ol></ol></div>');
@@ -106,7 +108,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('pickModes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(menu.sport, b.dataset.mode); });
   card.onclick = () => { if (state?.leading) { sheet.hidden = false; $('pickTiles').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'center' }); refresh(); } };
   const plan = (act, sport) => send({ t: 'tour', act, sport });
-  $('tourButton').onclick = () => plan('plan');
+  $('tourButton').onclick = () => vote.choose();
   $('tourTiles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) plan('toggle', b.dataset.sport); });
   $('tourSurprise').onclick = () => plan('surprise');
   $('tourCancel').onclick = () => plan('stop');
@@ -127,7 +129,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       $('tourStart').disabled = !action?.ready;
     }
     if (!tourBox.hidden) {
-      setText(tourBox.firstElementChild, tour.stage === 'trophy' ? (tour.solo ? 'Tour complete!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.sports.length} done`);
+      setText(tourBox.firstElementChild, tour.award ? `${tour.award.name}: ${tour.award.title}!` : tour.stage === 'trophy' ? (tour.solo ? 'Tour complete!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.total} done`);
       tourBox.lastElementChild.replaceChildren(...(tour.solo ? [] : tour.list.slice(0, 8)).map((p) => {
         const li = document.createElement('li');
         li.style.setProperty('--c', p.color);
@@ -139,6 +141,21 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   }
   $('pickDone').onclick = () => { sheet.hidden = true; refresh(); };
 
+  $('pickOptions').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) send({ t: 'pick', sport: menu.sport, options: { [b.dataset.list]: b.dataset.choice } }); });
+  /** Courts, maps, how long: a row of buttons for every list of the sport. */
+  function paintOptions() {
+    const lists = optionsFor(sportById(menu.sport), menu.mode).filter((o) => o.choices.length > 1), box = $('pickOptions'), key = lists.map((o) => `${menu.sport}/${o.id}`).join();
+    box.hidden = !lists.length;
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      box.replaceChildren(...lists.map((o) => {
+        const row = document.createElement('div'), name = Object.assign(document.createElement('b'), { textContent: o.name });
+        row.append(name, ...o.choices.map((c) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: c.name }); b.dataset.list = o.id; b.dataset.choice = c.id; return b; }));
+        return row;
+      }));
+    }
+    for (const b of box.querySelectorAll('button')) b.setAttribute('aria-pressed', String((state?.options?.[b.dataset.list] ?? '') === b.dataset.choice));
+  }
   function paintMenu() {
     const s = sportById(menu.sport), mode = s.modes.find((m) => m.id === menu.mode);
     const lobby = state?.phase === 'lobby';
@@ -228,11 +245,11 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   let liner = null, linerFor = null, lines = 0, lined = null, lineAt = 0;
   function lineUp() { if (!liner) return; liner.expect(`centre${++lines}`); lined = liner.pointer.lined; navigator.vibrate?.(30); sound.tone(660, 990, 0.12, 0.25); }
   function lining(s) {
-    const n = lesson.waitingFor;
+    const n = vote.voting ?? lesson.waitingFor;
     if (!n) { liner = linerFor = null; return false; }
     if (n !== linerFor) { linerFor = n; lined = null; liner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); liner.expect(`centre${++lines}`); }
     liner.push(orientation ? { ...s, orientation } : s);
-    if (performance.now() - lineAt >= POINT_MS) { lineAt = performance.now(); const { x, y } = liner.point; stream({ t: 'line', x: round(x), y: round(y) }); }
+    if ((!vote.voting || vote.pointing) && performance.now() - lineAt >= POINT_MS) { lineAt = performance.now(); const { x, y } = liner.point; stream({ t: 'line', x: round(x), y: round(y) }); }
     return true;
   }
 
@@ -416,6 +433,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
 
   function paint() {
     paintMenu();
+    paintOptions();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
@@ -495,7 +513,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     lining,
     get on() { return Boolean(sport); },
     get driving() { return play?.detect === 'steer'; },
-    get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open; },
+    get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open || vote.open; },
     get handed() { return hand; },
     /** Before golf reads a state message. */
     state(msg) {
@@ -504,6 +522,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       const was = sport;
       sport = msg.phase === 'sport' && msg.sport ? msg.sport : null;
       play = sport?.play ?? null;
+      vote.state(msg);
       if (sport?.n !== was?.n) { last = ''; pending = null; clearInterval(resendTimer); busyUntil = 0; setText($('acLast'), ''); }
       if (sport || menu.sport !== 'golf') stopPractice();
     },
@@ -533,7 +552,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       return holding !== null || performance.now() < busyUntil;
     },
     hint: () => (menu.sport === 'golf' ? null : holdFor(sportById(menu.sport))),
-    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; lesson.close(); paint(); },
+    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; lesson.close(); vote.close(); paint(); },
     review,
   };
 }

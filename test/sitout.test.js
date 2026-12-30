@@ -277,7 +277,7 @@ test('the host keeps the leader in control and refuses to start when everyone si
   const phones = new Map(g.players.map((p) => [p.id, {}]));
   const ctx = {
     game: g, phones, leader: 'u0', leaderGoneAt: 0, LEADER_WAIT: 30000, Date,
-    ...sit, arcade: { active: false, sitOut() {} },
+    ...sit, arcade: { active: false, sitOut() {} }, votes: { on: false },
     party: { view: () => null, go: () => false },
     comingUp: () => ({ sport: 'golf', mode: 'lake' }), keysFor: () => [],
     endPractice() {}, range: null, brief: null, briefs: 0,

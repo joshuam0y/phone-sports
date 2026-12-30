@@ -29,6 +29,7 @@ import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
 import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, voiceNet, voiceNetOf, SCREEN } from './voice-screen.js';
 import { createWatch, createFanRow } from './watch.js';
+import { createVoteRoom } from './vote-room.js';
 import { drawAvatar } from './avatar-flat.js';
 import { homesFor, peopleHere, cleanHomes, loudness } from './homes.js';
 import { sameHome } from './voice.js';
@@ -84,10 +85,10 @@ const arcade = createArcade({
   leaderName: () => game.players.find((p) => p.id === leader)?.name,
   playersHere: () => playersHere(),
   follow: (ids) => stands.follow(ids),
-  canPick: () => game.phase === 'lobby' && !brief,
+  canPick: () => game.phase === 'lobby' && !brief && !votes.on,
   onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
   onEnd(winners) { game.players = game.players.filter((p) => phones.has(p.id)); view.resize(); backInPark(winners); },
-  onResult(result, seats, humanWon) {
+  onResult(result, seats, humanWon, stats) {
     celebrate(humanWon);
     if (watching) return;
     const list = seats.map((s) => ({ id: s.id, name: s.info.name })), right = stands.settle(placesFrom(result, list)[0] ?? []);
@@ -114,14 +115,24 @@ const party = createParty({
   aliasOf: (id) => { const i = game.players.findIndex((p) => p.id === id); return i < 0 ? null : `p${i}`; },
   canPlan: () => game.phase === 'lobby' && !arcade.active && !brief,
   liked: (id) => arcade.lastMode(id),
-  play(id, mode) {
-    if (game.phase !== 'lobby' || !game.players.length || !arcade.play(id, mode)) return false;
+  begin: () => start(),
+  play(id, mode, chosen, options) {
+    if (game.phase !== 'lobby' || !game.players.length || !arcade.play(id, mode, chosen, options)) return false;
     endPractice();
     range = null;
     if (id === 'golf') startGolf();
     return true;
   },
   onTrophy() { sound.event('trophy'); throwConfetti($('tags'), 120); },
+});
+const votes = createVoteRoom({
+  watching, sound, changed: () => changed(), toast: (...a) => toast(...a), alias: (id) => party.alias(id), players: () => game.players,
+  voters: () => activePlayers(game.players).filter((p) => phones.has(p.id)).map((p) => p.id),
+  canOpen: () => game.phase === 'lobby' && !arcade.active && !brief && (!party.view() || party.needsVote),
+  onGame(sport, mode, options) { arcade.choose(sport, mode, options); start(); },
+  onTour: (total) => party.voted(total),
+  onRound(sport, mode, options) { party.chosen(sport, mode, options); start(); },
+  onCancel(inTour) { if (inTour && !party.view()?.sports.length) party.stop(); },
 });
 let brief = null;     // the get-ready screen: {n, sport, mode, keys, tip, until, ready: Set of ids, known: ids that had the lesson before}
 let briefSeen = null; // on a watching screen: what the host said about it
@@ -131,7 +142,7 @@ const practicing = createPractice(lobby.plaza.spots); // solo practice: player i
 let practiceKey = '';
 const presentPlayers = new Set();
 /** Winners dance their way back into the park. */
-function backInPark(winners = []) { practicing.resetExtra(); lobby.sync(); lobby.celebrate(winners); }
+function backInPark(winners = []) { arcade.choose(null); practicing.resetExtra(); lobby.sync(); lobby.celebrate(winners); }
 function celebrate(won) {
   if (won) { sound.event('win'); throwConfetti($('arcadeHud')); } else sound.cheer(0.4);
 }
@@ -279,6 +290,7 @@ function handleInput(id, msg, link) {
     if (!(msg.t === 'next' && id === leader)) return;
   }
   if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); brief.ready.add(id); changed(); } return; }
+  if (votes.input(id, msg, id === leader)) return;
   if (msg.t === 'line') { if (brief && !sender?.sitOut) readyCard.dot(sender, msg.x, msg.y); return; }
   if (msg.t === 'notYet') { if (id === leader && brief) { brief = null; changed(); } return; }
   if (brief && ['practice', 'range'].includes(msg.t)) return;
@@ -456,7 +468,7 @@ function comingUp() {
   if (party.view()) {
     const id = party.upcoming;
     const count = game.players.some((p) => p.sitOut) ? activePlayers(game.players).length : game.players.length;
-    return id && { sport: id, mode: tourMode(sportById(id), count, arcade.lastMode(id)) };
+    return id && { sport: id, mode: party.chosenMode ?? tourMode(sportById(id), count, arcade.lastMode(id)) };
   }
   return arcade.menu;
 }
@@ -498,8 +510,9 @@ function cannotStart() {
 }
 
 function start() {
-  if (game.phase !== 'lobby' || !game.players.length || arcade.active) return;
+  if (game.phase !== 'lobby' || !game.players.length || arcade.active || votes.on) return;
   if (cannotStart()) return;
+  if (party.needsVote) { const t = party.view(); votes.round(t.sports, t.total); return; }
   if (!brief) {
     const next = comingUp(), keys = keysFor(next);
     if (keys.length && students().length) {
@@ -572,7 +585,7 @@ function next() {
   golfAdvance(game);
   if (game.phase === 'gameOver') {
     const groups = golfFinish(), first = game.players.find((p) => p.id === groups[0]?.[0]);
-    party.score(groups, first ? `${total(first)} strokes` : '', true);
+    party.score(groups, first ? `${total(first)} strokes` : '', true, cleanStats(rules.golfStats(game.players.filter((p) => p.golfOut !== 'start')), game.players.map((p) => p.id)));
   }
   changed();
 }
@@ -680,6 +693,7 @@ function changed() {
       sitting,
       watch: arcade.active && isFan(id) ? watchView(id) : null,
       nobodyPlaying: blocked,
+      vote: votes.viewFor(id),
       brief: lesson && !me.sitOut ? { ...lesson, done: brief.ready.has(id), short: brief.known.has(id) } : null,
       sound: sound.state(),
       replay: Boolean(golfReplay?.on),
@@ -700,7 +714,7 @@ function withoutIds() {
 function sendSnapshot() {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), brief: briefView(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), brief: briefView(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) if (!w.busy) w.send(snap);
 }
@@ -920,10 +934,11 @@ function frame(now) {
 
   if (inPlaza) {
     $('nameTag').hidden = true;
+    votes.frame(dt);
     const selected = tour ? tour.sports[tour.stage === 'standings' ? tour.index + 1 : tour.index] : arcade.menu.sport;
     if (!watching) { // walking up to a sport starts practicing it, for that player only
       let moved = false;
-      if (!party.view() && !brief) { // the game most people walk to is the one that is picked
+      if (!party.view() && !brief && !votes.on) { // the game most people walk to is the one that is picked
         const standing = activePlayers(game.players).filter((p) => p.connected).map((p) => [p.id, lobby.plaza.near(p.id)]), key = standing.map(([, s]) => s).filter(Boolean).sort().join();
         if (key !== standKey) { standKey = key; const want = popular(standing, leader, arcade.menu.sport); if (want && want !== arcade.menu.sport) arcade.pick(want); }
       }
@@ -1193,7 +1208,7 @@ $('joinFriend').onclick = () => {
 
 $('version').textContent = `Version ${VERSION}`;
 // Only between games; players' phones reconnect to the same room by themselves.
-watchForUpdates(() => game.phase === 'lobby' && !practice && !range && !arcade.active && !party.view() && !brief);
+watchForUpdates(() => game.phase === 'lobby' && !practice && !range && !arcade.active && !party.view() && !brief && !votes.on);
 
 // ---------- connect ----------
 async function showRoom(roomCode) {
@@ -1256,6 +1271,7 @@ function watch() {
       shooter = msg.shooter;
       const practiceChanged = Boolean(practice) !== Boolean(msg.practice) || range !== msg.range || leader !== msg.leader;
       lobby.apply(msg.plaza);
+      votes.apply(msg.vote);
       const tourChanged = party.apply(msg.tour);
       const briefChanged = JSON.stringify(briefSeen) !== JSON.stringify(msg.brief ?? null);
       briefSeen = msg.brief ?? null;

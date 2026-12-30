@@ -61,8 +61,10 @@ export function golfPlaces(players, holes) {
   return groups;
 }
 
-export function createTour({ sports, players, n = 1 }) {
+/** total: how many games, when they are only chosen on the way (a group vote before every round). */
+export function createTour({ sports, players, n = 1, total = 0 }) {
   return {
+    ...(total && { total }),
     n, sports: cleanTour(sports), index: 0, stage: 'play', solo: players.length === 1, prizes: prizesFor(players.length),
     players: players.map((p) => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar, points: [] })),
     lines: [], // solo: what was scored in each sport, and the session's best
@@ -91,7 +93,7 @@ export function scoreTour(tour, groups, line = null) {
   }
   for (const p of tour.players) p.points[tour.index] = earned.get(p.id) ?? 0;
   tour.lines[tour.index] = line;
-  tour.stage = tour.index + 1 < tour.sports.length ? 'standings' : 'trophy';
+  tour.stage = tour.index + 1 < (tour.total ?? tour.sports.length) ? 'standings' : 'trophy';
 }
 export function nextSport(tour) {
   if (tour.stage !== 'standings') return null;
@@ -127,7 +129,7 @@ export function tourView(tour, draft, aliasOf) {
   return {
     stage: tour.stage, sports: tour.sports, index: tour.index, solo: tour.solo,
     list: standings(tour).map((p, i) => ({ id: aliasOf(p.id) ?? `t${i}`, name: p.name, color: p.color, avatar: p.avatar, total: p.points, place: p.place, points: tour.players.find((q) => q.id === p.id).points.slice(0, done) })),
-    lines: tour.lines.slice(0, done),
+    lines: tour.lines.slice(0, done), total: tour.total ?? tour.sports.length,
   };
 }
 
@@ -145,6 +147,7 @@ export function cleanView(raw) {
       total: whole(p.total, 8 * MAX_SPORTS), place: whole(p.place, 8), points: list(p.points, MAX_SPORTS).map((v) => whole(v, 8)),
     })),
     lines: list(raw.lines, MAX_SPORTS).map((l) => (l && typeof l === 'object' ? { text: words(l.text), isNew: l.isNew === true, best: l.best && typeof l.best === 'object' ? { text: words(l.best.text) } : null } : null)),
+    total: whole(raw.total, MAX_SPORTS) || (cleanTour(raw.sports) ?? []).length,
   };
 }
 
@@ -153,8 +156,8 @@ export function actionFor(view, sportId) {
   if (!view) return { label: `Play ${nameOf(sportId)}`, ready: true };
   switch (view.stage) {
     case 'plan': return { label: isReady(view.sports) ? 'Start the tournament' : `Pick ${MIN_SPORTS - view.sports.length} more`, ready: isReady(view.sports) };
-    case 'play': return { label: `Play ${nameOf(view.sports[view.index])}`, ready: true };
-    case 'standings': return { label: `Next: ${nameOf(view.sports[view.index + 1])}`, ready: true };
+    case 'play': return { label: view.sports[view.index] ? `Play ${nameOf(view.sports[view.index])}` : 'Vote for the first game', ready: true };
+    case 'standings': return { label: view.sports[view.index + 1] ? `Next: ${nameOf(view.sports[view.index + 1])}` : 'Vote for the next game', ready: true };
     default: return { label: 'Back to the park', ready: true };
   }
 }

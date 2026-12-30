@@ -22,6 +22,13 @@ export function createSport({ sportId, mode, canvas, players, send, toast, sound
   resize(), dispose()            // free every GPU resource and listener
 }
 ```
+**Courts, maps, arenas, how long, how it ends.** List them in the catalog and everything else follows: the group vote asks one question for each list, the host can pick from it, and `createSport` gets the answer, also on a friend's computer.
+```js
+options: [{ id: 'court', name: 'Court', ask: 'Which court?', modes: ['one'], choices: [{ id: 'beach', name: 'Beach', picture: 'assets/x.jpg' }, ...] }]
+createSport({ ..., options: { court: 'beach' } })   // the first choice is the usual one; modes and picture may be left out
+```
+`fit: { least: { two: 4 }, most: { long: 4 }, together: ['team'] }` in the catalog keeps a mode off the vote cards when it does not suit the number of people; `together` modes (nobody can win) are not offered in tournaments. Golf is started by main.js and does not get `options` yet.
+
 Keep rules and physics in a separate pure file (`js/sports/<name>-core.js`), tested with node --test, with a bot that plays full matches.
 Rendering uses `vendor/three.module.js` and `createCharacter` from `js/scene-character.js` (see DESIGN.md). Each sport owns its renderer and is given a fresh canvas.
 No keyboard play: iPhones are the only controllers.
