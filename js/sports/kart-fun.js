@@ -64,7 +64,7 @@ export function headShapes(scene) {
 export function ghostKart(scene, size) {
   const parts = [[ball(0.62, 0, 0.5, -0.3, 1.05, 0.6, 1.3), '#a8f4ee'], [ball(0.55, 0, 0.45, 0.65, 1, 0.55, 1.3), '#a8f4ee'], [ball(0.44, 0, 1.0, -0.3, 1, 1.1, 1), '#ffffff'], [ball(0.4, 0, 1.55, -0.28), '#ffffff'], [ball(0.07, -0.15, 1.62, 0.07), '#7a5cd0'], [ball(0.07, 0.15, 1.62, 0.07), '#7a5cd0'],
     ...[-1, 1].flatMap((k) => [0.75, -0.75].map((z) => [at(new THREE.TorusGeometry(0.26, 0.13, 8, 16).rotateY(Math.PI / 2), k * 0.78, 0.36, z), '#d9ccff']))];
-  const m = new THREE.Mesh(mergeColored(parts, false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3f6f78, transparent: true, opacity: 0.5 })); m.visible = false; m.renderOrder = 5; m.scale.setScalar(size); scene.add(m);
+  const m = new THREE.Mesh(mergeColored(parts, false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3f6f78, transparent: true, opacity: 0.62 })); m.visible = false; m.renderOrder = 5; m.scale.setScalar(size); scene.add(m);
   return { show(row, time) { m.visible = Boolean(row?.[4]); if (m.visible) { m.position.set(row[0], row[1] + 0.12 + Math.sin(time * 4) * 0.06, row[2]); m.rotation.y = Math.PI - row[3]; } } };
 }
 

@@ -498,7 +498,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       const mode = menu.mode;
       for (const b of trackPick.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !state?.leading; }
       trackPick.querySelector('#kartTracksNext').hidden = !state?.leading;
-      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? 'Tap a track, then Next' : (state?.leader || 'The host') + (wayNow() === 'battle' ? ' is starting a battle' : ' is picking the track');
+      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? (wayNow() === 'prix' ? 'Tap the first track, then Next' : 'Tap a track, then Next') : (state?.leader || 'The host') + (wayNow() === 'battle' ? ' is starting a battle' : ' is picking the track');
     }
     $('acDrive').hidden = !driving() || pad.open || pad.shopping;
     const partying = Boolean(sport && !sport.over && play?.pad && open());

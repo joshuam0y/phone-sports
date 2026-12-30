@@ -152,7 +152,7 @@ const CSS = `.kart-ui{position:absolute;inset:0;pointer-events:none;overflow:hid
 .kart-ui .rank{position:absolute;margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:20px} .kart-ui .rank li{display:flex;gap:10px;align-items:center;background:#1c1530a8;border-radius:11px;padding:4px 14px 4px 9px}.kart-ui .rank.many{gap:3px;font-size:16px}.kart-ui .rank.many li{padding:1px 12px 1px 8px;border-radius:9px}.kart-ui .rank.many i{width:11px;height:11px} .kart-ui .rank i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px #fff} .kart-ui .rank li.real{background:color-mix(in srgb, var(--c, #fff6e3) 55%, #fff6e3);color:#1c1530;box-shadow:inset 6px 0 0 var(--c, #fff6e3);font-weight:900} .kart-ui .rank li.cpu{opacity:.62;background:#1c1530a8} .kart-ui .rank li em{font-style:normal;font-size:.62em;padding:1px 6px;border-radius:6px;background:#ffffff33;margin-left:auto} .kart-ui .rank .me{background:#fff6e3;color:#1c1530}
 body:has(.kart-ui) #arcadeHud:not([data-replay]) :is(.ac-title,.ac-scores,.ac-prompt){display:none} body:has(.kart-ui) #arcadeHud .ac-corner{opacity:.9;padding:7px 10px}`;
 
-export function createKartScene(canvas, { players = [], mode = 'park', racers = [], way = 'race', note = '' } = {}) {
+export function createKartScene(canvas, { players = [], mode = 'park', racers = [], way = 'race', note = '', next = '' } = {}) {
   const track = trackOf(mode), st = new Stage(canvas, { fov: 60, far: 1300, sky: 0x88bbee }), { scene, renderer, camera } = st, world = buildWorld(st, track), own = WORLDS[track.id] ?? null, night = mode === 'city' || Boolean(own?.dark), L = world.L;
   st.renderer.shadowMap.needsUpdate = true; let baked = 2;
   const dots = new Dots(scene), marks = new Marks(scene, night ? 0x05040f : mode === 'candy' ? 0xa8407a : own?.marks ?? 0x2a2118), r = rng(77), o = new THREE.Object3D(), v = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion(), col = new THREE.Color();
@@ -392,7 +392,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   resize(); chase.visible = false; renderer.compile(scene, camera);
   // The drivers are the slow part, so they are made a few at a time on the next frames, with the loading screen still up and its bar moving.
   const cover = document.createElement('div'); cover.className = 'ac-loading'; cover.style.cssText = 'position:fixed;inset:0;z-index:6;display:grid;place-items:center;text-align:center;align-content:center;gap:18px;color:#fffdf3;background:#14112b';
-  cover.innerHTML = '<b>Getting the karts ready</b><span class="ac-load-bar"></span><small>Next: make your kart on your phone</small>'; document.body.append(cover);
+  cover.innerHTML = '<b>Getting the karts ready</b><span class="ac-load-bar"></span><small>Next: make your kart on your phone</small>'; if (next) cover.querySelector('small').textContent = next; document.body.append(cover);
   let warming = false;
   const buildOne = (c) => { c.pending = false; c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.builtKind, c.builtCol, c.trim, c.avatar || {}); c.far.geometry = coarse(c.m.geometry, FAR); c.m.visible = c.far.visible = true; };
   const step = () => {

@@ -159,6 +159,7 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
       }
       pad.hidden = false;
       const held = play.buttons?.find((b) => b.id === 'item');
+      item.style.display = play.buttons?.some((b) => b.id === 'noitem') ? 'none' : ''; // a time trial has none
       item.dataset.off = String(!held); set(word, held ? 'Use' : 'Item'); set(more, held ? String(held.label).slice(0, 30) : 'drive into a box');
       const n = held && ART[held.pic] ? held.pic : 0; if (pic.dataset.n !== String(n)) { pic.dataset.n = String(n); pic.innerHTML = n ? `<svg viewBox="0 0 64 64">${ART[n]}</svg>` : ''; } // our own drawing
       const d = String(play.buttons?.find((b) => b.id === 'drift')?.label ?? 'Drift').slice(0, 12), now = d !== 'Drift';

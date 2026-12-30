@@ -86,8 +86,8 @@ const BOT_LOOKS = Array.from({ length: RACERS }, (_, i) => ({ body: i % 4, colou
 const GHOSTS = new Map(), STEP = 0.1;
 // Teams: six karts each, every place is worth points and the two sums count.
 export const TEAMS = [null, { name: 'Flamingos', color: '#ff6fa8' }, { name: 'Dolphins', color: '#19b5b1' }], POINTS = [15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 0];
-/** way: race, battle, trial, teams. ghosts: where the best laps are kept. */
-export function createKarts({ mode, players, random = Math.random, way = 'race', ghosts = GHOSTS }) {
+/** way: race, battle, trial, teams. ghosts: where the best laps are kept. crew: g.crew() of the race before, for a grand prix: the same karts again, and no garage. */
+export function createKarts({ mode, players, random = Math.random, way = 'race', ghosts = GHOSTS, crew = null }) {
   const battle = way === 'battle', trial = way === 'trial', teams = way === 'teams', N = battle ? FIGHTERS : trial ? clamp(players.length, 1, RACERS) : RACERS; // nobody but people in a time trial
   const track = trackOf(battle ? 'arena' : mode), L = track.length, goal = battle ? Infinity : track.laps * L;
   const g = { level: 'normal', way, noBest: battle || teams, ...(trial && { bestKey: `trial/${track.id}` }), mode: track.id, track, phase: 'garage', time: 0, clock: 0, events: [], eventId: 0, lowIsBest: true, things: [], thingId: 0, left: -1,
@@ -96,6 +96,11 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
   const shuffled = PAINTS.map((_, i) => [random(), i]).sort((a, b) => a[0] - b[0]).map((n) => n[1]);
   g.racers = Array.from({ length: N }, (_, i) => (i < g.players.length ? { who: i, name: g.players[i].name, color: g.players[i].color, avatar: g.players[i].avatar }
     : { who: -1, name: names[i - g.players.length], color: PAINTS[0], paint: -1, avatar: { ...randomAvatar(random, { full: true }), hat: 'helmet', costume: AVATAR_OPTIONS.costume[0] } }));
+  if (crew) { // the next race of a grand prix
+    g.phase = 'grid'; g.level = crew.level; g.racers = crew.racers.map((r, i) => (r.who >= 0 ? g.racers[i] : { ...r }));
+    g.players.forEach((p, i) => { if (crew.players[i]) { p.look = { ...crew.players[i].look }; p.driftAuto = crew.players[i].driftAuto; p.ready = true; } });
+  }
+  g.crew = () => ({ level: g.level, racers: g.racers, players: g.players.map((p) => ({ look: p.look, driftAuto: p.driftAuto })) });
   const paintOf = (p) => PAINTS[p.look.colour] ?? p.color;
   /** People choose first. A computer whose paint somebody picked, or that has none yet, takes one nobody has. */
   function paintComputers() {
