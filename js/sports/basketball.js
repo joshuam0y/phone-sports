@@ -16,8 +16,8 @@ function contest(g) {
   const solo = g.players.length === 1;
   return {
     hud: (f) => ({
-      title: 'Three point contest', info: f.heats > 1 && f.ph !== 'pick' ? `Group ${f.heat + 1} of ${f.heats}` : '', clock: f.ph === 'intro' || f.ph === 'play' ? f.left : null,
-      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: f.ph === 'play' && p.heat === f.heat, off: !f.on[i] })),
+      title: 'Three point contest', info: f.heats > 1 && f.ph !== 'pick' ? `Group ${f.heat + 1} of ${f.heats}` : 'A perfect score is 40', clock: f.ph === 'intro' || f.ph === 'play' ? f.left : null,
+      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: f.ph === 'play' && p.heat === f.heat, off: !f.on[i], done: true })),
       prompt: f.ph === 'pick' ? 'Pick your money rack on your phone' : f.ph === 'intro' ? 'Flick up to jump, then flick forward' : f.ph === 'play' && solo && f.aim[0] ? coach(f.aim[0]) : '',
     }),
     phone(p) {
@@ -35,7 +35,7 @@ function contest(g) {
 }
 
 /** 1 on 1 and 2 on 2: always exactly one thing to do. */
-function game(g) {
+function hoops(g) {
   const ends = g.end.name, say = (icon, prompt, hint = '', now = false, more = {}) => ({ prompt, hoops: { icon, hint, now, ...more } });
   function move(p) {
     const h = g.handler(), s = g.ball, by = g.bodies[s.by], mate = g.mates(p)[0];
@@ -75,7 +75,7 @@ function game(g) {
 
 /** end, court: one id of each list in `options` of the catalog. Without them: the first end, any court. */
 export function createSport({ mode, canvas, players, end, court, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
-  const g = game ?? createBasketball({ mode, players, random, end, court, jump: true, started }), real = g.mode !== 'racks', parts = real ? game(g) : contest(g);
+  const g = game ?? createBasketball({ mode, players, random, end, court, jump: true, started }), real = g.mode !== 'racks', parts = real ? hoops(g) : contest(g);
   const view = real ? createHoopsScene(canvas, { bodies: g.bodies, teams: g.teams, ends: parts.ends, place: g.court }) : createBasketballScene(canvas, { players: g.players, heats: g.heats, place: g.court });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a); let steps = 0, beat = 0, slams = 0;
   return createShell({
