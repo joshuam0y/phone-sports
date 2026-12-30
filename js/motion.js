@@ -71,6 +71,9 @@ export const TUNING = {
   // inward for a hook, or outward to wind one up
   // full: deg of tilt for the wheel right over; dead: deg around the middle that count as straight (motion-kart.js)
   steer: { full: 38, dead: 2.5 },
+  // a frisbee (motion-disc.js), deg/s round the upright axis: min with and solo without drawing back; level: share of the turn that is round that axis.
+  // full, dead: deg tipped to a side for the whole bend, and for none; moving: from here on the arm is throwing, not aiming
+  disc: { fullRate: 720, min: 165, solo: 330, arc: 11, level: 0.6, refractory: 700, full: 38, dead: 4, moving: 60, calmMs: 160 },
   // air hockey: the thumb does it all (phone-slide.js); this entry lets the menu know the kind
   slide: { fullRate: 1 },
   // Basketball 1 on 1 (motion-hoops.js). pump, rest: m/s down and back; pumpMs, swipeMs: between two; swipe: m/s sideways, turn: deg/s round
@@ -140,7 +143,7 @@ function crest(a, b, c) {
   return Math.min(b.v * 1.1, b.v - slope * slope / (4 * curve));
 }
 
-const KINDS = ['racket', 'bat', 'bowl', 'throw', 'shoot', 'dart', 'bow', 'box', 'sword', 'point', 'hunt', 'rod'];
+const KINDS = ['racket', 'bat', 'bowl', 'throw', 'shoot', 'dart', 'bow', 'box', 'sword', 'point', 'hunt', 'rod', 'disc'];
 export const maths = { clamp, dot, cross, plus, size, apply };
 
 export class MotionDetector {

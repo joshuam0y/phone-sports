@@ -8,7 +8,7 @@ import { rng } from '../js/scene-util.js';
 import { CATALOG } from '../js/catalog.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: '#ff5a36', connected: true, avatar: {}, handed: 'right' }));
-const FILES = { basketball: ['basketball', 'createBasketball'], darts: ['darts', 'createDarts'], boxing: ['boxing', 'createBoxing'], sword: ['sword', 'createSword'], archery: ['archery', 'createArchery'], karts: ['kart', 'createKarts'], donkey: ['donkey', 'createDonkey'], fishing: ['outdoors', 'createOutdoors'], hunting: ['hunt', 'createHunt'], track: ['track', 'createTrack'], airhockey: ['airhockey', 'createAirHockey'] };
+const FILES = { basketball: ['basketball', 'createBasketball'], darts: ['darts', 'createDarts'], boxing: ['boxing', 'createBoxing'], sword: ['sword', 'createSword'], archery: ['archery', 'createArchery'], karts: ['kart', 'createKarts'], donkey: ['donkey', 'createDonkey'], fishing: ['outdoors', 'createOutdoors'], hunting: ['hunt', 'createHunt'], track: ['track', 'createTrack'], airhockey: ['airhockey', 'createAirHockey'], frisbee: ['frisbee', 'createFrisbee'] };
 const shape = (source, key) => { const m = new RegExp(`\\b${key}: (\\{[^}]*\\})`).exec(source); return m ? Function(`return ${m[1]}`)() : {}; };
 
 for (const def of CATALOG) {
@@ -21,7 +21,7 @@ for (const def of CATALOG) {
       const r = rng(n + 7), g = create({ mode: mode.id, players: people(n), random: r, ...(def.id === 'basketball' && { jump: true }) }), far = create({ mode: mode.id, players: people(n), random: rng(1) });
       const own = { ...far.frame(), best: -1, fresh: 0 }, turned = {}, seen = new Set();
       for (let i = 0; i < 2400 && g.phase !== 'over'; i++) {
-        if (i % 9 === 0) for (const p of g.players) for (const msg of [{ t: 'button', id: 'done', down: true }, { t: 'leap' }, { t: 'slide', on: r() < 0.9, x: r() * 2 - 1, y: r() * 2 - 1 }, { t: 'aim', x: r() - 0.5, y: r() - 0.5 }, { t: ['shoot', 'throw', 'swing', 'punch', 'cut', 'cast', 'release'][Math.floor(r() * 7)], power: 0.4 + r() * 0.6, angle: 0, faceDeg: 0, side: 1 }]) { try { g.input(p.id, msg, 0); } catch { /* not for this sport */ } }
+        if (i % 9 === 0) for (const p of g.players) for (const msg of [{ t: 'button', id: 'done', down: true }, { t: 'leap' }, { t: 'slide', on: r() < 0.9, x: r() * 2 - 1, y: r() * 2 - 1 }, { t: 'aim', x: r() - 0.5, y: r() - 0.5 }, { t: ['shoot', 'throw', 'swing', 'punch', 'cut', 'cast', 'release', 'disc'][Math.floor(r() * 8)], power: 0.4 + r() * 0.6, angle: 0, faceDeg: 0, side: 1 }]) { try { g.input(p.id, msg, 0); } catch { /* not for this sport */ } }
         g.update(1 / 20);
         const s = tidy(JSON.parse(JSON.stringify({ ...g.frame(), best: -1, fresh: 0 }))); seen.add(s.ph);
         if (!fits(s, own, loose, rows)) for (const k of Object.keys(own)) if (!fits({ ...s }, { [k]: own[k] }, loose, rows)) turned[k] = `${s.ph}: ${JSON.stringify(own[k])?.slice(0, 60)} became ${JSON.stringify(s[k])?.slice(0, 60)}`;

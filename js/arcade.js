@@ -24,7 +24,7 @@ export function cleanInput(msg, inputs, buttons = []) {
     return typeof msg.id === 'string' && buttons.some((b) => b.id === msg.id) ? { t: 'button', id: msg.id } : null;
   }
   // Where the phone points and whether it guards, told many times a second.
-  if (msg?.t === 'aim') return inputs.some((k) => ['dart', 'bow', 'point', 'hunt', 'throw'].includes(k)) ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
+  if (msg?.t === 'aim') return inputs.some((k) => ['dart', 'bow', 'point', 'hunt', 'throw', 'disc'].includes(k)) ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
   if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }) } : null;
   if (msg?.t === 'slide') return inputs.includes('slide') ? { t: 'slide', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null; // the thumb on an air hockey paddle
   if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1), ...(Number.isFinite(msg.tilt) && { tilt: between(msg.tilt, -1, 1) }) } : null;
@@ -44,6 +44,7 @@ export function cleanInput(msg, inputs, buttons = []) {
     case 'bowl': return { t: 'bowl', power, spin, angle: between(msg.angle, -1, 1) };
     case 'shoot': return { t: 'shoot', power, aim: between(msg.aim, -1, 1) };
     case 'dart': return { t: 'dart', power, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) };
+    case 'disc': return { t: 'disc', power, x: between(msg.x, -1, 1) };
     case 'box': return ['jab', 'hook', 'upper'].includes(msg.punch) ? { t: 'box', power, punch: msg.punch } : null;
     case 'track': return ['pump', 'flick'].includes(msg.kind) ? { t: 'track', kind: msg.kind, power } : null;
     case 'sword': return Number.isFinite(msg.dir) ? { t: 'sword', power, dir: between(msg.dir, -Math.PI, Math.PI) } : null;

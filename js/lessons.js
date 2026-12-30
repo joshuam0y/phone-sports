@@ -143,6 +143,14 @@ export const LESSONS = {
       F(6, 2, [-0.24, 0.98, 0.36], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36], lean: 0.15 }), F(6.25, 2, [-0.18, 1.62, 0.5], [0, 1, -0.1], [0, 0, -1], { o: [0.24, 1.26, 0.36] }), F(7, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
     ],
   },
+  disc: {
+    title: 'Throwing a frisbee', view: 'back', tv: true, palm: true,
+    steps: ['Hold the phone flat, screen up, like a frisbee.', 'Tilt it left or right: your line on the TV bends that way.', 'Flick it sideways to throw. Keep hold of the phone!'],
+    frames: [
+      F(0, 0, [-0.24, 1.08, 0.44], [0, 0, 1], [0, 1, 0]), F(2.4, 1, [-0.24, 1.08, 0.44], [0, 0, 1], [0, 1, 0]), F(3.2, 1, [-0.24, 1.08, 0.44], [0, 0, 1], [-0.5, 0.87, 0]), F(4.2, 1, [-0.24, 1.08, 0.44], [0, 0, 1], [0.5, 0.87, 0]), F(4.8, 2, [-0.24, 1.08, 0.44], [0, 0, 1], [0, 1, 0]),
+      F(5.4, 2, [0.1, 1.06, 0.4], [0.9, 0, 0.45], [0, 1, 0], { turn: 0.5 }), F(5.65, 2, [-0.6, 1.16, 0.4], [-0.8, 0, 0.6], [0, 1, 0], { turn: -0.4 }), F(6.8, 2, [-0.6, 1.16, 0.4], [-0.8, 0, 0.6], [0, 1, 0], { turn: -0.4 }),
+    ],
+  },
   slide: {
     title: 'Air hockey', view: 'back', tv: true, palm: true,
     steps: ['Lay your phone flat in your hand, screen up.', 'Slide your thumb. Your paddle on the TV moves the same way.', 'Push the puck into the other goal. Lift your thumb to guard.'],

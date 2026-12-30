@@ -23,7 +23,7 @@ const STICK = 0.15;
 /** The four neighbourhoods. Sports not named here (new ones) join the back neighbourhood, or the right one when it is full. */
 export const HOODS = [
   { id: 'rackets', name: 'Racket sports', sports: ['tennis', 'pickleball', 'badminton', 'tabletennis', 'volleyball'] },
-  { id: 'games', name: 'Balls & targets', sports: ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'golf'] },
+  { id: 'games', name: 'Balls & targets', sports: ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'frisbee', 'golf'] },
   { id: 'track', name: 'Track & party games', sports: ['track', 'donkey', 'airhockey', 'fishing', 'hunting'] },
   { id: 'racing', name: 'Racing', sports: ['karts'] },
 ];
@@ -129,6 +129,7 @@ export function solidsOf(spots) {
       case 'boxing': for (const a of [-1, 1]) post(a * 1.9, -2.4); break;
       case 'sword': post(0, -2.1, 0.6); break;
       case 'karts': post(-0.2, -1.95, 0.8); post(1.35, -2.3, 0.08); break;
+      case 'frisbee': post(0.3, -2.1, 0.45); break;
       case 'airhockey': out.push({ ...at(0, -1.8), box: [1.2, 0.72], c, n }); break;
       default: post(0, -2, 0.55);
     }

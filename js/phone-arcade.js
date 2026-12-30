@@ -20,8 +20,8 @@ const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
 const AIM_MS = 50, POINT_MS = 32; // pointing has to feel attached to the hand
 // Shots that wait for the player; everything else is over by the time a repeat would arrive.
 const AIMS = ['hunt', 'throw']; // these point with the compass too, when the phone has one
-const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast'];
-const PARTY = { cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
+const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast', 'disc'];
+const PARTY = { disc: 'Fly!', cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
 const PUNCHES = { jab: 'Jab!', hook: 'Hook!', upper: 'Uppercut!' };
 // The big button: before, while it is held, and after a hold that was not a shot.
 const HOLDING = {

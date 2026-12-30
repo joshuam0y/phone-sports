@@ -4,6 +4,7 @@ import { MotionDetector, TUNING, maths } from './motion.js';
 import { SwordDetector } from './motion-sword.js';
 import { SteerDetector } from './motion-kart.js';
 import { PointDetector, HuntDetector, RodDetector, PitchDetector } from './motion-party.js';
+import { DiscDetector } from './motion-disc.js';
 import { TrackDetector } from './motion-track.js';
 import { HoopsDetector } from './motion-hoops.js';
 
@@ -172,6 +173,7 @@ export function createDetector(options) {
   if (options.kind === 'point') return new PointDetector(options);
   if (options.kind === 'hunt') return new HuntDetector(options);
   if (options.kind === 'throw') return new PitchDetector(options);
+  if (options.kind === 'disc') return new DiscDetector(options);
   if (options.kind === 'rod') return new RodDetector(options);
   if (options.kind === 'sword') return new SwordDetector(options);
   if (options.kind === 'hoops') return new HoopsDetector(options);

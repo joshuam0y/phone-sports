@@ -95,6 +95,12 @@ export const PIECES = {
     paint(c) { circle(c, 0, -0.4, 2.3, '#d8552a'); circle(c, 0, -0.4, 1.9, '#e8703f'); circle(c, 0, -0.4, 1.1, '#5cb548'); },
     build(add) { for (const s of [-1, 1]) add(rod(0.05, 1.1, s * 1.2, 0.55, -2.2), '#fffdf3'); add(box(2.6, 0.08, 0.08, 0, 1.0, -2.2), '#ffd23f'); add(box(1.6, 0.3, 1.2, 0, 0.15, -1.6), '#b3246b'); },
   },
+  frisbee: {
+    paint(c) { c.save(); c.scale(1.15, 1); circle(c, 0, -0.4, 2.15, '#8be06a'); c.restore(); circle(c, 0.3, -1.9, 1.15, '#a9ee84'); for (let i = 0; i < 7; i++) circle(c, -1.5 + i * 0.22, 1.1 - i * 0.36 - i * i * 0.012, 0.07, WHITE); },
+    build(add) { add(rod(0.07, 2.5, 0.3, 1.25, -2.1), '#5d6b7a'); add(at(new THREE.CylinderGeometry(0.62, 0.46, 0.28, 22), 0.3, 0.95, -2.1), '#ff5a36'); add(at(new THREE.CylinderGeometry(0.56, 0.56, 0.22, 22), 0.3, 2.15, -2.1), '#ffc91f');
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; for (let j = 0; j < 3; j++) add(box(0.045, 0.32, 0.045, 0.3 + Math.cos(a) * (0.48 - j * 0.14), 1.9 - j * 0.33, -2.1 + Math.sin(a) * (0.48 - j * 0.14)), '#eef3f7'); }
+      add(at(new THREE.CylinderGeometry(0.34, 0.4, 0.09, 24), -0.95, 1.5, -1.5, 0.25, 0, -0.35), '#2878e0'); },
+  },
   airhockey: {
     paint(c) { rect(c, 0, -0.4, 4.4, 4.8, '#1d1450'); lines(c, 4, 4.4, '#ff4fa8'); for (const [x, z, k] of [[-1.5, 1.1, '#2fd4ff'], [1.4, 0.7, '#ffe14a'], [0, 1.4, '#ff4fa8']]) circle(c, x, z, 0.16, k); },
     build(add) { add(roundedBox(2.4, 0.3, 1.44, 0.08).translate(0, 0.72, -1.8), '#24309c'); for (const s of [-1, 1]) { add(box(1.02, 0.02, 1.16, s * 0.51, 0.885, -1.8), s < 0 ? '#aeeaff' : '#ffc0de'); add(box(2.36, 0.09, 0.09, 0, 0.92, -1.8 + s * 0.64), s < 0 ? '#2fd4ff' : '#ff4fa8'); add(box(0.09, 0.09, 0.4, s * 1.12, 0.92, -1.36), WHITE); add(box(0.09, 0.09, 0.4, s * 1.12, 0.92, -2.24), WHITE); for (const z of [-0.45, 0.45]) add(box(0.2, 0.6, 0.2, s * 0.9, 0.3, -1.8 + z), '#1a1248'); }

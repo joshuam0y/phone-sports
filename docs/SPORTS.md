@@ -1,6 +1,6 @@
 # Sports collection: contract for every sport
 
-The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery, air hockey.
+The project is becoming **Phone Sports** (repo and Pages path `/phone-sports/`): golf, tennis, pickleball, badminton, table tennis, sand volleyball, baseball, bowling, basketball, darts, boxing, archery, air hockey, frisbee.
 One lobby, one avatar per player, one phone page. Read DESIGN.md first (static site, ES modules, relative URLs, no build, iPhone-only controllers,
 host is authoritative, watchers mirror). Original names and art only: nothing from Nintendo or Golden Tee.
 
@@ -48,6 +48,7 @@ box:    {t:'box', seq, punch, power}                 punch 'jab'|'hook'|'upper'
 aim:    {t:'aim', on, x, y, draw, steady}            20 times a second while the button of dart or bow is held; on:false when let go without a shot
 sword:  {t:'sword', seq, power, dir}                 dir in radians: where the tip travels, 0 = right, PI/2 = up
 blade:  {t:'blade', x, y, f, on}                     where the sword points (right, up, ahead), 20 times a second while it moves; on = a block. Not answered
+disc:   {t:'disc', seq, power, x}                    a flick round the upright axis; x -1..1: how far the phone was tipped to a side before it, right positive. aim carries the same x while it is held
 slide:  {t:'slide', on, x, y}                        air hockey: the thumb on the drawing of your half, -1..1, right and away; many times a second, on:false when it lifts. No seq
 steer:  {t:'steer', x}                               karts: the phone as a wheel, -1..1, right positive; when it changes, no seq
 guard:  {t:'guard', on}                              boxing, when it changes. aim and guard carry no seq and are not answered
@@ -78,6 +79,10 @@ Phone -> host: `{t:'pick',sport,mode}` (leader, lobby) `{t:'hand',handed}` `{t:'
 Host -> phone: `state` gains `menu:{sport,mode}` and, during a match, `phase:'sport'` with `sport:{id,n,loading,playing,over,title,play}`; `play` is the
 module's phoneState. `{t:'sport',play}` when only that changes. `{t:'echo',at}` once a second: half the median round trip is `lagSec`.
 Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
+
+## Frisbee
+`frisbee-core.js`, `frisbee.js`, `frisbee-scene.js`, detector `js/motion-disc.js`. Everybody throws at the same time. `flyAt` is the one law of flight, used for the disc and for the dotted line: straight along `face`, bent to the side of the tilt, pushed by the wind.
+Rings: three rounds of 30 seconds, each further ring of one throw counts once more. Disc golf: four holes (three from six people on), `lineFrom` faces a little beside the basket or past a tree in the way, so the tilt matters; `tiltFor` is the right tilt. Any normal flick goes the right distance; after 16 seconds a disc flies by itself, so nobody holds the others up.
 
 ## Air hockey
 `airhockey-core.js` (table, pucks, paddles, computers, teams), `airhockey.js`, `airhockey-scene.js`, and on the phone `phone-slide.js`: `phoneState().rink = {side, color, big, status}` opens the thumb pad.

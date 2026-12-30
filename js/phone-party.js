@@ -4,6 +4,7 @@ const ICONS = {
   eye: S('<path d="M8 50q42-54 84 0q-42 54-84 0z"/><circle cx="50" cy="50" r="13" fill="currentColor"/>'),
   blind: S('<circle cx="50" cy="52" r="36"/><path d="M14 44h72v16H14z" fill="currentColor"/><path d="M86 46l10-10M86 58l10 6"/>'),
   pin: S('<circle cx="50" cy="28" r="17" fill="currentColor"/><path d="M50 46v44"/>'),
+  disc: S('<ellipse cx="52" cy="40" rx="38" ry="19" fill="currentColor" transform="rotate(-12 52 40)"/><path d="M10 74q26 16 56 2M66 76l-13-10M66 76l-9 14"/>'),
   still: S('<path d="M30 54V28a7 7 0 0 1 14 0v16V18a7 7 0 0 1 14 0v26V24a7 7 0 0 1 14 0v34q0 32-24 32-14 0-22-13L12 58q8-10 18-4z"/>'),
   cast: S('<path d="M16 88L70 20"/><path d="M70 20q22 6 16 44"/><circle cx="86" cy="72" r="6" fill="currentColor"/><path d="M22 30q10-16 28-18M22 30l-3-13M22 30l13-3"/>'),
   wait: S('<path d="M36 46a14 14 0 0 1 28 0z" fill="currentColor"/><path d="M36 46a14 14 0 0 0 28 0M50 12v20M6 62q11-9 22 0t22 0 22 0 22 0M14 80q9-7 18 0t18 0 18 0 18 0"/>'),

@@ -62,6 +62,9 @@ export const CATALOG = [
   { id: 'airhockey', name: 'Air Hockey', blurb: 'Slide your thumb, smack the puck. A neon table, first to 7.', color: '#24309c', file: 'airhockey', inputs: ['slide'], crowd: 'versus', tour: { 1: 'normal' },
     modes: [{ id: 'easy', name: 'Computer: easy' }, { id: 'normal', name: 'Computer: normal' }, { id: 'hard', name: 'Computer: hard' }, { id: 'versus', name: 'Against each other' }],
     icon: '<rect x="4" y="12" width="56" height="40" rx="12" fill="#eafaff"/><path d="M32 12v40" stroke="#6a35c9" stroke-width="4"/><path d="M4 24v16" stroke="#0e8fd0" stroke-width="7"/><path d="M60 24v16" stroke="#e02a88" stroke-width="7"/><circle cx="19" cy="36" r="10" fill="#0e8fd0"/><circle cx="19" cy="36" r="4.5" fill="#fffdf3"/><circle cx="43" cy="25" r="6.5" fill="#ff5a1f"/>' },
+  { id: 'frisbee', name: 'Frisbee', blurb: 'Tilt to bend it, flick to throw. Rings in the park, or disc golf. Everybody at once.', color: '#0f8a5f', file: 'frisbee', inputs: ['disc'],
+    modes: [{ id: 'rings', name: 'Ring party' }, { id: 'course', name: 'Disc golf' }],
+    icon: '<path d="M6 52Q30 58 56 30" stroke="#fffdf3" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9" fill="none"/><ellipse cx="33" cy="28" rx="25" ry="13" fill="#c93a1c" transform="rotate(-14 33 30)"/><ellipse cx="32" cy="24" rx="25" ry="12" fill="#ff5a36" transform="rotate(-14 32 24)"/><ellipse cx="32" cy="23" rx="15" ry="6.5" fill="none" stroke="#fffdf3" stroke-width="3.5" transform="rotate(-14 32 23)"/>' },
   { id: 'fishing', name: 'Fishing', blurb: 'Cast from the pier, feel the bite and reel it in. Everybody at once.', color: '#1f7f8c', file: 'outdoors', inputs: ['rod'],
     modes: [{ id: 'fish', name: 'Most weight' }],
     icon: '<path d="M6 44q13-8 26 0t26 0v14H6z" fill="#3f8fc4"/><path d="M12 50L44 12" stroke="#8a5a2c" stroke-width="4" stroke-linecap="round"/><path d="M44 12q10 10 4 24" stroke="#fffdf3" stroke-width="2" fill="none"/><ellipse cx="46" cy="42" rx="9" ry="5" fill="#ffd23f"/><path d="M37 42l-6-5v10z" fill="#f2a33d"/>' },
@@ -100,7 +103,7 @@ export function groupMode(sportId, players) {
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee'].includes(sportId);
 
 // What a group may vote on. A sport may say `fit` itself: { least, most: how many people a mode is fun with (not named: everybody), together: modes with all on one side, so nobody can win a tournament round }.
 const LEVELS = ['easy', 'normal', 'hard']; // against the computer, with everybody on one side
@@ -149,6 +152,7 @@ export const HOLD = {
   sword: 'Hold the bottom edge like a sword, top toward the screen. Clear two big steps of space and keep hold of it!',
   track: 'Hold it in one hand, like a relay baton, top pointing up. Pump your arm as if you were running. Flick up to jump or throw. Keep hold of it!',
   steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
+  disc: 'Hold it flat, screen up, top pointing at the screen, like a frisbee. Tilt it left or right to bend your line, then flick it sideways. Keep hold of the phone!',
   slide: 'Lay your phone flat in your hand, screen up. Slide your thumb to move your paddle. Lift it, and the paddle guards your goal.',
   point: 'Hold it like a TV remote, top pointing at the screen. Tilt it to move your pin. Nothing to press.',
   rod: 'Hold it by the bottom edge, top pointing up, like a fishing rod. Flick forward to cast. Nothing to press.',
