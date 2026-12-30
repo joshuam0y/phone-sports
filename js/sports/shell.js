@@ -32,7 +32,7 @@ export function fits(raw, own, loose = {}, rows = {}) {
 /**
  * g: the match (update, input, frame, result, setConnected, players). view: the scene. react(kind, text, who): sounds.
  * plain, lists: what a watching screen glides between (see Mirror). loose, rows: see fits.
- * near(pid, msg), ahead(frame, newest, dt): on a friend's computer, what people at it do right now, and the picture with that in it (js/near.js).
+ * near(pid, msg), ahead(frame, list, dt): on a friend's computer, what people at it do right now, and the picture with that in it (js/near.js); list: what has come from the host and is not over yet.
  * great(kind, text, who, frame): worth a replay. The scene hears 'encore' a moment later, when its last frames are on the tape.
  */
 export function createShell({ id, g, view, watching, send, toast, sound, react, tick, plain, lists = [], whole = false, loose = {}, rows = {}, great = () => false, hud, phoneState, near = null, ahead = null }) {
@@ -58,7 +58,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
   return {
     update(dt) {
       dt = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
-      if (watching) { mirror.tick(dt); frame = mirror.now() || frame; if (ahead) g.shown = frame = ahead(frame, mirror.newest, dt); } else { g.update(dt); frame = now(); }
+      if (watching) { mirror.tick(dt); frame = mirror.now() || frame; if (ahead) g.shown = frame = ahead(frame, mirror.list, dt); } else { g.update(dt); frame = now(); }
       for (const [n, kind, text, who] of frame.ev) if (n > seen) {
         seen = n;
         if (kind === 'feel') { const [how, say] = text.split('|'); if (!watching && find(who)) send(who, { t: 'feel', kind: how, ...(say && { say }) }); continue; }

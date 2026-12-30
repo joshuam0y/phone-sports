@@ -13,6 +13,7 @@ const BALL = 2; // of the things on the road the one that rolls
 export function createKartNear({ g, lead }) {
   const people = new Map(), rest = new Map(), balls = new Map(), { track } = g;
   let ahead = 0;
+  const speeds = [], calm = (i, v, dt) => (speeds[i] = speeds[i] === undefined || Math.abs(v - speeds[i]) > 12 ? v : speeds[i] + (v - speeds[i]) * (1 - Math.exp(-dt / 0.12))); // it comes in steps, and a step would be seen
   const of = (pid) => { if (!people.has(pid)) people.set(pid, { steers: [], presses: [], count: null, base: null, at: 0, k: null, off: null }); return people.get(pid); };
   const along = (row, id, seconds, speed) => { // the same place beside the middle of the road, that much further
     const was = track.near(row[0], row[2], rest.has(id) && Math.abs(rest.get(id).x - row[0]) + Math.abs(rest.get(id).z - row[2]) < 20 ? rest.get(id).s : null);
@@ -38,13 +39,15 @@ export function createKartNear({ g, lead }) {
       if (msg.t === 'steer') { p.steers.push({ at, x: msg.x, p: msg.p ?? 0 }); if (p.steers.length > 90) p.steers.shift(); }
       else if (msg.t === 'button' && PRESSES.includes(msg.id) && p.count !== null) p.presses.push({ at, id: msg.id, n: ++p.count, done: false });
     },
-    /** f: the picture to show, of the moment `time`. newest: the last one that came, {at, s}. */
-    show(f, newest, time, dt) {
+    /** f: the picture to show, of the moment `time`. list: the ones that are here from then on, {at, s}, oldest first. */
+    show(f, list, time, dt) {
+      let newest = list.at(-1);
       const own = f.ph === 'race' && newest?.s.ph === 'race' && Number.isFinite(time) ? g.players.flatMap((q, i) => (lead(q.id) > 0 && f.k[i] && !f.k[i][16] && !newest.s.k[i]?.[16] ? [i] : [])) : [];
       const want = own.length ? Math.max(...own.map((i) => lead(g.players[i].id))) : 0;
       ahead = f.ph !== 'race' ? 0 : ahead + Math.max(-SLEW * dt, Math.min(SLEW * dt, want - ahead));
       if (ahead < 0.01) { people.forEach((p) => { p.base = null; }); return f; }
-      const until = time + ahead * 1000, k = f.k.map((row, i) => (own.includes(i) || row[16] && f.ph !== 'race' ? row : along(row, i, ahead, row[6] * DRIVE.top)));
+      const until = time + ahead * 1000; newest = list.findLast((q) => q.at <= until) ?? newest; // on a very good line some are of a moment after that
+      const k = f.k.map((row, i) => (own.includes(i) || row[16] && f.ph !== 'race' ? row : along(row, i, ahead, calm(i, row[6] * DRIVE.top, dt))));
       for (const i of own) {
         const pid = g.players[i].id, p = of(pid), kart = g.karts[i], state = newest.s.own?.find((r) => r[0] === i), clock = (at) => newest.s.t + (at - newest.at) / 1000;
         if (!state || until < newest.at) { k[i] = along(f.k[i], i, ahead, f.k[i][6] * DRIVE.top); p.base = null; continue; }

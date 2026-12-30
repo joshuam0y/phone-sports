@@ -28,12 +28,12 @@ export function farRace({ near = true, seconds = 25, way = 105, held = 60, seed 
     if (press && i % 140 === 70) { const msg = { t: 'button', id: 'drift' }; up.push({ at: now + way + random() * 20, msg }); if (near) mirror.tell('p1', msg, now - way - held + late * 1000); }
     for (const u of up.filter((x) => x.at <= now)) { up.splice(up.indexOf(u), 1); host.input('p1', u.msg); }
     host.update(1 / 60); truth.push({ now, k: copy(host.frame().k), ph: host.phase });
-    if (i % 2 === 0) sent.push({ at: now, there: now + way + random() * 25, s: copy(host.frame()) });
+    if (i % 2 === 0) sent.push({ at: now, there: now + way + random() * Math.min(25, way), s: copy(host.frame()) });
     for (const s of sent.filter((x) => x.there <= now)) { sent.splice(sent.indexOf(s), 1); if (!pics.length || s.at > pics.at(-1).at) pics.push(s); }
     const time = now - way - held; while (pics.length > 1 && pics[1].at <= time) pics.shift();
     if (!pics.length || pics[0].at > time) continue;
     const [a, b] = pics, f = b ? blend(a.s, b.s, (time - a.at) / (b.at - a.at), ['t', 'left', 'k', 'ghosts'], ['things'], true) : a.s;
-    const out = mirror.show(f, pics.at(-1), time, 1 / 60); shown.push({ now, k: out.k, f: out, for: time + mirror.ahead * 1000 });
+    const out = mirror.show(f, pics, time, 1 / 60); shown.push({ now, k: out.k, f: out, for: time + mirror.ahead * 1000 });
   }
   return { truth, shown, turns, late };
 }
@@ -52,6 +52,11 @@ for (const press of [false, true]) test(`karts: your own kart answers at once in
   assert.ok(mid < 0.6 && most < 3, `off by ${mid.toFixed(2)} m, at worst ${most.toFixed(2)}`);
   const odd = steps.slice(1).filter((v, i) => Math.abs(v - steps[i]) > 6).length / steps.length;
   assert.ok(odd < 0.03, `${(odd * 100).toFixed(1)}% uneven steps`);
+});
+
+test('karts: two computers in one house: as even as before', () => {
+  const { shown, turns } = farRace({ way: 3, held: 32 }), steps = []; shown.forEach((s, i) => { if (s.now > 6000) { const p = shown[i - 1].k[1]; steps.push(Math.hypot(p[0] - s.k[1][0], p[2] - s.k[1][2]) * 60); } });
+  const odd = steps.slice(1).filter((v, i) => Math.abs(v - steps[i]) > 3).length / steps.length; assert.ok(odd < 0.01, `${(odd * 100).toFixed(1)}% uneven steps`); assert.ok(answer({ shown, turns }) < 110);
 });
 
 test('karts: without the phone nearby nothing at all is different, and same-house players cost nothing extra', () => {

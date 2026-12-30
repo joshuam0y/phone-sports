@@ -49,11 +49,11 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   // On a friend's computer: the swords of the people who stand at it.
   const arms = createArms({ hit: () => SLASH.hit, lag: () => SLASH.hit * 0.9 }), blades = new Map();
   const near = (pid, msg) => { if (msg.t === 'blade') blades.set(pid, { ...blades.get(pid), on: msg.on, at: angles([msg.x, msg.y, msg.f]), held: Math.atan2(msg.y, msg.x) }); else if (msg.t === 'sword') arms.swing(pid, 'slash', msg.dir); };
-  const ahead = (f, newest, dt) => {
+  const ahead = (f, list, dt) => {
     if (f.ph !== 'fight') return f;
     const blade = [...f.blade];
     return { ...f, blade, men: f.men.map((row, i) => {
-      let q = row; if (!Number.isInteger(q[7])) { const now = newest?.s.men.find((m) => m[0] === q[0]); if (now) { q = [...q]; for (const k of [...SAME, 8]) q[k] = now[k]; } } // halfway between two things to do is neither
+      let q = row; if (!Number.isInteger(q[7])) { const now = list.at(-1)?.s.men.find((m) => m[0] === q[0]); if (now) { q = [...q]; for (const k of [...SAME, 8]) q[k] = now[k]; } } // halfway between two things to do is neither
       const pid = g.players[q[1]]?.id, late = pid && !q[12] ? lead(pid) : 0; if (!late) return row;
       const b = blades.get(pid), out = [...q], act = q[7], free = act === 0 || act === 1 || act === 2 || act === 6;
       const a = arms.show(pid, act === 1 ? { kind: 'slash', more: q[9], at: q[8] * SLASH.end } : null, late, free && q[11] < 0.15, dt);
