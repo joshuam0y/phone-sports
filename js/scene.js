@@ -397,6 +397,11 @@ export function createScene(canvas, { adaptive = true } = {}) {
       });
 
       moveCamera(dt);
+      // Nobody stands in front of the hole while the ball drops in.
+      if (act.mode === 'holed' && !shot) {
+        const e = camera.position, lx = pos.x - e.x, lz = pos.z - e.z, l = Math.hypot(lx, lz) || 1;
+        for (const c of people.values()) { const x = c.group.position.x - e.x, z = c.group.position.z - e.z, along = (x * lx + z * lz) / l; if (along > -0.6 && along < l - 0.4 && Math.abs(x * lz - z * lx) / l < 0.95) c.group.visible = false; }
+      }
       if (shot) { // a replay looks from its own side
         camera.position.set(shot.eye.x, Math.max(shot.eye.y, world.ground(shot.eye.x, shot.eye.z) + 0.35), shot.eye.z); camera.lookAt(shot.look.x, shot.look.y, shot.look.z);
         cam.snap = true;

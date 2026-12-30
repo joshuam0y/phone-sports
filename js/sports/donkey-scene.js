@@ -1,7 +1,7 @@
 // Pin the Tail on the big screen: a silly animal on a board in a party room, blindfolds, and everyone's tails.
 // The picture is a square in the middle; x and y -1..1 match the core.
-import { THREE, Stage, sign, text } from './baseball-kit.js';
-import { painted } from './scenery.js';
+import { THREE, Stage, at as put, box, cyl, rng, roundedBox, sign, text } from './baseball-kit.js';
+import { createCast, painted, withMap } from './scenery.js';
 import { ANIMALS } from './donkey-core.js';
 
 const SIZE = 4.2; // metres across the picture
@@ -44,17 +44,46 @@ function animalArt(kind) {
   });
 }
 
+const FLOOR = -2.6;
+/** A birthday party: striped wallpaper, a cake, presents, balloons and fairy lights. */
+function buildRoom(st) {
+  const r = rng(4), parts = [], plain = [];
+  const paper = painted(512, 512, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#7a62b4' : '#6d55a6'; g.fillRect(i * w / 8, 0, w / 8, h); } for (let i = 0; i < 40; i++) { const x = (i % 8 + 0.5) * w / 8, y = (Math.floor(i / 8) + (i % 2 ? 0.25 : 0.75)) * h / 5; g.fillStyle = ['#ffd23f', '#ff8fb0', '#8fd8f0'][i % 3]; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, q = k % 2 ? 5 : 12; g.lineTo(x + Math.sin(a) * q, y - Math.cos(a) * q); } g.fill(); } });
+  paper.wrapS = paper.wrapT = THREE.RepeatWrapping; paper.repeat.set(5, 3);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(26, 14), withMap(new THREE.MeshLambertMaterial(), paper)); wall.position.set(0, 2.4, -0.45); wall.receiveShadow = true; st.scene.add(wall);
+  const planks = painted(512, 512, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = ['#c99a63', '#bf8f58', '#d0a26c'][i * 5 % 3]; g.fillRect(i * w / 8, 0, w / 8 - 2, h); g.fillStyle = '#8a623a'; g.fillRect(i * w / 8, (i * 211) % h, w / 8, 3); } });
+  planks.wrapS = planks.wrapT = THREE.RepeatWrapping; planks.repeat.set(5, 2);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 10).rotateX(-Math.PI / 2), withMap(new THREE.MeshLambertMaterial(), planks)); floor.position.set(0, FLOOR, 4); floor.receiveShadow = true; st.scene.add(floor);
+  parts.push([box(26, 0.34, 0.1, 0, FLOOR + 0.17, -0.38), '#fff6e0'], [box(26, 0.08, 0.14, 0, FLOOR + 0.36, -0.38), '#e8dcc0']);
+  // A wooden frame round the picture.
+  const edge = [], e = SIZE / 2 + 0.11; for (const s of [-1, 1]) edge.push([box(0.24, SIZE + 0.46, 0.2, s * e, 0, -0.06), '#b9793f'], [box(SIZE + 0.46, 0.24, 0.2, 0, s * e, -0.06), '#c98a4c']);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) edge.push([put(new THREE.SphereGeometry(0.1, 10, 8), a * e, b * e, 0.08), '#ffd23f']);
+  // Presents and a table with the cake
+  const gift = (x, z, q, c, ribbon) => parts.push([box(q, q * 0.8, q, x, FLOOR + q * 0.4, z), c], [box(q * 1.02, q * 0.82, q * 0.18, x, FLOOR + q * 0.41, z), ribbon], [box(q * 0.18, q * 0.82, q * 1.02, x, FLOOR + q * 0.41, z), ribbon], ...[-1, 1].map((s) => [put(new THREE.TorusGeometry(q * 0.14, q * 0.05, 6, 12), x + s * q * 0.13, FLOOR + q * 0.9, z, 0, 0, s * 0.5), ribbon]));
+  gift(-6.1, 0.4, 0.95, '#3bb7e0', '#fff6e0'); gift(-5.3, 1.1, 0.6, '#ff7ac8', '#ffd23f'); gift(-6.6, 1.4, 0.7, '#8be06a', '#ff5a36');
+  parts.push([cyl(1.15, 1.2, 0.1, 6.1, FLOOR + 1.05, 0.7, 26), '#fff6e0'], [cyl(1.16, 1.3, 0.75, 6.1, FLOOR + 0.66, 0.7, 26), '#ff8fb0'], [cyl(0.5, 0.5, 0.34, 6, FLOOR + 1.27, 0.7, 22), '#ffd6e6'], [cyl(0.36, 0.36, 0.28, 6, FLOOR + 1.57, 0.7, 22), '#fffaf0'], [cyl(0.52, 0.52, 0.07, 6, FLOOR + 1.43, 0.7, 22), '#fffaf0']);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, x = 6 + Math.cos(a) * 0.25, z = 0.7 + Math.sin(a) * 0.25; parts.push([cyl(0.022, 0.022, 0.2, x, FLOOR + 1.8, z, 6), ['#3bb7e0', '#ff5a36', '#8be06a'][i % 3]]); plain.push([put(new THREE.SphereGeometry(0.04, 6, 6).scale(1, 1.7, 1), x, FLOOR + 1.95, z), '#ffd98a']); }
+  st.solid(parts, { flat: false });
+  for (let i = 0; i < 26; i++) plain.push([put(new THREE.SphereGeometry(0.055, 8, 6), -6 + i * 0.48, 2.62 - Math.sin((i % 13) / 13 * Math.PI) * 0.22, -0.12), ['#ffe9a8', '#ffb0b0', '#b0e8ff', '#c8ffb8'][i % 4]]);
+  st.solid(plain, { cast: false, receive: false, material: new THREE.MeshBasicMaterial({ vertexColors: true }) });
+  // Balloons on strings
+  const colors = ['#ff5a36', '#ffd23f', '#3bb7e0', '#8be06a', '#ff7ac8'], balloons = [];
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const g = new THREE.Group(); g.position.set(s * (3.5 + (i % 3) * 0.62 + r() * 0.2), 0.75 + (i >> 1) * 0.55 + r() * 0.3, -0.05 + (i % 2) * 0.25); st.solid([[new THREE.SphereGeometry(0.33, 18, 14).scale(1, 1.18, 1), colors[(i + (s > 0 ? 2 : 0)) % 5]], [put(new THREE.ConeGeometry(0.06, 0.09, 8), 0, -0.42, 0), colors[(i + (s > 0 ? 2 : 0)) % 5]], [cyl(0.008, 0.008, 1.5, 0, -1.2, 0, 4), '#fff6e0'], [put(new THREE.SphereGeometry(0.07, 8, 6).scale(1, 1.5, 0.4), -0.13, 0.17, 0.27), '#ffffff']], { parent: g, flat: false, receive: false }); st.scene.add(g); balloons.push([g, g.position.y, r() * 6]); }
+  return { frame: st.solid(edge, { flat: false }), update(t) { for (const [g, y, k] of balloons) { g.position.y = y + Math.sin(t * 1.1 + k) * 0.06; g.rotation.z = Math.sin(t * 0.8 + k) * 0.06; } } };
+}
+
 export function createDonkeyScene(canvas, { players }) {
   const st = new Stage(canvas, { fov: 42, sky: 0x3a2f5d });
   st.light({ sky: 0xfff1dc, ground: 0x6a5a8a, ambient: 1.8, sun: 0xfff0d0, power: 1.6, from: [-4, 8, 8], area: 8 });
-  const room = new THREE.Mesh(new THREE.PlaneGeometry(40, 24), new THREE.MeshLambertMaterial({ color: '#5b4a86' })); room.position.set(0, 2, -0.4); st.scene.add(room);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#c89b62' })); floor.position.y = -2.6; st.scene.add(floor);
+  const party = buildRoom(st), cast = createCast(st, players), folds = cast.list.map((c, i) => {
+    const m = new THREE.Mesh(roundedBox(0.515, 0.15, 0.475, 0.05, 3), new THREE.MeshLambertMaterial({ color: players[i].color })); m.position.set(0, 0.27, 0); m.visible = false; c.head.add(m); return m;
+  });
   const flags = []; for (let i = 0; i < 14; i++) flags.push([new THREE.ConeGeometry(0.16, 0.36, 3).rotateZ(Math.PI).translate(-4.5 + i * 0.7, 2.75 - Math.sin((i / 13) * Math.PI) * 0.25, -0.2), ['#ff5a36', '#ffd23f', '#3bb7e0', '#8be06a'][i % 4]]);
   st.solid(flags, { cast: false });
 
   const arts = [0, 1, 2].map((k) => animalArt(k));
   const board = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), new THREE.MeshBasicMaterial({ map: arts[0] }));
-  st.scene.add(board);
+  st.scene.add(board); board.add(party.frame);
   let shownKind = 0;
 
   const pinFor = (color) => {
@@ -71,14 +100,24 @@ export function createDonkeyScene(canvas, { players }) {
   const banner = sign(st, 5.2, 0.8, 900, (c, w, h) => { c.fillStyle = '#fff6e0'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 30); c.fill(); text(c, banner.userData.words, w / 2, h / 2, 70, '#3a2f5d', 'center', w - 50); });
   banner.position.set(0, -2.45, 0.4); banner.userData.words = ''; banner.visible = false; // The shared HUD already shows these instructions along the bottom.
 
-  let spin = 0;
+  let spin = 0, gloom = 0;
   function render(f, dt) {
     const kind = f.animal ?? 0;
     if (kind !== shownKind) { shownKind = kind; board.material.map = arts[kind]; board.material.needsUpdate = true; }
     const blind = f.ph === 'spin' || f.ph === 'blind';
     dark.material.opacity += ((blind ? 0.94 : 0) - dark.material.opacity) * Math.min(1, dt * 6);
     spin = f.ph === 'spin' ? spin + dt * 5 : 0;
-    board.rotation.z = f.ph === 'spin' ? Math.sin(spin) * 0.25 : board.rotation.z * 0.9;
+    dark.rotation.z = board.rotation.z = f.ph === 'spin' ? Math.sin(spin) * 0.25 : board.rotation.z * 0.9;
+
+    // The players stand on both sides, blindfolded while they search.
+    gloom += ((blind ? 1 : 0) - gloom) * Math.min(1, dt * 5);
+    st.hemi.intensity = 1.8 - gloom * 0.95; st.sun.intensity = 1.6 - gloom * 0.8; party.update(st.time, gloom);
+    const best = f.ph === 'over' ? Math.max(...(f.score ?? [0])) : null;
+    cast.list.forEach((c, i) => {
+      cast.keep(i); const s = i % 2 ? 1 : -1, k = i >> 1, row = k % 2;
+      c.group.position.set(s * (2.95 + k * 0.62), FLOOR, 1.1 - row * 0.8); c.group.rotation.y = blind ? -s * 2.1 + Math.sin(st.time * 2 + i * 2) * (f.ph === 'spin' ? 2.4 : 0.15) : -s * 0.55;
+      c.animate(best !== null && f.score?.[i] === best ? 'cheer' : f.ph === 'reveal' && i % 3 === 0 ? 'laugh' : blind && i % 2 ? 'wave' : 'idle', st.time, dt); folds[i].visible = blind;
+    });
 
     // Tails: earlier rounds stay on; this round's appear one by one when the lights come on. Nobody sees a pin while blindfolded.
     const all = f.stuck ?? [];
@@ -106,5 +145,5 @@ export function createDonkeyScene(canvas, { players }) {
     if (kind === 'close') st.fx.emit(30, { x: 0, y: 0, z: 0.5 }, { colors: ['#ffd23f', '#ff5a36', '#ffffff'], speed: 1.6, up: 1.6, size: 0.08, life: 1.2, gravity: 2 });
     if (kind === 'over') for (const x of [-1.5, 0, 1.5]) st.fx.emit(40, { x, y: 2, z: 0.6 }, { colors: ['#ffd23f', '#ff5a36', '#3bb7e0', '#8be06a'], speed: 1.8, up: 2.2, size: 0.08, life: 2.4, gravity: 2 });
   }
-  return { render, event, stage: st, resize: () => st.resize(), dispose() { arts.forEach((a) => a.dispose()); st.dispose(); } };
+  return { render, event, stage: st, resize: () => st.resize(), dispose() { arts.forEach((a) => a.dispose()); cast.dispose(); st.dispose(); } };
 }

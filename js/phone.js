@@ -8,6 +8,8 @@ import { createPhoneArcade } from './phone-arcade.js';
 import { EMOTES } from './plaza.js';
 import { startPhoneVoice } from './voice-phone.js';
 import { ArmTracker } from './arm-live.js';
+import { GyroZero } from './gyro-zero.js';
+import { createStream } from './stream.js';
 import { createPhoneSitOut } from './sitout-phone.js';
 import { createDetector as createMoreDetector } from './motion-more.js';
 import { createDrillDetector, practiceWords } from './plaza-practice.js';
@@ -56,7 +58,7 @@ const detector = new SwingDetector({ gravitySign: -1, fullRate: RATES.includes(s
 
 // Every sport except golf, and the menu.
 const arcade = createPhoneArcade({
-  send: (msg) => send(msg), store, sound: { tone, whack }, refresh: () => refresh(),
+  send: (msg) => send(msg), stream: createStream((msg) => sendFast(msg)), store, sound: { tone, whack }, refresh: () => refresh(),
   open: () => canSwing(),
   look: () => ({ avatar, color: getComputedStyle(document.documentElement).getPropertyValue('--me').trim() }),
   fullRate: () => detector.fullRate,
@@ -165,6 +167,7 @@ function listen() {
   }, SENSOR_WAIT_MS);
 }
 
+const gyroZero = new GyroZero();
 function onMotion(e) {
   if (injected) return;
   const g = e.accelerationIncludingGravity;
@@ -177,7 +180,7 @@ function onMotion(e) {
     accelAt = performance.now();
   }
   // alpha, beta, gamma are the device's x, y, z axes here.
-  handleSample({ t, rx: r?.alpha, ry: r?.beta, rz: r?.gamma, gx, gy, gz });
+  handleSample(gyroZero.fix({ t, rx: r?.alpha, ry: r?.beta, rz: r?.gamma, gx, gy, gz }));
 }
 
 // Said when a swing did not count, so the player knows what to change.
@@ -496,7 +499,7 @@ let seq = 0;
 let poseAt = 0;
 
 // The hand of the player's character goes where the phone goes, in the park and in every game but golf and karts, which have their own.
-const ARM_MS = 45;
+const ARM_MS = 33;
 let armAt = 0, armWas = '';
 const tracker = new ArmTracker();
 function followArm(sample) {

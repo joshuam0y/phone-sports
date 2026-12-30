@@ -7,7 +7,7 @@ function saveLook(v) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(v)); 
 
 // The phone while somebody drives a kart: a little wheel and two very big buttons, one under each thumb.
 // The phone is held sideways. When the page does not turn along (rotation lock), the buttons and words turn instead.
-const SEND_MS = 45, STILL_MS = 400; // steering is told when it changes, and now and then anyway
+const SEND_MS = 30, STILL_MS = 400; // steering is told when it changes, and now and then anyway
 
 /** button(id): pressed. steer(x): tell the big screen. sound: {tone}. who(): the player's {avatar, color}. */
 export function createKartPad({ make, button, steer, sound, leave, who }) {

@@ -41,7 +41,9 @@ function watchLink(conn, onDead, extra = {}) {
   return { seen() { last = performance.now(); }, end };
 }
 
-// Arm movements go over a second channel that never waits for a lost packet: only the newest matters.
+// What a phone may send over it: everything where only the newest value matters.
+const FAST = new Set(['pose', 'arm', 'steer', 'aim', 'line']);
+// Arm movements, steering and pointing go over a second channel that never waits for a lost packet: only the newest matters.
 // Both ends open it with the same number, so nothing has to be negotiated.
 function fastChannel(conn, onData) {
   try {
@@ -109,12 +111,12 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
       const closers = [];
       const queued = [];
       const fast = role === 'watcher' ? null : fastChannel(conn, (msg) => {
-        if (msg.t !== 'pose' && msg.t !== 'arm') return;
+        if (!FAST.has(msg.t)) return;
         link.seen();
         listeners.forEach((fn) => fn(msg));
       });
       const link = watchLink(conn, () => closers.forEach((fn) => fn()), { fast: Boolean(fast) });
-      if (fast) conn.send({ t: 'ping', fast: true });
+      if (fast) conn.send({ t: 'ping', fast: true, all: true });
       const client = {
         id: null,
         send(msg) { if (conn.open) conn.send(msg); },
@@ -146,6 +148,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
   let link;
   let fast;
   let fastWorks = false; // the other end has said it is listening
+  let takesAll = false; // and that it takes steering and pointing there too; an older big screen does not
   let count = 0;
   let done = false;
   const finish = (reason) => {
@@ -168,7 +171,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
     });
     conn.on('data', (msg) => {
       link?.seen();
-      if (msg?.t === 'ping' && msg.fast === true) fastWorks = true;
+      if (msg?.t === 'ping' && msg.fast === true) { fastWorks = true; if (msg.all === true) takesAll = true; }
       if (isMessage(msg) && msg.t !== 'ping') onMessage?.(msg);
     });
   });
@@ -181,7 +184,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose }) {
     get peer() { return peer; },
     send(msg) { if (conn?.open) conn.send(msg); },
     sendFast(msg) {
-      if (!fastWorks || fast?.readyState !== 'open') return this.send(msg);
+      if (!fastWorks || fast?.readyState !== 'open' || (!takesAll && msg.t !== 'pose' && msg.t !== 'arm')) return this.send(msg);
       if (fast.bufferedAmount === 0) fast.send(JSON.stringify({ ...msg, n: ++count }));
     },
     close() { finish('closed'); },

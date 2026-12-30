@@ -13,7 +13,7 @@ const RESEND_MS = 700;
 const RESEND_TRIES = 5;
 const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
 
-const AIM_MS = 50;
+const AIM_MS = 50, POINT_MS = 32; // pointing has to feel attached to the hand
 // Shots that wait for the player; everything else is over by the time a repeat would arrive.
 const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast'];
 const PARTY = { cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
@@ -35,7 +35,7 @@ const DUEL = { hit: 'Hit!', good: 'Blocked!', miss: 'Stopped!', bad: 'Ouch!' }; 
  * open(): the play screen is showing with nothing on top of it. fullRate(): the swing strength setting.
  * sound: {tone, whack}. stopPractice(): leave golf's driving range.
  */
-export function createPhoneArcade({ send, store, sound, open, fullRate, refresh, stopPractice, look }) {
+export function createPhoneArcade({ send, stream = send, store, sound, open, fullRate, refresh, stopPractice, look }) {
   const $ = (id) => document.getElementById(id);
   const make = (html) => {
     const t = document.createElement('template');
@@ -229,7 +229,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     if (!n) { liner = linerFor = null; return false; }
     if (n !== linerFor) { linerFor = n; lined = null; liner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); liner.expect(`centre${++lines}`); }
     liner.push(orientation ? { ...s, orientation } : s);
-    if (performance.now() - lineAt >= AIM_MS) { lineAt = performance.now(); const { x, y } = liner.point; send({ t: 'line', x: round(x), y: round(y) }); }
+    if (performance.now() - lineAt >= POINT_MS) { lineAt = performance.now(); const { x, y } = liner.point; stream({ t: 'line', x: round(x), y: round(y) }); }
     return true;
   }
 
@@ -241,7 +241,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     if (active?.leapt?.() && play?.leap) { send({ t: 'leap' }); say(play.stroke === 'under' ? 'Up!' : 'Jump!'); navigator.vibrate?.(20); }
     if (event) swung(event);
     if (detector?.kind === 'steer') pad.moved(detector, performance.now());
-    if (detector?.point && performance.now() - aimAt >= AIM_MS) { aimAt = performance.now(); const p = detector.point, key = p.x.toFixed(3) + p.y.toFixed(3); if (key !== pointed || aimAt - pointedAt > 500) { pointed = key; pointedAt = aimAt; send({ t: 'aim', on: true, x: round(p.x), y: round(p.y) }); } }
+    if (detector?.point && performance.now() - aimAt >= POINT_MS) { aimAt = performance.now(); const p = detector.point, key = p.x.toFixed(3) + p.y.toFixed(3); if (key !== pointed || aimAt - pointedAt > 500) { pointed = key; pointedAt = aimAt; stream({ t: 'aim', on: true, x: round(p.x), y: round(p.y) }); } }
     if (detector?.kind === 'rod') reeling(detector.reel, detector.tilt);
     if (detector?.kind === 'box') guard(detector.guard);
     if (detector?.kind === 'sword') blade(detector.blade);
@@ -309,7 +309,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   }
 
   // ---------- the wheel of a kart ----------
-  const pad = createKartPad({ make, sound, who: look, steer: (x, p) => send({ t: 'steer', x, p }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
+  const pad = createKartPad({ make, sound, who: look, steer: (x, p) => stream({ t: 'steer', x, p }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
   const driving = () => Boolean(sport && !sport.over && play?.detect === 'steer' && play.yourTurn && open());
   $('acButtons').after(make('<button type="button" id="acDrive" class="big" hidden>Back to the wheel</button>'));
   $('acDrive').onclick = () => { pad.back(); paint(); };
