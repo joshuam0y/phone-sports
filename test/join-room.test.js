@@ -103,6 +103,7 @@ test('a friend\'s computer grows along, keeps the lengths of the start and says 
   const before = globalThis.__sport; send(); assert.deepEqual(r.arcade.snapshot().arcade.waits, [['Dad', 'soon']]);
   globalThis.__letIn = true; r.arcade.frame(0.05); send();
   const now = globalThis.__sport; assert.notEqual(now, before); assert.ok(before.disposed); assert.deepEqual(now.given.map((p) => p.name), ['Josh', 'Mom', 'Dad']); assert.equal(now.started, 2);
+  assert.equal(now.game.players.length, 3, 'its own old match has no place for the new one');
 });
 
 test('somebody who comes while the kart track is being picked is in that race', async () => {

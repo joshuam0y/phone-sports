@@ -330,7 +330,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
   /** Somebody new is in the match: the same match goes on, in a picture with room for everybody. */
   function grow(mine) {
-    const { game } = mine.sport;
+    // A watching screen only mirrors: its own copy has too few places, and the next picture from the other computer fills a new one.
+    const game = watching ? undefined : mine.sport.game;
     scrap(mine);
     build(mine, game);
     if (!watching) for (const s of mine.seats) if (!here(s)) mine.sport.setConnected(s.pid, false);
