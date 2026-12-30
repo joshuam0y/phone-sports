@@ -1,6 +1,6 @@
 // Draws beach volleyball: the beach, the players, the ball and the rings that show when and where to play it.
 import * as THREE from '../../vendor/three.module.js';
-import { COURT, ballPos, windowOf } from './volley-core.js';
+import { COURT, ballPos, paceOf, windowOf } from './volley-core.js';
 import { VolleyPlayer } from './volley-players.js';
 import { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, light } from './rally-venues.js';
 import { randomAvatar } from '../avatar.js';
@@ -78,7 +78,7 @@ export function createVolleyScene(canvas, match, here = () => null) {
   const verb = sprite(word('Bump', '#ffffff')); verb.visible = false; verb.scale.set(1.9, 0.475, 1);
   function pop(text, color, x, y, z) { const m = sprite(word(text, color)); m.position.set(x, y, z); m.userData.age = 0; pops.push(m); }
 
-  let frames = 0, joy = 0, time = 0, dead = false; const ratio = Math.min(globalThis.devicePixelRatio || 1, 2), tuner = createSportQuality(), o = new THREE.Object3D(), last = new THREE.Vector3();
+  let frames = 0, joy = 0, close = 0, shake = 0, time = 0, dead = false; const ratio = Math.min(globalThis.devicePixelRatio || 1, 2), tuner = createSportQuality(), o = new THREE.Object3D(), last = new THREE.Vector3();
   const cams = [0, 1].map((team) => ({ team, cam: new THREE.PerspectiveCamera(47, 1, 0.1, 500), x: 0, first: true }));
   const sides = () => { const at = here(), ids = at && new Set([...at].map((i) => `p${i}`)), h = [0, 1].filter((t) => match.players.some((p) => p.human && p.team === t && (!ids || ids.has(p.id)))); return h.length ? h : [0]; };
   function resize() { const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720; renderer.setPixelRatio(Math.min(ratio, Math.sqrt(MAX_PIXELS / (w * h))) * tuner.value); renderer.setSize(w, h, false); }
@@ -87,14 +87,17 @@ export function createVolleyScene(canvas, match, here = () => null) {
     const low = match.phase === 'serve' && match.players[match.server].team === v.team ? 1 : 0; v.low = v.first ? low : v.low + (low - v.low) * damp(2.5, dt);
     v.x += (x - v.x) * (v.first ? 1 : damp(2, dt)); v.first = false;
     const half = Math.tan(47 * Math.PI / 360) * aspect, z = Math.max(14.6, COURT.L / 2 + 0.6 + 4.9 / half), up = 4.9 * lerp(1, z / 14.6, 0.7);
-    v.cam.position.set(v.x, up, s * z); v.cam.lookAt(v.x * 0.5, 1.75 - v.low * 1.1, -s * 1.2); v.cam.near = Math.max(0.1, Math.min(z - COURT.L / 2 - 3.6, up * 1.3)); v.cam.aspect = aspect; v.cam.updateProjectionMatrix(); v.cam.updateMatrixWorld();
+    // A winning spike: the camera leans in on the ball while time runs slowly. A power hit gives it a small knock.
+    const b = ballPos(match), jolt = Math.sin(time * 70) * shake * 0.14;
+    v.cam.fov = 47 - 13 * close; v.cam.position.set(v.x, up + jolt, s * z); v.cam.lookAt(lerp(v.x * 0.5, b.x, close * 0.7), lerp(1.75 - v.low * 1.1, b.y, close * 0.4) + jolt, lerp(-s * 1.2, b.z, close * 0.6)); v.cam.near = Math.max(0.1, Math.min(z - COURT.L / 2 - 3.6, up * 1.3)); v.cam.aspect = aspect; v.cam.updateProjectionMatrix(); v.cam.updateMatrixWorld();
   }
   function drawBall(dt) {
     const b = ballPos(match), jump = Math.hypot(b.x - last.x, b.y - last.y, b.z - last.z) > 3; last.set(b.x, b.y, b.z); ball.position.copy(last);
     if (match.ball && match.phase === 'rally') { ball.rotation.x += dt * 7; ball.rotation.y += dt * 3; }
     const high = clamp(b.y / 6, 0, 1); shade.position.set(b.x, 0.03, b.z); shade.scale.setScalar(lerp(1, 2, high)); shade.material.opacity = lerp(0.55, 0.3, high);
     for (let i = TR - 1; i > 0; i--) past[i].copy(past[i - 1]); past[0].copy(last); if (jump || match.phase !== 'rally') for (const p of past) p.copy(last);
-    for (let i = 0; i < TR; i++) { o.position.copy(past[i]); o.scale.setScalar(COURT.r * (1 - i / TR) * (i < 2 ? 0.001 : 1)); o.rotation.set(0, 0, 0); o.updateMatrix(); trail.setMatrixAt(i, o.matrix); } trail.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < TR; i++) { o.position.copy(past[i]); o.scale.setScalar(COURT.r * (1 + 0.35 * (match.ball?.hot ?? 0)) * (1 - i / TR) * (i < 2 ? 0.001 : 1)); o.rotation.set(0, 0, 0); o.updateMatrix(); trail.setMatrixAt(i, o.matrix); } trail.instanceMatrix.needsUpdate = true;
+    const hot = match.phase === 'rally' ? match.ball?.hot ?? 0 : 0; trail.material.color.set(hot > 0.75 ? 0xff4fa0 : hot > 0.45 ? 0x6ff0e6 : 0xffffff); trail.material.opacity = 0.32 + 0.4 * hot;
     grains.forEach((g, i) => { g.age += dt; g.v.y -= 9 * dt; g.p.addScaledVector(g.v, dt); o.position.copy(g.p); o.scale.setScalar(g.age < 0.7 && g.p.y > 0 ? 1 : 0.001); o.updateMatrix(); sandy.setMatrixAt(i, o.matrix); }); sandy.instanceMatrix.needsUpdate = true;
   }
   function drawCues() {
@@ -124,17 +127,18 @@ export function createVolleyScene(canvas, match, here = () => null) {
       people[i].update(p, { time: match.time, dt, contact: match.contact?.seat === i && match.contact.reach ? match.contact : null, serving: match.phase === 'serve' && match.server === i, blocking: match.phase === 'rally' && match.blocker === i, mood });
     });
   }
-  const COLORS = { 'What a dig!': '#ffd23f', 'Perfect!': '#7dff8f', 'Perfect spike!': '#7dff8f', 'Spike!': '#ffd23f', 'Block!': '#ff9ad5', 'Missed it!': '#ffb14d', 'A bit late': '#ffb14d', 'A bit early': '#7fd4ff' };
+  const COLORS = { 'What a dig!': '#ffd23f', 'Perfect!': '#7dff8f', 'Perfect spike!': '#7dff8f', 'Spike!': '#ffd23f', 'Soft spike!': '#7fd4ff', 'Power spike!': '#ff8ac6', 'Soft serve!': '#7fd4ff', 'Good serve!': '#ffd23f', 'Power serve!': '#ff8ac6', 'Jump serve!': '#ff8ac6', 'Block!': '#ff9ad5', 'Missed it!': '#ffb14d', 'A bit late': '#ffb14d', 'A bit early': '#7fd4ff' };
   return {
     root: scene, resize,
     event(e) {
       if ((e.type === 'hit' || e.type === 'whiff') && e.label && (match.players[e.seat].human || e.kind === 'block')) pop(e.label, COLORS[e.label] ?? '#ffffff', e.x, e.y + 0.7, e.z);
+      if (e.type === 'hit' && e.step === 'hard') shake = 1;
       if (e.type === 'sand') { puff.position.set(e.x, 0.04, e.z); puff.userData.age = 0; puff.visible = true; for (const g of grains) { const a = Math.random() * TAU, v = 0.6 + Math.random() * 1.8; g.p.set(e.x, 0.05, e.z); g.v.set(Math.cos(a) * v, 1.5 + Math.random() * 2.2, Math.sin(a) * v); g.age = 0; } }
       if (e.type === 'point') joy = e.over ? 1.6 : clamp(0.45 + e.hits * 0.05, 0, 1);
     },
     render(dt) {
       if (dead) return;
-      time += dt; joy = Math.max(0, joy - dt * (match.phase === 'over' ? 0.12 : 0.5)); if (tuner.tick()) resize();
+      time += dt; shake = Math.max(0, shake - dt * 4); close += ((paceOf(match) < 1 || (match.phase === 'point' && match.ball?.win && match.time - match.phaseAt < 0.35) ? 1 : 0) - close) * damp(7, dt); joy = Math.max(0, joy - dt * (match.phase === 'over' ? 0.12 : 0.5)); if (tuner.tick()) resize();
       venue.crowd.update(time, Math.min(1, joy)); drawBall(dt); drawCues(); drawPeople(dt);
       if (puff.visible) { const a = (puff.userData.age += dt) / 0.45; puff.scale.setScalar(0.2 + 0.8 * a); puff.material.opacity = 0.8 * (1 - a); if (a >= 1) puff.visible = false; }
       for (let i = pops.length - 1; i >= 0; i--) { const m = pops[i], a = (m.userData.age += dt), k = smooth(0, 0.12, a) * (1 + 0.2 * smooth(0.2, 0, a)); m.position.y += dt * 0.5; m.scale.set(2.6 * k + 1e-4, 0.65 * k + 1e-4, 1); m.material.opacity = smooth(1.1, 0.7, a); if (a > 1.1) { m.material.dispose(); m.removeFromParent(); pops.splice(i, 1); } }

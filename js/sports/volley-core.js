@@ -10,12 +10,19 @@ export const MODES = [
 export const RULES = { target: 7, cap: 11, pause: 2.1 };
 const G = 8.2, RUN = 5.6, BOTS = [['Sandy', '#e39a00'], ['Shelly', '#19b5b1'], ['Finn', '#8a44cf'], ['Coral', '#f27ab0'], ['Reef', '#2f9a4e'], ['Dune', '#8d95a3'], ['Marlin', '#3b6fe0']];
 // run: share of a person's speed. err: misses an easy ball; dig: misses a real spike; power, jump, block: how often or how much.
+// clever: how often a spike goes where nobody stands; serve: how hard; leaps: how often they jump for it.
 const LEVEL = {
-  easy: { run: 0.8, err: 0.1, dig: 0.6, power: 0.45, jump: 0.4, block: 0.04, window: 0.42 },
-  normal: { run: 0.92, err: 0.045, dig: 0.42, power: 0.7, jump: 0.75, block: 0.12, window: 0.34 },
-  hard: { run: 1.04, err: 0.02, dig: 0.26, power: 0.92, jump: 0.95, block: 0.24, window: 0.27 },
+  easy: { run: 0.68, err: 0.16, dig: 0.72, power: 0.3, jump: 0.3, block: 0, window: 0.44, clever: 0, serve: 0.3, leaps: 0 },
+  normal: { run: 0.92, err: 0.045, dig: 0.46, power: 0.62, jump: 0.75, block: 0.12, window: 0.36, clever: 0.35, serve: 0.6, leaps: 0.1 },
+  hard: { run: 1.14, err: 0.006, dig: 0.2, power: 1, jump: 1, block: 0.36, window: 0.29, clever: 0.9, serve: 0.95, leaps: 0.6 },
 };
-const MATE = { run: 1, err: 0.02, dig: 0.4, power: 0.6, jump: 0.7, block: 0.1 }; // a computer on a person's side
+const FRIENDS = { easy: { err: 0.22, power: 0.22 }, hard: { dig: 0.12, block: 0.46, clever: 1, run: 1.18 } }; // two people or more play better together than one with a computer
+const MATE = { run: 1, err: 0.02, dig: 0.4, power: 0.6, jump: 0.7, block: 0.1, clever: 0.5, serve: 0.6, leaps: 0.2 }; // a computer on a person's side
+/** How hard a swing was, in three steps that the screen, the phone and the ball all agree on. */
+export const stepOf = (power) => (power < 0.5 ? 'soft' : power < 0.8 ? 'normal' : 'hard');
+const SPIKES = { soft: 'Soft spike!', normal: 'Spike!', hard: 'Power spike!' }, SERVES = { soft: 'Soft serve!', normal: 'Good serve!', hard: 'Power serve!' };
+/** A spike of a person that nobody can reach any more: its last moments run this slowly, for this long before it lands. */
+const WINNER = { pace: 0.3, last: 0.27 };
 /** Heights where the ball is played. */
 const HIGH = { bump: 1.0, set: 2.1, spike: 2.95 };
 /** A person whose ball is just out of reach dives for it: this much later in time still counts, this much faster on the way, and the ball is taken this low. */
@@ -67,7 +74,7 @@ export function createMatch({ mode = 'normal', players, random = Math.random }) 
     const p = sides[t][slot], b = p ? null : BOTS[bot++ % BOTS.length], seat = all.length;
     all.push({ seat, team: t, slot, id: p ? p.id : `bot${bot}`, name: p?.name ?? b[0], color: p ? p.color ?? '#ff5a36' : b[1], avatar: p?.avatar ?? null, human: !!p, bot: !p || p.connected === false, left: p?.handed === 'left', x: 0, z: 0, vx: 0, vz: 0, leapAt: -9, act: null, actAt: -9 });
   }
-  const m = { mode, versus, together: !versus, level: LEVEL[mode] ?? LEVEL.normal, size, players: all, random, time: 0, phase: 'serve', phaseAt: 0, score: [0, 0], server: 0, turns: [0, 0], winner: null, pointTo: null, message: '', ball: null, ballId: 0, contact: null, touches: 0, lastSeat: -1, blocker: -1, hits: 0, events: [], eventId: 0 };
+  const m = { mode, versus, together: !versus, level: { ...(LEVEL[mode] ?? LEVEL.normal), ...(!versus && people.length > 1 && FRIENDS[mode]) }, size, players: all, random, time: 0, phase: 'serve', phaseAt: 0, score: [0, 0], server: 0, turns: [0, 0], winner: null, pointTo: null, message: '', ball: null, ballId: 0, contact: null, touches: 0, lastSeat: -1, blocker: -1, hits: 0, events: [], eventId: 0 };
   for (const p of all) [p.x, p.z] = home(m, p);
   toServe(m, 0); const s = all[m.server]; [s.x, s.z] = target(m, s);
   return m;
@@ -153,7 +160,7 @@ function openLane(m, side, deep) {
 }
 function act(m, p, kind) { p.act = kind; p.actAt = m.time; }
 
-function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '', aim = 0 }) {
+function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '', aim = 0, step = null }) {
   const s = sideOf(p.team), from = ballPos(m), other = 1 - p.team;
   act(m, p, m.contact?.dive ? 'dive' : kind); if (m.touches === 0) m.blocker = -1;
   m.touches++; m.lastSeat = p.seat;
@@ -165,14 +172,17 @@ function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '',
     fly(m, from, { x, y: HIGH.spike, z: s * clamp(0.95 + Math.abs(gauss(m)) * (1 - q) * 1.2, 0.8, 2.6) }, 1.65);
     plan(m, p.team, 'spike'); guard(m, other, x);
   } else if (leaping) {
-    const deep = lerp(0.5, 0.82, m.random()), lx = aim ? aim * 3.3 : Math.abs(e) < 0.3 ? openLane(m, p.team, deep) : Math.sign(e) * lerp(0.8, 3.3, Math.abs(e));
+    // Soft drops short, normal goes deep, hard is so fast that hardly anybody digs it. Bad timing costs a part of the power.
+    const force = clamp(power, 0, 1) * lerp(0.6, 1, q), deep = step === 'soft' ? lerp(0.3, 0.44, m.random()) : lerp(0.52, 0.84, m.random());
+    const lx = aim ? aim * 3.3 : Math.abs(e) < 0.3 ? openLane(m, p.team, deep) : Math.sign(e) * lerp(0.8, 3.3, Math.abs(e));
     if (q < 0.4 && m.random() < 0.3) return netted(m, p, from);
-    const b = fly(m, from, overTo(m, p.team, deep, lx + gauss(m) * (1 - q)), lerp(0.95, 0.6, clamp(power, 0, 1) * q) * (1 - 0.35 * heat(m)), { over: true });
-    crossOver(m, other, clamp(0.35 + q * power * 0.75, 0, 1)); b.aim = aim * s; tryBlock(m, b, from);
+    const b = fly(m, from, overTo(m, p.team, deep, lx + gauss(m) * (1 - q)), lerp(1, 0.5, force) * (1 - 0.35 * heat(m)), { over: true });
+    b.hot = +force.toFixed(2); b.mine = active(p);
+    crossOver(m, other, clamp(0.25 + force * 0.8, 0, 1)); b.aim = aim * s; tryBlock(m, b, from);
   } else {
     fly(m, from, overTo(m, p.team, lerp(0.55, 0.85, m.random()), gauss(m) * 2.2 + e), 1.5, { over: true }); crossOver(m, other, 0.05);
   }
-  emit(m, 'hit', { seat: p.seat, dive: p.act === 'dive', kind: kind === 'spike' && !leaping ? 'over' : kind, q: +q.toFixed(2), label, x: from.x, y: from.y, z: from.z });
+  emit(m, 'hit', { seat: p.seat, dive: p.act === 'dive', kind: kind === 'spike' && !leaping ? 'over' : kind, q: +q.toFixed(2), label, ...(step && { step }), x: from.x, y: from.y, z: from.z });
 }
 function crossOver(m, side, hard) { m.touches = 0; m.lastSeat = -1; plan(m, side, 'bump', hard); }
 function netted(m, p, from) {
@@ -203,14 +213,15 @@ function resolveBlock(m) {
 }
 
 function toServe(m, side) {
-  const list = team(m, side); m.server = list[m.turns[side]++ % list.length].seat;
+  const list = team(m, side); m.server = list[m.turns[side]++ % list.length].seat; m.players[m.server].setup = null;
   m.phase = 'serve'; m.phaseAt = m.time; m.ball = m.contact = null; m.blocker = -1; m.touches = 0; m.lastSeat = -1; m.hits = 0; m.pointTo = null;
 }
 function serve(m, p, power, spin = 0) {
-  const from = ballPos(m); from.y = 1.7; act(m, p, 'serve'); m.phase = 'rally'; m.phaseAt = m.time;
-  fly(m, from, overTo(m, p.team, lerp(0.42, 0.86, clamp(power, 0, 1)), clamp(gauss(m) * (spin ? 0.8 : 1.8) + spin * 2.6, -3.3, 3.3)), lerp(1.95, 1.5, clamp(power, 0, 1)), { over: true });
-  crossOver(m, 1 - p.team, 0.12 + 0.15 * clamp(power, 0, 1));
-  emit(m, 'hit', { seat: p.seat, kind: 'serve', q: clamp(power, 0, 1), label: '', x: from.x, y: from.y, z: from.z });
+  const up = leapHeight(p, m.time), air = up > 0.12, from = ballPos(m); from.y = air ? 1.95 + up : 1.7; p.setup = null; act(m, p, 'serve'); m.phase = 'rally'; m.phaseAt = m.time;
+  fly(m, from, overTo(m, p.team, lerp(0.42, 0.86, clamp(power, 0, 1)), clamp(gauss(m) * (spin ? 0.8 : 1.8) + spin * 2.6, -3.3, 3.3)), lerp(1.95, 1.4, clamp(power, 0, 1)) * (air ? 0.82 : 1), { over: true });
+  crossOver(m, 1 - p.team, (air ? 0.2 : 0.08) + 0.25 * clamp(power, 0, 1));
+  emit(m, 'hit', { seat: p.seat, kind: 'serve', q: clamp(power, 0, 1), label: air ? 'Jump serve!' : SERVES[stepOf(power)], step: stepOf(power), x: from.x, y: from.y, z: from.z });
+  if (active(p)) emit(m, 'feel', { id2: p.id, kind: power >= 0.8 ? 'good' : 'hit', say: air ? 'Jump serve!' : SERVES[stepOf(power)] });
 }
 function award(m, side, reason) {
   m.score[side]++; m.phase = 'point'; m.phaseAt = m.time; m.pointTo = side; m.contact = null; m.message = reason;
@@ -228,21 +239,32 @@ export const windowOf = (m) => m.level.window * (m.contact?.dive ? 0.75 : 1); //
 export function swing(m, id, msg = {}, lagSec = 0) {
   const p = personOf(m, id); if (!p) return null;
   const power = clamp(Number(msg.power) || 0, 0.2, 1.1);
-  if (m.phase === 'serve' && m.server === p.seat) { if (m.time - m.phaseAt < 0.5) return null; serve(m, p, power, clamp((Number(msg.aim) || 0) * 1.4, -1, 1)); return 'serve'; }
+  if (m.phase === 'serve' && m.server === p.seat) {
+    if (m.time - m.phaseAt < 0.5) return null;
+    // Taking the arm back over the shoulder is not the serve yet. If nothing follows, it was meant as one after all.
+    if (Number(msg.lift) < -0.15) { p.setup = { at: m.time, power }; return 'setup'; }
+    if (m.time - p.leapAt < FLICK) { p.setup = { at: m.time, power }; return 'setup'; } // still the flick up of a jump serve
+    serve(m, p, power, clamp((Number(msg.aim) || 0) * 1.4, -1, 1)); return 'serve';
+  }
   const k = m.contact; if (m.phase !== 'rally' || k?.seat !== p.seat || k.hit || !k.reach) return null;
   const err = heard(m, lagSec) - k.t, W = windowOf(m);
   if (err < -W) return 'early';
   if (k.kind === 'spike' && err < 0 && m.time - p.leapAt < FLICK) return 'setup'; // still the flick up of the jump
   const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && k.t - p.leapAt > LEAP.first - Math.max(0, err) && k.t - p.leapAt < LEAP.counts;
   const q = clamp(1 - 0.6 * e * e, 0.2, 1), good = Math.abs(e) < 0.3;
-  const label = k.kind === 'spike' ? (leaping ? (good ? 'Perfect spike!' : 'Spike!') : 'Over!')  : k.dive ? 'What a dig!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
-  k.hit = { at: m.time, q, power, e, leaping, label, aim: leaping ? p.leapAim ?? 0 : 0 }; // turned to at the jump: the swing itself twists the arm
+  const step = leaping ? stepOf(power) : null, label = k.kind === 'spike' ? (leaping ? (good && step === 'normal' ? 'Perfect spike!' : SPIKES[step]) : 'Over!') : k.dive ? 'What a dig!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
+  k.hit = { at: m.time, q, power, e, leaping, label, step, aim: leaping ? p.leapAim ?? 0 : 0 }; // turned to at the jump: the swing itself twists the arm
   if (m.time >= k.t) play(m);
   return 'hit';
 }
-/** A flick up: a jump. For a bump or a set, which go up anyway, it is the hit itself. */
+/** A flick up: a jump, also before a serve. For a bump or a set, which go up anyway, it is the hit itself. */
 export function leap(m, id, lagSec = 0, turn = 0) {
-  const p = personOf(m, id), k = m.contact; if (!p || m.phase !== 'rally') return null;
+  const p = personOf(m, id), k = m.contact; if (!p) return null;
+  if (m.phase === 'serve' && m.server === p.seat && m.time - m.phaseAt >= 0.5) {
+    if (m.time - p.leapAt < LEAP.air) return null;
+    p.leapAt = heard(m, Math.min(lagSec, 0.1)); return 'leap';
+  }
+  if (m.phase !== 'rally') return null;
   if (k?.seat === p.seat && k.kind !== 'spike') return swing(m, id, { power: 0.6 }, lagSec);
   if (m.time - p.leapAt < LEAP.air) return null;
   if (k?.seat === p.seat && k.hit && m.time - k.hit.at < FLICK && m.time < k.t) k.hit = null; // that swing was this flick up: the real one follows
@@ -250,11 +272,18 @@ export function leap(m, id, lagSec = 0, turn = 0) {
 }
 function play(m) {
   const k = m.contact, p = m.players[k.seat], h = k.hit;
-  touch(m, p, k.kind, h); if (p.human) emit(m, 'feel', { id2: p.id, kind: h.q > 0.8 ? 'good' : 'hit' });
+  touch(m, p, k.kind, h); if (p.human) emit(m, 'feel', { id2: p.id, kind: h.q > 0.8 ? 'good' : 'hit', say: h.label });
 }
 
 export function step(m, dt) {
-  for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 60) tick(m, Math.min(left, 1 / 60));
+  for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 60) tick(m, Math.min(left, 1 / 60) * paceOf(m));
+}
+/** How fast time runs: slower just before a person's winning spike lands. Watching screens work it out from the same ball. */
+export function paceOf(m) { const b = m.ball; return m.phase === 'rally' && b?.win && m.time - b.t0 > b.end - WINNER.last ? WINNER.pace : 1; }
+/** Over the net, past the block, and nobody there who gets it? Then it is won. */
+function won(m, b) {
+  const k = m.contact, p = k && m.players[k.seat];
+  b.mine = false; b.win = !k || !k.reach || Boolean(p.bot && k.miss);
 }
 function tick(m, dt) {
   m.time += dt; const since = m.time - m.phaseAt, k = m.contact;
@@ -262,7 +291,12 @@ function tick(m, dt) {
   move(m, dt);
   if (m.phase === 'serve') {
     const p = m.players[m.server];
-    if (since > (p.bot ? 1.5 : 14)) serve(m, p, p.bot ? lerp(0.35, 0.95, m.random()) * lerp(0.7, 1, levelOf(m, p).power) : 0.6); // nobody waits for ever
+    if (p.bot) {
+      const l = levelOf(m, p); p.jumps ??= m.random() < l.leaps;
+      if (p.jumps && since > 1.2 && m.time - p.leapAt > 2) p.leapAt = m.time;
+      if (since > 1.55) { p.jumps = null; serve(m, p, clamp(l.serve * lerp(0.75, 1.15, m.random()), 0.2, 1)); }
+    } else if (p.setup && m.time - p.setup.at > 0.8) serve(m, p, p.setup.power);
+    else if (since > 14) serve(m, p, 0.6); // nobody waits for ever
     return;
   }
   if (m.phase === 'point') {
@@ -274,7 +308,7 @@ function tick(m, dt) {
     if (p.bot) {
       if (k.leap && m.time >= k.leap && p.leapAt < k.leap) p.leapAt = k.leap;
       if (m.time >= k.t) {
-        if (k.reach && !k.miss) { const l = levelOf(m, p), q = clamp(0.62 + 0.3 * m.random(), 0, 1); touch(m, p, k.kind, { q, power: l.power * (0.8 + 0.3 * m.random()), leaping: Boolean(k.leap), e: (m.random() - 0.5) * 1.2 }); }
+        if (k.reach && !k.miss) { const l = levelOf(m, p), q = clamp(0.62 + 0.3 * m.random(), 0, 1), e = m.random() < l.clever ? 0 : (m.random() - 0.5) * 1.2; touch(m, p, k.kind, { q, power: l.power * (0.8 + 0.3 * m.random()), leaping: Boolean(k.leap), e }); }
         else { act(m, p, k.kind === 'bump' ? 'dive' : k.kind); m.contact = null; }
         m.ball.slowAt = null; return;
       }
@@ -287,10 +321,11 @@ function tick(m, dt) {
   }
   const b = m.ball;
   if (b.blockAt && m.time >= b.blockAt) { resolveBlock(m); return; }
+  if (b.mine && b.cross !== null && !b.blockAt && along(b, m.time) >= b.cross) won(m, b);
   if (along(b, m.time) >= b.end) {
     const c = at(b, b.end), side = c.z > 0 ? 0 : 1; b.slowAt = null;
     emit(m, 'sand', { x: c.x, y: COURT.r, z: c.z });
-    award(m, 1 - side, b.net ? 'Into the net' : m.hits <= 1 ? 'Ace!' : 'On the sand!');
+    award(m, 1 - side, b.net ? 'Into the net' : m.hits <= 1 ? 'Ace!' : b.win ? 'Winning spike!' : 'On the sand!');
   }
 }
 
@@ -306,7 +341,7 @@ export const teamName = (m, t) => { const people = team(m, t).filter((p) => p.hu
 
 // ---------- watching screens ----------
 const r3 = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
-const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive'];
+const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt', 'hot', 'win'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive'];
 const some = (o, keys) => o && Object.fromEntries(keys.map((f) => [f, r3(o[f])]));
 export const pack = (m) => ({ t: r3(m.time), ...some(m, KEEP), score: [...m.score], ball: some(m.ball, FLIGHT), k: some(m.contact, CONTACT) && { ...some(m.contact, CONTACT), hit: Boolean(m.contact.hit) },
   p: m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, r3(p.leapAt), p.act, r3(p.actAt)]), ev: m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel') });
