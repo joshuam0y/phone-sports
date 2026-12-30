@@ -52,9 +52,10 @@ export function createVoteRoom({ watching, players, voters, lining = () => [], a
         if ((empty = here.length ? 0 : empty + dt) > 5) { const inTour = vote.frame().total > 0; close(); onCancel(inTour); changed(); return; } // everybody has gone
         const news = vote.tick(dt), { result } = vote;
         if (result) {
-          close(); paint();
+          close();
           if (result.type === 'one') onGame(result.sport, result.mode, result.options);
           else if (result.type === 'tour') { onTour(result.total); round([], result.total); } else onRound(result.sport, result.mode, result.options);
+          paint(); // after that, so the park does not flash between two questions
           changed();
           return;
         }
