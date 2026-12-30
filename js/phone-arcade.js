@@ -1,6 +1,6 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
-import { CATALOG, HOLD, cleanChoice, holdFor, iconOf, sportById } from './catalog.js';
+import { CATALOG, HOLD, cleanChoice, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
@@ -167,8 +167,8 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     setText($('setGame'), `${s.name}: ${mode?.name ?? ''}`);
     if ($('setModes').dataset.sport !== s.id) { $('setModes').dataset.sport = s.id; $('setModes').replaceChildren(...[...$('pickModes').children].map((b) => b.cloneNode(true))); }
     for (const b of $('setModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
-    // With friends nobody changes modes or settings: each sport starts in its standard mode. Karts pick a track before the race.
-    const alone = !(state?.players >= 2) || s.id === 'karts';
+    // With friends most sports start in their standard mode. Golf, Lake & Woods and Track & Field can be picked. Karts pick a track before the race.
+    const alone = !(state?.players >= 2) || s.id === 'karts' || friendsPick(s.id);
     $('setModes').hidden = !free || !alone || s.id === 'karts';
     $('setSport').hidden = !free || s.id === 'karts';
     $('pickModes').hidden = !alone;

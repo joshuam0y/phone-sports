@@ -334,3 +334,21 @@ test('somebody who sat out from the start still watches after asking to join the
   r.arcade.end();
   assert.equal(r.arcade.satOut(id), false);
 });
+
+test('friends can pick the relay, hunting and a golf course; without a choice, and in other sports, it is the standard mode', async () => {
+  const play = async (sport, mode, n = 3) => {
+    const r = room([], n);
+    r.arcade.pick(sport); if (mode) r.arcade.pick(sport, mode);
+    r.arcade.sync(); // somebody comes or goes: the choice stays
+    const shown = r.arcade.menu.mode;
+    r.arcade.start();
+    for (let i = 0; i < 20 && !globalThis.__sitoutSport; i++) await tick();
+    const s = globalThis.__sitoutSport; r.arcade.end();
+    return [shown, s?.options.mode];
+  };
+  assert.deepEqual(await play('track', 'relay'), ['relay', 'relay']);
+  assert.deepEqual(await play('outdoors', 'hunt'), ['hunt', 'hunt']);
+  assert.deepEqual(await play('outdoors'), ['both', 'both']);
+  assert.equal((await play('golf', 'snow'))[0], 'snow');
+  assert.deepEqual(await play('tennis', 'easy', 2), ['versus', 'versus']);
+});

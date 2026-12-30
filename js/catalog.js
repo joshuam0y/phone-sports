@@ -80,6 +80,9 @@ export function groupMode(sportId, players) {
   return tour ?? crowdMode(s, players) ?? head ?? usualMode(sportId, players);
 }
 
+/** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
+export const friendsPick = (sportId) => ['golf', 'outdoors', 'track'].includes(sportId);
+
 /** A menu choice that is certain to exist, or null for an unknown sport. */
 export function cleanChoice(sportId, mode) {
   const sport = typeof sportId === 'string' && sportById(sportId);
