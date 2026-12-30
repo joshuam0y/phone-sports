@@ -45,7 +45,7 @@ test('nobody at the wheel: the kart still gets round every new track', () => {
   for (const mode of FRESH) { const { g, k, put } = alone(mode); put(30, 0); const from = k.prog; for (let i = 0; i < 30 * 80; i++) g.update(1 / 30); assert.ok(k.prog - from > g.track.length * 1.2, `${mode}: ${(k.prog - from).toFixed(0)} m`); }
 });
 
-for (const mode of ['crater', 'coaster']) test(`${mode}: the big jump carries everybody over, slow, fast or spinning`, () => {
+for (const mode of ['crater', 'castle', 'coaster']) test(`${mode}: the big jump carries everybody over, slow, fast or spinning`, () => {
   for (const speed of [2, 12, 25, 36]) for (const off of [-7, 0, 7]) for (const spin of [0, 1.1]) {
     const { g, k, t, put, ahead } = alone(mode), j = t.jumps[0]; put(j.s - 3, off, speed, { spin, boost: speed > 30 ? 2 : 0 });
     let flew = 0, top = 0;
@@ -112,4 +112,13 @@ test('castle: the wall of the shortcut is solid from both sides, and its front l
 test('coaster: down the big drop everybody is faster, and nothing is slower uphill', () => {
   const speed = (from, metres) => { const { g, k, put, ahead } = alone('coaster'); put(from * g.track.length, 0, 25); let top = 0; for (let i = 0; i < 300 && ahead(from * g.track.length + metres) > 0; i++) { g.update(1 / 60); k.boost = 0; top = Math.max(top, k.v); } return top; };
   assert.ok(speed(0.34, 45) > 26.5, `down ${speed(0.34, 45)}`); assert.ok(speed(0.12, 40) > 24, 'up');
+});
+
+test('every new track has a shortcut and a big jump, and a flip in that jump gives a boost', () => {
+  for (const mode of FRESH) {
+    const { g, k, t, put } = alone(mode); assert.ok(t.cut.len > 60 && t.cut.extra >= 8, 'a shortcut');
+    put((t.jumps[0]?.s ?? t.ramps[0].s) - 5, 0, 25); let air = 0, asked = false, boosted = false;
+    for (let i = 0; i < 240; i++) { g.update(1 / 60); if (k.air) { air += 1 / 60; if (!asked && air > 0.2) { asked = true; g.input('p0', { t: 'button', id: 'flip' }); assert.ok(k.flip, `${mode}: it flips`); } } else if (asked && k.boost > 0.5) { boosted = true; break; } }
+    assert.ok(air > 1.2, `${mode}: ${air.toFixed(2)} s in the air`); assert.ok(boosted, `${mode}: a boost for it`);
+  }
 });
