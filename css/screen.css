@@ -112,3 +112,11 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 .voice-dot::before { content:"🎙️"; margin-left:6px; font-size:.85em; }
 #voicePrompt { position:fixed; z-index:20; left:50%; bottom:24px; transform:translateX(-50%); padding:12px 24px; border-radius:99px; font-size:22px; font-weight:bold; color:#fff; background:#2f6fd6; }
 #voicePrompt[hidden] { display:none; }
+
+/* Sitting out */
+.sitout-tag, #players li .sitout-tag { display:inline-block; margin-left:7px; padding:1px 7px; border-radius:99px; font-size:13px; line-height:1.4; font-weight:600; white-space:nowrap; color:#12321f; background:#fffdf3; text-shadow:none; }
+#scores li .sitout-tag { background:#e9e4cb; padding:1px 8px; }
+#tourPanel .sitout-tag { background:#e9e4cb; }
+#sitOutNotice { margin:8px 0 0; padding:8px 14px; border-radius:14px; background:#fffdf3; color:#12321f; font-size:18px; width:fit-content; }
+#tourSitting { display:flex; flex-wrap:wrap; gap:12px; margin:8px 0 0; width:fit-content; padding:6px 12px; border-radius:14px; background:#fffdf3; color:#12321f; }
+.ac-sitting { margin-top:4px; font-size:16px; opacity:.8; }

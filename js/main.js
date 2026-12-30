@@ -5,6 +5,7 @@ import { tipOf } from './tips.js';
 import { createReadyCard } from './ready-card.js';
 import { powerNeeded, shapeOf, tipFor } from './advice.js';
 import * as rules from './rules.js';
+import { NOBODY_PLAYING, activePlayers, nobodyPlaying, golfStep, startGolfRound, golfConnect, golfSitOut, golfAdd, endGolfRound, golfAdvance } from './sitout.js';
 import { createScene } from './scene.js';
 import { createArcade } from './arcade.js';
 import { sportById } from './catalog.js';
@@ -42,6 +43,7 @@ const LEADER_WAIT = window.__leaderWait ?? 30000; // (tests shorten it) how long
 const kicked = new Set();
 let leader = null; // player id: starts, moves on and ends the game, and can remove people
 let leaderGoneAt = 0;
+const restingChoices = new Set(); // sitting out survives a dropped connection in the park
 const crowd = createCrowd(); // players waiting for their turn
 let spots = {}; // player id -> where they stand; watching screens receive it
 let pen = null;
@@ -92,7 +94,7 @@ const lobby = createLobby({
   bumped(pair) { sound.event('bump'); for (const id of pair) phones.get(id)?.link.send({ t: 'bump' }); },
 });
 const party = createParty({
-  watching, sound, changed: () => changed(), toast: (...a) => toast(...a), players: () => game.players,
+  watching, sound, changed: () => changed(), toast: (...a) => toast(...a), players: () => activePlayers(game.players),
   aliasOf: (id) => { const i = game.players.findIndex((p) => p.id === id); return i < 0 ? null : `p${i}`; },
   canPlan: () => game.phase === 'lobby' && !arcade.active && !brief,
   liked: (id) => arcade.lastMode(id),
@@ -117,12 +119,12 @@ function backInPark(winners = []) { nearSport = null; practicing.resetExtra(); l
 function celebrate(won) {
   if (won) { sound.event('win'); throwConfetti($('arcadeHud')); } else sound.cheer(0.4);
 }
-const golfFinish = () => golfPlaces(game.players, rules.courseOf(game).length);
+const golfFinish = () => golfPlaces(game.players.filter((p) => p.golfOut !== 'start'), rules.courseOf(game).length);
 
 // ---------- saving, so a refresh of the big screen does not end the round ----------
 function save() {
   if (watching || game.phase === 'flight') return;
-  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked], taught: [...taught].map(([id, keys]) => [id, [...keys]]), menu: arcade.menu, party: party.save() }));
+  sessionStorage.setItem(SAVE_KEY, JSON.stringify({ code, game, leader, kicked: [...kicked], resting: [...restingChoices], taught: [...taught].map(([id, keys]) => [id, [...keys]]), menu: arcade.menu, party: party.save() }));
 }
 function restore() {
   try {
@@ -132,6 +134,7 @@ function restore() {
     game = saved.game;
     leader = typeof saved.leader === 'string' ? saved.leader : null;
     for (const id of saved.kicked ?? []) kicked.add(id);
+    for (const id of saved.resting ?? []) restingChoices.add(id);
     for (const [id, keys] of saved.taught ?? []) taught.set(id, new Set(keys));
     arcade.restore(saved.menu);
     party.restore(saved.party);
@@ -158,12 +161,12 @@ function seat(id, name, rawAvatar) {
   if (existing) {
     existing.name = freeName(name, id);
     existing.avatar = avatar;
-    rules.setConnected(game, id, true);
+    golfConnect(game, id, true);
     return existing;
   }
   if (game.players.length >= rules.MAX_PLAYERS && !rules.freeSeat(game)) return null;
   const color = rules.COLORS.find((c) => !game.players.some((p) => p.color === c));
-  rules.addPlayer(game, { id, name: freeName(name, id), color, avatar });
+  golfAdd(game, { id, name: freeName(name, id), color, avatar });
   return game.players.find((p) => p.id === id);
 }
 
@@ -173,7 +176,12 @@ function onPhone(link) {
     if (msg.t === 'hello') {
       id = link.id;
       if (kicked.has(id)) { link.send({ t: 'kicked' }); return; }
+      const hadSeat = game.players.some((p) => p.id === id);
       const player = seat(id, msg.name, msg.avatar);
+      if (player && !hadSeat && restingChoices.has(id)) {
+        player.sitOut = true;
+        if (!arcade.active) golfSitOut(game, id);
+      }
       if (!player) {
         link.send({ t: 'full' });
         return;
@@ -196,14 +204,34 @@ function onPhone(link) {
     phones.delete(id);
     if (range === id) { range = null; endPractice(); }
     if (game.phase === 'lobby' && !arcade.active && !moving) game.players = game.players.filter((p) => p.id !== id);
-    else rules.setConnected(game, id, false);
+    else golfConnect(game, id, false);
     changed();
   });
 }
 
 const onRange = (id) => (game.phase === 'lobby' && id && range === id ? game.players.find((p) => p.id === id) : undefined);
 
+function sitOut(id, on) {
+  const player = game.players.find((p) => p.id === id);
+  if (on) restingChoices.add(id); else restingChoices.delete(id);
+  if (!player || Boolean(player.sitOut) === on) return;
+  if (on) {
+    player.sitOut = true;
+    if (arcade.active) arcade.sitOut(id);
+    else golfSitOut(game, id);
+  } else delete player.sitOut;
+  changed();
+}
+
 function handleInput(id, msg, link) {
+  if (msg.t === 'leaveRoom') { restingChoices.delete(id); const leaver = game.players.find((p) => p.id === id); if (leaver) delete leaver.sitOut; return; }
+  if (msg.t === 'sitOut') { if (typeof msg.on === 'boolean') sitOut(id, msg.on); return; }
+  const sender = game.players.find((p) => p.id === id);
+  if (!arcade.active && game.phase !== 'lobby' && sender?.golfOut && ['swing', 'practice', 'pose', 'club', 'aim', 'skip', 'next'].includes(msg.t)) {
+    if (msg.t === 'swing') link?.send({ t: 'swingAck', seq: msg.seq });
+    // The leader still moves the game on, even while sitting out.
+    if (!(msg.t === 'next' && id === leader)) return;
+  }
   if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); brief.ready.add(id); changed(); } return; }
   if (msg.t === 'notYet') { if (id === leader && brief) { brief = null; changed(); } return; }
   if (brief && ['practice', 'range'].includes(msg.t)) return;
@@ -347,7 +375,7 @@ function kick(seatNumber) {
   phones.delete(player.id);
   if (range === player.id) { range = null; endPractice(); }
   if (game.phase === 'lobby') game.players = game.players.filter((p) => p !== player);
-  else rules.setConnected(game, player.id, false);
+  else golfConnect(game, player.id, false);
   toast(`${player.name} was removed`, 1800);
   changed();
 }
@@ -366,7 +394,8 @@ function promote(seatNumber) {
 function comingUp() {
   if (party.view()) {
     const id = party.upcoming;
-    return id && { sport: id, mode: tourMode(sportById(id), game.players.length, arcade.lastMode(id)) };
+    const count = game.players.some((p) => p.sitOut) ? activePlayers(game.players).length : game.players.length;
+    return id && { sport: id, mode: tourMode(sportById(id), count, arcade.lastMode(id)) };
   }
   return arcade.menu;
 }
@@ -378,7 +407,7 @@ function learned(id) {
   if (!taught.has(id)) taught.set(id, new Set());
   for (const k of brief.keys) taught.get(id).add(k);
 }
-const students = () => game.players.filter((p) => phones.has(p.id));
+const students = () => game.players.filter((p) => phones.has(p.id) && !p.sitOut);
 
 /** Everybody has seen it: play. The plan has changed: forget it. */
 function settleBrief() {
@@ -399,8 +428,17 @@ function countBrief() {
 }
 
 /** The first press brings up the get-ready screen; a second one does not wait for the rest. */
+function cannotStart() {
+  if (!game.players.some((p) => p.sitOut) || !nobodyPlaying(game.players)) return false;
+  if (game.phase === 'lobby' && party.view()?.stage === 'trophy') return false;
+  toast(NOBODY_PLAYING, 3000);
+  if (brief) { brief = null; changed(); }
+  return true;
+}
+
 function start() {
   if (game.phase !== 'lobby' || !game.players.length || arcade.active) return;
+  if (cannotStart()) return;
   if (!brief) {
     const next = comingUp(), keys = keysFor(next);
     if (keys.length && students().length) {
@@ -418,6 +456,7 @@ function start() {
 }
 
 function play() {
+  if (cannotStart()) return;
   if (party.go() || arcade.start()) return;
   startGolf();
 }
@@ -425,7 +464,7 @@ function play() {
 function startGolf() {
   endPractice();
   range = null;
-  rules.startGame(game, arcade.menu.mode ?? 'lake');
+  startGolfRound(game, arcade.menu.mode ?? 'lake');
   changed();
 }
 
@@ -438,7 +477,7 @@ function end() {
   shooter = null;
   followThrough = 0;
   swingAngle = 0;
-  rules.endGame(game);
+  endGolfRound(game);
   if (!finished) { party.stop(); toast('Game ended', 1500); }
   backInPark(winners);
   changed();
@@ -447,6 +486,7 @@ function end() {
 function next() {
   if (!['result', 'holeOver', 'gameOver'].includes(game.phase)) return;
   if (game.phase === 'gameOver' && party.running) { end(); return; } // on to the standings
+  if (game.phase === 'gameOver' && cannotStart()) return;
   resultTimer = 0;
   ball = null;
   shooter = null;
@@ -456,7 +496,7 @@ function next() {
     if (present.length) game.players = present;
   }
   swingAngle = 0;
-  rules.advance(game);
+  golfAdvance(game);
   if (game.phase === 'gameOver') {
     const groups = golfFinish(), first = game.players.find((p) => p.id === groups[0]?.[0]);
     party.score(groups, first ? `${total(first)} strokes` : '', true);
@@ -486,6 +526,7 @@ function swing(id, power, faceDeg) {
   const { club, aim } = before, need = needFor(before), handed = before.handed;
   const pos = { ...before.pos };
   endPractice();
+  if (before.golfOut) return;
   const launched = rules.applySwing(game, id, { power, faceDeg });
   if (!launched) return;
   ball = launched;
@@ -524,10 +565,13 @@ function changed() {
   for (const [id, { link }] of phones) {
     const me = game.players.find((p) => p.id === id);
     if (!me) continue;
+    const sitting = Boolean(me.sitOut || (arcade.active ? arcade.satOut(id) : game.phase !== 'lobby' && me.golfOut));
+    const blocked = game.players.some((p) => p.sitOut) && nobodyPlaying(game.players);
+    const myAction = brief ? { label: 'Start now', ready: true } : action;
     link.send({
       t: 'state',
       phase: game.phase,
-      yourTurn: active?.id === id,
+      yourTurn: active?.id === id && !sitting,
       turnName: active?.name ?? '',
       club: me.club,
       need: active?.id === id ? needFor(me) : null,
@@ -536,7 +580,7 @@ function changed() {
       par: rules.holeOf(game).par,
       hole: game.holeIndex + 1,
       strokes: me.strokes,
-      players: game.players.filter((p) => p.connected).length,
+      players: game.players.filter((p) => p.connected && !p.sitOut).length,
       rangeTaken: Boolean(range) && range !== id,
       leading: id === leader,
       drill: game.phase === 'lobby' && !arcade.active ? practicing.view(id) : null,
@@ -544,8 +588,12 @@ function changed() {
       seats: id === leader ? game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected })) : null,
       message: game.message ?? '',
       tour: tourForPhones,
-      action: brief ? { label: 'Start now', ready: true } : action,
-      brief: lesson && { ...lesson, done: brief.ready.has(id), short: brief.known.has(id) },
+      action: blocked && (game.phase === 'lobby' || game.phase === 'gameOver') && tour?.stage !== 'trophy' ? { ...myAction, ready: false } : myAction,
+      sitOut: Boolean(me.sitOut),
+      starting: Boolean(brief),
+      sitting,
+      nobodyPlaying: blocked,
+      brief: lesson && !me.sitOut ? { ...lesson, done: brief.ready.has(id), short: brief.known.has(id) } : null,
       sound: sound.state(),
       replay: Boolean(golfReplay?.on),
       ...arcade.stateFor(id),
@@ -611,10 +659,37 @@ function showPower(value) { $('power').firstElementChild.style.transform = `scal
 const metres = (m) => (m < 10 ? `${m.toFixed(1)} m` : `${Math.round(m)} m`);
 const total = (p) => p.scores.reduce((sum, s) => sum + (s ?? 0), 0);
 
-/** The get-ready screen: what is next, how it is played and who is still looking at their phone. */
+function paintSitOutNotice() {
+  let note = $('sitOutNotice');
+  if (!note) {
+    note = el('p', NOBODY_PLAYING, { id: 'sitOutNotice' });
+    note.setAttribute('role', 'status');
+    $('players').after(note);
+  }
+  const blocked = game.players.some((p) => p.sitOut) && nobodyPlaying(game.players);
+  note.hidden = !blocked || party.view()?.stage === 'trophy';
+  if (!note.hidden && party.view()?.stage !== 'trophy') $('start').disabled = true;
+  let extra = $('tourSitting');
+  if (!extra) {
+    extra = el('p', '', { id: 'tourSitting' });
+    $('players').after(extra);
+  }
+  const tour = party.view();
+  const inTable = new Set(tour && !tour.solo ? tour.list.map((p) => p.name) : []);
+  const showTour = Boolean(tour && tour.stage !== 'plan');
+  const remaining = showTour ? game.players.filter((p) => p.sitOut && !inTable.has(p.name)) : [];
+  extra.hidden = !remaining.length;
+  extra.replaceChildren(...remaining.map((p) => {
+    const span = el('span', p.name);
+    span.append(el('small', 'sitting out', { className: 'sitout-tag' }));
+    return span;
+  }));
+}
+
 const readyCard = createReadyCard($('briefing'), { player: () => game.players.find((p) => p.id === leader) ?? game.players[0] });
 function paintBrief(b) {
   const sport = b && sportById(b.sport);
+  paintSitOutNotice();
   $('lobby').toggleAttribute('data-brief', Boolean(sport));
   $('briefing').hidden = !sport;
   if (!sport) { readyCard.hide(); return; }
@@ -633,6 +708,14 @@ function paint() {
   arcade.paint();
   party.paint();
   party.paintButtons(game.players.find((p) => p.id === leader)?.name);
+  for (const cell of $('tourPanel').querySelectorAll('td.name')) {
+    const existing = cell.querySelector('.sitout-tag');
+    const p = game.players.find((q) => q.name === cell.firstChild?.textContent);
+    if (p?.sitOut && !existing) {
+      cell.append(el('small', 'sitting out', { className: 'sitout-tag' }));
+    } else if (!p?.sitOut && existing) existing.remove();
+  }
+  $('next').disabled = Boolean(game.phase === 'gameOver' && !party.running && game.players.some((p) => p.sitOut) && nobodyPlaying(game.players));
   paintBrief(watching ? briefSeen : briefView());
   const golfing = !arcade.active && (!inLobby || Boolean(practice || onRange(range)));
   if (golfing && shownHole !== hole) { // the course is built when it is first needed
@@ -649,6 +732,7 @@ function paint() {
   $('players').replaceChildren(...game.players.map((p) => {
     const li = el('li', p.id === leader ? `${p.name} (leader)` : p.name, { className: p.connected ? '' : 'off' });
     li.style.setProperty('--c', p.color);
+    if (p.sitOut || (!inLobby && p.golfOut)) li.append(el('small', 'sitting out', { className: 'sitout-tag' }));
     return li;
   }));
 
@@ -657,9 +741,9 @@ function paint() {
   const following = game.players.length > 2 ? rules.teesNext(game) : null;
   $('scores').toggleAttribute('data-many', game.players.length > 4);
   $('scores').replaceChildren(...game.players.map((p) => {
-    const li = el('li', p.name, { className: `${p.connected ? '' : 'off'} ${active?.id === p.id ? 'now' : p === following ? 'next' : ''}` });
+    const li = el('li', p.name, { className: `${p.connected ? '' : 'off'} ${!p.golfOut && active?.id === p.id ? 'now' : !p.golfOut && p === following ? 'next' : ''}` });
     li.style.setProperty('--c', p.color);
-    li.append(el('span', p.done ? `${p.strokes} ✓` : String(p.strokes)));
+    if (p.golfOut) li.append(el('span', 'sitting out', { className: 'sitout-tag' })); else li.append(el('span', p.done ? `${p.strokes} ✓` : String(p.strokes)));
     return li;
   }));
   const wind = game.wind ?? { x: 0, z: 0 };
@@ -668,7 +752,7 @@ function paint() {
   $('turn').hidden = !active;
   if (game.phase === 'ready' || !golfing) markPower(watching ? null : needFor(active));
   if (active) {
-    $('turnName').textContent = active.connected ? active.name : `Waiting for ${active.name}'s phone`;
+    $('turnName').textContent = active.golfOut ? 'Waiting for the players' : active.connected ? active.name : `Waiting for ${active.name}'s phone`;
     $('turnInfo').textContent = `${CLUBS[active.club]?.name ?? ''} (up to ${CLUBS[active.club]?.carry ?? 0} m) · ${metres(distanceFor(active))} to the pin`;
   }
 
@@ -706,7 +790,7 @@ function paintCard() {
   head.append(el('th', 'Player'), ...rules.courseOf(game).map((h, i) => el('th', `${i + 1} (${h.par})`)), el('th', 'Total'));
   const full = game.players.filter((p) => rules.courseOf(game).every((_, i) => p.scores[i] != null));
   const best = Math.min(...full.map(total));
-  $('cardTable').replaceChildren(head, ...game.players.map((p) => {
+  $('cardTable').replaceChildren(head, ...game.players.filter((p) => p.golfOut !== 'start').map((p) => {
     const row = el('tr', '', { className: final && full.includes(p) && total(p) === best ? 'win' : '' });
     row.append(el('td', p.name), ...rules.courseOf(game).map((_, i) => el('td', p.scores[i] ?? '–')), el('td', total(p)));
     return row;
@@ -929,7 +1013,7 @@ function advanceSimulation(dt) {
   } else if (game.phase === 'flight' && ball) {
     moveBall(dt);
     if (!rolling(ball)) {
-      rules.finishShot(game, ball);
+      golfStep(game, () => rules.finishShot(game, ball));
       resultTimer = game.players.length > 4 ? QUICK_RESULT : RESULT_SECONDS;
       changed();
     }
@@ -1065,7 +1149,7 @@ if (watching) {
   setTimeout(() => {
     const missing = game.players.filter((p) => !p.connected);
     if (!missing.length || !game.players.some((p) => p.connected)) return;
-    for (const p of missing) rules.setConnected(game, p.id, false);
+    for (const p of missing) golfConnect(game, p.id, false);
     changed();
   }, 15000);
   room = openRoom(code || randomCode());
@@ -1106,6 +1190,7 @@ function newCode() {
     game.players = [];
     leader = null;
     kicked.clear();
+    restingChoices.clear();
     practicing.clear();
     toast(`New room code: ${c}. Everyone scans it to join again.`, 3200);
     setTimeout(() => { for (const link of dropped) link.close?.(); old.close(); moving = false; }, 800);

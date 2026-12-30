@@ -195,7 +195,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   let busyUntil = 0;
   let holding = null; // pointer id of the thumb on the hold button
 
-  const wanted = () => (sport && play && !sport.over && open() && Object.hasOwn(TUNING, play.detect ?? '') && HOLD[play.detect] ? play.detect : null);
+  const wanted = () => (!state?.sitting && sport && play && !sport.over && open() && Object.hasOwn(TUNING, play.detect ?? '') && HOLD[play.detect] ? play.detect : null);
   function ready() {
     const kind = wanted();
     const handed = play?.handed === 'left' ? 'left' : play?.handed === 'right' ? 'right' : hand;

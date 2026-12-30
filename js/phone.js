@@ -7,6 +7,7 @@ import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
 import { EMOTES } from './plaza.js';
 import { startPhoneVoice } from './voice-phone.js';
+import { createPhoneSitOut } from './sitout-phone.js';
 import { createDetector as createMoreDetector } from './motion-more.js';
 import { createDrillDetector, practiceWords } from './plaza-practice.js';
 import { isMorePractice } from './plaza-drills.js';
@@ -341,6 +342,7 @@ addEventListener('online', wakeUp);
 
 function send(msg) { if (connected) session?.send(msg); }
 const voice = startPhoneVoice({ getSession: () => session, send });
+const sitOut = createPhoneSitOut({ send, refresh: () => refresh() });
 function sendFast(msg) { if (connected) session?.sendFast(msg); }
 
 function setLink(text, canChange = false) {
@@ -350,6 +352,7 @@ function setLink(text, canChange = false) {
 }
 
 function hangUp() {
+  if (connected) session?.send({ t: 'leaveRoom' });
   voice.unlinked();
   wanted = false;
   attempt++;
@@ -477,7 +480,7 @@ let resendTimer;
 let seq = 0;
 let poseAt = 0;
 
-const canSwing = () => screen === 'play' && !problemKind && $('endConfirm').hidden && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
+const canSwing = () => screen === 'play' && !(state?.sitting && (state.phase !== 'lobby' || state.starting)) && !problemKind && $('endConfirm').hidden && $('settings').hidden && $('chat').hidden && !arcade.menuOpen;
 function detecting() {
   if (arcade.on || !canSwing()) return false;
   return practice || (myTurn() && !waiting) || (drill?.sport === 'golf' && state?.phase === 'lobby');
@@ -678,6 +681,8 @@ function refresh() {
   for (const b of $('strength').children) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === detector.fullRate));
   paintGrip();
   arcade.paint();
+  sitOut.update(state);
+  sitOut.paint(screen === 'play');
 }
 
 // ---------- the character ----------
@@ -1107,7 +1112,7 @@ $('park').onclick = () => send({ t: 'end' });
 $('phoneSound').onclick = () => { quiet = !quiet; store.set('quiet', quiet ? '1' : '0'); tone(660, 990, 0.12, 0.25); refresh(); };
 $('screenSound').onclick = () => send({ t: 'mute', on: state?.sound !== 'muted' });
 $('openMenu').onclick = () => {
-  for (const b of $('menuTiles').children) b.hidden = !['parkGuide', 'rename', 'voiceChat'].includes(b.dataset.does) && $(b.dataset.does).hidden;
+  for (const b of $('menuTiles').children) b.hidden = !['parkGuide', 'rename', 'voiceChat', 'sitOut'].includes(b.dataset.does) && $(b.dataset.does).hidden;
   $('parkWords').hidden = true; $('menu').hidden = false; $('closeMenu').focus({ preventScroll: true });
 };
 // A new name without leaving the game: tap the name at the top, or Name in the menu.
@@ -1127,7 +1132,7 @@ $('menuTiles').onclick = (e) => { // every tile presses the button it stands for
   const does = e.target.closest('button')?.dataset.does;
   if (!does) return;
   if (does === 'parkGuide') { $('parkWords').hidden = false; return; }
-  if (does === 'voiceChat') return; // the Voice chat switch stays open so you can see it change
+  if (does === 'voiceChat' || does === 'sitOut') return; // the Voice chat switch stays open so you can see it change
   $('menu').hidden = true; $(does).click();
 };
 $('openSettings').onclick = () => { $('settings').hidden = false; refresh(); $('closeSettings').focus({ preventScroll: true }); };
