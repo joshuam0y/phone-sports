@@ -105,7 +105,7 @@ export function createBowlingScene(canvas, { players, frames, card: cardOf = sco
     if (card.userData.k === key) return; card.userData.k = key;
     const tex = card.material.map, g = tex.image.getContext('2d'), W = tex.image.width, H = tex.image.height, n = frames, left = 250, last = n - 1, w = (W - left - 14) / (short ? n : n + 0.5);
     g.fillStyle = '#1b1340'; g.fillRect(0, 0, W, H); g.fillStyle = p.color; g.fillRect(0, 0, 18, H);
-    text(g, p.name, 36, H * 0.34, 54, CREAM, 'left', left - 50); text(g, String(c.total), 36, H * 0.72, 84, '#ffd23f', 'left', left - 50);
+    text(g, p.name, 36, H * 0.34, 54, CREAM, 'left', left - 50); text(g, String(c.soFar), 36, H * 0.72, 84, '#ffd23f', 'left', left - 50);
     for (let i = 0; i < n; i++) {
       const x = left + i * w, q = i === last && !short ? w * 1.5 : w, now = i === c.index && !c.done, fr = c.frames[i];
       g.fillStyle = now ? '#5a43ab' : '#2f2268'; g.fillRect(x + 3, 14, q - 6, H - 28);
