@@ -173,3 +173,14 @@ test('a phone is in the room before the motion question is answered, so a friend
   assert.ok(body.indexOf('askForMotion()') < body.indexOf('enter();') && body.indexOf('enter();') < body.indexOf('await answer'));
   assert.match(phone.slice(phone.indexOf('async function comeIn()'), phone.indexOf('function paintMotion()')), /enter\(\)/);
 });
+
+test('a phone gets the controller, also with "Desktop Website" on, when it calls itself a Mac or a Linux computer', () => {
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15';
+  const cases = [[mac, 5, 440, 956, true], [mac, 5, 834, 1194, false], [mac, 0, 1512, 982, false], ['Mozilla/5.0 (X11; Linux x86_64) Chrome/143.0.0.0 Safari/537.36', 5, 393, 852, true],
+    ['Mozilla/5.0 (X11; Linux x86_64) Chrome/143.0.0.0', 0, 1920, 1080, false], ['Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)', 5, 393, 852, true], ['Mozilla/5.0 (Windows NT 10.0) Chrome/143.0.0.0', 10, 1920, 1080, false]];
+  for (const page of ['index.html', 'phone.html']) {
+    const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8'), rule = /(\/iPhone\|iPod.*?< 600\))/.exec(html)[1];
+    const phone = new Function('navigator', 'screen', `return ${rule};`);
+    for (const [userAgent, maxTouchPoints, width, height, want] of cases) assert.equal(Boolean(phone({ userAgent, maxTouchPoints }, { width, height })), want, `${page}: ${userAgent} ${width}`);
+  }
+});
