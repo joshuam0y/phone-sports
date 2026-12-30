@@ -3,6 +3,7 @@
 // faces the net: lx = s*x (positive = that team's right), lz = s*z (distance from the net), s = +1 / -1.
 // Air drag is linear, so a flight has a closed form: the whole future of a shot is known when it is hit.
 // That makes lag compensation, watching screens and "where will it be?" questions simple.
+import { add, most, got, of, tallies } from '../tally.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -137,7 +138,7 @@ export function createMatch({ sportId, mode = 'normal', players = [], random = M
     players: seats.map((p, seat) => {
       const b = p ? null : BOTS[bot++];
       return { seat, team: seat % 2, place: seat >> 1, id: p ? p.id : `bot${bot}`, name: p ? p.name : b[0], color: p ? p.color || '#ff5a36' : b[1], avatar: p?.avatar || null,
-        human: !!p, bot: !p || p.connected === false, left: isLeft(p), lag: 0.12, x: 0, z: 0, vx: 0, vz: 0, tx: 0, tz: 0, lock: 0, swing: null };
+        tally: p?.tally ?? {}, human: !!p, bot: !p || p.connected === false, left: isLeft(p), lag: 0.12, x: 0, z: 0, vx: 0, vz: 0, tx: 0, tz: 0, lock: 0, swing: null };
     }),
     time: 0, phase: 'serve', phaseAt: 0, until: 0,
     score: [0, 0], games: [0, 0], total: [0, 0], startedAt: 0, server: 0, receiver: 1, serveSide: 1, serveNo: 1, gameServer: 0, nextServer: 0, previousServer: -1,
@@ -160,7 +161,22 @@ export function restart(m, players) {
 /** The bracket is on the screen: the clock runs, the match does not. */
 export function hold(m, dt) { for (const key of ['time', 'phaseAt', 'startedAt', 'botServeAt', 'rallyStart']) m[key] += dt; }
 
-const emit = (m, type, data = {}) => { m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
+/** What a person did, for the table at the end. Nothing is counted while the computer stands in for them. */
+function note(m, type, e) {
+  const p = m.players[e.seat], real = (q) => (q?.human && !q.bot ? q : null);
+  if (type === 'whiff') add(real(p), 'missed');
+  if (type === 'hit') { add(real(p), e.serve ? 'serves' : 'returns'); if (e.kind === 'smash' || e.label === 'Jump smash!') add(real(p), 'smashes'); if (e.label === 'Jump smash!') add(real(p), 'jumps'); }
+  if (type !== 'point' && type !== 'fault') return;
+  const by = real(m.players[m.shot?.by]), won = m.shot?.team === e.team, bad = /fault/i.test(e.reason);
+  if (type === 'fault' || (bad && !won)) add(by, 'faults');
+  else if (!won) add(by, 'errors');
+  else if (e.reason === 'Ace') add(by, 'aces');
+  else if (e.reason === 'Winner') add(by, 'winners');
+  if (type === 'point' && e.shots) for (const q of m.players) most(real(q), 'long', e.shots);
+}
+/** people: everybody in the match, also those who are not on the court right now. */
+export const statsOf = (people) => tallies(people, [['Aces', 'aces'], ['Good serves', (p) => of(got(p, 'serves') - got(p, 'faults'), got(p, 'serves'))], ['Returns', 'returns'], ['Winners', 'winners'], ['Smashes', 'smashes'], ['Jump smashes', 'jumps'], ['Swings missed', 'missed'], ['Out or net', 'errors'], ['Longest rally', 'long']]);
+const emit = (m, type, data = {}) => { note(m, type, data); m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
 const seatOf = (team, place) => team + 2 * place;
 const gauss = (m) => Math.sqrt(-2 * Math.log(1 - m.random())) * Math.cos(2 * Math.PI * m.random());
 const other = (t) => 1 - t;

@@ -6,6 +6,8 @@ import { tipOf } from './tips.js';
 import { createReadyCard } from './ready-card.js';
 import { powerNeeded, shapeOf, tipFor } from './advice.js';
 import * as rules from './rules.js';
+import { cleanStats } from './tally.js';
+import { paintStats } from './stats-table.js';
 import { NOBODY_PLAYING, activePlayers, nobodyPlaying, golfStep, startGolfRound, golfConnect, golfSitOut, golfAdd, endGolfRound, golfAdvance } from './sitout.js';
 import { createScene } from './scene.js';
 import { createArcade } from './arcade.js';
@@ -798,6 +800,7 @@ function paintCard() {
     row.append(el('td', p.name), ...rules.courseOf(game).map((_, i) => el('td', p.scores[i] ?? '–')), el('td', total(p)));
     return row;
   }));
+  paintStats($('cardStats'), final ? cleanStats(rules.golfStats(game.players.filter((p) => p.golfOut !== 'start')), game.players.map((p) => p.id)) : null, (id) => game.players.find((p) => p.id === id));
   $('next').textContent = !final ? 'Next hole' : party.running ? 'Standings' : 'Play again';
   $('next').hidden = watching;
   $('park').hidden = watching || !final || party.running;

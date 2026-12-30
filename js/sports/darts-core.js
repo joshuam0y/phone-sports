@@ -1,5 +1,6 @@
 // Darts: party targets, high score and 301 (101 for a crowd) (pure, no DOM). The board's scoring edge is at radius 1, y up.
 import { clamp, createMatch, gauss, num, round } from './match.js';
+import { add, of, tallies } from '../tally.js';
 
 export const MODES = [{ id: 'party', name: 'Party targets' }, { id: 'high', name: 'High score' }, { id: '301', name: '301' }];
 export const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
@@ -95,8 +96,9 @@ export function createDarts(options) {
     } else { p.score += s.points; g.taken += s.points; }
     if (g.stuck.length >= g.each) g.done = true;
     if (s.points) p.hits++;
+    if (s.text.startsWith('Bullseye')) add(p, 'bull'); if (kind === 'bust') add(p, 'bust'); if (s.times === 3) add(p, 'treble'); if (/^(Quack|Golden)/.test(s.text)) add(p, 'special');
     const tip = s.points && kind !== 'bust' ? '' : fault || (kind === 'bust' ? `Too many: you needed ${need}` : party ? 'So close! Wait until the ring is on it' : 'Keep the ring on the board'); fault = '';
-    if (party && g.done && g.gone.length + (g.stage() === 1 ? g.stuck.filter((d) => d[3]).length : 0) === g.each) { p.score += HAT; g.taken += HAT; hat = true; }
+    if (party && g.done && g.gone.length + (g.stage() === 1 ? g.stuck.filter((d) => d[3]).length : 0) === g.each) { p.score += HAT; g.taken += HAT; add(p, 'hat'); hat = true; }
     g.note = hat ? `${g.each === 3 ? 'Three hits' : 'Both hit'}! +${HAT}` : text;
     g.event(kind, text, p.id); g.event('feel', kind === 'big' || kind === 'out' ? 'good' : s.points && kind !== 'bust' ? `hit|${text}` : `bad|${tip}`, p.id);
     if (hat) g.event('ton', g.note, p.id);
@@ -155,6 +157,7 @@ export function createDarts(options) {
   // 301 alone: fewest darts, and what is left counts heavily for somebody who did not finish.
   g.soloScore = () => (down ? players[0].thrown + players[0].score * 1000 : players[0].score);
   g.show = (s) => (down ? (s >= 1000 ? `${Math.floor(s / 1000)} left` : `${s} darts`) : `${s}`);
+  g.stats = () => tallies(players, [['Hits', (p) => of(p.hits, p.thrown)], ['Best turn', (p) => p.best], ['Bullseyes', 'bull'], ['Triples', 'treble'], ['Ducks and gold', 'special'], ['All hit in a turn', 'hat'], ['Busts', 'bust']]);
   g.result = () => (g.phase !== 'over' ? null : down
     ? g.table((p) => p.score, (p) => (p.score ? `${p.score} left` : `out in ${p.thrown} darts`), () => (players[0].score ? `${players[0].score} left` : `Out in ${players[0].thrown} darts`))
     : g.table((p) => p.score, (p) => (party ? `${p.score} points, ${p.hits} of ${p.thrown} hit` : `${p.score}, best turn ${p.best}`), (s) => `${s} points`));

@@ -1,6 +1,7 @@
 // Pin the Tail: everybody at once, three rounds, a different silly animal each round (pure, no DOM).
 // The picture is a square: x to the right, y up, both -1..1 from the middle to the edge, the same as the phone's pointing.
 import { clamp, createMatch, num, round } from './match.js';
+import { add, most, got, tallies } from '../tally.js';
 
 export const MODES = [{ id: 'classic', name: 'Three rounds' }];
 // Where the tail belongs on each animal, and how it looks (drawn by donkey-scene.js).
@@ -39,6 +40,7 @@ export function createDonkey(options) {
     if (p.stuck) return;
     p.stuck = true; const d = dist(p), pts = pointsFor(d);
     p.pins.push([g.round, round(p.x), round(p.y), pts]); p.roundPts = pts; p.roundDist = d;
+    add(p, 'sum', pts); most(p, 'best', pts); if (d < 0.07) add(p, 'bull'); else if (d < 0.17) add(p, 'close');
     g.event('stick', auto ? '' : `${p.name} stuck it!`, p.id);
     if (players.every((q) => q.stuck)) lights();
   }
@@ -91,6 +93,7 @@ export function createDonkey(options) {
   };
 
   g.soloScore = () => players[0].score;
+  g.stats = () => tallies(players, [['Bullseyes', 'bull'], ['So close', 'close'], ['Best pin', 'best'], ['Average pin', (p) => (p.pins.length ? Math.round(got(p, 'sum') / p.pins.length) : '')]]);
   g.result = () => (g.phase !== 'over' ? null : g.table((p) => p.score, (p) => `${p.score} points`, (s) => `${s} points`));
   g.frame = () => ({
     ...g.common(), round: g.round, animal: (g.round - 1) % ANIMALS.length, score: players.map((p) => p.score), shown: g.shown,

@@ -60,7 +60,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p></div>
     <div id="acButtons" role="group" aria-label="Choices"></div>
     <button type="button" id="acSkip" class="quiet" hidden>Skip replay</button>
-    <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p></div>
+    <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p><dl id="acStats" hidden></dl></div>
     <button type="button" id="acHold" hidden><b>Hold</b><small>swing, then let go</small></button>
     <div id="acGrip"><div><i id="acIcon" aria-hidden="true"></i><p id="acLast"></p><p id="acHow"></p></div></div></section>`);
   $('board').after(panel);
@@ -447,6 +447,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     panel.dataset.turn = String(Boolean(play?.yourTurn && !sport.over));
     paintButtons();
     $('acOver').hidden = !sport.over;
+    paintStats(sport.over ? sport.stats : null);
     $('acSkip').hidden = sport.over || !play?.replay;
     $('acMenu').hidden = !state?.leading;
     $('acAgain').hidden = !state?.leading || Boolean(state.tour);
@@ -460,6 +461,15 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     panel.toggleAttribute('data-waits', waits);
     setText($('acHow'), waits ? 'Your turn will come. Watch the big screen!' : sport.over ? 'The results are on the big screen.' : `${HOLD[play?.detect] ?? holdFor(def)}${play?.detect && !hold ? ' No need to press.' : ''}`);
     ready();
+  }
+
+  /** Your own numbers after a match. */
+  function paintStats(list) {
+    const rows = Array.isArray(list) ? list.filter((r) => Array.isArray(r) && r.length === 2 && r[1] !== '').slice(0, 10).map((r) => r.map((v) => String(v).slice(0, 20))) : [], key = JSON.stringify(rows), box = $('acStats');
+    box.hidden = !rows.length; panel.toggleAttribute('data-stats', rows.length > 0);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.replaceChildren(...rows.map(([label, value]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = label; v.textContent = value; d.append(t, v); return d; }));
   }
 
   // ---------- from the big screen ----------

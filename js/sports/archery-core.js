@@ -1,5 +1,6 @@
 // Archery: one target, or three (pure, no DOM). Metres; the target's middle is 0, 0 on its face, y up.
 import { clamp, createMatch, gauss, num, round } from './match.js';
+import { add, most, got, of, tallies } from '../tally.js';
 
 export const MODES = [{ id: 'six', name: 'One target' }, { id: 'three', name: 'Three targets' }];
 export const FACE = 0.8;                                  // radius of the scoring face
@@ -47,6 +48,7 @@ export function createArchery(options) {
     if (points) g.stuck.push([g.eventId, round(x), round(y), g.turn]);
     if (g.stuck.length > 16) g.stuck.shift();
     p.score += points; if (points === 10) p.tens++;
+    add(p, 'arrows'); add(p, 'sum', points); if (points) add(p, 'on'); if (points === 9) add(p, 'nines'); most(p, 'best', points);
     g.note = points === 10 ? 'Bullseye! 10' : points ? `${points} points` : 'Missed the target';
     g.event(points >= 9 ? 'big' : points ? 'stick' : 'miss', g.note, p.id); g.event('feel', points >= 9 ? 'good' : points ? 'hit' : 'bad', p.id);
     g.arrow = null; g.go('land');
@@ -90,6 +92,7 @@ export function createArchery(options) {
   };
   g.soloScore = () => players[0].score;
   g.show = (s) => `${s}`;
+  g.stats = () => tallies(players, [['On target', (p) => of(got(p, 'on'), got(p, 'arrows'))], ['Bullseyes', (p) => p.tens], ['Nines', 'nines'], ['Best arrow', 'best'], ['Average', (p) => (got(p, 'arrows') ? (got(p, 'sum') / got(p, 'arrows')).toFixed(1) : '')]]);
   g.result = () => (g.phase === 'over' ? g.table((p) => p.score, (p) => `${p.score} points${p.tens ? `, ${p.tens} bullseye${p.tens > 1 ? 's' : ''}` : ''}`, (s) => `${s} of ${g.total * 10} points`) : null);
   g.frame = () => {
     const s = g.aim ? wander(g.clock, g.aim.steady, g.clock - g.aim.from) : null;

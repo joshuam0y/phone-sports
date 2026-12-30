@@ -17,6 +17,7 @@ export function createSport({ sportId, mode, canvas, players, send, toast, sound
   hud(),        // -> {title, info, scores:[{name,color,text,active,off}], prompt}  plain strings, shown by the shell
   phoneState(playerId), // -> {yourTurn, detect, prompt, status, buttons:[{id,label}], handed?}  sent to the phone whenever it changes
   result(),     // -> null | {title, rows:[{name, text, winner}]} when the match is over
+  stats(),      // optional -> { labels, rows: [{ id, values }] } made by tallies() in js/tally.js: what everybody did, shown under the results and on each phone. Every sport has one (test/stats.test.js)
   snapshot(), applySnapshot(s),  // compact plain JSON at 20 Hz for watching screens; the watcher interpolates
   resize(), dispose()            // free every GPU resource and listener
 }

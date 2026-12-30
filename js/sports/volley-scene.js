@@ -105,7 +105,7 @@ export function createVolleyScene(canvas, match) {
     const left = k.t - match.time, hot = Math.abs(left) < windowOf(match) * 0.6, color = hot ? 0x5cff7a : left < 0 ? 0xffb14d : 0xffffff;
     for (const m of rings) { m.position.set(k.x, k.y, k.z); m.material.color.set(color); }
     closing.scale.setScalar(R * (1 + 2.4 * clamp(left / 0.9, 0, 1.4))); closing.material.opacity = smooth(1.3, 0.8, left); target.material.opacity = smooth(1.6, 1, left); halo.material.opacity = hot ? 0.4 : 0.1;
-    verb.material.map = word(VERB[k.kind], '#ffffff'); verb.position.set(k.x, k.y + 0.75, k.z); verb.material.opacity = target.material.opacity;
+    verb.material.map = word(k.dive ? 'Dive!' : VERB[k.kind], k.dive ? '#ffd23f' : '#ffffff'); verb.position.set(k.x, k.y + 0.75, k.z); verb.material.opacity = target.material.opacity;
   }
   function drawPeople(dt) {
     const over = match.phase === 'over', since = match.time - match.phaseAt;
@@ -114,7 +114,7 @@ export function createVolleyScene(canvas, match) {
       people[i].update(p, { time: match.time, dt, contact: match.contact?.seat === i && match.contact.reach ? match.contact : null, serving: match.phase === 'serve' && match.server === i, blocking: match.phase === 'rally' && match.blocker === i, mood });
     });
   }
-  const COLORS = { 'Perfect!': '#7dff8f', 'Perfect spike!': '#7dff8f', 'Spike!': '#ffd23f', 'Block!': '#ff9ad5', 'Missed it!': '#ffb14d', 'A bit late': '#ffb14d', 'A bit early': '#7fd4ff' };
+  const COLORS = { 'What a dig!': '#ffd23f', 'Perfect!': '#7dff8f', 'Perfect spike!': '#7dff8f', 'Spike!': '#ffd23f', 'Block!': '#ff9ad5', 'Missed it!': '#ffb14d', 'A bit late': '#ffb14d', 'A bit early': '#7fd4ff' };
   return {
     root: scene, resize,
     event(e) {

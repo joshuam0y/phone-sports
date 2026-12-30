@@ -1,6 +1,7 @@
 // Track & Field: the rules of a meet. Pure, no DOM. The scene reads frame(); the phone sends pumps and flicks.
 // Races: everybody runs at once, pumping the arm. Field events: one person at a time.
 import { clamp, createMatch, num, round } from './match.js';
+import { add, most, got, tallies } from '../tally.js';
 import { EVENTS, MODES, planOf, pointsFor, better, show, share, gather, topSpeed, drain, tired, leapFar, leapHigh, throwFar, flight, RUNWAY, HIGH_SPOT } from './track-events.js';
 import { place, HURDLES, SITES, GREEN } from './track-place.js';
 
@@ -100,7 +101,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   function relayFalseStart(tm, slot) {
     tm.faults++;
     if (tm.faults === 1) {
-      log('false', g.players[slot].name + ': false start! One warning.', slot);
+      log('false', g.players[slot].name + ': false start! One warning.', slot); add(g.players[slot], 'false');
       g.go('marks'); for (const q of g.teams) { q.dist = 0; q.v = 0; q.started = false; }
       resetRelay();
     } else { tm.slow = true; log('false', g.players[slot].name + ': second false start. You start late.', slot); }
@@ -127,6 +128,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
           const want = top * share(Math.min(1, effort)) * (effort > 1 ? 1.03 : 1);
           tm.v = gather(tm.v, want, dt);
         } else tm.v = gather(tm.v, 0, dt);
+        if (!tm.bot) most(g.players[tm.legs[tm.leg]], 'fast', tm.v);
         tm.dist += tm.v * dt;
         // handover: automatic at the end of the zone
         if (tm.leg < 3 && tm.dist >= LEG_END(tm.leg)) {
@@ -198,7 +200,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   function falseStart(m) {
     m.faults++;
     if (m.faults === 1) {
-      log('false', g.cast[m.i].name + ': false start! One warning.', m.person);
+      log('false', g.cast[m.i].name + ': false start! One warning.', m.person); add(g.players[m.person], 'false');
       g.go('marks'); for (const q of g.men) { q.pose = 1; q.dist = 0; q.v = 0; q.started = false; put(q, EVENTS[g.event].metres); }
     } else { m.slow = true; log('false', g.cast[m.i].name + ': second false start. You start late.', m.person); }
   }
@@ -217,6 +219,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       }
       if (go && effort > 0) runStep(m, dt, effort, top); else m.v = gather(m.v, 0, dt);
       if (e === 'hurdles') hurdleCue(m);
+      most(g.players[m.person], 'fast', m.v);
       put(m, metres - m.dist);
       m.pose = m.stumble > 0 ? 11 : m.hop > 0 ? 4 : 3;
       if (m.hop > 0) { m.hop -= dt; m.y = Math.max(0, Math.sin(Math.PI * (1 - m.hop / 0.55)) * 0.75); } else m.y = 0;
@@ -244,7 +247,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     const toGo = (110 - HURDLES[k]) - m.dist;
     if (toGo > 4.2 || toGo < -0.3) return; // far too early: nothing happens
     m.next++; m.hop = 0.55;
-    if (toGo < 0.5) { m.down |= 1 << k; m.stumble = 0.6; log('fall', '', m.i); } else log('clean', '', m.i);
+    if (toGo < 0.5) { m.down |= 1 << k; m.stumble = 0.6; log('fall', '', m.i); } else { log('clean', '', m.i); add(g.players[m.person], 'clean'); }
     if (m.person >= 0) g.cue[m.person] = -1;
   }
 
@@ -332,7 +335,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     g.fly = { kind: 'throw', t: 0, path: flight(Math.max(value, 1), a), far: value, x: m.x, z0 };
     g.value = value; m.pose = 9; g.act = 2; g.actAt = g.clock; log('throw', '', m.i);
   }
-  function foul(m, why) { g.value = null; log('foul', why, m.person); g.act = 3; measured(m); }
+  function foul(m, why) { g.value = null; log('foul', why, m.person); add(g.players[m.person], 'foul'); g.act = 3; measured(m); }
   function land(m) { g.act = 3; measured(m); }
   function measured(m) {
     const e = g.event; let v = g.value;
@@ -363,6 +366,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     for (let k = 1; k < g.rows.length; k++) if (g.rows[k][2] === g.rows[k - 1][2]) g.rows[k][1] = g.rows[k - 1][1];
     for (const r of g.rows) g.men[r[0]].pts += r[3];
     g.results.push({ event: e, rows: g.rows });
+    if (!relay) for (const r of g.rows) if (r[1] === 1 && r[2] >= 0) add(g.players[g.men[r[0]].person], 'wins');
     for (const m of g.men) if (race) m.pose = m.energy < 0.3 ? 12 : 0;
     if (g.rows[0] && g.rows[0][2] >= 0) g.men[g.rows[0][0]].pose = 10;
     g.cue = g.men.map(() => -1); g.aim = -1;
@@ -446,6 +450,15 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       marks: g.marks.map((r) => r.map(round)), rows: (ph === 'board' || ph === 'over' ? g.rows : []).map((r) => [...r]),
       tries: g.tries,
     };
+  };
+  /** One event: every try. More of them: every mark. */
+  g.stats = () => {
+    const slot = (p) => g.players.indexOf(p), speed = ['Top speed', (p) => (got(p, 'fast') ? `${(got(p, 'fast') * 3.6).toFixed(1)} km/h` : '')], ends = [['Clean hurdles', 'clean'], ['False starts', 'false'], ['Fouls', 'foul']];
+    if (relay) return tallies(g.players, [['Legs run', (p) => legsOf(slot(p)).length], speed, ...ends]);
+    const mark = (r, p) => { const v = r.rows.find((row) => row[0] === slot(p))?.[2] ?? -1; return v < 0 ? 'none' : show(r.event, v); };
+    if (g.plan.length > 1) return tallies(g.players, [...g.results.map((r) => [EVENTS[r.event].name, (p) => mark(r, p)]), ['Events won', 'wins'], speed, ...ends].slice(0, 10));
+    if (!field()) return tallies(g.players, [['Time', (p) => show(g.event, valueOf(g.men[slot(p)]))], speed, ...ends]);
+    return tallies(g.players, [...Array.from({ length: g.tries }, (_, k) => [`Try ${k + 1}`, (p) => { const v = g.men[slot(p)].marks[k]; return v == null ? 'none' : show(g.event, v); }]), speed, ...ends]);
   };
   g.result = () => {
     if (g.phase !== 'over') return null;

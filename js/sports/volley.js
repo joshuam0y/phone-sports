@@ -1,5 +1,5 @@
 // Sand volleyball. See docs/SPORTS.md.
-import { MODES, RULES, createMatch, step, swing, leap, setConnected, pack, unpack, wordsFor, teamName } from './volley-core.js';
+import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, pack, unpack, wordsFor, teamName } from './volley-core.js';
 import { armOf } from '../arm-live.js';
 import { createVolleyScene } from './volley-scene.js';
 
@@ -62,6 +62,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
       out.detect = 'racket'; out.leap = m.phase === 'rally'; out.yourTurn = Boolean(k) || (m.phase === 'serve' && m.server === p.seat);
       out.stroke = k ? (k.kind === 'spike' ? 'over' : 'under') : null; out.prompt = wordsFor(m, p); return out;
     },
+    stats: () => (watching ? null : statsOf(m)),
     result: () => (m.phase !== 'over' ? null : { title: ending(), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: `${m.score[t]} points`, winner: m.winner === t })) }),
     snapshot: () => pack(m),
     applySnapshot(s) {

@@ -2,6 +2,7 @@
 // Fishing: cast with a flick, wait for the float to go under, jerk up, tilt against the fish and circle the hand to reel.
 // Hunting: point the phone at the screen, flick up to shoot. Cartoon animals puff into feathers or leaves; ones with a ribbon are friends and cost points.
 import { clamp, createMatch, num, round } from './match.js';
+import { add, most, got, of, tallies } from '../tally.js';
 
 export const MODES = [{ id: 'fish', name: 'Fishing' }, { id: 'hunt', name: 'Hunting' }, { id: 'both', name: 'Both' }];
 export const TIME = { fish: 90, hunt: 75, both: 120 };
@@ -72,7 +73,7 @@ export function createOutdoors(options) {
       if (p.fs === 'bite') {
         p.fish = pickFish(p.power, random); p.fs = 'reel'; p.ft = 0; p.prog = 0; p.tension = 0.15; p.red = 0; p.slackFor = 0;
         p.pull = 0; p.pullFor = 0.6; p.fishDrift = 0; p.lastPull = 0;
-        say(p, 'Hooked! Reel!', 'go'); g.event('hook', `${p.name} hooked a fish!`, p.id);
+        say(p, 'Hooked! Reel!', 'go'); add(p, 'hooks'); g.event('hook', `${p.name} hooked a fish!`, p.id);
       } else if (p.fs === 'wait' || p.fs === 'nibble') { toCast(p, 'Too early! Cast again', 'no'); g.event('early', '', p.id); }
     } else if (msg.t === 'reel') { p.reel = clamp(num(msg.v, 0), 0, 1); p.reelAt = g.clock; p.tilt = clamp(num(msg.tilt, 0), -1, 1); }
   }
@@ -116,7 +117,7 @@ export function createOutdoors(options) {
       if (p.prog >= 1) {
         const vary = random();
         const kg = p.fish === BOOT ? 0 : Math.round(f[1] * (0.8 + vary * 0.4) * 10) / 10;
-        p.fs = 'show'; p.ft = 0; p.kg += kg; p.caught++; p.lastKg = kg;
+        p.fs = 'show'; p.ft = 0; p.kg += kg; p.caught++; p.lastKg = kg; add(p, p.fish === BOOT ? 'boots' : 'fish'); most(p, 'big', kg);
         p.lastCm = Math.round(fight.cm * (0.9 + vary * 0.2));
         p.pull = 0; p.fishDrift = 0;
         if (p.fish === BOOT) {
@@ -149,7 +150,7 @@ export function createOutdoors(options) {
     best[8] = g.clock;
     const who = players.indexOf(p), [bx, by] = preyAt(best, g.clock);
     if (best[2]) { p.huntPts += RIBBON; p.oops++; g.puffs.push([who, round(bx), round(by), -1, g.clock]); g.event('oops', `${p.name} hit a friend with a ribbon! ${RIBBON}`, p.id); }
-    else { p.huntPts += PREY[best[1]].points; p.hits++; g.puffs.push([who, round(bx), round(by), best[1], g.clock]); g.event(best[1] === 3 ? 'goose' : 'hit', best[1] === 3 ? `${p.name} got the golden goose! +50` : '', p.id); }
+    else { p.huntPts += PREY[best[1]].points; p.hits++; if (best[1] === 3) add(p, 'goose'); if (best[1] === 2) add(p, 'deer'); g.puffs.push([who, round(bx), round(by), best[1], g.clock]); g.event(best[1] === 3 ? 'goose' : 'hit', best[1] === 3 ? `${p.name} got the golden goose! +50` : '', p.id); }
   }
 
   g.input = (id, msg, lag = 0) => {
@@ -178,6 +179,8 @@ export function createOutdoors(options) {
   const kgText = (p) => `${(Math.round(p.kg * 10) / 10).toFixed(1)} kg`;
   g.soloScore = () => total(players[0]);
   g.show = (s) => (mode === 'fish' ? `${s.toFixed(1)} kg` : String(s));
+  g.stats = () => tallies(players, [['Fish', 'fish'], ['Biggest', (p) => (got(p, 'big') ? `${got(p, 'big').toFixed(1)} kg` : '')], ['Got away', (p) => got(p, 'hooks') - p.caught - (p.fs === 'reel' ? 1 : 0)], ['Old boots', 'boots'],
+    ['Shots hit', (p) => of(p.hits, p.shots)], ['Deer', 'deer'], ['Golden geese', 'goose'], ['Friends hit', (p) => p.oops]]);
   g.result = () => {
     if (g.phase !== 'over') return null;
     if (mode === 'fish') return g.table(total, (p) => `${kgText(p)}, ${p.caught} caught`, (s) => `${s.toFixed(1)} kg`);

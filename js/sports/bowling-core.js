@@ -1,5 +1,6 @@
 // Bowling rules and match flow (pure, no DOM). Physics is in bowling-physics.js.
 import { createLane, throwBall, stepLane, standing, keepPins, rackPins, PIN_SPOTS, LANE, LANE_STEP, rng } from './bowling-physics.js';
+import { add, most, tallies } from '../tally.js';
 export { rng };
 
 export const MODES = [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }, { id: 'short', name: 'Short game' }];
@@ -114,6 +115,8 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     if (strike) { kind = 'strike'; text = row === 2 ? 'Double!' : row === 3 ? 'Turkey!' : row > 3 ? `${row} in a row!` : 'STRIKE!'; if (mode === 'short') text += ` +${BONUS}`; }
     else if (spare) { kind = 'spare'; text = 'SPARE!'; }
     else if (mode !== 'short' && before.fresh && isSplit(left.map((q) => q.n))) { kind = 'split'; text = `Split! ${left.map((q) => q.n).join(' - ')}`; }
+    if (strike || spare || !down || kind === 'split') add(p, strike ? 'strikes' : spare ? 'spares' : !down ? 'gutters' : 'splits');
+    add(p, 'pins', down); if (strike) most(p, 'row', row); if (before.fresh) { add(p, 'firsts'); add(p, 'firstPins', down); }
     g.last = { kind, text, down, up: left.map((q) => q.n) };
     event(kind, text);
     // A new rack after a strike or spare and for the next player, otherwise the same pins again.
@@ -185,6 +188,7 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     };
   };
 
+  g.stats = () => tallies(g.players, [['Strikes', 'strikes'], ['Spares', 'spares'], ['Strikes in a row', 'row'], ['Pins down', 'pins'], ['First ball', (p) => (p.tally?.firsts ? (p.tally.firstPins / p.tally.firsts).toFixed(1) : '')], ['Splits', 'splits'], ['No pins', 'gutters']]);
   g.result = () => {
     if (g.phase !== 'over') return null;
     const totals = g.players.map((p) => card(p).total), best = Math.max(...totals), wins = totals.filter((t) => t === best).length;

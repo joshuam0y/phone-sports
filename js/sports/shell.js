@@ -77,6 +77,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       return { ...s, buttons: words(s.buttons) };
     },
     result: () => (watching ? final : result()),
+    stats: () => (watching ? null : g.stats?.() ?? null),
     snapshot: () => ({ ...now(), res: result() }),
     applySnapshot(raw) {
       if (!watching || !raw || !Array.isArray(raw.ev)) return;

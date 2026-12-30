@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanInput, createLag, createSeen } from '../js/arcade.js';
-import { CATALOG, HOLD, cleanChoice, holdFor } from '../js/catalog.js';
+import { usualMode, CATALOG, HOLD, cleanChoice, holdFor } from '../js/catalog.js';
 import { TUNING } from '../js/motion.js';
 import { RALLY_MODES, SPORT } from '../js/sports/rally-core.js';
 import { MODES as BASEBALL } from '../js/sports/baseball-core.js';
@@ -84,7 +84,7 @@ test('lag is half the median round trip, within limits', () => {
 });
 
 test('racket sports start on normal, and the leader can still choose easy or another mode', async () => {
-  const { usualMode } = await import('../js/catalog.js');
+  const { cleanChoice, usualMode } = await import('../js/catalog.js');
   for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) {
     for (const n of [1, 2, 3, 4]) assert.equal(usualMode(id, n), 'normal');
     assert.deepEqual(cleanChoice(id), { sport: id, mode: 'normal' });
@@ -96,7 +96,7 @@ test('racket sports start on normal, and the leader can still choose easy or ano
 });
 
 test('boxing and swordplay put people against each other by default, and the leader can change it', async () => {
-  const { usualMode } = await import('../js/catalog.js');
+  const { cleanChoice, usualMode } = await import('../js/catalog.js');
   assert.equal(usualMode('boxing', 0), 'computer');
   assert.equal(usualMode('boxing', 1), 'computer');
   for (let n = 2; n <= 8; n++) assert.equal(usualMode('boxing', n), 'versus');
@@ -116,4 +116,14 @@ test('the phone is told when it may jump: playOf passes on every word it needs',
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../js/arcade.js', import.meta.url), 'utf8'), playOf = source.slice(source.indexOf('const playOf = '), source.indexOf('/** True when the message was for the menu'));
   assert.match(playOf, /pad, leap \} = match\.sport\.phoneState/); assert.match(playOf, /leap && !replay && \{ leap \}/);
+});
+
+test('difficulty: always easy, normal, hard, and normal is what you get without choosing', () => {
+  let seen = 0;
+  for (const s of CATALOG) {
+    const ids = s.modes.map((m) => m.id).filter((id) => ['easy', 'normal', 'hard'].includes(id)); if (!ids.length) continue;
+    seen++; assert.deepEqual(ids, ['easy', 'normal', 'hard'], s.id);
+    assert.equal(usualMode(s.id, 1), 'normal', s.id); assert.equal(cleanChoice(s.id, null).mode, 'normal', s.id); assert.equal(cleanChoice(s.id, 'nonsense').mode, 'normal', s.id);
+  }
+  assert.ok(seen >= 5);
 });

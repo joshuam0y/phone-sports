@@ -1,6 +1,7 @@
 // Kart racing: driving, computers, items and laps. Pure, no DOM. Eight karts always race; computers fill the empty seats.
 // The road is asked for everything (kart-tracks.js): a kart knows its place on the lap as s (metres) and off (metres right of the middle).
 import { trackOf, wrapAngle, MODES } from './kart-tracks.js';
+import { add, got, tallies } from '../tally.js';
 import { AVATAR_OPTIONS, randomAvatar } from '../avatar.js';
 export { MODES };
 
@@ -79,7 +80,8 @@ export function createKarts({ mode, players, random = Math.random }) {
       skill: r.who >= 0 ? 0.95 : 0.88 + 0.075 * ((RACERS - g.players.length - bot) / Math.max(1, RACERS - g.players.length)) + random() * 0.012, lane: 0, laneFor: 0, wait: 2, pal: r.who < 0 && i >= RACERS - 3, slid: false, idle: 0 };
   });
   // text is shown in big letters across the whole screen: only for what concerns everybody
-  g.event = (kind, text = '', who = null) => { g.events.push([++g.eventId, kind, text, who]); if (g.events.length > 40) g.events.shift(); };
+  const COUNT = { boost: 'boosts', flip: 'flips', use: 'items', hit: 'spins', trick: 'tricks' };
+  g.event = (kind, text = '', who = null) => { const k = Object.hasOwn(COUNT, kind) ? g.karts[who] : null; if (k && k.who >= 0 && !k.done && g.phase === 'race') add(g.players[k.who], COUNT[kind]); g.events.push([++g.eventId, kind, text, who]); if (g.events.length > 40) g.events.shift(); };
   const feel = (k, kind, say = '') => { if (k.who >= 0) g.event('feel', say ? `${kind}:${say}` : kind, g.players[k.who].id); };
   g.go = (phase) => { g.phase = phase; g.time = 0; };
   g.slotOf = (id) => g.players.findIndex((p) => p.id === id);
@@ -174,7 +176,7 @@ export function createKarts({ mode, players, random = Math.random }) {
         if (t.age > 6) t.gone = true;
       } else if (t.age > 45) t.gone = true;
       const p = track.spot(t.s, t.off); t.x = p.x; t.z = p.z; t.y = p.y + (t.kind === THING.ball ? t.r + Math.abs(Math.sin(t.age * 6)) * 1.1 : 0);
-      for (const k of g.karts) if (!t.gone && (k.i !== t.owner || t.age > 1.5) && Math.hypot(k.x - t.x, k.z - t.z) < t.r + 0.8 && k.y - t.y < 1 && t.y - k.y < 4) if (strike(k)) t.gone = true;
+      for (const k of g.karts) if (!t.gone && (k.i !== t.owner || t.age > 1.5) && Math.hypot(k.x - t.x, k.z - t.z) < t.r + 0.8 && k.y - t.y < 1 && t.y - k.y < 4) if (strike(k)) { t.gone = true; const by = g.karts[t.owner]; if (k.spin > 0 && by !== k && by?.who >= 0) add(g.players[by.who], 'hits'); }
     }
     g.things = g.things.filter((t) => !t.gone);
   }
@@ -295,6 +297,7 @@ export function createKarts({ mode, players, random = Math.random }) {
     k.lean += ((k.drift ? k.drift * 0.3 : k.steer * 0.16) - k.lean) * (1 - Math.exp(-dt * 9));
 
     const lap = clamp(Math.floor(k.prog / L) + 1, 1, track.laps);
+    if ((lap > k.lap || k.prog >= goal) && !k.done && k.who >= 0) { const p = g.players[k.who], took = g.clock - (k.lapAt ?? 0); k.lapAt = g.clock; (p.tally ??= {}).lap = Math.min(p.tally.lap ?? Infinity, took); }
     if (lap > k.lap && !k.done) { k.lap = lap; g.event(lap === track.laps ? 'last lap' : 'lap', '', k.i); }
     if (k.prog >= goal && !k.done) {
       k.done = Math.max(0.1, g.clock - (k.prog - goal) / Math.max(5, k.v)); k.item = 0; k.drift = 0; rank();
@@ -364,6 +367,7 @@ export function createKarts({ mode, players, random = Math.random }) {
   });
   g.soloScore = () => Math.floor((g.karts[0].final ?? 0) * 10) / 10;
   g.show = clockText;
+  g.stats = () => tallies(g.players, [['Best lap', (p) => (got(p, 'lap') ? clockText(got(p, 'lap')) : '')], ['Boosts', 'boosts'], ['Flips', 'flips'], ['Items used', 'items'], ['Racers hit', 'hits'], ['Spin-outs', 'spins']]);
   g.result = () => {
     if (g.phase !== 'over' || g.time < 0.8) return null;
     const top = g.racers[g.standing[0]], mine = g.standing.findIndex((i) => g.racers[i].who >= 0);

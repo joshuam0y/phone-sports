@@ -20,7 +20,7 @@ export const CATALOG = [
   { id: 'tabletennis', name: 'Table tennis', blurb: 'Quick hands on the rooftop. First to 7.', color: '#0b7371', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY,
     icon: '<path d="M38 40l13 16" stroke="#f2c886" stroke-width="10" stroke-linecap="round"/><circle cx="27" cy="27" r="21" fill="#e8432e"/><path d="M29 47q12-3 17-13" stroke="#fffdf3" stroke-width="4" fill="none"/><circle cx="53" cy="17" r="7" fill="#fffdf3"/>' },
   { id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', color: '#c98a12', file: 'volley', inputs: ['racket'], crowd: 'versus',
-    modes: [{ id: 'normal', name: 'Same team: normal' }, { id: 'easy', name: 'Same team: easy' }, { id: 'hard', name: 'Same team: hard' }, { id: 'versus', name: 'Against each other' }],
+    modes: [{ id: 'easy', name: 'Same team: easy' }, { id: 'normal', name: 'Same team: normal' }, { id: 'hard', name: 'Same team: hard' }, { id: 'versus', name: 'Against each other' }],
     icon: '<circle cx="32" cy="32" r="26" fill="#fffdf3"/><path d="M32 32Q18 24 20 9A26 26 0 0 0 7 25Q18 38 32 32z" fill="#ffd23f"/><path d="M32 32Q46 24 58 32A26 26 0 0 0 45 10Q30 14 32 32z" fill="#3b8de0"/><path d="M32 32Q32 48 19 54A26 26 0 0 0 41 56Q50 42 32 32z" fill="#ff5a36"/>' },
   { id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', color: '#17496f', file: 'baseball', inputs: ['bat', 'throw'],
     modes: [{ id: 'derby', name: 'Home Run Derby' }, { id: 'game', name: 'Quick Game' }],
@@ -67,7 +67,8 @@ export function crowdMode(sport, players) {
   const from = Object.keys(sport.crowd ?? {}).map(Number).filter((n) => n <= players);
   return from.length ? sport.crowd[Math.max(...from)] : null;
 }
-const firstMode = (sport) => (sport.modes === RALLY ? RALLY[1] : sport.modes[0]);
+/** Without a choice: normal wherever there is a difficulty, otherwise the first one. */
+const firstMode = (sport) => sport.modes.find((m) => m.id === 'normal') ?? sport.modes[0];
 /** The mode nobody had to choose: normal for rackets, otherwise the first one, or a shorter one for a crowd. */
 export const usualMode = (sportId, players) => { const s = sportById(sportId); return crowdMode(s, players) ?? firstMode(s)?.id ?? null; };
 

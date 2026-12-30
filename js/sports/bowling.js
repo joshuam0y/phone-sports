@@ -57,6 +57,7 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
       return { ...out, yourTurn: ready, detect: ready || g.phase === 'intro' ? 'bowl' : null, prompt: ready ? 'Hold the button, swing, let go' : g.phase === 'intro' ? 'You are up' : g.last?.text || 'Rolling', buttons: ready || g.phase === 'intro' ? BUTTONS.map((b) => ({ ...b })) : [] };
     },
     result: () => (watching ? final : g.result()),
+    stats: () => (watching ? null : g.stats()),
     snapshot: () => ({ ...g.frame(), res: g.result() }),
     applySnapshot(s) {
       if (!watching || !s?.ev) return;

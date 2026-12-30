@@ -1,6 +1,7 @@
 // Basketball shootout: rules and ball flight (pure, no DOM).
 // Metres. The middle of the rim is above x = 0, z = 0; players stand on the +z side, the backboard is on the -z side.
 import { clamp, createMatch, gauss, lerp, num, round } from './match.js';
+import { add, of, tallies } from '../tally.js';
 
 export const MODES = [{ id: 'timed', name: 'Quick shootout' }, { id: 'racks', name: 'Racks' }];
 export const RIM = { y: 3.05, r: 0.27 }, BALL = 0.12, BOARD = { z: -0.45, w: 0.92, low: 2.88, high: 3.98 };
@@ -134,8 +135,9 @@ export function createBasketball(options) {
     if (b.f.scored) {
       p.made++; p.streak++; if (!timed) p.clean++; p.long = Math.max(p.long, p.streak); p.score += b.worth;
       g.event(b.gold ? 'gold' : b.f.clean ? 'swish' : 'in', b.gold ? `Money ball! +${b.worth}` : timed && p.streak === BLAZE ? `${p.name} is unstoppable! Triple points` : p.streak === FIRE ? `${p.name} is on fire!${timed ? ' Double points' : ''}` : '', p.id);
+      if (b.f.clean) add(p, 'swish'); if (b.gold) add(p, 'gold');
       g.event('feel', b.f.clean || b.gold ? 'good' : 'hit', p.id);
-      if (b.gold && p.clean === RACK) g.event('perfect', 'Perfect rack!', p.id);
+      if (b.gold && p.clean === RACK) add(p, 'perfect'), g.event('perfect', 'Perfect rack!', p.id);
     } else { p.streak = 0; g.event('miss', '', p.id); g.event('feel', `miss|${TIPS[p.tip] || 'So close! Same again'}`, p.id); }
   }
 
@@ -198,6 +200,7 @@ export function createBasketball(options) {
 
   g.soloScore = () => players[0].score;
   g.show = (s) => `${s}`;
+  g.stats = () => tallies(players, [['Shots in', (p) => of(p.made, p.shots)], ['Swishes', 'swish'], ['Best streak', (p) => p.long], ['Money balls', 'gold'], ['Perfect racks', 'perfect']]);
   g.result = () => (g.phase === 'over' ? g.table((p) => p.score, (p) => `${p.score} points, ${p.made} of ${p.shots} in`, (s) => `${s} points`) : null);
   g.frame = () => ({
     ...g.common(), round: g.round, kind: g.kind(), left: round(g.left), hoop: round(slide(g.clock)),

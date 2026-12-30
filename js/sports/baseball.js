@@ -73,6 +73,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
       return out;
     },
     result: () => (watching ? final : g.result()),
+    stats: () => (watching ? null : g.stats()),
     snapshot: () => ({ ...g.frame(), res: g.result() }),
     applySnapshot(s) {
       if (!watching || !s?.ev) return;

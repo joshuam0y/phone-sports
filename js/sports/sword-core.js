@@ -1,6 +1,7 @@
 // Swordplay: duel, crowd, slice and melee (pure, no DOM). The phone tells which way the sword was swung and how it is held.
 // Directions are angles on the plane in front of a fighter, seen by that fighter: 0 = right, PI/2 = up.
 import { clamp, createMatch, num, round } from './match.js';
+import { add, tallies } from '../tally.js';
 
 export const MODES = [{ id: 'duel', name: 'Duel' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }];
 export const RADIUS = 5, HALF = 3, PLATFORM = 4, WAVES = 4; // metres: the round platform, half the walkway; people on one platform
@@ -105,7 +106,7 @@ export function createSword(options) {
     m.next = null; m.counted = false;
     m.at = lag; m.landed = false; m.dir = dir; m.power = power; m.guard = false; m.tell = 0; m.cover = 0;
     m.wind = Math.max(0.3, m.wind - 0.16); // swinging without a rest gets weaker
-    g.event('slash', '', m.slot);
+    g.event('slash', '', m.slot); add(players[m.who], 'swings');
     return true;
   }
   function shove(m, from, metres) { // slows down at 6 a second, see body
@@ -113,6 +114,7 @@ export function createSword(options) {
     m.vx += (m.x - from.x) * k; m.vz += (m.z - from.z) * k; m.pushed = 0.75;
   }
   function parried(m, by) {
+    add(players[by.who], 'blocks');
     m.chain = [];
     by.shield -= 0.3; m.again = false;
     if (by.shield <= 0 && by.kind !== 2) { // worn down: the push gets through
@@ -140,7 +142,7 @@ export function createSword(options) {
       }
       m.chain = chain; m.chainAt = born;
     }
-    t.chain = [];
+    t.chain = []; add(players[m.who], 'hits'); add(players[t.who], 'taken'); if (combo) add(players[m.who], 'combos');
     const weak = t.stun > 0.3, share = (0.75 + 0.4 * m.power) * (0.45 + 0.55 * m.wind) * (weak ? 1.35 : 1) * (t.guard ? 0.7 : 1) * (1 + bonus * 0.12);
     Object.assign(t, { at: -1, tell: 0, cover: 0, guard: false, again: false, clash: 0, hurt: HURT, stun: 0.38, safe: 0.3, by: m, wait: Math.max(t.wait, 0.5) }); t.hits++;
     g.event('hit', combo, t.slot);
@@ -359,12 +361,12 @@ export function createSword(options) {
     if (good) {
       const clean = !good.done.get(m); // shaking both ways cuts it as well, but earns no more than one point
       good.done.set(m, { cut: born });
-      if (clean) p.combo++;
+      if (clean) { p.combo++; add(p, 'cuts'); }
       p.longest = Math.max(p.longest, p.combo);
       const points = !clean ? 1 : p.combo >= 10 ? 3 : p.combo >= 5 ? 2 : 1; earn(m, points);
       g.event('slice', clean && (p.combo === 5 || p.combo === 10) ? `${p.combo} in a row! ${points} points each` : '', m.slot); feel(m, 'hit');
     } else if (b.kind === 4) {
-      b.done.set(m, { cut: born }); p.combo = 0; p.score = Math.max(0, p.score - 3); m.stun = 0.9; m.hurt = HURT; m.at = -1;
+      b.done.set(m, { cut: born }); p.combo = 0; add(p, 'bombs'); p.score = Math.max(0, p.score - 3); m.stun = 0.9; m.hurt = HURT; m.at = -1;
       g.event('bomb', 'Boom! Leave those alone', m.slot); feel(m, 'bad');
     } else if (!b.done.get(m)) { b.done.set(m, {}); g.event('wrong', '', m.slot); feel(m, 'miss'); }
   }
@@ -429,6 +431,7 @@ export function createSword(options) {
 
   g.soloScore = () => players[0].score;
   g.show = (s) => `${s}`;
+  g.stats = () => tallies(players, [['Swings', 'swings'], ['Hits', 'hits'], ['Blocks', 'blocks'], ['Combos', 'combos'], ['Splashes', (p) => p.falls], ['Hits taken', 'taken'], ['Sliced', 'cuts'], ['Best run', (p) => p.longest], ['Bombs', 'bombs']]);
   g.result = () => {
     if (g.phase !== 'over') return null;
     const s = (v, one) => `${v} ${one}${v === 1 ? '' : one === 'splash' ? 'es' : 's'}`;

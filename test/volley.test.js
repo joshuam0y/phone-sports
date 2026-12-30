@@ -152,3 +152,9 @@ test('volleyball: the flick up of a jump is never taken for the spike itself', (
     assert.match(m.events.filter((e) => e.type === 'hit').at(-1).label, /spike/i, first);
   }
 });
+
+test('volleyball: a ball just out of reach becomes a dive, one far away still lands', () => {
+  const dive = (mode, n) => { let dives = 0, digs = 0, lost = 0; for (let s = 1; s <= 12; s++) { let last = -1; const m = play({ mode, n, seed: s, skill: 0.05, each: (q) => { const k = q.contact; if (k?.kind !== 'bump' || q.ballId === last) return; last = q.ballId; if (k.dive) dives++; else if (!k.reach) lost++; } }); digs += m.players.reduce((a, p) => a + (p.tally?.digs ?? 0), 0); } return { dives, digs, lost }; };
+  const a = dive('hard', 1), b = dive('versus', 2);
+  assert.ok(a.dives > 3 && a.digs > 0, JSON.stringify(a)); assert.ok(b.dives > 3 && b.lost > b.dives / 4, JSON.stringify(b));
+});

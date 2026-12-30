@@ -48,7 +48,7 @@ export class VolleyPlayer {
     if (live) { goal.main = armPose(seenFrom(live, this.by * 0.65), -h).pos; goal.turn = -this.by * 0.35; goal.low += Math.max(0, -live.y - 0.2) * 0.3; sharp = 24; }
     if (blocking) goal = blend(goal, POSES.block(h), up > 0.05 ? 1 : live ? 0 : 0.55);
     if (serving) goal = live ? { ...goal, off: POSES.toss(h).off } : POSES.toss(h);
-    if (contact) { const k = smooth(0.5, 0.15, contact.t - time); goal = blend(goal, POSES[`${contact.kind}0`](h), live && contact.kind === 'spike' ? k * 0.5 : k); }
+    if (contact) { const k = smooth(0.5, 0.15, contact.t - time); goal = blend(goal, contact.dive ? POSES.dive(h) : POSES[`${contact.kind}0`](h), live && contact.kind === 'spike' ? k * 0.5 : k); }
     if (since < 0.55 && p.act) {
       const hit = { bump: 'bump', set: 'set', spike: 'spike', serve: 'spike', block: 'block', dive: 'dive' }[p.act], out = smooth(0.32, 0.55, since), swung = p.act === 'spike' || p.act === 'serve';
       goal = blend(swung ? blend(POSES.spike(h), POSES.after(h), smooth(0.05, 0.22, since)) : POSES[hit](h), goal, out); sharp = p.act === 'dive' ? 16 : 48;

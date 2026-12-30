@@ -1,5 +1,6 @@
 // Baseball rules, ball flight and match flow (pure, no DOM).
 // Metres: home plate at 0,0, x right as seen from behind the plate, y up, the outfield toward -z.
+import { add, most, got, of, tallies } from '../tally.js';
 export function rng(seed) {
   let s = seed >>> 0;
   return () => {
@@ -281,6 +282,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     g.tip = !p ? '' : `${Math.round(clamp(num(msg.power, 0.6), 0, 1.1) * 100)}% power. ${timing}${!hit ? (ms < 35 ? ', but that pitch was too far away' : err < 0 ? ': wait for the ring to close' : ': start your swing sooner') : ''}`;
     if (p) event(hit ? 'feel-hit' : 'feel-miss', p.id);
     if (!hit) event('whoosh');
+    add(p, 'swings'); if (!hit) add(p, 'misses');
     return true;
   }
 
@@ -296,12 +298,13 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     const o = applyCall(g, kind === 'taken' ? (inZone(g.pitch) ? 'strike' : 'ball') : kind === 'miss' ? 'strike' : 'foul');
     const label = kind === 'foul' ? 'Foul ball' : kind === 'miss' ? 'Swing and a miss' : inZone(g.pitch) ? 'Strike' : 'Ball';
     g.balls = o.count.balls; g.strikes = o.count.strikes;
-    if (o.end === 'walk') { const a = advanceRunners(g.bases, 'walk', 0, g.order[g.half]); g.bases = a.bases; score(a.runs); newBatter(); return finish('Walk', 'walk', over()); }
-    if (o.end === 'strikeout') { g.outs++; newBatter(); return finish('STRIKEOUT!', 'strikeout', g.outs >= 3); }
+    if (o.end === 'walk') { const a = advanceRunners(g.bases, 'walk', 0, g.order[g.half]); g.bases = a.bases; score(a.runs); add(batter(), 'walks'); add(batter(), 'rbi', a.runs); newBatter(); return finish('Walk', 'walk', over()); }
+    if (o.end === 'strikeout') { add(batter(), 'outs'); add(g.players[g.seat.pitch], 'ks'); g.outs++; newBatter(); return finish('STRIKEOUT!', 'strikeout', g.outs >= 3); }
     finish(label, kind === 'foul' ? 'foul' : label === 'Ball' ? 'ball' : 'strike');
   }
   const score = (n) => { const t = g.teams[g.half]; t.runs += n; g.halfRuns = (g.halfRuns || 0) + n; };
 
+  const batter = () => g.players[derby ? g.turn : g.seat.bat];
   function meet() {
     const h = g.swing.hit, f = flight(h, pitchAt(g.pitch, g.swing.meet).map((v, i) => (i === 2 ? clamp(v, -0.9, -0.1) : v)));
     g.strength = h.q;
@@ -321,11 +324,13 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     if (derby) {
       const p = g.players[g.turn], ft = Math.round(f.carry * FEET); p.pitches++;
       if (f.homer) { p.homers++; p.total += ft; p.best = Math.max(p.best, ft); }
+      most(p, 'far', ft); add(p, 'sum', ft); add(p, 'balls');
       return finish(f.homer ? `HOME RUN! ${ft} ft` : `${ft} ft`, f.homer ? 'homer' : 'land');
     }
     g.outs += play.out.length;
     const t = g.teams[g.half]; score(play.runs);
-    if (play.kind === 'hit' || play.kind === 'homer') t.hits++;
+    if (play.kind === 'hit' || play.kind === 'homer') { t.hits++; add(batter(), 'hits'); most(batter(), 'far', Math.round(f.carry * FEET)); }
+    add(batter(), 'rbi', play.runs);
     if (play.kind === 'homer' && g.seat.bat >= 0) g.players[g.seat.bat].homers++;
     g.bases = play.bases; newBatter();
     const runs = play.runs ? ` ${play.runs} run${play.runs > 1 ? 's' : ''}` : '';
@@ -466,6 +471,11 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
     };
   };
 
+  g.stats = () => {
+    const far = ['Longest hit', (p) => (got(p, 'far') ? `${got(p, 'far')} ft` : '')], homers = ['Home runs', (p) => p.homers], missed = ['Swings missed', (p) => of(got(p, 'misses'), got(p, 'swings'))];
+    return derby ? tallies(g.players, [homers, ['Balls hit', 'balls'], far, ['Average hit', (p) => (got(p, 'balls') ? `${Math.round(got(p, 'sum') / got(p, 'balls'))} ft` : '')], missed])
+      : tallies(g.players, [['Hits', 'hits'], homers, ['Runs batted in', 'rbi'], far, ['Walks', 'walks'], missed, ['Struck out', 'outs'], ['Strikeouts pitched', 'ks']]);
+  };
   g.result = () => {
     if (g.phase !== 'over') return null;
     if (derby) {

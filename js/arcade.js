@@ -5,6 +5,8 @@ import { CATALOG, cleanChoice, groupMode, friendsPick, iconOf, sportById, usualM
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
 import { MAX_PLAYERS } from './rules.js';
+import { cleanStats } from './tally.js';
+import { paintStats } from './stats-table.js';
 import { NOBODY_PLAYING, activePlayers, rosterFor } from './sitout.js';
 
 const MAX_LAG = 0.25;        // seconds
@@ -111,12 +113,12 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   ui.hidden = true;
   const title = el('b'), info = el('span'), scores = el('ol', 'ac-scores'), prompt = el('div', 'ac-prompt');
   const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), soundButton = el('button', 'sound-button'), endButton = el('button', '', 'End game');
-  const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), leave = el('button', '', 'Back to the park'), again = el('button', 'quiet', 'Play again');
+  const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), statsTable = el('table', 'stats'), tables = el('div', 'ac-tables'), leave = el('button', '', 'Back to the park'), again = el('button', 'quiet', 'Play again');
   const cardButtons = el('div', 'ac-buttons'), replayTag = el('button', 'ac-replay', watching ? 'Replay' : 'Replay · click to skip'), veil = el('div', 'ac-loading', 'Getting ready…');
   titleCard.append(title, info);
   corner.append(roomTag, soundButton, endButton);
   cardButtons.append(leave, again);
-  card.append(cardTitle, table, cardButtons);
+  tables.append(table, statsTable); card.append(cardTitle, tables, cardButtons);
   const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
@@ -234,10 +236,21 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     }));
   }
 
+  /** What everybody did, once the match is over. A broken count never spoils the results. */
+  function statsNow() {
+    if (!match?.over) return null;
+    if (watching) return match.stats ?? null;
+    if (match.stats === undefined) { try { match.stats = cleanStats(match.sport?.stats?.(), match.seats.map((s) => s.pid)); } catch (err) { console.error(err); match.stats = null; } }
+    return match.stats;
+  }
+
   function paintCard() {
     const result = match?.over && match.sport?.result();
     card.hidden = !result;
     if (!result) return;
+    const stats = statsNow();
+    card.toggleAttribute('data-wide', Boolean(stats) && result.rows.length + stats.rows.length > 8);
+    paintStats(statsTable, stats, (id) => match.seats.find((s) => s.pid === id)?.info);
     const rival = beatenBy(result);
     cardTitle.textContent = rival && !watching && !result.headline ? `You lost to ${rival}` : result.title;
     again.hidden = party().running;
@@ -508,13 +521,16 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (seat && play) seat.told = JSON.stringify(play);
     return {
       menu, phase: 'sport', yourTurn: false,
-      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), over: match.over, title: match.over ? match.sport?.result()?.title : '', play },
+      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), over: match.over, title: match.over ? match.sport?.result()?.title : '', stats: seat ? mine(seat.pid) : null, play },
     };
   }
 
+  /** One person's own numbers, for their phone: [[what, how many], ...] */
+  function mine(pid) { const s = statsNow(), row = s?.rows.find((r) => r.id === pid); return row ? s.labels.map((l, i) => [l, row.values[i]]) : null; }
+
   const snapshot = () => ({
     menu,
-    arcade: match && { choosing: Boolean(match.choosing), n: match.n, id: match.def.id, mode: match.mode, over: match.over, players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), snap: match.sport?.snapshot() ?? null },
+    arcade: match && { choosing: Boolean(match.choosing), n: match.n, id: match.def.id, mode: match.mode, over: match.over, stats: statsNow(), players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), snap: match.sport?.snapshot() ?? null },
   });
 
   /** On a watching screen. Everything comes from another computer, so nothing is taken on trust. */
@@ -538,6 +554,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
             const seat = match.seats[i];
             if (seat && p.handed !== seat.info.handed) { seat.info = p; match.sport.setHanded?.(p.id, p.handed); }
           });
+          if (s.over && s.stats) match.stats = cleanStats(s.stats, match.seats.map((q) => q.pid));
           if (s.over && !match.over && !match.replays?.active && match.sport.result()) decided();
         } catch (err) { console.error(err); close(); }
       }

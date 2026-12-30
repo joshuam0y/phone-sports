@@ -1,6 +1,6 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
 import { armOf } from '../arm-live.js';
-import { SPORT, RALLY_MODES, serveWords, createMatch, step, swing, leap, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
+import { statsOf, SPORT, RALLY_MODES, serveWords, createMatch, step, swing, leap, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
 import { createRallyScene } from './rally-scene.js';
 import { createCup } from '../bracket.js';
 import { withCup } from '../cup-stage.js';
@@ -21,9 +21,9 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
   // pair: the slots of the two who are on it.
   if (players.length > 4) mode = 'versus';
   const cup = mode === 'versus' && players.length > 2 ? createCup({ players, random }) : null, rules = cup && cupRules(sportId, players.length);
-  const roster = players.map((p) => ({ ...p })), two = () => pair.map((s) => ({ ...roster[s], connected: cup.isOn(s) }));
+  const roster = players.map((p) => ({ ...p, tally: {} })), two = () => pair.map((s) => ({ ...roster[s], connected: cup.isOn(s) }));
   let pair = cup?.pair();
-  const m = createMatch({ sportId, mode, players: cup ? two() : players, random, rules }), scene = createRallyScene(canvas, m, { view });
+  const m = createMatch({ sportId, mode, players: cup ? two() : roster, random, rules }), scene = createRallyScene(canvas, m, { view });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   let seen = 0, last = null, queue = [];
   scene.resize();
@@ -144,6 +144,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       }
       return out;
     },
+    stats: () => (watching ? null : statsOf(roster)),
     result() {
       if (m.phase !== 'over') return null;
       return { title: endWords(m, !watching), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: sportId === 'tennis' ? `${m.games[t]} games` : `${m.score[t]} points`, winner: m.winner === t })) };

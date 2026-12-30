@@ -1,6 +1,7 @@
 // Boxing: three short rounds against the computer, or against each other (pure, no DOM). Cartoon rules: knocked-down
 // boxers see stars and get up again; every round runs its full time and points decide.
 import { clamp, createMatch, num, round } from './match.js';
+import { add, tallies } from '../tally.js';
 import { createCup } from '../bracket.js';
 
 export const MODES = [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }];
@@ -47,7 +48,7 @@ export function createBoxing(options) {
 
   function throwPunch(f, kind, power, lag = 0) {
     f.punch = kind; f.power = power; f.at = lag; f.told = false; f.guard = false; f.plan = '';
-    g.event('swing', '', g.box.indexOf(f));
+    g.event('swing', '', g.box.indexOf(f)); add(players[f.who], 'thrown');
   }
   function land(f, foe) {
     const p = PUNCH[f.punch], slot = g.box.indexOf(foe), tired = 0.55 + 0.45 * f.wind;
@@ -59,6 +60,7 @@ export function createBoxing(options) {
       foe.shield -= f.punch === 'upper' ? 0.5 : 0.17;
       const broke = f.punch === 'upper' || foe.shield <= 0.05;
       hurt *= broke ? 0.6 : 0.12;
+      add(players[(broke ? f : foe).who], broke ? 'breaks' : 'blocks');
       if (broke) { foe.stun = 0.45; foe.guard = false; foe.cover = 0; foe.shield = Math.min(foe.shield, 0.3); }
       g.event(broke ? 'break' : 'block', broke ? 'Guard broken!' : '', slot);
       if (foe.who >= 0) g.event('feel', broke ? 'bad' : 'good', players[foe.who].id);
@@ -67,6 +69,7 @@ export function createBoxing(options) {
       if (counter) { hurt *= COUNTER; foe.plan = ''; foe.tell = 0; foe.open = 0; foe.wait = 0.9; }
       if (foe.punch && !foe.told) foe.punch = ''; // caught in the middle of it
       foe.stun = Math.max(foe.stun, f.punch === 'jab' ? 0.18 : 0.32); foe.hits++; foe.fresh = 1.4;
+      add(players[f.who], 'clean'); add(players[foe.who], 'taken'); if (counter) add(players[f.who], 'counters'); if (f.punch === 'upper') add(players[f.who], 'uppers');
       g.event(f.punch === 'jab' && !counter ? 'hit' : 'heavy', counter && f.who >= 0 ? 'Counter punch!' : '', slot);
       if (f.who >= 0) g.event('feel', 'hit', players[f.who].id);
       if (foe.who >= 0) g.event('feel', 'bad', players[foe.who].id);
@@ -165,6 +168,7 @@ export function createBoxing(options) {
   };
   g.soloScore = () => players[0].score;
   g.show = (s) => `${s}`;
+  g.stats = () => tallies(players, [['Punches', 'thrown'], ['Landed', 'clean'], ['Blocks', 'blocks'], ['Counters', 'counters'], ['Uppercuts', 'uppers'], ['Guards broken', 'breaks'], ['Knock-downs', (p) => p.downs], ['Hits taken', 'taken']]);
   g.result = () => (g.phase !== 'over' ? null : versus
     ? g.table((p) => p.wins * 10000 + p.score, (p) => `${p.wins} round${p.wins === 1 ? '' : 's'} won, ${p.score} points`, () => '')
     : g.table((p) => p.score, (p) => `${p.score} points, ${p.downs} knock-down${p.downs === 1 ? '' : 's'}, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, (s) => `${s} points`));

@@ -1,6 +1,7 @@
 // Turn order, scoring and phases. Pure: `game` is plain JSON; every function mutates it in place.
 import { COURSES, heightAt, surfaceAt } from './course.js';
 import { CLUBS, launch, suggestAim, suggestClub } from './physics.js';
+import { add, most, got, tallies } from './tally.js';
 
 export const MAX_PLAYERS = 8;
 /** One for everybody, in the order people join. Picked to stay apart for colour-blind eyes too; white text reads on all. */
@@ -44,7 +45,7 @@ function toTee(hole, p) {
 
 // Extra fields such as avatar are kept; the game fields are always ours.
 function newPlayer(raw, hole) {
-  const p = { ...raw, scores: [], connected: true };
+  const p = { ...raw, scores: [], tally: {}, connected: true };
   toTee(hole, p);
   return p;
 }
@@ -125,7 +126,7 @@ function endHole(game) {
 }
 
 function newGame(game) {
-  for (const p of game.players) p.scores = [];
+  for (const p of game.players) { p.scores = []; p.tally = {}; }
   if (game.course === 'one') pickShort(game);
   startHole(game, 0);
 }
@@ -166,7 +167,7 @@ export function freeSeat(game) {
 export function addPlayer(game, raw) {
   const existing = byId(game, raw.id);
   if (existing) {
-    const { pos, strokes, scores, done, club, aim, connected, ...details } = raw;
+    const { pos, strokes, scores, tally, done, club, aim, connected, ...details } = raw;
     Object.assign(existing, details);
     setConnected(game, raw.id, true);
     return existing;
@@ -206,6 +207,7 @@ export function applySwing(game, id, { power, faceDeg }) {
   const p = currentPlayer(game);
   if (game.phase !== 'ready' || p?.id !== id || !playable(p)) return null;
   p.strokes++;
+  if (p.club === 'putter') add(p, 'putts');
   game.phase = 'flight';
   game.message = '';
   return launch({
@@ -226,9 +228,20 @@ function restMessage(hole, p) {
   return `${where[surfaceAt(hole, p.pos.x, p.pos.z)] ?? 'Safe'}, ${togo}`.replace('!,', '!');
 }
 
+/** What this shot adds to the table at the end. */
+function count(hole, p, ball) {
+  if (ball.mode === 'water' || ball.mode === 'out') return add(p, ball.mode === 'water' ? 'water' : 'out');
+  const holed = ball.mode === 'holed', at = holed ? hole.cup : ball;
+  if (p.club !== 'putter') most(p, 'far', Math.round(Math.hypot(at.x - p.pos.x, at.z - p.pos.z)));
+  if (holed) { if (p.strokes === 1) add(p, 'aces'); if (p.strokes < hole.par) add(p, 'birdies'); else if (p.strokes === hole.par) add(p, 'pars'); }
+  else { const where = surfaceAt(hole, ball.x, ball.z); if (where === 'bunker') add(p, 'sand'); if (p.strokes === 1 && (where === 'fairway' || where === 'green')) add(p, 'good'); }
+}
+export const golfStats = (players) => tallies(players, [['Holes in one', 'aces'], ['Under par', 'birdies'], ['Pars', 'pars'], ['Good tee shots', 'good'], ['Longest shot', (p) => (got(p, 'far') ? `${got(p, 'far')} m` : '')], ['Putts', 'putts'], ['Bunkers', 'sand'], ['In the water', 'water'], ['Out of bounds', 'out']]);
+
 export function finishShot(game, ball) {
   if (game.phase !== 'flight') return;
   const hole = holeOf(game), p = game.players[game.turn], limit = hole.par + (game.course === 'one' ? SHORT_LIMIT : OVER_PAR_LIMIT);
+  count(hole, p, ball);
   if (ball.mode === 'holed') {
     p.done = true;
     p.pos = { x: hole.cup.x, y: heightAt(hole, hole.cup.x, hole.cup.z), z: hole.cup.z };
