@@ -1,6 +1,8 @@
 // Kart racing: twelve karts, eight tracks, silly items. See docs/SPORTS.md.
 import { createKarts, TEAMS, ITEMS, MODES, nth, TIMES, GARAGE, DRIFT, garageButtons } from './kart-core.js';
 import { createKartScene } from './kart-scene.js';
+import { createKartNear } from './kart-near.js';
+import { playout } from '../playout.js';
 import { createShell, tidy } from './shell.js';
 import { createPoints, prixTracks, LEGS } from './kart-prix.js';
 import { musicMood } from '../kart-music.js';
@@ -15,16 +17,18 @@ export function createSport({ way = 'race', ...args }) {
 }
 
 /** crew and note are for the races of a grand prix. */
-function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, way = 'race', crew = null, note = NOTE[way] }) {
+function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, way = 'race', crew = null, note = NOTE[way], lead = () => 0 }) {
   const g = createKarts({ mode, players, random, way: way === 'prix' ? 'race' : way, crew }), { racers, track } = g, solo = g.players.length === 1, battle = g.way === 'battle', many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const scene = createKartScene(canvas, { players: g.players, mode: g.mode, racers, way: g.way, note, next: crew ? note : '' });
   // Friends at other computers see their own kart there: this screen is only split for the people who sit at it.
   const view = { ...scene, get stage() { return scene.stage; }, render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(own?.length ? { ...f, view: own } : f, dt); } };
+  const nearby = watching ? createKartNear({ g, lead }) : null; // the karts of people who stand here
   const tune = { over: 0 };
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), row = (n) => (n ? Math.floor(n) : 0);
   const person = (who) => row(who) < g.players.length && who !== null; // only what happens to people is heard, or it is one long din
   const shell = createShell({
-    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k', 'ghosts'], lists: ['things'], whole: true, rows: { k: 24, ghosts: 5, things: 6, looks: 5, view: 0 },
+    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k', 'ghosts'], lists: ['things'], whole: true, rows: { k: 24, ghosts: 5, things: 6, looks: 5, view: 0, own: 24 },
+    near: (pid, msg) => nearby.tell(pid, msg, performance.now() - playout.lag + lead(pid) * 1000), ahead: (f, newest, dt) => nearby.show(f, newest, playout.time, dt),
     // 'good:Boost!' is a flash with words of its own
     send: (id, msg) => { const [kind, say] = msg.t === 'feel' ? String(msg.kind).split(':') : []; send(id, kind ? { ...msg, kind, ...(say && { say }) } : msg); },
     tick(f, dt) {
@@ -125,6 +129,7 @@ function createPrix(args) {
       left -= dt; if (left <= 0) { open(leg + 1); table = null; paint(); }
     },
     input(pid, msg, lag) { if (watching) return; if (showing()) { if (msg?.t === 'button' && msg.id === 'next' && left < SHOW - LEAST) left = 0; return; } race.input(pid, msg, lag); },
+    ...(watching && { near: (pid, msg) => race.near(pid, msg) }), setLate: (pid, s) => race.setLate(pid, s),
     setConnected: (pid, on) => race.setConnected(pid, on), setHanded: (pid, handed) => race.setHanded(pid, handed),
     hud: () => race.hud(),
     phoneState(pid) {

@@ -3,6 +3,8 @@ import { createSword, MODES, PLATFORM, RIVALS } from './sword-core.js';
 import { ARENAS } from './sword-arenas.js';
 import { coming } from './sword-fight-hud.js';
 import { createSwordScene } from './sword-scene.js';
+import { SLASH, angles } from './sword-rules.js';
+import { createArms } from './fight-near.js';
 import { createShell } from './shell.js';
 
 export const SPORTS = [{ id: 'sword', name: 'Swordplay', controller: 'sword', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
@@ -13,7 +15,7 @@ const SAME = [1, 7, 9, 12]; // of a row of men: who, act, dir and kind are never
 export { ARENAS };
 let place = Math.floor(Math.random() * ARENAS.length); // another arena for every fight of this evening
 /** arena: the id of one of ARENAS for the whole match; without it every fight is somewhere else. */
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, arena = null, here = () => null, game }) {
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, arena = null, here = () => null, game, lead = () => 0 }) {
   const g = game ?? createSword({ mode, players, random, arena, from: place++ }), scene = createSwordScene(canvas, { players: g.players, mode: g.mode }), frameOf = g.plainFrame ?? g.frame; g.plainFrame = frameOf;
   // Always as many views as fit, so that a watching screen knows the shape: -1 is nobody.
   g.frame = () => { const f = frameOf(); return { ...f, view: Array.from({ length: PLATFORM }, (_, i) => f.view[i] ?? -1) }; };
@@ -23,6 +25,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     render(f, dt) {
       const fresh = latest && f.ph === latest.ph && Math.abs(f.t - latest.t) < 0.3; // not in a replay
       const men = !fresh ? f.men : f.men.map((row) => {
+        if (lead(g.players[row[1]]?.id)) return row; // somebody here: known already
         const now = latest.men.find((m) => Array.isArray(m) && m[0] === row[0]); if (!now) return row;
         const out = [...row]; for (const k of SAME) if (Number.isFinite(now[k])) { if (k === 7 && row[7] !== now[7] && Number.isFinite(now[8])) out[8] = now[8]; out[k] = now[k]; } return out;
       });
@@ -43,8 +46,27 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     const words = m.down > 0 ? 'Getting up…' : m.stun > 0.4 ? 'Dizzy! Wait a moment' : c ? c.words : m.fill >= 1 ? 'Super hit ready! Swing big!' : m.tired ? 'Slow down. Big swings hit harder' : HOW;
     return { ...f, yourTurn: true, prompt: words };
   }
+  // On a friend's computer: the swords of the people who stand at it.
+  const arms = createArms({ hit: () => SLASH.hit, lag: () => SLASH.hit * 0.9 }), blades = new Map();
+  const near = (pid, msg) => { if (msg.t === 'blade') blades.set(pid, { ...blades.get(pid), on: msg.on, at: angles([msg.x, msg.y, msg.f]), held: Math.atan2(msg.y, msg.x) }); else if (msg.t === 'sword') arms.swing(pid, 'slash', msg.dir); };
+  const ahead = (f, newest, dt) => {
+    if (f.ph !== 'fight') return f;
+    const blade = [...f.blade];
+    return { ...f, blade, men: f.men.map((q, i) => {
+      const pid = g.players[q[1]]?.id, late = pid && !q[12] ? lead(pid) : 0; if (!late) return q;
+      const b = blades.get(pid), out = [...q], act = q[7], free = act === 0 || act === 1 || act === 2 || act === 6;
+      const a = arms.show(pid, act === 1 ? { kind: 'slash', more: q[9], at: q[8] * SLASH.end } : null, late, free && q[11] < 0.15, dt);
+      if (a) { out[7] = 1; out[8] = a.at / SLASH.end; out[9] = a.more; } else if (act === 1) { out[7] = 0; out[8] = 0; }
+      if (b) {
+        if (i < blade.length) blade[i] = b.at;
+        const guards = b.on && !a && free && q[11] < 0.2; b.up = Math.max(0, Math.min(1, (b.up ?? 0) + (guards ? dt : -dt) * 9));
+        if (!a && free && (guards || act === 2)) { out[7] = guards ? 2 : 0; out[8] = guards ? b.up : 0; out[9] = b.held; out[10] = Math.max(q[10], b.up * 0.6) * (guards ? 1 : b.up); }
+      }
+      return out;
+    }) };
+  };
   const shell = createShell({
-    id: 'sword', g, view, watching, send, toast, sound, plain: ['t', 'left', 'dist', 'blade'], lists: ['men', 'things'], rows: { men: 13, blade: 2, things: 9, view: 0, bars: 5, line: 0 },
+    id: 'sword', g, view, watching, send, toast, sound, plain: ['t', 'left', 'dist', 'blade'], lists: ['men', 'things'], rows: { men: 13, blade: 2, things: 9, view: 0, bars: 5, line: 0 }, near, ahead,
     great: (kind, text, who, f) => kind === 'fall' && (duel ? /wins the duel/.test(text) && f.men.some((m) => m[5] < -1) : crowd && /beat them all/.test(text)),
     react(kind) {
       if (kind === 'slash') { noise(0.13, 2300, 0.32); noise(0.09, 900, 0.2); }

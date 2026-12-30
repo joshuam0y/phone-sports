@@ -216,6 +216,8 @@ export class Mirror {
     this.a = this.now() || s; this.b = s; if (this.at) this.gap = clamp(lerp(this.gap, this.at, 0.2), 0.03, 0.2); this.at = 0;
   }
   tick(dt) { this.at += dt; }
+  /** The newest one, which is not shown yet: {at, s}. */
+  get newest() { return this.list.at(-1) ?? null; }
   now() {
     const list = this.list, t = playout.time ?? -Infinity;
     if (list.length) {
