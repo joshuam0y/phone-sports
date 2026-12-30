@@ -9,8 +9,8 @@ function saveLook(v) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(v)); 
 // The phone is held sideways. When the page does not turn along (rotation lock), the buttons and words turn instead.
 const SEND_MS = 45, STILL_MS = 400; // steering is told when it changes, and now and then anyway
 
-/** button(id): pressed. steer(x): tell the big screen. sound: {tone}. */
-export function createKartPad({ make, button, steer, sound, leave }) {
+/** button(id): pressed. steer(x): tell the big screen. sound: {tone}. who(): the player's {avatar, color}. */
+export function createKartPad({ make, button, steer, sound, leave, who }) {
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
     <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a bend</small></span></button>
     <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><small id="kartFlipHint">Flick phone toward you to flip!</small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
@@ -35,37 +35,89 @@ export function createKartPad({ make, button, steer, sound, leave }) {
   pad.querySelector('#kartLeave').onclick = () => { away = true; pad.hidden = true; leave(); };
 
 
-  // ---------- the garage: pick a kart before the race ----------
-  const garage = make(`<section id="kartGarage" hidden aria-label="Make your kart"><h2>Make your kart</h2><p id="garageLeft"></p>
-    <div id="garageParts">${PARTS.map(([part, name]) => `<div class="gRow" data-part="${part}"><button type="button" data-step="-1" aria-label="Previous ${name}">‹</button><span><small>${name}</small><b></b></span><button type="button" data-step="1" aria-label="Next ${name}">›</button></div>`).join('')}</div>
-    <div id="garageModes"><button type="button" data-mode="steer"><small>Steering</small><b></b></button><button type="button" data-mode="drift"><small>Drift</small><b></b></button></div>
-    <button type="button" id="garageDone">Done</button><p id="garageNote">Change anything until the race starts.</p></section>`);
+  // ---------- the garage: see your kart, tap what you like ----------
+  const garage = make(`<section id="kartGarage" hidden aria-label="Make your kart">
+    <header><h2>Make your kart</h2><p id="garageLeft"></p></header>
+    <div id="garageStage" aria-hidden="true"></div>
+    <div id="garageTabs" role="group" aria-label="What to change">${PARTS.map(([part, name]) => `<button type="button" data-tab="${part}">${name}</button>`).join('')}</div>
+    <div id="garageParts">${PARTS.map(([part, name, names]) => `<div class="gTiles" data-part="${part}" role="group" aria-label="${name}" hidden>${part === 'colour'
+    ? [['My colour', 'var(--mine)'], ...COLOURS].map(([word, c], i) => `<button type="button" data-value="${i - 1}"><i style="--c:${c}">${i ? '' : '\u2605'}</i><b>${word}</b></button>`).join('')
+    : names.map((word, i) => `<button type="button" data-value="${i}"><canvas width="8" height="8" aria-hidden="true"></canvas><b>${word}</b></button>`).join('')}</div>`).join('')}</div>
+    <button type="button" id="garageDrift" role="switch"><span><b></b><small></small></span><i aria-hidden="true"></i></button>
+    <button type="button" id="garageDone">Done</button></section>`);
   document.body.append(garage);
-  const look = { body: 0, colour: -1, wheels: 0, extra: 0, auto: true, driftAuto: true, ...savedLook() };
-  let inGarage = false, sentLook = false;
-  const counts = { body: BODIES.length, colour: COLOURS.length, wheels: WHEEL_KINDS.length, extra: EXTRAS.length };
-  function paintGarage() {
-    for (const [part, , names] of PARTS) {
-      const i = look[part], b = garage.querySelector(`.gRow[data-part="${part}"] b`);
-      b.textContent = part === 'colour' && i < 0 ? 'My colour' : names[i] ?? names[0];
-      b.style.color = part === 'colour' && i >= 0 ? COLOURS[i][1] : '';
-    }
-    garage.querySelector('[data-mode=steer] b').textContent = look.auto ? 'Automatic' : 'Manual';
-    garage.querySelector('[data-mode=drift] b').textContent = look.driftAuto ? 'Automatic' : 'Manual';
-  }
-  const tell = () => { saveLook({ body: look.body, colour: look.colour, wheels: look.wheels, extra: look.extra, auto: look.auto, driftAuto: look.driftAuto }); };
+  const old = savedLook(), known = (v, n, low) => (Number.isInteger(v) && v >= low && v < n ? v : low);
+  const look = { ...Object.fromEntries(PARTS.map(([part, , names]) => [part, known(old[part], names.length, part === 'colour' ? -1 : 0)])), driftAuto: old.driftAuto !== false };
+  const stage = garage.querySelector('#garageStage'), autoDrift = garage.querySelector('#garageDrift'), done = garage.querySelector('#garageDone');
+  let inGarage = false, sentLook = false, tab = 'body', preview = null, opened = false, ticket = 0, drawn = '';
+  const mine = () => { const c = who?.().color; return /^#[0-9a-f]{3,8}$/i.test(c ?? '') ? c : '#ff5a36'; };
+  const carColour = () => COLOURS[look.colour]?.[1] ?? mine();
+  const tell = () => saveLook(look);
   function sendLook() {
     for (const [part] of PARTS) if (look[part] >= 0) button(`look:${part}:${look[part]}`);
-    button(look.auto ? 'steer:auto' : 'steer:manual'); button(look.driftAuto ? 'driftmode:auto' : 'driftmode:manual');
+    button(look.driftAuto ? 'driftmode:auto' : 'driftmode:manual');
   }
+  function paintGarage() {
+    garage.style.setProperty('--mine', mine()); garage.style.setProperty('--car', carColour());
+    for (const b of garage.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+    for (const row of garage.querySelectorAll('.gTiles')) {
+      row.hidden = row.dataset.part !== tab;
+      for (const b of row.children) b.setAttribute('aria-pressed', String(Number(b.dataset.value) === look[row.dataset.part]));
+    }
+    autoDrift.setAttribute('aria-checked', String(look.driftAuto)); set(autoDrift.querySelector('b'), `Auto drift: ${look.driftAuto ? 'On' : 'Off'}`);
+    set(autoDrift.querySelector('small'), look.driftAuto ? 'The car drifts by itself in bends' : 'You tap Drift in the bends');
+    const ready = garage.dataset.done === 'true';
+    set(done, ready ? 'Ready!' : 'Done');
+    if (!preview) return;
+    try { preview.set(look, carColour(), who?.().avatar); preview.cheer(ready); drawTiles(); } catch { plain(); }
+  }
+  /** The pictures of the open tab first, then the others. Only again when they would look different. */
+  function drawTiles() {
+    const color = carColour(), key = `${color}|${look.body}|${look.wheels}`;
+    if (key === drawn) return;
+    drawn = key;
+    preview.pictures([...garage.querySelectorAll('.gTiles canvas')].map((canvas) => ({ canvas, part: canvas.closest('.gTiles').dataset.part, value: Number(canvas.parentElement.dataset.value), look: { ...look }, color }))
+      .sort((a, b) => (b.part === tab) - (a.part === tab)));
+  }
+  /** Without 3D: a flat car in the right colour, and the words on the buttons. */
+  function plain() {
+    const broken = preview; preview = null; ticket++; drawn = '';
+    try { broken?.dispose(); } catch { /* half built */ }
+    garage.dataset.flat = 'true';
+    stage.innerHTML = '<svg viewBox="0 0 200 110"><path d="M18 78V60q0-10 14-12l34-4 18-20h40l14 22 34 6q12 3 12 14v12z" fill="var(--car)"/><path d="M92 30h28l10 16H80z" fill="#fff6e3"/><circle cx="54" cy="80" r="19" fill="#15171d"/><circle cx="54" cy="80" r="8" fill="#dfe6ee"/><circle cx="150" cy="80" r="19" fill="#15171d"/><circle cx="150" cy="80" r="8" fill="#dfe6ee"/></svg>';
+  }
+  async function openStage() {
+    opened = true;
+    const turn = ++ticket; let made;
+    try {
+      const { createKartPreview } = await import('./kart-preview.js');
+      if (turn !== ticket) return;
+      const canvas = document.createElement('canvas');
+      stage.replaceChildren(canvas);
+      made = createKartPreview(canvas, () => { if (preview === made) plain(); });
+      made.set(look, carColour(), who?.().avatar);
+      preview = made; garage.dataset.flat = 'false'; paintGarage();
+    } catch {
+      try { made?.dispose(); } catch { /* half built */ }
+      if (turn === ticket) plain();
+    }
+  }
+  function closeStage() {
+    opened = false; ticket++; drawn = '';
+    const was = preview; preview = null;
+    try { was?.dispose(); } catch { /* already gone */ }
+    stage.replaceChildren();
+  }
+  /** The 3D picture lives exactly as long as the garage is on the screen. */
+  const follow = () => { const open = inGarage && !garage.hidden; if (open && !opened) openStage(); else if (!open && opened) closeStage(); };
+  new ResizeObserver(() => { try { preview?.resize(); } catch { /* next change redraws */ } }).observe(stage);
   garage.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     sound.tone(520, 700, 0.05, 0.16);
-    const row = b.closest('.gRow');
-    if (row) { const part = row.dataset.part, n = counts[part], step = Number(b.dataset.step), from = look[part] < 0 ? (step > 0 ? -1 : 0) : look[part]; look[part] = ((from + step) % n + n) % n; button(`look:${part}:${look[part]}`); }
-    else if (b.dataset.mode === 'steer') { look.auto = !look.auto; button(look.auto ? 'steer:auto' : 'steer:manual'); }
-    else if (b.dataset.mode === 'drift') { look.driftAuto = !look.driftAuto; button(look.driftAuto ? 'driftmode:auto' : 'driftmode:manual'); }
-    else if (b.id === 'garageDone') { button('done'); garage.dataset.done = 'true'; }
+    if (b.dataset.tab) tab = b.dataset.tab;
+    else if (b.dataset.value) { const part = b.parentElement.dataset.part; look[part] = Number(b.dataset.value); button(`look:${part}:${look[part]}`); }
+    else if (b === autoDrift) { look.driftAuto = !look.driftAuto; button(look.driftAuto ? 'driftmode:auto' : 'driftmode:manual'); }
+    else if (b === done) { button('done'); garage.dataset.done = 'true'; }
     tell(); paintGarage();
   });
   paintGarage();
@@ -74,17 +126,19 @@ export function createKartPad({ make, button, steer, sound, leave }) {
     get open() { return !pad.hidden; },
     get shopping() { return inGarage && !garage.hidden; },
     /** play: what the big screen says. on: the race wants this phone, and nothing lies on top. */
-    paint(play, on) {
+    paint(play, on) { this.show(play, on); follow(); },
+    show(play, on) {
       if (!on) { away = away && Boolean(play); pad.hidden = true; if (inGarage) { inGarage = false; garage.hidden = true; } return; }
       if (away) { garage.hidden = true; return; } // the player looks at the menu
       if (inGarage) garage.hidden = false;
       const shop = Boolean(play?.buttons?.some((b) => b.id === 'done'));
-      if (shop !== inGarage) { inGarage = shop; garage.hidden = !shop; if (shop) { sentLook = false; garage.dataset.done = 'false'; } }
+      if (shop !== inGarage) { inGarage = shop; garage.hidden = !shop; if (shop) { sentLook = false; garage.dataset.done = 'false'; tab = 'body'; } }
       if (shop) {
         pad.hidden = true;
         if (!sentLook) { sentLook = true; sendLook(); }
-        const left = /\d+/.exec(play.status ?? '')?.[0];
-        garage.querySelector('#garageLeft').textContent = garage.dataset.done === 'true' ? `Done! ${left ? `The race starts in ${left} seconds, or sooner` : 'The race starts soon'}` : `Pick what you like, then tap Done.${left ? ` Starts in ${left} seconds.` : ''}`;
+        const left = /\d+/.exec(play.status ?? '')?.[0], soon = left ? `\nStarts in ${left} second${left === '1' ? '' : 's'}` : '';
+        set(garage.querySelector('#garageLeft'), garage.dataset.done === 'true' ? `You can still change things.${soon ? `${soon}, or sooner.` : ''}` : `Tap what you like, then Done.${soon ? `${soon}.` : ''}`);
+        paintGarage();
         return;
       }
       pad.hidden = false;

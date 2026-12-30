@@ -14,7 +14,7 @@ const K = { x: 0, y: 1, z: 2, dir: 3, lean: 4, steer: 5, speed: 6, air: 7, drift
 const WHEELS = [[[0.72, 0.8, 0.31, 0.3], [0.78, -0.72, 0.38, 0.38]], [[0.7, 0.92, 0.29, 0.26], [0.82, -0.74, 0.42, 0.44]], [[0.78, 0.78, 0.38, 0.34], [0.8, -0.74, 0.4, 0.36]], [[0.76, 0.86, 0.33, 0.24], [0.76, -0.76, 0.36, 0.28]], [[0.74, 0.84, 0.32, 0.3], [0.78, -0.78, 0.38, 0.36]], [[0.74, 0.84, 0.34, 0.32], [0.8, -0.8, 0.4, 0.4]]];
 const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => at(new THREE.SphereGeometry(r, 18, 12).scale(sx, sy, sz), x, y, z), rb = (w, h, d, q, x, y, z, rx = 0, ry = 0, rz = 0) => at(roundedBox(w, h, d, q, q > 0.09 ? 3 : 2), x, y, z, rx, ry, rz);
 const pipe = (r, l, x, y, z, rx = Math.PI / 2, rz = 0) => at(new THREE.CylinderGeometry(r, r, l, 14), x, y, z, rx, 0, rz);
-function kartParts(kind, color, trim) {
+export function kartParts(kind, color, trim) {
   const D = '#2b2f3a', S = '#dfe6ee', C = '#fff6e3', p = [], c = new THREE.Color(color), deep = '#' + c.clone().multiplyScalar(0.62).getHexString();
   p.push([rb(1.12, 0.16, 2.1, 0.07, 0, 0.26, 0), D]); // floor
   if (kind === 0) p.push([rb(1.2, 0.5, 1.25, 0.22, 0, 0.5, -0.42), color], [ball(0.6, 0, 0.5, 0.62, 0.98, 0.52, 1.18), color], [rb(0.3, 0.04, 1.2, 0.02, 0, 0.815, 0.5, 0.05), trim], [ball(0.13, -0.33, 0.62, 1.12), '#fffbe0'], [ball(0.13, 0.33, 0.62, 1.12), '#fffbe0']);
@@ -57,7 +57,7 @@ function buildDriverShape(avatar, color) {
   const o = seat(0), q = seat(0.95), up = seat(0, true); ch.dispose();
   return { ...o, turn: q.pos.map((v, i) => v - o.pos[i]), up: up.pos.map((v, i) => v - o.pos[i]) };
 }
-function kartGeometry(kind, color, trim, avatar) {
+export function kartGeometry(kind, color, trim, avatar) {
   const parts = kartParts(kind, color, trim), plate = parts.slice(-2).reduce((q, [x]) => q + (x.index?.count ?? x.attributes.position.count), 0), body = mergeColored(parts, false), d = driverShape(avatar, color), n = body.attributes.position.count, m = d.pos.length / 3, g = new THREE.BufferGeometry();
   const join = (name, a, b, size) => { const x = new Float32Array((n + m) * size); if (a) x.set(a); if (b) x.set(b, n * size); g.setAttribute(name, new THREE.BufferAttribute(x, size)); };
   join('position', body.attributes.position.array, d.pos, 3); join('normal', body.attributes.normal.array, d.nor, 3); join('color', body.attributes.color.array, d.col, 3); join('turn', null, d.turn, 3); join('up', null, d.up, 3); join('gloss', new Float32Array(n).fill(1), new Float32Array(m).fill(0.12), 1);
@@ -73,13 +73,31 @@ function coarse(g, cell) {
   out.boundingSphere = g.boundingSphere; return out;
 }
 /** Shiny toy paint: a highlight and a pale rim, only where gloss says so. */
-function kartPaint(rim) {
+export function kartPaint(rim) {
   const u = { steer: { value: 0 }, cheer: { value: 0 }, rim: { value: new THREE.Color(rim) }, hurt: { value: 0 } }, m = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0xffffff, shininess: 70 }); m.userData.u = u;
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u);
     s.vertexShader = 'attribute vec3 turn, up; attribute float gloss; uniform float steer, cheer; varying float vGloss;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += turn * steer * (1.0 - cheer) + up * cheer; vGloss = gloss;');
     s.fragmentShader = 'uniform vec3 rim; uniform float hurt; varying float vGloss;\n' + s.fragmentShader.replace('#include <specularmap_fragment>', 'float specularStrength = vGloss * 0.55;')
       .replace('#include <opaque_fragment>', 'float edge = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0); outgoingLight += rim * edge * (0.12 + vGloss * 0.38); outgoingLight = mix(outgoingLight, vec3(1.0), hurt);\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'kart'; return m;
+}
+
+// ---- what is bolted on: wheels and extras. The garage on the phone (kart-preview.js) shows these same parts.
+export const TRIM = ['#fff6e3', '#ffd23f', '#3a4152', '#7fe0ff', '#fff6e3', '#ff9ad5', '#3a4152', '#ffd23f'];
+export const wheelShape = () => mergeColored([[new THREE.LatheGeometry([[0.5, -0.5], [0.86, -0.5], [1, -0.32], [1, 0.32], [0.86, 0.5], [0.5, 0.5]].map((p) => new THREE.Vector2(...p)), 16).rotateZ(Math.PI / 2), '#1d2028'], ...[-1, 1].flatMap((k) => [[at(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 14), k * 0.49, 0, 0, 0, 0, Math.PI / 2), '#ffffff'], [at(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 7), k * 0.5, 0, 0, 0, 0, Math.PI / 2), '#2b2f3a'], ...[0, 1, 2].map((i) => [at(new THREE.BoxGeometry(0.07, 1.14, 0.17), k * 0.52, 0, 0, i * Math.PI / 3), '#8f97a6'])])], false);
+export const wheelTint = (kind, color) => kind === 3 ? new THREE.Color('#f4f1e6') : new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.25);
+/** Puts wheel j (0, 1 in front) of a body where it belongs. steer -1..1, roll: how far it has turned, lift: hanging in the air. */
+export function placeWheel(o, body, kind, j, steer = 0, roll = 0, lift = 0) {
+  const [wx, wz, rad, wide] = WHEELS[body][j >> 1], sx = j % 2 ? 1 : -1, ws = [1, 1.25, 0.76, 1][kind] ?? 1, ww = kind === 3 ? 1.5 : 1;
+  o.position.set(sx * wx, rad + lift, wz); o.rotation.set(roll * 0.38 / rad, j < 2 ? -(steer * 0.42) : 0, 0, 'YXZ'); o.scale.set(wide * ws * ww, rad * ws, rad * ws); o.updateMatrix();
+}
+export function extraShape(kind) {
+  const m = new THREE.Mesh(kind === 1 ? mergeColored([[box(0.05, 0.9, 0.05, 0.62, 1.25, -0.95), '#dfe6ee'], [box(0.02, 0.34, 0.5, 0.62, 1.5, -0.72), '#ff4f6a']], false)
+    : kind === 2 ? mergeColored([[box(0.9, 0.06, 0.08, 0, 1.62, -0.3), '#3a4152'], [ball(0.1, -0.3, 1.7, -0.3), '#fff27a'], [ball(0.1, 0, 1.7, -0.3), '#fff27a'], [ball(0.1, 0.3, 1.7, -0.3), '#fff27a'], [box(0.05, 0.5, 0.05, -0.42, 1.36, -0.3), '#3a4152'], [box(0.05, 0.5, 0.05, 0.42, 1.36, -0.3), '#3a4152']], false)
+    : kind === 3 ? mergeColored([[new THREE.TorusGeometry(0.3, 0.12, 8, 18), '#1d2028']], false)
+    : mergeColored([[box(0.2, 0.03, 1.9, -0.2, 0.86, 0.05), '#fffdf3'], [box(0.2, 0.03, 1.9, 0.2, 0.86, 0.05), '#fffdf3']], false), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  if (kind === 3) { m.rotation.x = 0.25; m.position.set(0, 0.78, -1.36); }
+  return m;
 }
 
 // ---- soft dots: dust, sparks, fizz, confetti. One draw for all of them.
@@ -143,24 +161,15 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   const FAR = 0.095; // how coarse a far kart is, in metres
 
   // ---- racers
-  const TRIM = ['#fff6e3', '#ffd23f', '#3a4152', '#7fe0ff', '#fff6e3', '#ff9ad5', '#3a4152', '#ffd23f'];
   const cast = racers.map((a, i) => { const color = a.color || '#ff5a36', avatar = a.avatar || (a.who >= 0 && players[a.who]?.avatar) || randomAvatar(r, { full: true }), paint = kartPaint(night ? 0xb9a4ff : mode === 'candy' ? 0xffd9f4 : 0xe8f6ff), trim = TRIM[i % 8];
     const m = new THREE.Mesh(new THREE.BufferGeometry(), paint), g = new THREE.Group(); const far = new THREE.Mesh(new THREE.BufferGeometry(), paint); m.visible = far.visible = false; g.add(m, far); scene.add(g);
     return { i, kind: i % 4, builtKind: i % 4, pending: true, color, trim, avatar, builtCol: color, look: JSON.stringify(avatar), src: a, g, m, far, u: paint.userData.u, hint: null, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, slide: 0, squash: 0, vy: 0, wheel: 0, steer: 0, cheer: 0, hurt: 0, was: null, old: [null, null], fx: 0, size: 1, on: { s: 0, off: 0 }, tag: null }; });
-  const col2 = (wk, col) => wk === 3 ? new THREE.Color('#f4f1e6') : new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.25);
-  const extraShape = (kind) => {
-    const m = new THREE.Mesh(kind === 1 ? mergeColored([[box(0.05, 0.9, 0.05, 0.62, 1.25, -0.95), '#dfe6ee'], [box(0.02, 0.34, 0.5, 0.62, 1.5, -0.72), '#ff4f6a']], false)
-      : kind === 2 ? mergeColored([[box(0.9, 0.06, 0.08, 0, 1.62, -0.3), '#3a4152'], [ball(0.1, -0.3, 1.7, -0.3), '#fff27a'], [ball(0.1, 0, 1.7, -0.3), '#fff27a'], [ball(0.1, 0.3, 1.7, -0.3), '#fff27a'], [box(0.05, 0.5, 0.05, -0.42, 1.36, -0.3), '#3a4152'], [box(0.05, 0.5, 0.05, 0.42, 1.36, -0.3), '#3a4152']], false)
-      : kind === 3 ? mergeColored([[new THREE.TorusGeometry(0.3, 0.12, 8, 18), '#1d2028']], false)
-      : mergeColored([[box(0.2, 0.03, 1.9, -0.2, 0.86, 0.05), '#fffdf3'], [box(0.2, 0.03, 1.9, 0.2, 0.86, 0.05), '#fffdf3']], false), new THREE.MeshLambertMaterial({ vertexColors: true }));
-    if (kind === 3) { m.rotation.x = 0.25; m.position.set(0, 0.78, -1.36); }
-    return m; };
   cast.forEach((c) => { c.extraMesh = null; c.wheelKind = 0; c.lookKey = ''; });
   // names over the heads of the people playing
   cast.forEach((c) => { const human = c.src.who >= 0; if (!human) return; const t = painted(384, 96, (g) => { g.font = `800 52px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 13; g.lineJoin = 'round'; g.strokeStyle = '#1c1530'; const w = String(c.src.name || '').slice(0, 14); g.strokeText(w, 192, 44, 360); g.fillStyle = c.color; g.fillText(w, 192, 44, 360); g.fillStyle = '#fff'; g.globalAlpha = 0.35; g.fillText(w, 192, 44, 360); }), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.material.userData.textures = [t]; s.scale.set(3.2, 0.8, 1); s.renderOrder = 9; scene.add(s); c.tag = s; });
   const chase = (() => { const t = painted(96, 96, (g) => { g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#1c1530'; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(14, 22); g.lineTo(82, 22); g.lineTo(48, 78); g.closePath(); g.stroke(); g.fill(); }), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, fog: false })); m.material.userData.textures = [t]; m.renderOrder = 10; scene.add(m); return m; })();
   // all wheels in one draw, tinted by racer
-  const tyre = mergeColored([[new THREE.LatheGeometry([[0.5, -0.5], [0.86, -0.5], [1, -0.32], [1, 0.32], [0.86, 0.5], [0.5, 0.5]].map((p) => new THREE.Vector2(...p)), 16).rotateZ(Math.PI / 2), '#1d2028'], ...[-1, 1].flatMap((k) => [[at(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 14), k * 0.49, 0, 0, 0, 0, Math.PI / 2), '#ffffff'], [at(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 7), k * 0.5, 0, 0, 0, 0, Math.PI / 2), '#2b2f3a'], ...[0, 1, 2].map((i) => [at(new THREE.BoxGeometry(0.07, 1.14, 0.17), k * 0.52, 0, 0, i * Math.PI / 3), '#8f97a6'])])], false);
+  const tyre = wheelShape();
   const wheels = new THREE.InstancedMesh(tyre, new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x444444, shininess: 40 }), Math.max(1, cast.length * 4)); wheels.frustumCulled = false; scene.add(wheels); cast.forEach((c) => { for (let k = 0; k < 4; k++) wheels.setColorAt(c.i * 4 + k, col.set(c.color).lerp(new THREE.Color('#ffffff'), 0.25)); });
   const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, uniforms: { a: { value: L.blob } }, vertexShader: 'varying vec2 q; void main(){ q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 q; uniform float a; void main(){ vec2 d = max(abs(q) - vec2(0.42, 0.55), 0.0) / vec2(0.58, 0.45); gl_FragColor = vec4(0.04, 0.03, 0.1, a * smoothstep(1.0, 0.0, length(d))); }' }), Math.max(1, cast.length)); shade.frustumCulled = false; shade.renderOrder = 2; scene.add(shade);
   const flame = new THREE.InstancedMesh(mergeColored([[new THREE.ConeGeometry(0.2, 1, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), '#ff8a1c'], [new THREE.ConeGeometry(0.12, 0.62, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.31), '#fff2b0']], false), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), 24); flame.frustumCulled = false; flame.count = 0; flame.renderOrder = 6; scene.add(flame);
@@ -240,7 +249,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     c.u.steer.value = clamp(c.steer + k[K.drift] * 0.25, -1.2, 1.2); c.u.cheer.value = c.cheer * (0.84 + Math.sin(st.time * 9 + c.i) * 0.16); c.u.hurt.value = c.hurt * 0.7;
     // wheels turn and steer
     c.wheel += sp * 26 * dt / 0.38 * 0.8; const wh = WHEELS[c.kind];
-    for (let j = 0; j < 4; j++) { const [wx, wz, rad, wide] = wh[j >> 1], sx = j % 2 ? 1 : -1; o.position.set(sx * wx, rad + (air ? -0.07 : 0), wz); o.rotation.set(c.wheel * 0.38 / rad, j < 2 ? -(c.steer * 0.42) : 0, 0, 'YXZ'); const ws = [1, 1.25, 0.76, 1][c.wheelKind] ?? 1, ww = c.wheelKind === 3 ? 1.5 : 1; o.scale.set(wide * ws * ww, rad * ws, rad * ws); o.updateMatrix(); wheels.setMatrixAt(c.i * 4 + j, M.multiplyMatrices(c.g.matrixWorld, o.matrix)); }
+    for (let j = 0; j < 4; j++) { placeWheel(o, c.kind, c.wheelKind, j, c.steer, c.wheel, air ? -0.07 : 0); wheels.setMatrixAt(c.i * 4 + j, M.multiplyMatrices(c.g.matrixWorld, o.matrix)); }
     // the shadow stays on the road: it shows where a jump will land
     const lift = Math.max(0, k[K.y] - floor), sh = (1 + lift * 0.1) * s; F.set(Math.sin(t.dir), slope, -Math.cos(t.dir)); R.set(Math.cos(t.dir), -Math.sin(t.bank), Math.sin(t.dir)); N.crossVectors(R, F).normalize(); q0.setFromUnitVectors(UP, N); o.position.set(x, floor + 0.05, z); o.quaternion.setFromAxisAngle(UP, -c.yaw).premultiply(q0); o.scale.set(2.35 * sh, 1, 3.3 * sh); o.updateMatrix(); shade.setMatrixAt(c.i, o.matrix); if (wake[0]) { o.position.y += 0.02; o.scale.set(4.6 * sh, 1, 5.6 * sh); o.updateMatrix(); wake[0].setMatrixAt(c.i, o.matrix); }
     // ---- dust, marks, sparks, fire
@@ -316,7 +325,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
         const col = colour >= 0 && COLOURS[colour] ? COLOURS[colour][1] : c.color;
         // The body shape only depends on the body, its colour and the driver: wheels and extras are separate, so leave the body alone when only those changed.
         if (c.pending) { c.builtKind = c.kind; c.builtCol = col; } else if (c.kind !== c.builtKind || col !== c.builtCol) { c.builtKind = c.kind; c.builtCol = col; c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, col, c.trim, c.avatar || {}); c.far.geometry = coarse(c.m.geometry, FAR); }
-        for (let j = 0; j < 4; j++) wheels.setColorAt(c.i * 4 + j, col2(wk, col)); wheels.instanceColor.needsUpdate = true;
+        for (let j = 0; j < 4; j++) wheels.setColorAt(c.i * 4 + j, wheelTint(wk, col)); wheels.instanceColor.needsUpdate = true;
         if (c.extraMesh) { c.g.remove(c.extraMesh); c.extraMesh.geometry.dispose(); c.extraMesh = null; }
         if (ex > 0) { c.extraMesh = extraShape(ex); c.g.add(c.extraMesh); } } }
       if (k) drive(c, k, dt, f, focus.has(i)); if (c.src.avatar && (st.frames + i * 7) % 60 === 0) { const l = JSON.stringify(c.src.avatar); if (l !== c.look) { c.look = l; c.avatar = c.src.avatar; c.builtKind = -1; c.lookKey = ''; if (!c.pending) { c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, c.color, c.trim, c.src.avatar); c.far.geometry = coarse(c.m.geometry, FAR); } } } });
