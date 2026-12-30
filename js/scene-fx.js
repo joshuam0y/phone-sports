@@ -1,6 +1,8 @@
 // Ball trail, aim line, wind-blown petals and short particle effects.
 import * as THREE from '../vendor/three.module.js';
-import { lerp, smooth } from './scene-util.js';
+import { surfaceAt } from './course.js';
+import { CATCH, slope } from './physics.js';
+import { clamp, lerp, smooth } from './scene-util.js';
 
 const MAX = 360;
 export class Particles {
@@ -191,23 +193,74 @@ export class AimLine {
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.visible = false; scene.add(this.mesh);
   }
-  update(show, p, aim, length, width, color, ground) {
+  /** path: the points the ball rolls along; without one it is a straight line. */
+  update(show, p, aim, length, width, color, ground, path = null) {
     this.mesh.visible = show; if (!show) return;
     this.uniforms.uColor.value.set(color);
     const key = `${p.x},${p.y},${p.z},${aim},${length},${width}`;
-    if (key === this.key && ground === this.g) return;
-    this.key = key; this.g = ground; this.uniforms.uLen.value = length; this.uniforms.uW.value = width;
-    const fx = Math.sin(aim), fz = -Math.cos(aim);
+    if (key === this.key && ground === this.g && path === this.path) return;
+    this.key = key; this.g = ground; this.path = path; this.uniforms.uW.value = width;
+    let fx = Math.sin(aim), fz = -Math.cos(aim), k = 1, run = 0;
+    if (path) { length = 0; for (let i = 1; i < path.length; i++) length += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); }
+    this.uniforms.uLen.value = path ? length * 1.5 : length;
     for (let i = 0; i < AIM; i++) {
-      const d = 0.2 + (length - 0.2) * i / (AIM - 1);
+      const d = 0.2 + Math.max(0.1, length - 0.2) * i / (AIM - 1);
+      let mx = p.x + fx * d, mz = p.z + fz * d;
+      if (path && path.length > 1) { // walk along the points
+        let step = 0;
+        for (; k < path.length; k++) { step = Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]); if (run + step >= d || k === path.length - 1) break; run += step; }
+        const [ax, az] = path[k - 1], [bx, bz] = path[k], q = step ? Math.min(1, (d - run) / step) : 0;
+        mx = ax + (bx - ax) * q; mz = az + (bz - az) * q;
+        if (step) { fx = (bx - ax) / step; fz = (bz - az) / step; }
+      }
       for (const s of [0, 1]) {
-        const o = (s - 0.5) * width, x = p.x + fx * d - fz * o, z = p.z + fz * d + fx * o, k = i * 2 + s;
-        this.pos.set([x, ground(x, z) + 0.03, z], k * 3); this.uv.set([s, d], k * 2);
+        const o = (s - 0.5) * width, x = mx - fz * o, z = mz + fx * o, n = i * 2 + s;
+        this.pos[n * 3] = x; this.pos[n * 3 + 1] = ground(x, z) + 0.03; this.pos[n * 3 + 2] = z; this.uv[n * 2] = s; this.uv[n * 2 + 1] = d;
       }
     }
     this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.geometry.attributes.uv.needsUpdate = true;
   }
 }
+
+const ARROWS = 160;
+/** For putting: arrows that slide downhill wherever the green is not flat, and a ring round the hole that says: this close is in. */
+export class Slopes {
+  constructor(scene) {
+    const shape = new THREE.Shape(); // a soft arrow head pointing at +z
+    shape.moveTo(0, -0.17); shape.quadraticCurveTo(0.02, -0.17, 0.13, 0.06); shape.quadraticCurveTo(0.14, 0.12, 0.08, 0.1); shape.quadraticCurveTo(0, 0.02, -0.08, 0.1); shape.quadraticCurveTo(-0.14, 0.12, -0.13, 0.06); shape.quadraticCurveTo(-0.02, -0.17, 0, -0.17);
+    const flat = (color, opacity) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
+    this.mesh = new THREE.InstancedMesh(new THREE.ShapeGeometry(shape, 6).rotateX(-Math.PI / 2).rotateY(Math.PI), flat(0xffffff, 0.95), ARROWS);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ARROWS * 3).fill(1), 3);
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(CATCH - 0.07, CATCH, 56).rotateX(-Math.PI / 2), flat(0xffffff, 0.75));
+    for (const m of [this.mesh, this.ring]) { m.frustumCulled = false; m.renderOrder = 3; m.visible = false; scene.add(m); }
+    this.list = []; this.o = new THREE.Object3D(); this.c = new THREE.Color();
+  }
+  update(show, hole, from, ground, time) {
+    this.mesh.visible = show; this.ring.visible = show && !hole.noFlag; if (!show) return;
+    const key = `${from.x},${from.z}`;
+    if (key !== this.key || hole !== this.hole) {
+      this.key = key; this.hole = hole; this.list = [];
+      const { cup } = hole, lane = hole.mini ? Math.max(...hole.path.map((p) => Math.hypot(p.x - from.x, p.z - from.z))) + 1 : 0, far = Math.max(lane, Math.hypot(cup.x - from.x, cup.z - from.z) + 1.5), size = Math.max(0.55, far / 22);
+      const close = (x, z) => { const t = clamp(((x - from.x) * (cup.x - from.x) + (z - from.z) * (cup.z - from.z)) / Math.max(0.01, (cup.x - from.x) ** 2 + (cup.z - from.z) ** 2), 0, 1); return Math.hypot(x - from.x - (cup.x - from.x) * t, z - from.z - (cup.z - from.z) * t); };
+      const cx = (cup.x + from.x) / 2, cz = (cup.z + from.z) / 2;
+      for (let x = Math.round((cx - far) / size) * size; x < cx + far; x += size) for (let z = Math.round((cz - far) / size) * size; z < cz + far; z += size) {
+        if (this.list.length >= ARROWS || surfaceAt(hole, x, z) !== 'green' || !hole.mini && close(x, z) > 2) continue;
+        const [gx, gz] = slope(hole, x, z), steep = Math.hypot(gx, gz);
+        if (steep > 0.012) this.list.push({ x, z, dx: -gx / steep, dz: -gz / steep, steep, size, at: (x * 7.3 + z * 3.1) % 1 });
+      }
+      this.list.forEach((a, i) => this.mesh.setColorAt(i, this.c.set(0xffffff).lerp(HOT, clamp((a.steep - 0.03) / 0.12, 0, 1))));
+      this.mesh.count = this.list.length; this.mesh.instanceColor.needsUpdate = true;
+      this.ring.position.set(cup.x, ground(cup.x, cup.z) + 0.02, cup.z);
+    }
+    this.list.forEach((a, i) => {
+      const q = (((time * (0.5 + a.steep * 5) + a.at) % 1) + 1) % 1, x = a.x + a.dx * (q - 0.5) * a.size, z = a.z + a.dz * (q - 0.5) * a.size, s = a.size * 1.5 * Math.sin(q * Math.PI);
+      this.o.position.set(x, ground(x, z) + 0.04, z); this.o.rotation.set(0, Math.atan2(a.dx, a.dz), 0); this.o.scale.setScalar(s + 1e-4);
+      this.o.updateMatrix(); this.mesh.setMatrixAt(i, this.o.matrix);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+const HOT = new THREE.Color(0xff3d8b);
 
 /** Decides which effects are due, without touching the ball object. */
 export class BallWatcher {

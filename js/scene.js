@@ -1,11 +1,12 @@
 // The big-screen view. See docs/DESIGN.md for the contract.
 import * as THREE from '../vendor/three.module.js';
 import { surfaceAt } from './course.js';
+import { puttLine } from './advice.js';
 import { stepBall } from './physics.js';
 import { createQuality } from './quality.js';
 import { Character } from './scene-character.js';
 import { buildHole, buildSky, HORIZON } from './scene-world.js';
-import { AimLine, BallWatcher, Landing, Particles, Petals, Trail } from './scene-fx.js';
+import { AimLine, BallWatcher, Landing, Particles, Petals, Slopes, Trail } from './scene-fx.js';
 import { clamp, damp, lerp, smooth, wrapAngle } from './scene-util.js';
 
 const FOV = 50;
@@ -39,7 +40,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
   // Uniforms shared by everything that moves with time or wind.
   const env = { time: { value: 0 }, wind: { value: new THREE.Vector2(1, 0) }, ball: { value: V(0, -99, 0) } };
   const sky = buildSky(SUN); scene.add(sky);
-  const particles = new Particles(scene), petals = new Petals(scene), trail = new Trail(scene), landing = new Landing(scene), aimLine = new AimLine(scene, env.time);
+  const particles = new Particles(scene), petals = new Petals(scene), trail = new Trail(scene), landing = new Landing(scene), slopes = new Slopes(scene), aimLine = new AimLine(scene, env.time);
   const watcher = new BallWatcher();
 
   const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x555555 }));
@@ -258,6 +259,15 @@ export function createScene(canvas, { adaptive = true } = {}) {
     g.rotation.y += wrapAngle(a - g.rotation.y) * damp(4, dt);
   }
 
+  /** The way a putt rolls, only worked out again when the ball, the aim or the strength changed. */
+  let puttKey = '', puttPath = null;
+  function puttWay(need) {
+    if (!Number.isFinite(need)) return null;
+    const key = `${act.pos.x},${act.pos.z},${act.aim},${need}`;
+    if (key !== puttKey || !puttPath) { puttKey = key; puttPath = puttLine({ hole: world.hole, pos: act.pos, aim: act.aim, power: need }); }
+    return puttPath.length > 2 ? puttPath : null;
+  }
+
   // ---- effects ----
   /** Where a ball in the air touches the ground, worked out once when it leaves. */
   function landsAt(ball) {
@@ -306,7 +316,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     ambient.color.set(th.ambient[0]); ambient.groundColor.set(th.ambient[1]); ambient.intensity = th.ambient[2];
     sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
     sky.userData.theme(th); petals.theme(th.air, th.falling);
-    particles.clear(); trail.clear(); watcher.reset(); landing.update(false); comesDown = null;
+    particles.clear(); trail.clear(); watcher.reset(); landing.update(false); slopes.update(false); puttPath = null; comesDown = null;
     act = null; hadBall = false; celebrate = 0; lastPhase = null; cam.snap = true;
     drawPen(null);
     thin();
@@ -324,7 +334,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     let focus = null, shade = 26;
     if (phase === 'lobby' || phase === 'gameOver') { // the final scores have everybody in one row again, winners dancing
       drawPen(null);
-      act = null; aimLine.update(false); landing.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
+      act = null; aimLine.update(false); landing.update(false); slopes.update(false); trail.clear(); ballMesh.visible = ballShade.visible = false;
       for (const s of spare) s.visible = s.userData.disc.visible = false;
       focus = lobbyView();
       const t = world.hole.tee, row = everyone.length > 4 ? Math.ceil(everyone.length / 2) : everyone.length; // more than four stand in two rows, winners in front
@@ -338,7 +348,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
       });
     } else if (!player && !act) {
       focus = lobbyView();
-      aimLine.update(false); landing.update(false); ballMesh.visible = ballShade.visible = false;
+      aimLine.update(false); landing.update(false); slopes.update(false); ballMesh.visible = ballShade.visible = false;
     } else {
       // After a shot the game already names the next player, so the shot in
       // progress is remembered from the moment it was addressed.
@@ -436,7 +446,8 @@ export function createScene(canvas, { adaptive = true } = {}) {
 
       // aim line: to the cup for putts, a pointer of fixed length otherwise
       const dc = cupDist(act.pos);
-      aimLine.update(!act.flying, act.pos, act.aim, putt ? clamp(dc * 1.25, 3, 45) : 13, putt ? 0.2 : 0.34, act.color, world.ground);
+      aimLine.update(!act.flying, act.pos, act.aim, putt ? clamp(dc * 1.25, 3, 45) : 13, putt ? 0.24 : 0.34, act.color, world.ground, putt && !act.flying ? puttWay(player?.need) : null);
+      slopes.update(putt && !act.flying, world.hole, act.pos, world.ground, time);
       env.ball.value.copy(act.flying ? pos : act.pos);
       focus = act.flying ? pos : tmp2.copy(act.pos).addScaledVector(tmp.set(Math.sin(act.aim), 0, -Math.cos(act.aim)), 8);
       shade = act.flying ? 34 + Math.min(30, (pos.y - gy) * 0.8) : 26;

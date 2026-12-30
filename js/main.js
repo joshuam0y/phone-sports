@@ -6,7 +6,7 @@ import { drawHole, holeKey } from './hole-map.js';
 import { far, farParts, mph, readShot, yards } from './units.js';
 import { tipOf } from './tips.js';
 import { createReadyCard } from './ready-card.js';
-import { powerNeeded, shapeOf, tipFor, landing } from './advice.js';
+import { powerNeeded, shapeOf, slopeWords, swingWords, tipFor, landing } from './advice.js';
 import * as rules from './rules.js';
 import { cleanStats } from './tally.js';
 import { paintStats } from './stats-table.js';
@@ -609,7 +609,7 @@ function next() {
 let needKey = '', needValue = null;
 function needFor(p) {
   if (!p?.pos || game.phase !== 'ready') return null;
-  const key = JSON.stringify([game.holeIndex, p.club, p.pos.x, p.pos.z, game.wind]);
+  const key = JSON.stringify([game.course, game.short, game.holeIndex, p.club, p.pos.x, p.pos.z, game.wind]);
   if (key !== needKey) { needKey = key; needValue = powerNeeded({ hole: rules.holeOf(game), pos: p.pos, club: p.club, wind: game.wind }); }
   return needValue;
 }
@@ -622,9 +622,22 @@ function landFor(p) {
   return landValue;
 }
 function paintMap(active) {
-  drawHole($('tvMap'), { hole: rules.holeOf(game), pos: active.pos, land: watching ? null : landFor(active), color: active.color, others: game.players.filter((p) => p !== active && !p.done && p.pos) });
+  drawHole($('tvMap'), { hole: rules.holeOf(game), pos: active.pos, land: aidNow(active)?.land ?? null, color: active.color, others: game.players.filter((p) => p !== active && !p.done && p.pos) });
 }
+/** Everything that helps with the shot in front of somebody. It goes to phones and friends' computers as it is. */
+let slopeKey = '', slopeValue = '';
+function aidFor(p) {
+  const need = needFor(p); if (need == null) return null;
+  const hole = rules.holeOf(game), key = JSON.stringify([game.course, needKey]);
+  if (key !== slopeKey) { slopeKey = key; slopeValue = p.club === 'putter' ? slopeWords(hole, p.pos) : ''; }
+  return { need, land: landFor(p), slope: slopeValue };
+}
+/** On a friend's computer it comes with the picture. */
+const aidNow = (p) => (!watching ? aidFor(p) : p && game.phase === 'ready' && Number.isFinite(aidSeen?.need) ? { need: aidSeen.need, land: Number.isFinite(aidSeen.land?.x) && Number.isFinite(aidSeen.land?.z) ? aidSeen.land : null, slope: String(aidSeen.slope ?? '').slice(0, 60) } : null);
+let aidSeen = null;
 function markPower(need) {
+  $('powerWords').hidden = need == null;
+  if (need != null) $('powerWords').textContent = swingWords(need);
   const mark = $('power').querySelector('b');
   mark.hidden = need == null;
   if (need != null) mark.style.left = `${Math.min(98, need * 100)}%`;
@@ -688,6 +701,7 @@ function changed() {
       turnName: active?.name ?? '',
       club: me.club,
       need: active?.id === id ? needFor(me) : null,
+      slope: active?.id === id ? aidFor(me)?.slope ?? '' : '',
       map: game.phase === 'lobby' || arcade.active || !active?.pos ? null : { hole: holeKey(rules.holeOf(game)), pos: { x: active.pos.x, z: active.pos.z }, land: landFor(active), color: active.color, wind: game.wind },
       clubs: Object.values(CLUBS).filter((c) => !rules.holeOf(game).mini || c.id === 'putter').map(({ id: clubId, name, carry }) => ({ id: clubId, name, carry })),
       distance: me.pos ? distanceFor(me) : null,
@@ -733,7 +747,7 @@ function keepSending(dt) {
 function sendSnapshot(must = true) {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) w.frames.push(snap, performance.now(), must);
 }
@@ -887,11 +901,12 @@ function paint() {
   $('windArrow').style.transform = `rotate(${Math.atan2(wind.x, -wind.z)}rad)`;
   $('windSpeed').textContent = `Wind ${mph(Math.hypot(wind.x, wind.z))} mph`;
   $('turn').hidden = !active;
-  if (game.phase === 'ready' || !golfing) markPower(watching ? null : needFor(active));
+  if (game.phase === 'ready' || !golfing) markPower(aidNow(active)?.need ?? null);
   if (active) {
     $('turnName').textContent = active.golfOut ? 'Waiting for the players' : active.connected ? active.name : `Waiting for ${active.name}'s phone`;
     const [n, unit] = farParts(distanceFor(active)); $('turnFar').firstElementChild.textContent = n; $('turnFar').lastElementChild.textContent = `${unit} to the flag`;
-    $('turnInfo').textContent = `${CLUBS[active.club]?.name ?? ''}, up to ${yards(CLUBS[active.club]?.carry ?? 0)} yards`;
+    const slopes = aidNow(active)?.slope;
+    $('turnInfo').textContent = slopes ? slopes : `${CLUBS[active.club]?.name ?? ''}, up to ${yards(CLUBS[active.club]?.carry ?? 0)} yards`;
     if (golfing && !inLobby) paintMap(active);
   }
 
@@ -1007,7 +1022,7 @@ function frame(now) {
   const picture = {
     ball: drawnBall(),
     winners: game.phase === 'gameOver' ? golfFinish()[0] ?? [] : null,
-    player: active?.pos ? { id: active.id, avatar: active.avatar, handed: active.handed, pos: active.pos, color: active.color, club: active.club, aim: active.aim } : null,
+    player: active?.pos ? { id: active.id, avatar: active.avatar, handed: active.handed, pos: active.pos, color: active.color, club: active.club, aim: active.aim, need: active.id === rules.currentPlayer(game)?.id ? aidNow(active)?.need : null } : null,
     others: game.players.filter((p) => p.id !== active?.id && (game.phase === 'gameOver' || spots[p.id] || (!p.done && p.pos)))
       .map(({ id, avatar, pos, color, done }) => ({ id, avatar, color, pos: done ? null : pos, spot: spots[id] })),
     phase: practice ? (rolling(ball) ? 'flight' : 'result') : onRange(range) ? 'ready' : game.phase,
@@ -1328,6 +1343,8 @@ function watch() {
       range = msg.range;
       leader = msg.leader;
       practice = msg.practice;
+      const aidChanged = JSON.stringify(aidSeen) !== JSON.stringify(msg.aid ?? null);
+      aidSeen = msg.aid ?? null;
       spots = msg.spots ?? {};
       homes = cleanHomes(msg.homes);
       stands.apply(msg.watch);
@@ -1342,7 +1359,7 @@ function watch() {
         ball = { ...msg.ball, x, y, z, events };
       }
       arcade.applySnapshot(msg);
-      if (practiceChanged || tourChanged || briefChanged || JSON.stringify(game) !== before) paint();
+      if (practiceChanged || aidChanged || tourChanged || briefChanged || JSON.stringify(game) !== before) paint();
     },
     onClose(reason) {
       if (gone) return;
