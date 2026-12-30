@@ -122,10 +122,14 @@ export function intensityOf(sport, s, mode) {
     }
     case 'basketball': {
       if (over) return 2;
-      const round = Number(s.round) || 0, left = Number(s.left);
-      if (mode !== 'racks' && round >= 3) return 2;
-      if (Number.isFinite(left) && left <= 5 && ph === 'play' && (mode === 'racks' || round >= 2)) return 2;
-      return closeRace(s.score, 2) && nums(s.score).some((x) => x > 0) ? 1 : 0;
+      const left = Number(s.left), late = Number.isFinite(left) && ph === 'play', points = nums(s.score);
+      if (mode === 'one' || mode === 'two') { // to so many points, or against the clock
+        const top = Math.max(0, ...points), close = closeRace(points, 4);
+        if (s.sudden || top >= 18 || (late && left <= 20)) return 2;
+        return (close && top >= 8) || (late && left <= 60) ? 1 : 0;
+      }
+      if (late && left <= 10) return 2;
+      return (late && left <= 30) || (closeRace(s.score, 2) && points.some((x) => x > 0)) ? 1 : 0;
     }
     case 'darts': {
       if (over) return 2;

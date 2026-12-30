@@ -8,6 +8,7 @@ import { createKartPad } from './phone-kart.js';
 import { createPartyPad } from './phone-party.js';
 import { createPhoneVote } from './phone-vote.js';
 import { createSlidePad } from './phone-slide.js';
+import { createHoopsPad } from './phone-hoops.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
@@ -310,6 +311,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     send(msg);
     if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;
+    if (event.t === 'hoops') { if (event.kind === 'pump') sound.tone(118, 62, 0.09, 0.4); else sound.tone(420, 760, 0.1, 0.16); return; } // a pump sounds like the ball on the floor
     say(event.t === 'track' ? (event.kind === 'pump' ? '' : 'Nice!') : PARTY[event.t] ?? (event.t === 'bow' ? 'Loose!' : event.t === 'box' ? PUNCHES[event.punch] : event.t === 'sword' ? 'Slash!' : `${Math.round(power * 100)}% power`));
     sound.tone(320, 140, 0.16, 0.12 + 0.2 * Math.min(1, power));
     clearInterval(resendTimer);
@@ -374,6 +376,10 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('acButtons').after(make('<button type="button" id="acTable" class="big" hidden>Back to the table</button>'));
   $('acTable').onclick = () => { table.back(); paint(); };
 
+  // ---------- basketball: the money rack, the move of the moment ----------
+  const hoops = createHoopsPad({ make, sound, press: (id) => send({ t: 'button', id, seq: nextSeq() }) });
+  $('acGrip').before(hoops.node);
+
   // ---------- hold to bowl, or to aim ----------
   function paintHold(words, more) {
     const kind = HOLDING[play?.detect] ?? HOLDING.bowl;
@@ -421,7 +427,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('acMenu').onclick = () => send({ t: 'end' });
 
   function paintButtons() {
-    const list = (Array.isArray(play?.buttons) && !sport.over && play.detect !== 'steer' ? play.buttons : []).slice(0, 12);
+    const list = (Array.isArray(play?.buttons) && !sport.over && play.detect !== 'steer' && !play.hoops ? play.buttons : []).slice(0, 12);
     const box = $('acButtons'), key = JSON.stringify(list);
     if (box.dataset.key === key) return; // rebuilt only when they change, so a press is never lost
     box.dataset.key = key;
@@ -476,6 +482,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     panel.dataset.cue = /^(Backhand|Forehand|Overhead)/.exec(prompt)?.[1] ?? ''; // told in colour too, there is little time to read
     panel.dataset.turn = String(Boolean(play?.yourTurn && !sport.over));
     paintButtons();
+    const court = !sport.over && sport.playing && play?.hoops && open() ? play.hoops : null;
+    hoops.paint(court); panel.toggleAttribute('data-hoops', Boolean(court));
     $('acOver').hidden = !sport.over;
     paintStats(sport.over ? sport.stats : null);
     $('acSkip').hidden = sport.over || !play?.replay;
@@ -557,7 +565,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     /** Should this touch on the play screen be ignored? */
     blocks(e) {
       if (play?.detect === 'steer' || play?.pad || play?.rink) return false; // steering is not swinging
-      if ($('acHold').contains(e.target)) return false; // its press and release are the shot
+      if ($('acHold').contains(e.target) || hoops.has(e.target)) return false; // its press and release are the shot
       return holding !== null || performance.now() < busyUntil;
     },
     hint: () => (menu.sport === 'golf' ? null : holdFor(sportById(menu.sport))),

@@ -34,6 +34,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   if (msg?.t === 'guard') return inputs.includes('box') ? { t: 'guard', on: msg.on === true } : null;
   if (msg?.t === 'blade') return inputs.includes('sword') ? { t: 'blade', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1), f: between(msg.f, -1, 1) } : null;
   if (msg?.t === 'bow' && inputs.includes('bow')) return { t: 'bow', ...pointing(msg) };
+  if (msg?.t === 'hoops') return inputs.includes('shoot') && ['pump', 'swipe'].includes(msg.kind) ? { t: 'hoops', kind: msg.kind, dir: between(msg.dir, -1, 1), power: between(msg.power, 0, 1.1) } : null; // basketball 1 on 1
   if (!inputs.includes(msg?.t) || !Number.isFinite(msg.power)) return null;
   const power = between(msg.power, 0, 1.1), spin = between(msg.spin, -1, 1), lift = between(msg.lift, -1, 1);
   switch (msg.t) {
@@ -460,9 +461,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   const playOf = (seat) => {
-    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, pad, leap } = match.sport.phoneState(seat.pid);
+    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, pad, leap, hoops } = match.sport.phoneState(seat.pid);
     const replay = Boolean(match.replays?.active); // it plays to the end, unless somebody skips it
-    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
+    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
   };
 
   /** True when the message was for the menu or a sport, and golf must not see it. */

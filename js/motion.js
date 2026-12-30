@@ -73,6 +73,8 @@ export const TUNING = {
   steer: { full: 38, dead: 2.5 },
   // air hockey: the thumb does it all (phone-slide.js); this entry lets the menu know the kind
   slide: { fullRate: 1 },
+  // Basketball 1 on 1 (motion-hoops.js). pump, rest: m/s down and back; pumpMs, swipeMs: between two; swipe: m/s sideways, turn: deg/s round
+  hoops: { fullRate: 1200, pump: 0.32, rest: 0.08, pumpMs: 170, swipe: 1.5, turn: 330, swipeMs: 550, above: 1.2, armedMs: 1300, plain: 330, busy: 760 },
   // reachX, reachY: deg from the middle to the edge; tip: how much a sideways tip counts next to turning; backMs: a shot is aimed this long before the tap
   point: { fullRate: 1, reachX: 27, reachY: 20, tip: 0.6, backMs: 50 }, hunt: { fullRate: 1, reachX: 24, reachY: 17, tip: 0.6, backMs: 50 },
   // deg/s. min, solo: slowest cast with and without drawing back first; jerk, any: a pull up, or any other way; lift: m/s. still, full: share of a lively circle
@@ -387,7 +389,7 @@ export class MotionDetector {
     const falling = top.long[1] < m.startHeight && m.topHeight < m.startHeight + 0.03;
     if (upright && falling) need = Math.max(need, this.kind === 'shoot' && wind ? TUNING.shootingRate : TUNING.loweringRate);
     if (this.idle.length >= TUNING.busyMoves && top.t - this.idle[0] < TUNING.busyMs) need = Math.max(need, TUNING.busyRate);
-    return rate >= need;
+    return rate >= need && !this.unlikely?.(rate, m, top); // unlikely: what a detector built on this one knows better
   }
 
   // ---------- messages ----------

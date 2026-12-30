@@ -75,6 +75,15 @@ export const LESSONS = {
       F(4.1, 2, [-0.28, 1.68, 0.42], [0, 1, 0.1], [0, 0.1, -1]), F(4.35, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]), F(5.5, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]),
     ],
   },
+  hoops: {
+    title: 'Playing 1 on 1', view: 'back', tv: true,
+    steps: ['You have the ball: pump the phone down, like a dribble, to run.', 'They have the ball: swipe sideways to steal it.', 'They jump? Flick up to block. You shoot: flick up, then forward.'],
+    frames: [
+      F(0, 0, [-0.24, 1.15, 0.42], [0, 1, 0.05], [0, 0, -1]), F(0.5, 0, [-0.24, 0.95, 0.44], [0, 1, 0.15], [0, 0.1, -1]), F(0.9, 0, [-0.24, 1.15, 0.42], [0, 1, 0.05], [0, 0, -1]), F(1.3, 0, [-0.24, 0.95, 0.44], [0, 1, 0.15], [0, 0.1, -1]), F(1.7, 0, [-0.24, 1.15, 0.42], [0, 1, 0.05], [0, 0, -1]), F(2.1, 0, [-0.24, 0.95, 0.44], [0, 1, 0.15], [0, 0.1, -1]), F(2.6, 0, [-0.24, 1.15, 0.42], [0, 1, 0.05], [0, 0, -1]),
+      F(3.4, 1, [-0.5, 1.12, 0.36], [-0.2, 1, 0], [0.2, 0, -1], { turn: -0.25 }), F(3.65, 1, [0.08, 1.12, 0.48], [0.2, 1, 0], [-0.2, 0, -1], { turn: 0.3 }), F(4.5, 1, [0.08, 1.12, 0.48], [0.2, 1, 0], [-0.2, 0, -1], { turn: 0.3 }),
+      F(5.2, 2, [-0.24, 1.1, 0.42], [0, 1, 0.05], [0, 0, -1]), F(5.45, 2, [-0.28, 1.68, 0.4], [0, 1, 0], [0, 0, -1]), F(6.1, 2, [-0.28, 1.68, 0.42], [0, 1, 0.1], [0, 0.1, -1]), F(6.35, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]), F(7.5, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]),
+    ],
+  },
   dart: {
     title: 'Throwing a dart', view: 'back', tv: true, palm: true,
     steps: ['Hold it like a TV remote, top at the screen, thumb on the button.', 'Keep holding and tilt until the ring is on your target.', 'Flick forward and lift your thumb. Keep hold of the phone!'],
@@ -177,6 +186,7 @@ export function lessonsFor(sportId, mode) {
   const sport = sportById(sportId);
   if (!sport) return [];
   if (sportId === 'baseball') return mode === 'derby' ? ['bat'] : ['bat', 'throw'];
+  if (sportId === 'basketball') return mode === 'one' || mode === 'two' ? ['shoot', 'hoops'] : ['shoot'];
   if (sportId === 'volleyball') return ['volley'];
   return [sport.inputs[0] ?? 'golf'];
 }

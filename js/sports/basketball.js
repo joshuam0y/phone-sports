@@ -1,53 +1,116 @@
-// Basketball shootout: four quick rounds, or racks one by one. See docs/SPORTS.md.
-import { COUNT, JUMP, createBasketball, MODES, ROUNDS, TIPS } from './basketball-core.js';
+// Basketball: the three point contest, 1 on 1 and 2 on 2. What the screen says, what each phone is asked to do, and the sounds. See docs/SPORTS.md.
+import { JUMP, MODES, TIPS, createBasketball } from './basketball-core.js';
+import { DUNK, STEAL } from './basketball-game-core.js';
 import { createBasketballScene } from './basketball-scene.js';
+import { createHoopsScene } from './basketball-game-scene.js';
 import { createShell } from './shell.js';
 
 export const SPORTS = [{ id: 'basketball', name: 'Basketball', controller: 'shoot', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 /** A word about the last shot, or ''. aim: [flick, wanted, number of the tip] */
-const coach = ([power, , tip]) => (power < 0 ? '' : TIPS[tip] || 'Lovely shot');
+const coach = ([power, , tip]) => (power < 0 ? '' : TIPS[Math.round(tip)] || 'Lovely shot');
+const RACKS = [1, 2, 3, 4, 5].map((n) => ({ id: `rack${n}`, label: `Rack ${n}` }));
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createBasketball({ mode, players, random, jump: true }), view = createBasketballScene(canvas, { players: g.players, mode: g.mode });
-  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
-  const timed = g.mode === 'timed', solo = g.players.length === 1;
+/** The contest: words on the screen, and what a phone shows. */
+function contest(g) {
+  const solo = g.players.length === 1;
+  return {
+    hud: (f) => ({
+      title: 'Three point contest', info: g.heats > 1 && f.ph !== 'pick' ? `Group ${f.heat + 1} of ${g.heats}` : '', clock: f.ph === 'intro' || f.ph === 'play' ? f.left : null,
+      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: f.ph === 'play' && p.heat === f.heat, off: !f.on[i] })),
+      prompt: f.ph === 'pick' ? 'Pick your money rack on your phone' : f.ph === 'intro' ? 'Flick up to jump, then flick forward' : f.ph === 'play' && solo && f.aim[0] ? coach(f.aim[0]) : '',
+    }),
+    phone(p) {
+      const i = g.players.indexOf(p), waits = p.heat > g.heat, status = `${p.score} point${p.score === 1 ? '' : 's'}`;
+      if (g.phase === 'pick' || (waits && !p.sure)) return { prompt: p.sure ? `Rack ${p.money + 1}: all money balls!` : 'Tap your money rack', status: 'Worth 2 each', buttons: RACKS, hoops: { rack: p.money + 1, sure: p.sure } };
+      if (waits) return { prompt: 'You shoot in the next group', buttons: RACKS, hoops: { rack: p.money + 1, sure: true } };
+      if (g.active(i)) {
+        const up = g.clock - (p.leapAt ?? -9) < JUMP.air, s = g.stop(p), what = s.rack < 0 ? 'Far ball: 3 points' : g.worth(p) === 2 ? 'Money ball: 2 points' : '';
+        return { yourTurn: true, detect: 'shoot', leap: p.state === 'ready' && !up, prompt: up ? 'Now flick forward!' : 'Flick up to jump', status, hoops: { icon: up ? 'flick' : 'up', now: up, hint: what } };
+      }
+      if (g.phase === 'intro' && p.heat === g.heat) return { detect: 'shoot', prompt: 'Get ready to shoot', status, hoops: { icon: 'ball', hint: 'Phone in front of your chest' } };
+      return { prompt: 'Well done! Watch the others', status, hoops: { icon: 'wait' } };
+    },
+  };
+}
+
+/** 1 on 1 and 2 on 2: always exactly one thing to do. */
+function game(g) {
+  const ends = g.end.name, say = (icon, prompt, hint = '', now = false, more = {}) => ({ prompt, hoops: { icon, hint, now, ...more } });
+  function move(p) {
+    const h = g.handler(), s = g.ball, by = g.bodies[s.by], mate = g.mates(p)[0];
+    if (s.mode === 'dunk') return s.by === p.k ? say('flick', 'Slam it! Flick!', '', true) : by.team !== p.team ? say('up', 'Flick up to block!', '', true) : say('ball', 'Up it goes!');
+    if (s.mode === 'pass') return s.to !== p.k ? say(g.poss === p.team ? 'open' : 'guard', g.poss === p.team ? 'Nice pass' : 'Guard them') : s.lob ? say('up', 'Flick up! Alley-oop!', '', true) : say('ball', 'Here it comes!');
+    if (s.mode === 'shot' || s.mode === 'loose') return s.mode === 'shot' && by.team !== p.team && g.clock - s.at < 0.3 ? say('up', 'Flick up to block!', '', true) : say('up', 'Jump for the ball!', 'If it misses, flick up');
+    if (h === p) {
+      const oop = mate && g.canLob(p, mate), more = mate ? { pass: oop ? 'Alley-oop!' : `Pass to ${mate.cpu ? 'teammate' : mate.name}` } : {}, foe = g.nearest(p), free = !foe || g.far(foe, p) > 1.65 || foe.stun > 0;
+      if (g.air(p) < JUMP.air) return say('flick', 'Now flick forward!', '', true, more);
+      if (!g.cleared) return say('pump', 'Take it out!', 'Pump to run faster', false, more);
+      if (g.expose > 0) return say('swipe', 'Swipe! Save the ball', 'To any side', true, more);
+      if (g.out(p) < DUNK.from) return say('up', 'Flick up to dunk!', '', true, more);
+      if (g.shot < 4.5) return say('up', 'Shoot now! Flick up', '', true, more);
+      return free && g.out(p) < 7.6 && g.clock - p.handAt > 0.8 ? say('up', 'Open! Flick up to shoot', 'Or pump to run to the hoop', true, more) : say('pump', 'Pump to run', 'Swipe to get past them', false, more);
+    }
+    if (g.poss === p.team) return say('open', 'Get the ball', 'Tap the button, or flick up', false, { pass: 'Pass to me!' });
+    if (h && g.air(h) < JUMP.air && g.far(h, p) < 2.4) return say('up', 'Flick up to block!', '', true);
+    if (h && g.expose > 0 && g.far(h, p) < STEAL.reach + 0.2) return say('swipe', 'Swipe now!', 'Steal the ball', true);
+    return say('guard', 'Guard them', 'Swipe when the ball glows');
+  }
+  return {
+    ends,
+    hud: (f) => ({
+      title: g.size === 2 ? '2 on 2' : '1 on 1', info: f.sudden ? 'Next basket wins' : ends, clock: f.left,
+      scores: g.teams.map((t, i) => ({ name: t.people.length > 1 ? t.people.join(', ') : t.short, color: t.color, text: String(f.score[i]), active: i === f.poss, off: t.members.every((k) => !g.bodies[k].cpu && !f.on[k]) })),
+      prompt: f.ph === 'intro' ? 'Pump to run. Flick up, then forward, to shoot' : f.ph === 'play' && f.ball[3] === 0 && f.shot < 5 && f.shot > 0 ? `Shoot! ${Math.ceil(f.shot)}` : '',
+    }),
+    phone(p) {
+      const status = `${g.score[p.team]} : ${g.score[1 - p.team]}`, base = { detect: 'hoops', status };
+      if (!g.isOn(p.k)) return { ...base, prompt: 'You are next!', hoops: { icon: 'wait', hint: 'You come on after the next basket' } };
+      if (g.phase === 'intro' || g.phase === 'set') return { ...base, ...(g.poss !== p.team ? say('guard', 'Get ready to defend') : g.ball.by === p.k ? say('ball', 'Your ball!') : say('open', 'Your team has the ball')) };
+      if (g.phase === 'score') return { ...base, ...say('ball', g.last && g.bodies[g.last.by].team === p.team ? 'Yes! What a basket' : 'Your ball next') };
+      const it = move(p); return { ...base, ...it, yourTurn: true, leap: true, buttons: it.hoops.pass ? [{ id: 'pass', label: it.hoops.pass }] : [] };
+    },
+  };
+}
+
+/** end, court: one id of each list in `votes` of the catalog. Without them: the first end, any court. */
+export function createSport({ mode, canvas, players, end, court, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
+  const g = createBasketball({ mode, players, random, end, court, jump: true }), real = g.mode !== 'racks', parts = real ? game(g) : contest(g);
+  const view = real ? createHoopsScene(canvas, { bodies: g.bodies, teams: g.teams, ends: parts.ends, place: g.court }) : createBasketballScene(canvas, { players: g.players, heats: g.heats, place: g.court });
+  const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a); let steps = 0, beat = 0;
   return createShell({
-    id: 'basketball', g, view, watching, send, toast, sound,
-    plain: ['t', 'left', 'hoop'], lists: ['p', 'balls'], rows: { p: 9, balls: 5, aim: 3 },
-    great: (kind) => kind === 'perfect',
+    id: 'basketball', g, view, watching, send, toast, sound, whole: true,
+    plain: ['t', 'left', 'shot', 'ball'], lists: ['p', 'balls', 'k'], rows: { p: 11, balls: 6, aim: 3, k: 9 },
+    great: (kind) => real && (kind === 'dunk' || kind === 'winner'),
     react(kind) {
-      if (kind === 'shot') noise(0.12, 900, 0.25);
-      if (kind === 'rim') { tone(410, 0.22, { type: 'triangle', to: 380, gain: 0.22 }); tone(1130, 0.12, { to: 1090, gain: 0.08 }); }
+      if (kind === 'shot' || kind === 'pass' || kind === 'lob' || kind === 'rise') noise(0.12, kind === 'pass' ? 1500 : 900, 0.22);
+      if (kind === 'rim' || kind === 'dunk') { tone(410, 0.22, { type: 'triangle', to: 380, gain: 0.22 }); tone(1130, 0.12, { to: 1090, gain: 0.08 }); }
+      if (kind === 'dunk') { tone(90, 0.35, { type: 'triangle', to: 45, gain: 0.5 }); noise(0.3, 700, 0.6); }
       if (kind === 'board') tone(170, 0.12, { type: 'triangle', to: 110, gain: 0.35 });
       if (kind === 'floor') tone(105, 0.09, { to: 60, gain: 0.3 });
-      if (kind === 'jump') tone(1320, 0.14, { type: 'triangle', gain: 0.12, delay: 0.16 });
       if (kind === 'swish' || kind === 'gold') noise(0.22, 3600, 0.7);
       if (kind === 'in' || kind === 'swish') { tone(660, 0.12, { type: 'triangle', gain: 0.16 }); tone(880, 0.18, { type: 'triangle', gain: 0.16, delay: 0.08 }); }
-      if (kind === 'gold') [784, 988, 1175].forEach((f, i) => tone(f, 0.25, { type: 'triangle', gain: 0.18, delay: i * 0.08 }));
+      if (kind === 'gold' || kind === 'winner') [784, 988, 1175].forEach((f, i) => tone(f, 0.25, { type: 'triangle', gain: 0.18, delay: i * 0.08 }));
+      if (kind === 'block') { noise(0.1, 1800, 0.8); tone(240, 0.16, { type: 'triangle', to: 120, gain: 0.35 }); }
+      if (kind === 'steal' || kind === 'ankles') [880, 1320].forEach((f, i) => tone(f, 0.1, { type: 'triangle', gain: 0.16, delay: i * 0.07 }));
+      if (kind === 'cross' || kind === 'swipe') noise(0.08, 2600, 0.25);
+      if (kind === 'picked') tone(740, 0.1, { type: 'triangle', to: 990, gain: 0.14 });
       if (kind === 'tick') tone(880, 0.06, { gain: 0.15 });
-      if (kind === 'rush') [880, 1175].forEach((f, i) => tone(f, 0.16, { type: 'square', gain: 0.06, delay: i * 0.12 }));
       if (kind === 'go') tone(988, 0.3, { type: 'square', gain: 0.06 });
-      if (kind === 'horn') { tone(196, 0.7, { type: 'sawtooth', gain: 0.12 }); tone(247, 0.7, { type: 'sawtooth', gain: 0.1 }); }
+      if (kind === 'horn' || kind === 'late') { tone(196, 0.7, { type: 'sawtooth', gain: 0.12 }); tone(247, 0.7, { type: 'sawtooth', gain: 0.1 }); }
       if (kind === 'over') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.2, delay: i * 0.1 }));
+      if (real && ['in', 'swish', 'dunk', 'block', 'ankles'].includes(kind)) sound?.cheer?.(kind === 'dunk' ? 1 : 0.6);
     },
-    hud: (f) => ({
-      title: timed ? `Round ${Math.min(COUNT, f.round + 1)} of ${COUNT}` : `Rack ${Math.min(g.racks, (f.rack[f.turn] ?? 0) + 1)} of ${g.racks}`,
-      info: f.ph === 'play' ? `${Math.ceil(f.left)} s` : '',
-      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: timed ? f.ph === 'play' : i === f.turn, off: !f.on[i] })),
-      prompt: f.ph === 'intro' ? timed && f.round ? ROUNDS[f.kind]?.name ?? '' : 'Flick up to jump. Flick forward at the top' : f.ph === 'play' && solo && f.aim[0] ? coach(f.aim[0]) : '',
-    }),
-    phoneState(p) {
-      const i = g.players.indexOf(p), mine = g.active(i), status = `${p.score} points${p.last && mine ? ` · ${coach(p.last)}` : ''}`;
-      if (mine) { const up = g.clock - (p.leapAt ?? -9) < JUMP.air; return { yourTurn: true, detect: 'shoot', leap: p.state === 'ready' && !up, prompt: up ? 'Now flick forward!' : 'Flick up to jump', status }; }
-      if (g.phase === 'intro' && (timed || i === g.turn)) return { detect: 'shoot', prompt: 'Get ready to shoot', status };
-      return { prompt: timed || i === g.turn ? 'Take a breather' : `${g.current.name} is shooting`, status };
+    tick(f, dt) { // the ball on the floor
+      if (!real || f.ph !== 'play' || f.ball[3] !== 0) return;
+      const does = f.k[f.ball[4]]?.[4]; steps += dt * (does === 3 ? 2.9 : 2.1); if (Math.floor(steps) !== beat) { beat = Math.floor(steps); if (does !== 4) tone(96, 0.07, { to: 58, gain: 0.16 }); }
     },
+    hud: parts.hud, phoneState: parts.phone,
   });
 }
 
-/** After a rack without a miss: the last ball again, from beside the hoop. See js/replay.js. */
+/** A dunk or the last basket once more, from beside the hoop. See js/replay.js. */
 export const replay = {
-  on: (kind) => kind === 'encore', from: (kind) => kind === 'shot', lead: 0.35, tail: 1.9, speed: (s) => (s < 0.7 ? 0.8 : 0.42),
-  camera: (f, s) => { const [, x, y, z] = f.balls.at(-1) ?? [0, 0, 3, 0]; return s < 0.6 ? { eye: [x * 0.75 + 1.3, 2.1, z * 0.75], look: [x, y, z], fov: 44, cut: s < 0 } : { eye: [1.5, 3.7, 1.5], look: [0, 3.05, 0], fov: 44, cut: s < 0.68 }; },
+  on: (kind) => kind === 'encore', from: (kind) => kind === 'shot' || kind === 'rise', lead: 0.35, tail: 1.5, speed: (s) => (s < 0.2 ? 0.8 : 0.45),
+  camera: (f, s) => { const [x, y, z] = f.ball ?? [0, 3, 1]; return { eye: [2.7, 1.5 + Math.min(1.5, Math.max(0, s)), Math.max(2.4, z * 0.7 + 1.8)], look: [x * 0.6, Math.max(1.6, y * 0.85), z * 0.6], fov: 48, cut: s < 0 }; },
 };

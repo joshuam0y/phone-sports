@@ -31,8 +31,13 @@ export const CATALOG = [
   { id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', color: '#3a2f7d', file: 'bowling', inputs: ['bowl'], crowd: { 3: 'quick', 4: 'quick', 5: 'short' },
     modes: [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }, { id: 'short', name: 'Short game' }],
     icon: '<path d="M34 60q-7-14 1-27 4-6 1-13a9 9 0 1 1 16 0q-3 7 1 13 8 13 1 27z" fill="#fffdf3"/><path d="M36 25h16" stroke="#e8432e" stroke-width="5"/><circle cx="21" cy="44" r="17" fill="#ff5a36"/><path d="M16 37h.1M24 35h.1M21 43h.1" stroke="#3a2f7d" stroke-width="5" stroke-linecap="round"/>' },
-  { id: 'basketball', name: 'Basketball', blurb: 'Four quick rounds at sunset, never the same mix. Three in a row and you are on fire.', color: '#b8431f', file: 'basketball', inputs: ['shoot'],
-    modes: [{ id: 'timed', name: 'Quick shootout' }, { id: 'racks', name: 'Racks' }],
+  { id: 'basketball', name: 'Basketball', blurb: 'The three point contest, or a real game: 1 on 1 and 2 on 2.', color: '#b8431f', file: 'basketball', inputs: ['shoot'],
+    // For a vote or the host: how a game to points ends, and where it is played. createSport takes one id of each as {end, court}; without them it is the first end and any court.
+    votes: {
+      end: [{ id: '21', name: 'First to 21', target: 21, time: 180 }, { id: '11', name: 'First to 11', target: 11, time: 180 }, { id: '3min', name: '3 minutes', target: 0, time: 180 }, { id: '5min', name: '5 minutes', target: 0, time: 300 }],
+      court: [{ id: 'sunset', name: 'Sunset street' }, { id: 'gym', name: 'The old gym' }, { id: 'beach', name: 'Beach court' }, { id: 'roof', name: 'Rooftop at night' }],
+    },
+    modes: [{ id: 'racks', name: 'Three point contest' }, { id: 'one', name: '1 on 1' }, { id: 'two', name: '2 on 2' }],
     icon: '<circle cx="32" cy="32" r="26" fill="#ff9a3d"/><path d="M6 32h52M32 6v52M13 14q15 18 0 36M51 14q-15 18 0 36" fill="none" stroke="#5c2412" stroke-width="4"/>' },
   { id: 'darts', name: 'Darts', blurb: 'Pop balloons and ducks in the treehouse, or play the real board.', color: '#226b4a', file: 'darts', inputs: ['dart'], tour: 'party',
     modes: [{ id: 'party', name: 'Party targets' }, { id: 'high', name: 'High score' }, { id: '301', name: '301' }],
@@ -93,7 +98,7 @@ export function groupMode(sportId, players) {
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball'].includes(sportId);
 
 // What a group may vote on. A sport may say `fit` itself: { least, most: how many people a mode is fun with (not named: everybody), together: modes with all on one side, so nobody can win a tournament round }.
 const LEVELS = ['easy', 'normal', 'hard']; // against the computer, with everybody on one side
@@ -134,6 +139,7 @@ export const HOLD = {
   throw: 'Hold it by the bottom edge with the top pointing up. Throw forward with a quick flick, and keep hold of it!',
   bowl: 'Lay it along your palm, top pointing at the screen, thumb on the button. Swing your arm back, then forward, and lift your thumb at the bottom.',
   shoot: 'Hold it by the bottom edge in front of your chest, screen toward you. Flick up to jump. At the top, flick forward toward the hoop. Keep hold of it!',
+  hoops: 'Hold it by the bottom edge in front of your chest, screen toward you. Pump it to run. Flick up, then forward, to shoot. Keep hold of it!',
   dart: 'Hold it like a TV remote, top pointing at the board, thumb on the button. Hold the button and tilt to aim, then flick forward and lift your thumb. Keep hold of the phone!',
   bow: 'Hold it like a TV remote, top pointing at the target. Hold the button to draw the bow, tilt to aim, keep still, then lift your thumb.',
   sword: 'Hold the bottom edge like a sword, top toward the screen. Clear two big steps of space and keep hold of it!',
