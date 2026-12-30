@@ -47,9 +47,9 @@ function paintGround(spots) {
       const group = spots.filter((sp) => sp.hood === h.id);
       if (!group.length) continue;
       let x = 0, z = 0;
-      for (const sp of group) { x += sp.x / 35; z += sp.z / 26.5; }
+      for (const sp of group) { x += sp.x / 35; z += sp.z / 31; }
       const a = Math.atan2(x, -z);
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(35 * inner * Math.sin(a), -26.5 * inner * Math.cos(a)); c.stroke();
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(35 * inner * Math.sin(a), -31 * inner * Math.cos(a)); c.stroke();
     }
     c.beginPath(); c.moveTo(0, 3); c.lineTo(0, 30); c.stroke();
     c.beginPath(); c.arc(0, 0, 4.5 + (width - 3) / 2, 0, Math.PI * 2); c.fill();

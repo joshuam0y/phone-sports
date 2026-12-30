@@ -46,7 +46,7 @@ function arcPlaces(count) {
   let length = 0, prev = null;
   for (let i = 0; i <= 2400; i++) {
     const a = (-110.5 + 221 * i / 2400) * Math.PI / 180;
-    const x = 34.9 * Math.sin(a), z = -28.2 * Math.cos(a);
+    const x = 34.9 * Math.sin(a), z = -(Math.abs(a) < Math.PI / 2 ? 31.6 : 28.2) * Math.cos(a);
     if (prev) length += Math.hypot(x - prev[0], z - prev[1]);
     const p = [x, z];
     samples.push({ length, p }); prev = p;
