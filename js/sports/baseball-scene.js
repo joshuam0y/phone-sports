@@ -270,8 +270,8 @@ export function createBaseballScene(canvas, { derby, each = 10, innings = 3, pla
 
     // ---- batter
     const team = f.half, who = lk(f.bat) || mate(team, f.order % 9), m = f.side >= 0 ? 1 : -1;
-    const running = !derby && f.play && kind !== 'foul' && (f.ph === 'play' ? f.t > (kind === 'homer' ? 1.3 : 0.32) : true);
-    const flip = kind === 'homer' && (f.ph === 'play' || f.ph === 'result' && !f.off) ? (f.ph === 'play' ? f.t : 9) - 0.75 : -1; // seconds since the bat left the hand
+    const running = !derby && f.play && kind !== 'foul' && (kind === 'homer' ? f.ph === 'result' && f.t > 1.7 : f.ph !== 'play' || f.t > 0.32);
+    const flip = kind === 'homer' && f.ph === 'result' && !f.off ? f.t - 0.3 : -1; // seconds since the bat left the hand
     bat.visible = flying.visible = false;
     if (flip >= 0) { const u = Math.min(flip, 1.25); flying.visible = true; flying.position.set(-0.75 * m + u * 1.1 * m, Math.max(0.09, 1.5 + 4.6 * u - 4.6 * u * u), 0.4 - u * 1.7); flying.rotation.set(u < 1.25 ? -u * 14 : Math.PI / 2, 0, u < 1.25 ? 0.5 * m : 0.4); }
     const happy = f.ph === 'result' && (note === 'homer' || note === 'hit' || note === 'walk'), sad = f.ph === 'result' && (note === 'strikeout');
@@ -280,7 +280,7 @@ export function createBaseballScene(canvas, { derby, each = 10, innings = 3, pla
       c.group.position.set(-1.22 * m, 0.03, 0.05); c.group.rotation.y = Math.PI / 2 * m;
       let w = 0; const sw = f.swing;
       if (sw && (f.ph === 'pitch' || f.ph === 'play' || (f.ph === 'result' && f.t < 0.7))) { const reach = Math.max(0.05, sw[1]); w = sw[0] < reach ? clamp(sw[0] / reach, 0, 1) : 1 + clamp((sw[0] - reach) / 0.24, 0, 1); }
-      if (derby && f.ph === 'result' && note === 'homer' && f.t > 0.2 || f.ph === 'change') { c.animate('cheer', t, dt); if (note === 'homer') c.group.rotation.y = lerp(Math.PI / 2 * m, Math.PI, 0.8); }
+      if (f.ph === 'change') { c.animate('cheer', t, dt); if (note === 'homer') c.group.rotation.y = lerp(Math.PI / 2 * m, Math.PI, 0.8); }
       else if (sad && f.t > 0.7) pose(c, { lean: 0.35, head: [0.4, 0], right: [-0.3, 0.55, 0.3], left: [0.3, 0.55, 0.3] });
       else if (flip >= 0) { c.group.rotation.y = lerp(Math.PI / 2 * m, Math.PI, 0.75); if (flip < 0.35) pose(c, { right: [-0.4, 1.5 + flip, 0.4], left: [0.4, 1.5 + flip, 0.4], lean: -0.1, head: [-0.3, 0] }); else c.animate('cheer', t, dt); }
       else swingPose(c, m, w, f.pitch ? f.pitch[2] : 0.85, t);
@@ -314,7 +314,7 @@ export function createBaseballScene(canvas, { derby, each = 10, innings = 3, pla
     // ---- runners
     tags?.clear();
     f.run.forEach(([id, x, z, turn, run, seat], i) => {
-      if (!running && f.ph === 'play' && id === f.order) return; // still the batter
+      if (!running && f.play && id === f.order - (f.ph === 'result' ? 1 : 0)) return; // still the batter
       const l = lk(seat) || mate(team, id % 9), c = actor('r' + (id % 8), l.avatar, l.color), wait = !run && f.ph !== 'play' && f.ph !== 'result';
       c.group.position.set(x, 0.06, z); c.group.rotation.y = turn;
       if (run === 1) runPose(c, t + id);
@@ -372,7 +372,7 @@ export function createBaseballScene(canvas, { derby, each = 10, innings = 3, pla
       else { const far = clamp((d - 30) / 60, 0, 1); st.shot([x * 0.3, 11 + far * 9, 13 - far * 20], [x * 0.62, y * 0.3, lerp(-17, z * 0.72, 0.35 + far * 0.5)], 3.4, dt, 46); }
     } else if (f.ph === 'result' && f.off) st.shot([Math.sin(f.t * 0.35) * 2.5, 2.3, -7.5], [0, 1.2, 0], enter ? 0 : 5, dt, 44);
     else if (f.ph === 'result' && note === 'homer' && f.t > 0.15) {
-      const c = cast.get('batter'); st.shot(derby ? [m * 0.8, 1.7, -4.8] : [0, 9, 13], derby ? [-1.2 * m, 1.5, 0.4] : [0, 0, -16], f.t < 0.2 ? 0 : 4, dt, derby ? 36 : 46);
+      const c = cast.get('batter'); st.shot([m * 0.8, 1.8, -5.6], [-0.8 * m, 1.7, 0.4], f.t < 0.2 ? 0 : 4, dt, 40);
       if (c && derby && enter) c.angle = 0;
     } else if (f.ph === 'result' && f.play) { /* hold */ }
     else if (f.ph === 'change' || f.ph === 'intro' || f.ph === 'over') { const a = t * 0.12; st.shot([Math.sin(a) * 26, 11, 16], [0, 4, -45], f.ph === 'intro' && f.t < 0.1 ? 0 : 1.6, dt, 50); }

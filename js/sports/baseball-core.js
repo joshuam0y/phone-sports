@@ -139,8 +139,9 @@ export function planPlay(f, bases, outs, random) {
   if (homer) {
     const o = advanceRunners(bases, 'hit', 4, 'B'); play.runs = o.runs; play.bases = o.bases; play.kind = 'homer';
     play.text = o.runs === 4 ? 'GRAND SLAM!' : 'HOME RUN!';
-    bases.forEach((b, i) => { if (b !== null) runner(b, i + 1, 4); }); runner('B', 0, 4, 1.2); // he watches it go first
-    play.end = f.landed + 2; return play;
+    bases.forEach((b, i) => { if (b !== null) runner(b, i + 1, 4); }); play.end = f.landed + 2;
+    runner('B', 0, 4, play.end + 1.5); // watches it go, flips the bat, then trots
+    return play;
   }
   // Who gets there first? Hard ground balls sometimes get past the infield.
   const sharp = f.landed < 1.2 || f.top < 3;
