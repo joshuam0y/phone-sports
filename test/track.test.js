@@ -140,3 +140,80 @@ test('track phone: nonsense is harmless', () => {
   const d = new TrackDetector();
   for (const s of [null, {}, { t: 1 }, { t: 2, rx: NaN, ry: 0, rz: 0 }, { t: 0, rx: 1, ry: 1, rz: 1, gx: 0, gy: -9.8, gz: 0 }]) assert.doesNotThrow(() => d.push(s));
 });
+
+test('relay: it is in the Track & Field menu and starts as the relay', async () => {
+  const { readFileSync } = await import('node:fs');
+  const SPORTS = [{ modes: MODES.map((m) => ({ ...m })) }];
+  assert.ok(!readFileSync(new URL('../js/sports/track.js', import.meta.url), 'utf8').includes("m.id !== 'relay'"));
+  assert.ok(SPORTS[0].modes.some((m) => m.id === 'relay'));
+  const g = createTrack({ mode: 'relay', players: people(1), random: () => 0.5 });
+  assert.equal(g.mode, 'relay');
+  assert.equal(g.event, 'relay');
+});
+
+/** Plays the relay: each player pumps every GAP s while it is their leg, and READY players also pump before their handoff. */
+function relayPlay(n, { gap = 0.3, power = 0.9, ready = true, seed = 3 } = {}) {
+  let a = seed; const random = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+  const g = createTrack({ mode: 'relay', players: people(n), random });
+  const next = Array(n).fill(0), prompts = g.players.map(() => new Set());
+  for (let i = 0; i < 60 * 400 && g.phase !== 'over'; i++) {
+    const t = i / 60;
+    if (g.phase === 'race') for (let k = 0; k < n; k++) {
+      const turn = g.relayTurn(k);
+      prompts[k].add(turn);
+      if (t >= next[k] && (turn === 'run' || (ready && turn === 'soon'))) { next[k] = t + gap; pump(g, 'p' + k, power); }
+    }
+    g.update(1 / 60);
+  }
+  return { g, prompts };
+}
+
+test('relay: one player runs all four legs, two alternate, four take one leg each', () => {
+  const legs = (n) => createTrack({ mode: 'relay', players: people(n), random: () => 0.5 }).teams[0].legs;
+  assert.deepEqual(legs(1), [0, 0, 0, 0]);
+  assert.deepEqual(legs(2), [0, 1, 0, 1]);
+  assert.deepEqual(legs(4), [0, 1, 2, 3]);
+  const six = createTrack({ mode: 'relay', players: people(6), random: () => 0.5 });
+  assert.deepEqual(six.teams[0].members, [0, 1, 2]);
+  assert.deepEqual(six.teams[1].members, [3, 4, 5]);
+  assert.equal(six.teams.length, 4);
+  assert.equal(six.teams.filter((tm) => tm.bot).length, 2);
+  assert.equal(six.legs.length, 16);
+});
+
+test('relay: races with 1, 2, 3, 4, 6 and 8 players finish, and every team hands over three times', () => {
+  for (const n of [1, 2, 3, 4, 6, 8]) {
+    const { g } = relayPlay(n);
+    assert.equal(g.phase, 'over', 'n ' + n);
+    const r = g.result();
+    assert.equal(r.rows.length, 4, 'n ' + n);
+    assert.ok(r.rows.some((x) => x.winner), 'n ' + n);
+    for (const tm of g.teams) { assert.notEqual(tm.time, null, 'n ' + n); assert.equal(tm.handoffs.length, 3); }
+    const time = g.teams[0].time;
+    assert.ok(time > EVENTS.relay.record && time < 90, 'n ' + n + ' time ' + time);
+  }
+});
+
+test('relay: a handoff is better when the next runner is already pumping', () => {
+  const ready = relayPlay(4, { ready: true }).g.teams[0];
+  const late = relayPlay(4, { ready: false }).g.teams[0];
+  assert.ok(ready.handoffs.every(Boolean), 'ready ' + ready.handoffs);
+  assert.ok(late.handoffs.every((h) => !h), 'late ' + late.handoffs);
+  assert.ok(ready.time < late.time, ready.time + ' vs ' + late.time);
+});
+
+test('relay: each player gets their leg, and waits otherwise', () => {
+  const { g, prompts } = relayPlay(4);
+  for (let k = 0; k < 4; k++) assert.ok(prompts[k].has('run'), 'p' + k);
+  for (let k = 1; k < 4; k++) assert.ok(prompts[k].has('soon') && prompts[k].has('wait'), 'p' + k);
+  assert.equal(g.relayTurn(0), 'done');
+});
+
+test('relay: moving before the bang is a false start for the first runner only', () => {
+  const g = createTrack({ mode: 'relay', players: people(4), random: () => 0.5 });
+  while (g.phase !== 'marks') g.update(1 / 60);
+  pump(g, 'p2');
+  assert.equal(g.teams[0].faults, 0);
+  pump(g, 'p0');
+  assert.equal(g.teams[0].faults, 1);
+});

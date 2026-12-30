@@ -14,7 +14,7 @@ export const EVENTS = {
   100: { name: '100 m', metres: 100, record: 9.58, points: [25.4347, 18, 1.81], how: 'Pump your arm to run. Go when you hear the bang!' },
   200: { name: '200 m', metres: 200, record: 19.19, points: [5.8425, 38, 1.81], how: 'Once round the bend, then home. Keep pumping!' },
   400: { name: '400 m', metres: 400, record: 43.03, points: [1.53775, 82, 1.81], how: 'One full lap. Find a steady rhythm and save some energy.' },
-  relay: { name: '4 x 100 relay', metres: 400, record: 36.84, how: 'Pump to run. Stretch your arm forward to pass the baton.' },
+  relay: { name: '4 x 100 relay', metres: 400, record: 36.84, how: 'Pump your arm to run your leg. The baton is passed by itself.' },
   hurdles: { name: '110 m hurdles', metres: 110, record: 12.8, points: [5.74352, 28.5, 1.92], how: 'Pump to run. Flick your hand up to jump each hurdle.' },
   javelin: { name: 'Javelin', field: true, throws: true, detect: 'spear', record: 98.48, points: [10.14, 7, 1.08], how: 'Throw over your shoulder when the arrow is green.' },
   discus: { name: 'Discus', field: true, throws: true, detect: 'whirl', record: 75.56, points: [12.91, 4, 1.1], how: 'Swing your arm wide and flat when the arrow is green.' },
