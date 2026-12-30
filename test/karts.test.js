@@ -41,8 +41,8 @@ function steady(g, slot, random, late = []) {
 }
 function race(mode, n, seed, driver = steady, watch = () => {}) {
   const random = seeded(seed), g = createKarts({ mode, players: people(n), random }), late = g.players.map(() => []);
-  // These races are about driving by hand: everybody taps Done in the garage and picks Manual steering and Manual drift.
-  for (const p of g.players) for (const id of ['steer:manual', 'driftmode:manual', 'done']) g.input(p.id, { t: 'button', id });
+  // These races are about driving by hand: everybody taps Done in the garage and turns Automatic drift off.
+  for (const p of g.players) for (const id of ['driftmode:manual', 'done']) g.input(p.id, { t: 'button', id });
   let t = 0;
   while (g.phase !== 'over' && t < 260) { if (g.phase === 'race') g.players.forEach((_, i) => driver(g, i, random, late[i])); g.update(1 / 30); t += 1 / 30; watch(g, t); }
   for (let i = 0; i < 40; i++) g.update(1 / 30);
@@ -100,7 +100,7 @@ test('items: storms never fall on the one in last place, a shield saves you once
 });
 test('drift: a hop while steering slides, and letting go gives a boost', () => {
   const g = createKarts({ mode: 'park', players: people(1), random: seeded(9) }), k = g.karts[0];
-  for (const id of ['steer:manual', 'driftmode:manual', 'done']) g.input('p0', { t: 'button', id }); // this is the Manual drift
+  for (const id of ['driftmode:manual', 'done']) g.input('p0', { t: 'button', id }); // this is the Manual drift
   while (g.phase !== 'race' || g.clock < 5) g.update(1 / 30);
   g.input('p0', { t: 'steer', x: 0.8 }); g.input('p0', { t: 'button', id: 'drift' });
   for (let i = 0; i < 40; i++) g.update(1 / 60);

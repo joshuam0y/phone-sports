@@ -43,7 +43,7 @@ test('flip: a cooldown stops a second flick straight after the first', () => {
 
 test('flip: on the ground the kart hops and flips, and landing gives a boost', () => {
   const g = createKarts({ mode: 'park', players: people(1), random: seeded(3) });
-  for (const id of ['steer:manual', 'driftmode:manual', 'done']) g.input('p0', { t: 'button', id });
+  for (const id of ['driftmode:manual', 'done']) g.input('p0', { t: 'button', id });
   let t = 0; while ((g.phase !== 'race' || g.clock < 2) && t < 200) { g.update(1 / 30); t += 1 / 30; }
   const k = g.karts[0];
   assert.equal(g.phase, 'race'); assert.equal(k.air, false);
