@@ -4,6 +4,7 @@ import { SPORT, ballPos, tossTime, TOSS, windowOf } from './rally-core.js';
 import { buildVenue } from './rally-venues.js';
 import { RacketPlayer } from './rally-players.js';
 import { randomAvatar } from '../avatar.js';
+import { createSportQuality } from '../quality.js';
 import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored } from '../scene-util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -70,7 +71,7 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
     m.renderOrder = 30; m.position.set(x, y, z); m.userData.age = 0; scene.add(m); pops.push(m);
   }
 
-  let side = view, frames = 0, joy = 0, time = 0, ratio = Math.min(globalThis.devicePixelRatio || 1, 2), slow = 0, dead = false;
+  let side = view, frames = 0, joy = 0, time = 0, ratio = Math.min(globalThis.devicePixelRatio || 1, 2), dead = false;
   const cams = [0, 1].map((team) => ({ team, cam: new THREE.PerspectiveCamera(cfg.fov, 1, 0.1, 500), x: 0, z: 0, snap: true }));
   const sides = () => {
     if (side === 0 || side === 1) return [side];
@@ -78,9 +79,10 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
     const h = [0, 1].filter((t) => match.players.some((p) => p.human && p.team === t));
     return h.length ? h : [0];
   };
+  const tuner = createSportQuality();
   function resize() {
     const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
-    renderer.setPixelRatio(Math.min(ratio, Math.sqrt(MAX_PIXELS / (w * h)))); renderer.setSize(w, h, false);
+    renderer.setPixelRatio(Math.min(ratio, Math.sqrt(MAX_PIXELS / (w * h))) * tuner.value); renderer.setSize(w, h, false);
   }
   function aimCamera(v, aspect, dt) {
     const s = v.team === 0 ? 1 : -1, mine = match.players.filter((p) => p.team === v.team), me = mine.filter((p) => p.human);
@@ -185,7 +187,7 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
       if (dead) return;
       time += dt; joy = Math.max(0, joy - dt * (match.phase === 'over' ? 0.12 : 0.5));
       // Lower the resolution when the computer cannot keep up.
-      slow = lerp(slow, dt, 0.02); if (slow > 0.027 && ratio > 0.7) { ratio *= 0.85; slow = 0.016; resize(); }
+      if (tuner.tick()) resize();
       venue.crowd.update(time, Math.min(1, joy));
       const b = drawBall(dt); drawCues(); drawPeople(dt, b);
       if (dust.visible) { const a = (dust.userData.age += dt) / 0.35; dust.scale.setScalar((0.12 + 0.5 * a) * (c.top ? 0.4 : 1)); dust.material.opacity = 0.7 * (1 - a); if (a >= 1) dust.visible = false; }
