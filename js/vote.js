@@ -191,7 +191,7 @@ export function cleanVote(raw, find = sportById) {
 }
 
 // ---------- words and pictures, the same on every screen ----------
-const ASK = { golf: 'Which course?', karts: 'Which track?', track: 'Which event?' };
+const ASK = { golf: 'Which golf game?', karts: 'Which track?', track: 'Which event?' };
 export function questionOf(v, find = sportById) {
   if (v.step === 'what') return 'One game or tournament?';
   if (v.step === 'length') return 'How many games?';

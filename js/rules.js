@@ -1,6 +1,7 @@
 // Turn order, scoring and phases. Pure: `game` is plain JSON; every function mutates it in place.
-import { COURSES, heightAt, surfaceAt } from './course.js';
+import { ALL_COURSES, COURSES, heightAt, surfaceAt } from './course.js';
 import { far, shotParts, yards } from './units.js';
+import { CONTESTS, contestOf, contestPlaces, contestResult, contestWords } from './golf-games.js';
 import { CLUBS, launch, suggestAim, suggestClub } from './physics.js';
 import { add, most, got, tallies } from './tally.js';
 
@@ -27,7 +28,7 @@ function pickShort(game) {
 const shortHole = (game) => COURSES[game.short?.course]?.[game.short.hole] ?? COURSES.lake[0];
 
 /** The holes of this round. */
-export const courseOf = (game) => (game.course === 'one' ? [shortHole(game)] : Object.hasOwn(COURSES, game.course ?? '') ? COURSES[game.course] : COURSES.lake);
+export const courseOf = (game) => (game.course === 'one' ? [shortHole(game)] : Object.hasOwn(ALL_COURSES, game.course ?? '') ? ALL_COURSES[game.course] : COURSES.lake);
 export const holeOf = (game) => courseOf(game)[game.holeIndex];
 const byId = (game, id) => game.players.find((p) => p.id === id);
 const playable = (p) => Boolean(p && p.connected && !p.done);
@@ -38,7 +39,7 @@ function teePos(hole) {
 }
 
 function suggest(hole, p, wind) {
-  p.club = suggestClub(hole, p.pos, wind);
+  p.club = hole.only ?? suggestClub(hole, p.pos, wind);
   p.aim = suggestAim(hole, p.pos);
 }
 
@@ -75,6 +76,10 @@ export function currentPlayer(game) {
 /** Index of the next player: anyone yet to tee off, then the farthest from the cup. -1 if none. */
 function nextTurn(game) {
   const hole = holeOf(game);
+  if (contestOf(game)) { // everybody hits once, then everybody hits again
+    const left = game.players.filter(playable), least = Math.min(...left.map((p) => p.strokes));
+    return left.length ? game.players.indexOf(left.find((p) => p.strokes === least)) : -1;
+  }
   let best = -1;
   for (let i = 0; i < game.players.length; i++) {
     const p = game.players[i];
@@ -88,6 +93,10 @@ function nextTurn(game) {
 /** Who certainly plays next while the ball of somebody else is on its way: the next one to tee off, or null. */
 export function teesNext(game) {
   const now = currentPlayer(game);
+  if (now && game.phase !== 'result' && contestOf(game)) {
+    const mine = now.strokes + (game.phase === 'ready' ? 1 : 0), rest = game.players.filter((p) => p !== now && playable(p));
+    return rest.filter((p) => p.strokes < mine).sort((a, b) => a.strokes - b.strokes)[0] ?? (mine < game.shots ? null : rest[0] ?? null);
+  }
   return now && game.phase !== 'result' ? game.players.find((p) => p !== now && playable(p) && p.strokes === 0) ?? null : null;
 }
 
@@ -108,17 +117,24 @@ function settle(game) {
   if (!playable(game.players[game.turn])) pickTurn(game);
 }
 
+/** The shots of a quick game; a round of golf has none. */
+function fresh(game, p) {
+  delete p.mark;
+  if (contestOf(game)) p.tries = []; else delete p.tries;
+}
+
 function startHole(game, index) {
   game.holeIndex = index;
   const hole = holeOf(game);
-  for (const p of game.players) toTee(hole, p);
+  for (const p of game.players) { toTee(hole, p); fresh(game, p); }
   const random = randomOf(game);
   const [calm, strong] = hole.wind ?? [0, MAX_WIND];
   const speed = calm + random() * (strong - calm), angle = random() * Math.PI * 2;
   game.wind = { x: Math.sin(angle) * speed, z: -Math.cos(angle) * speed };
   game.phase = 'ready';
   game.turn = 0;
-  game.message = `Hole ${index + 1}: ${hole.name}, par ${hole.par}`;
+  const kind = contestOf(game);
+  game.message = kind ? `${CONTESTS[kind].name}: ${game.shots} shots each` : `Hole ${index + 1}: ${hole.name}, par ${hole.par}`;
   pickTurn(game);
 }
 
@@ -133,6 +149,8 @@ function endHole(game) {
 
 function newGame(game) {
   for (const p of game.players) { p.scores = []; p.tally = {}; }
+  const kind = contestOf(game);
+  if (kind) game.shots = CONTESTS[kind].shots(game.players.filter((p) => p.connected).length); else delete game.shots;
   if (game.course === 'one') pickShort(game);
   startHole(game, 0);
 }
@@ -156,8 +174,10 @@ export function endGame(game) {
   const present = game.players.filter((p) => p.connected);
   if (present.length) game.players = present;
   Object.assign(game, { phase: 'lobby', course: 'lake', holeIndex: 0, turn: 0, wind: { x: 0, z: 0 }, message: '' });
+  delete game.shots;
   for (const p of game.players) {
     p.scores = [];
+    fresh(game, p);
     toTee(holeOf(game), p);
   }
 }
@@ -178,13 +198,14 @@ export function freeSeat(game) {
 export function addPlayer(game, raw) {
   const existing = byId(game, raw.id);
   if (existing) {
-    const { pos, strokes, scores, tally, done, club, aim, connected, ...details } = raw;
+    const { pos, strokes, scores, tally, done, club, aim, connected, tries, mark, ...details } = raw;
     Object.assign(existing, details);
     setConnected(game, raw.id, true);
     return existing;
   }
   if (game.players.length >= MAX_PLAYERS && !freeSeat(game)) return null;
   const p = newPlayer(raw, holeOf(game));
+  fresh(game, p);
   const inPlay = ['ready', 'flight', 'result'].includes(game.phase);
   const missed = game.phase === 'lobby' ? 0 : game.holeIndex + (inPlay ? 0 : 1);
   p.scores = Array(missed).fill(null);
@@ -207,7 +228,7 @@ const canAdjust = (game, id) =>
   (game.phase === 'ready' || game.phase === 'result') && currentPlayer(game)?.id === id;
 
 export function setClub(game, id, club) {
-  if (!holeOf(game).mini && canAdjust(game, id) && Object.hasOwn(CLUBS, club)) currentPlayer(game).club = club;
+  if (!holeOf(game).mini && !holeOf(game).only && canAdjust(game, id) && Object.hasOwn(CLUBS, club)) currentPlayer(game).club = club;
 }
 
 export function nudgeAim(game, id, delta) {
@@ -249,9 +270,25 @@ function count(hole, p, ball) {
 }
 export const golfStats = (players) => tallies(players, [['Holes in one', 'aces'], ['Under par', 'birdies'], ['Pars', 'pars'], ['Good tee shots', 'good'], ['Longest shot', (p) => (got(p, 'far') ? `${yards(got(p, 'far'))} yd` : '')], ['Putts', 'putts'], ['Bunkers', 'sand'], ['In the water', 'water'], ['Out of bounds', 'out']]);
 
+/** A shot of a quick game: back to the tee, with its distance written down. */
+function finishTry(game, hole, p, ball) {
+  const kind = contestOf(game), lost = ball.mode === 'water' || ball.mode === 'out', at = ball.mode === 'holed' ? hole.cup : ball, before = p.tries ?? [];
+  const went = Math.hypot(at.x - p.pos.x, at.z - p.pos.z), metres = lost ? null : Math.round((kind === 'drive' ? went : distance(hole, { pos: at })) * 100) / 100;
+  if (!lost) most(p, 'far', Math.round(went));
+  if (kind === 'pin' && metres === 0) add(p, 'aces');
+  game.message = contestWords(kind, { p, before, others: game.players.filter((q) => q !== p), metres, went, mode: ball.mode });
+  p.tries = [...before, metres];
+  if (metres != null && before.every((m) => m == null || (CONTESTS[kind].low ? metres < m : metres > m))) p.mark = { x: at.x, y: heightAt(hole, at.x, at.z), z: at.z }; // their best ball stays there
+  p.pos = teePos(hole);
+  p.done = p.tries.length >= game.shots;
+  game.phase = 'result';
+  pickTurn(game);
+}
+
 export function finishShot(game, ball) {
   if (game.phase !== 'flight') return;
   const hole = holeOf(game), p = game.players[game.turn], limit = hole.par + (game.course === 'one' ? SHORT_LIMIT : OVER_PAR_LIMIT);
+  if (contestOf(game)) return finishTry(game, hole, p, ball);
   count(hole, p, ball);
   if (ball.mode === 'holed') {
     p.done = true;
@@ -278,7 +315,11 @@ export function finishShot(game, ball) {
   pickTurn(game);
 }
 
+/** Who finished where in a quick game, or null in a round of golf. */
+export const quickPlaces = (game, players = game.players) => (contestOf(game) ? contestPlaces(contestOf(game), players) : null);
+
 function winnerMessage(game) {
+  if (contestOf(game)) return contestResult(contestOf(game), game.players.filter((p) => p.tries?.length));
   const total = (p) => p.scores.reduce((sum, s) => sum + s, 0);
   const full = game.players.filter((p) => courseOf(game).every((_, i) => p.scores[i] != null));
   if (!full.length) return 'Good game!';

@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../js/rules.js';
-import { COURSES } from '../js/course.js';
-import { launch, stepBall } from '../js/physics.js';
-import { puttLine, slopeWords, swingWords } from '../js/advice.js';
+import { ALL_COURSES, COURSES } from '../js/course.js';
+import { launch, stepBall, suggestAim, suggestClub } from '../js/physics.js';
+import { contestBoard } from '../js/golf-games.js';
+import { powerNeeded, puttLine, slopeWords, swingWords } from '../js/advice.js';
 import { readShot, shotParts } from '../js/units.js';
 
 const YD = 0.9144;
@@ -44,4 +45,70 @@ test('the line of a putt is the way it rolls, and the words fit the ground', () 
 
 test('how hard to swing has words for every strength, always with the green mark', () => {
   assert.deepEqual([0.1, 0.3, 0.5, 0.8, 1].map((n) => swingWords(n).split(' ')[0]), ['Tiny', 'Small', 'Medium', 'Big', 'Full']);
+});
+
+/** Everybody plays: shots is what each of them hits, [metres past the tee, metres to the right] or 'water' or 'out'. */
+function contest(kind, shots) {
+  const g = R.createGame(people(shots.length), { random: () => 0.5 }); R.startGame(g, kind);
+  const turns = [];
+  for (let i = 0; g.phase !== 'gameOver' && i < 80; i++) {
+    if (g.phase !== 'ready') { R.advance(g); continue; }
+    const p = R.currentPlayer(g), n = g.players.indexOf(p), s = shots[n][p.tries.length], hole = R.holeOf(g);
+    turns.push(n); assert.deepEqual([p.pos.x, p.pos.z], [hole.tee.x, hole.tee.z], 'always from the tee');
+    assert.ok(R.applySwing(g, p.id, { power: 0.5, faceDeg: 0 }));
+    R.finishShot(g, typeof s === 'string' ? { mode: s } : { mode: 'rest', x: s[1], y: 0, z: -s[0] });
+    JSON.parse(JSON.stringify(g));
+  }
+  assert.equal(g.phase, 'gameOver'); return { g, turns };
+}
+
+test('closest to the pin: three shots each in turn, only the nearest counts, water does not', () => {
+  const { g, turns } = contest('pin', [[[100, 0], 'water', [116, 0]], [[121, 0], [90, 0], 'out'], ['water', 'water', 'out']]);
+  assert.deepEqual(turns, [0, 1, 2, 0, 1, 2, 0, 1, 2]);
+  assert.deepEqual(g.players[0].tries, [18, null, 2]); assert.equal(g.players[0].mark.z, -116);
+  assert.deepEqual(R.quickPlaces(g), [['p0'], ['p1'], ['p2']]);
+  assert.equal(g.message, 'A wins with 7 feet from the flag!');
+  R.advance(g); assert.equal(g.phase, 'ready'); assert.deepEqual(g.players.map((p) => p.tries), [[], [], []]); assert.equal(g.players[0].mark, undefined);
+  R.endGame(g); assert.ok(!('tries' in g.players[0]) && !('shots' in g));
+});
+
+test('long drive: three drives each, the longest wins, and the same number of yards is a tie', () => {
+  const { g } = contest('drive', [[[180, 0], [200, 0], 'out'], [[200.2, 0], [150, 0], [160, 0]]]);
+  assert.deepEqual(R.quickPlaces(g), [['p1', 'p0']]); assert.match(g.message, /tie with 219 yards/);
+  const alone = contest('drive', [[[180, 0], [230, 10], [90, 0]]]).g; assert.equal(alone.message, 'Your best: 252 yards');
+  R.advance(alone); const p = R.currentPlayer(alone); assert.equal(p.club, 'driver'); R.setClub(alone, p.id, 'putter'); assert.equal(p.club, 'driver', 'one club');
+});
+
+test('eight people play both quick games, two shots each at the pin so nobody waits long', () => {
+  assert.equal(contest('pin', people(8).map((_, i) => [[100 + i, 0], [90, 0]])).turns.length, 16);
+  const { g } = contest('drive', people(8).map((_, i) => [[100 + i, 0], [90, 0], [95, 0]])); assert.equal(R.quickPlaces(g)[0][0], 'p7'); assert.equal(R.quickPlaces(g).length, 8);
+});
+
+test('quick games: somebody leaves or joins on the way and it still ends', () => {
+  const g = R.createGame(people(2)); R.startGame(g, 'pin');
+  const hit = (z) => { const p = R.currentPlayer(g); R.applySwing(g, p.id, { power: 0.5, faceDeg: 0 }); R.finishShot(g, { mode: 'rest', x: 0, y: 0, z }); R.advance(g); return p.id; };
+  assert.equal(R.teesNext(g).id, 'p1'); assert.equal(hit(-100), 'p0'); R.setConnected(g, 'p1', false); assert.equal(R.teesNext(g), null); assert.equal(hit(-110), 'p0');
+  R.addPlayer(g, { id: 'late', name: 'L', color: '#000' }); assert.deepEqual([hit(-111), hit(-112), hit(-113), hit(-114)], ['p0', 'late', 'late', 'late'], 'whose turn it already was hits first');
+  if (g.phase === 'holeOver') R.advance(g);
+  assert.equal(g.phase, 'gameOver'); assert.deepEqual(R.quickPlaces(g), [['late'], ['p0']]);
+});
+
+test('quick games: what the screen says about a shot, and the panels', () => {
+  const g = R.createGame(people(2)); R.startGame(g, 'pin'); const said = [];
+  for (const z of [-100, -112, -90, -115]) { const p = R.currentPlayer(g); R.applySwing(g, p.id, { power: 0.5, faceDeg: 0 }); R.finishShot(g, { mode: 'rest', x: 0, y: 0, z }); said.push(g.message); R.advance(g); }
+  assert.deepEqual(said, ['Good shot! 109 yards, 20 from the flag', 'The nearest so far! 122 yards, 20 feet from the flag', 'Good shot! 98 yards, 31 from the flag', 'The nearest so far! 126 yards, 10 feet from the flag']);
+  for (const m of said) assert.ok(readShot(m));
+  assert.deepEqual(contestBoard(g, g.players[1]), { title: 'Closest to the pin', line: 'Shot 3 of 3', best: 'Best: 10 feet', big: null });
+  R.endGame(g); assert.equal(contestBoard(g, g.players[0]), null);
+});
+
+test('the quick games fit the driver and the irons: a good swing reaches the green, a full drive stays on the course', () => {
+  const pin = ALL_COURSES.pin[0], club = suggestClub(pin, pin.tee), power = powerNeeded({ hole: pin, pos: pin.tee, club, wind: { x: 0, z: 0 } });
+  assert.ok(power > 0.5 && power < 1, `${club} ${power}`);
+  const drive = ALL_COURSES.drive[0];
+  for (const faceDeg of [0, 12, -12]) for (const p of [0.4, 0.8, 1.1]) {
+    const b = launch({ hole: drive, pos: drive.tee, club: 'driver', power: p, faceDeg, aim: suggestAim(drive, drive.tee), wind: { x: 1, z: 1 } });
+    while (b.mode === 'fly' || b.mode === 'roll') stepBall(drive, b, 1 / 60);
+    assert.equal(b.mode, 'rest', `${faceDeg} ${p}`);
+  }
 });

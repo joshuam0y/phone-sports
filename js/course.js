@@ -283,5 +283,25 @@ const NIGHT = [
   }, 44),
 ];
 
+// The quick games. only: the one club there is. rings: circles round the flag, in metres. boards: distance signs, in yards. noFlag: nothing to aim at but far away.
+const PIN = [plant({
+  name: 'Flamingo Green', par: 3, seed: 61, hills: 0.3, wind: [0, 3], theme: 'lake', rings: [3, 6, 10],
+  tee: { x: 0, z: 0 }, cup: { x: 0, z: -118 },
+  bounds: { minX: -60, maxX: 60, minZ: -185, maxZ: 18 },
+  path: [{ x: 0, z: -24 }, { x: 0, z: -112 }], width: 16,
+  green: { x: 0, z: -118, rx: 19, rz: 17, y: 0.6, tilt: 0 },
+  water: [{ x: -34, z: -92, rx: 12, rz: 16, level: -0.9 }], bunkers: [{ x: 27, z: -108, rx: 6, rz: 6 }],
+}, 26)];
+const DRIVE = [plant({
+  name: 'Sunset Mile', par: 5, seed: 67, hills: 0, wind: [0, 1], theme: 'canyon', only: 'driver', noFlag: true, boards: [50, 100, 150, 200, 250, 300],
+  tee: { x: 0, z: 0 }, cup: { x: 0, z: -395 },
+  bounds: { minX: -95, maxX: 95, minZ: -430, maxZ: 18 },
+  path: [{ x: 0, z: -20 }, { x: 0, z: -395 }], width: 38,
+  green: { x: 0, z: -400, rx: 6, rz: 6, y: 0, tilt: 0 },
+  water: [], bunkers: [],
+}, 34)];
+
 export const COURSES = { lake: HOLES, adventure: ADVENTURE, canyon: CANYON, snow: SNOW, night: NIGHT };
 for (const [theme, holes] of Object.entries(COURSES)) for (const h of holes) h.theme = theme; // see themes.js
+/** With the quick games, which are no round of golf and never come up as a surprise. */
+export const ALL_COURSES = { ...COURSES, pin: PIN, drive: DRIVE };

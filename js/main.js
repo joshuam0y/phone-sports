@@ -6,6 +6,7 @@ import { drawHole, holeKey } from './hole-map.js';
 import { far, farParts, mph, readShot, yards } from './units.js';
 import { tipOf } from './tips.js';
 import { createReadyCard } from './ready-card.js';
+import { CONTESTS, bestOf, contestBoard, contestOf, shown } from './golf-games.js';
 import { powerNeeded, shapeOf, slopeWords, swingWords, tipFor, landing } from './advice.js';
 import * as rules from './rules.js';
 import { cleanStats } from './tally.js';
@@ -152,7 +153,7 @@ function backInPark(winners = []) { arcade.choose(null); practicing.resetExtra()
 function celebrate(won) {
   if (won) { sound.event('win'); throwConfetti($('arcadeHud')); } else sound.cheer(0.4);
 }
-const golfFinish = () => golfPlaces(game.players.filter((p) => p.golfOut !== 'start'), rules.courseOf(game).length);
+const golfFinish = () => rules.quickPlaces(game, game.players.filter((p) => p.golfOut !== 'start')) ?? golfPlaces(game.players.filter((p) => p.golfOut !== 'start'), rules.courseOf(game).length);
 
 // ---------- saving, so a refresh of the big screen does not end the round ----------
 function save() {
@@ -600,7 +601,7 @@ function next() {
     const groups = golfFinish(), first = game.players.find((p) => p.id === groups[0]?.[0]);
     const played = game.players.filter((p) => p.golfOut !== 'start'), stats = cleanStats(rules.golfStats(played), game.players.map((p) => p.id));
     records.game('golf', played, groups[0] ?? [], stats);
-    party.score(groups, first ? `${total(first)} strokes` : '', true, stats);
+    party.score(groups, first && !contestOf(game) ? `${total(first)} strokes` : '', true, stats);
   }
   changed();
 }
@@ -622,7 +623,7 @@ function landFor(p) {
   return landValue;
 }
 function paintMap(active) {
-  drawHole($('tvMap'), { hole: rules.holeOf(game), pos: active.pos, land: aidNow(active)?.land ?? null, color: active.color, others: game.players.filter((p) => p !== active && !p.done && p.pos) });
+  drawHole($('tvMap'), { hole: rules.holeOf(game), pos: active.pos, land: aidNow(active)?.land ?? null, color: active.color, others: contestOf(game) ? game.players.filter((p) => p.mark).map((p) => ({ pos: p.mark, color: p.color })) : game.players.filter((p) => p !== active && !p.done && p.pos) });
 }
 /** Everything that helps with the shot in front of somebody. It goes to phones and friends' computers as it is. */
 let slopeKey = '', slopeValue = '';
@@ -640,7 +641,7 @@ function markPower(need) {
   if (need != null) $('powerWords').textContent = swingWords(need);
   const mark = $('power').querySelector('b');
   mark.hidden = need == null;
-  if (need != null) mark.style.left = `${Math.min(98, need * 100)}%`;
+  if (need != null) mark.style.left = `${Math.min(93, need * 100)}%`;
 }
 
 function swing(id, power, faceDeg) {
@@ -703,11 +704,12 @@ function changed() {
       need: active?.id === id ? needFor(me) : null,
       slope: active?.id === id ? aidFor(me)?.slope ?? '' : '',
       map: game.phase === 'lobby' || arcade.active || !active?.pos ? null : { hole: holeKey(rules.holeOf(game)), pos: { x: active.pos.x, z: active.pos.z }, land: landFor(active), color: active.color, wind: game.wind },
-      clubs: Object.values(CLUBS).filter((c) => !rules.holeOf(game).mini || c.id === 'putter').map(({ id: clubId, name, carry }) => ({ id: clubId, name, carry })),
+      clubs: Object.values(CLUBS).filter((c) => (rules.holeOf(game).only ?? (rules.holeOf(game).mini ? 'putter' : c.id)) === c.id).map(({ id: clubId, name, carry }) => ({ id: clubId, name, carry })),
       distance: me.pos ? distanceFor(me) : null,
       par: rules.holeOf(game).par,
       hole: game.holeIndex + 1,
       strokes: me.strokes,
+      contest: game.phase === 'lobby' || arcade.active ? null : contestBoard(game, me),
       players: game.players.filter((p) => p.connected && !p.sitOut).length,
       rangeTaken: Boolean(range) && range !== id,
       leading: id === leader,
@@ -887,14 +889,15 @@ function paint() {
     return li;
   }));
 
-  $('holeName').textContent = hole.name;
-  $('holeInfo').textContent = `Hole ${game.holeIndex + 1} of ${rules.courseOf(game).length} · Par ${hole.par}`;
+  const quick = inLobby ? null : contestBoard(game, active ?? game.players[0]), kind = contestOf(game);
+  $('holeName').textContent = quick?.title ?? hole.name;
+  $('holeInfo').textContent = quick ? quick.line : `Hole ${game.holeIndex + 1} of ${rules.courseOf(game).length} · Par ${hole.par}`;
   const following = game.players.length > 2 ? rules.teesNext(game) : null;
   $('scores').toggleAttribute('data-many', game.players.length > 4);
   $('scores').replaceChildren(...game.players.map((p) => {
     const li = el('li', p.name, { className: `${p.connected ? '' : 'off'} ${!p.golfOut && active?.id === p.id ? 'now' : !p.golfOut && p === following ? 'next' : ''}` });
     li.style.setProperty('--c', p.color);
-    if (p.golfOut) li.append(el('span', 'sitting out', { className: 'sitout-tag' })); else li.append(el('span', p.done ? `${p.strokes} ✓` : String(p.strokes)));
+    if (p.golfOut) li.append(el('span', 'sitting out', { className: 'sitout-tag' })); else li.append(el('span', quick ? shown(kind, bestOf(kind, p.tries)) : p.done ? `${p.strokes} ✓` : String(p.strokes)));
     return li;
   }));
   const wind = game.wind ?? { x: 0, z: 0 };
@@ -904,13 +907,13 @@ function paint() {
   if (game.phase === 'ready' || !golfing) markPower(aidNow(active)?.need ?? null);
   if (active) {
     $('turnName').textContent = active.golfOut ? 'Waiting for the players' : active.connected ? active.name : `Waiting for ${active.name}'s phone`;
-    const [n, unit] = farParts(distanceFor(active)); $('turnFar').firstElementChild.textContent = n; $('turnFar').lastElementChild.textContent = `${unit} to the flag`;
+    const [n, unit] = quick?.big ?? farParts(distanceFor(active)); $('turnFar').firstElementChild.textContent = n; $('turnFar').lastElementChild.textContent = quick?.big ? unit : `${unit} to the flag`;
     const slopes = aidNow(active)?.slope;
-    $('turnInfo').textContent = slopes ? slopes : `${CLUBS[active.club]?.name ?? ''}, up to ${yards(CLUBS[active.club]?.carry ?? 0)} yards`;
+    $('turnInfo').textContent = slopes ? slopes : quick?.best && !quick.big ? quick.best : `${CLUBS[active.club]?.name ?? ''}, up to ${yards(CLUBS[active.club]?.carry ?? 0)} yards`;
     if (golfing && !inLobby) paintMap(active);
   }
 
-  const over = game.phase === 'holeOver' || game.phase === 'gameOver';
+  const over = (game.phase === 'holeOver' && !quick) || game.phase === 'gameOver';
   if (over) paintCard();
   if (game.phase === 'gameOver' && lastPhase !== 'gameOver') celebrate(true);
   if (!inLobby || arcade.active) { lobby.close(); if (!watching) practicing.resetExtra(); }
@@ -936,15 +939,28 @@ function paint() {
   }
 }
 
+/** The card of a quick game: every shot, and the best one. */
+function paintTries(kind, head) {
+  const first = golfFinish()[0] ?? [], shots = Array.from({ length: game.shots ?? 3 }, (_, i) => i);
+  head.append(el('th', 'Player'), ...shots.map((i) => el('th', `${CONTESTS[kind].shot} ${i + 1}`)), el('th', 'Best'));
+  const order = golfFinish().flat(), list = [...game.players].sort((a, b) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99);
+  $('cardTable').replaceChildren(head, ...list.filter((p) => p.golfOut !== 'start').map((p) => {
+    const row = el('tr', '', { className: first.includes(p.id) ? 'win' : '' });
+    row.append(el('td', p.name), ...shots.map((i) => el('td', shown(kind, p.tries?.[i]))), el('td', shown(kind, bestOf(kind, p.tries))));
+    return row;
+  }));
+}
+
 function paintCard() {
   const final = game.phase === 'gameOver';
   $('card').toggleAttribute('data-final', final);
   $('cardTitle').textContent = game.message || (final ? 'Final scores' : 'Hole complete');
-  const head = el('tr', '');
-  head.append(el('th', 'Player'), ...rules.courseOf(game).map((h, i) => el('th', `${i + 1} (${h.par})`)), el('th', 'Total'));
+  const kind = contestOf(game), head = el('tr', '');
+  if (kind) paintTries(kind, head);
+  else head.append(el('th', 'Player'), ...rules.courseOf(game).map((h, i) => el('th', `${i + 1} (${h.par})`)), el('th', 'Total'));
   const full = game.players.filter((p) => rules.courseOf(game).every((_, i) => p.scores[i] != null));
   const best = Math.min(...full.map(total));
-  $('cardTable').replaceChildren(head, ...game.players.filter((p) => p.golfOut !== 'start').map((p) => {
+  if (!kind) $('cardTable').replaceChildren(head, ...game.players.filter((p) => p.golfOut !== 'start').map((p) => {
     const row = el('tr', '', { className: final && full.includes(p) && total(p) === best ? 'win' : '' });
     row.append(el('td', p.name), ...rules.courseOf(game).map((_, i) => el('td', p.scores[i] ?? '–')), el('td', total(p)));
     return row;
@@ -1024,7 +1040,7 @@ function frame(now) {
     winners: game.phase === 'gameOver' ? golfFinish()[0] ?? [] : null,
     player: active?.pos ? { id: active.id, avatar: active.avatar, handed: active.handed, pos: active.pos, color: active.color, club: active.club, aim: active.aim, need: active.id === rules.currentPlayer(game)?.id ? aidNow(active)?.need : null } : null,
     others: game.players.filter((p) => p.id !== active?.id && (game.phase === 'gameOver' || spots[p.id] || (!p.done && p.pos)))
-      .map(({ id, avatar, pos, color, done }) => ({ id, avatar, color, pos: done ? null : pos, spot: spots[id] })),
+      .map(({ id, avatar, pos, color, done, mark }) => ({ id, avatar, color, pos: contestOf(game) ? mark ?? null : done ? null : pos, spot: spots[id] })),
     phase: practice ? (rolling(ball) ? 'flight' : 'result') : onRange(range) ? 'ready' : game.phase,
     wind: game.wind,
     swingAngle,
@@ -1197,7 +1213,7 @@ function advanceSimulation(dt) {
       resultTimer = game.players.length > 4 ? QUICK_RESULT : RESULT_SECONDS;
       changed();
     }
-  } else if (game.phase === 'result' && (resultTimer -= dt) <= 0) {
+  } else if ((game.phase === 'result' || (game.phase === 'holeOver' && contestOf(game))) && (resultTimer -= dt) <= 0) { // a quick game goes on to its results by itself
     next();
   }
 }

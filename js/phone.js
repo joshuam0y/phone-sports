@@ -640,7 +640,7 @@ function paintLast() {
   $('lastFace').textContent = next !== null ? `${Math.round(next * 100)}%` : shown.shape || faceWords(shown.faceDeg);
   $('meter').firstElementChild.style.transform = `scaleX(${shown ? Math.min(1, shown.power) : 0})`;
   $('meter').lastElementChild.hidden = mark == null;
-  if (mark != null) $('meter').lastElementChild.style.left = `${Math.min(98, mark * 100)}%`;
+  if (mark != null) $('meter').lastElementChild.style.left = `${Math.min(92, mark * 100)}%`;
   setText($('lastTip'), last?.tip ?? '');
   $('lastTip').hidden = !last?.tip;
 }
@@ -715,7 +715,8 @@ function paintGolf(shown) {
   $('golfView').hidden = !ok; $('play').toggleAttribute('data-golf', Boolean(ok));
   if (!ok) return;
   const [n, unit] = farParts(Math.hypot(hole.cup.x - m.pos.x, hole.cup.z - m.pos.z)), land = Number.isFinite(m.land?.x) && Number.isFinite(m.land?.z) ? m.land : null;
-  setText($('distance').firstElementChild, String(n)); setText($('distance').lastElementChild, `${unit} to the flag`);
+  const big = Array.isArray(state.contest?.big) ? state.contest.big.map(text) : null;
+  setText($('distance').firstElementChild, big ? big[0] : String(n)); setText($('distance').lastElementChild, big ? big[1] : `${unit} to the flag`);
   setText($('lands'), text(state.slope) ? text(state.slope) : land ? `◎ Lands at ${far(Math.hypot(land.x - m.pos.x, land.z - m.pos.z)).replace('yards', 'yd')}` : '');
   const w = m.wind ?? { x: 0, z: 0 }, speed = mph(Math.hypot(w.x, w.z)), view = holeView(hole, m.pos, 100, 100);
   $('wind').hidden = !speed;
@@ -731,12 +732,13 @@ function refresh() {
   const over = ['result', 'holeOver', 'gameOver'].includes(phase);
   const mine = myTurn();
   paintLast();
-  $('holeLine').textContent = state && !lobby ? `Hole ${text(state.hole)} · Par ${text(state.par)}\n${text(state.strokes)} ${state.strokes === 1 ? 'stroke' : 'strokes'}` : `Room ${room}`;
+  const quick = !lobby && state?.contest ? state.contest : null; // closest to the pin or long drive
+  $('holeLine').textContent = quick ? `${text(quick.title)}\n${text(quick.line)}` : state && !lobby ? `Hole ${text(state.hole)} · Par ${text(state.par)}\n${text(state.strokes)} ${state.strokes === 1 ? 'stroke' : 'strokes'}` : `Room ${room}`;
   $('turnLine').textContent = !state ? 'Joining…'
     : lobby ? 'Ready when you are'
       : mine ? 'Your shot'
         : phase === 'ready' ? `${text(state.turnName) || 'Next player'}’s shot`
-          : phase === 'flight' ? 'In the air' : phase === 'gameOver' ? 'Final scores' : phase === 'holeOver' ? 'Hole complete' : 'Shot done';
+          : phase === 'flight' ? 'In the air' : phase === 'gameOver' ? 'Final scores' : phase === 'holeOver' ? (quick ? 'That was the last shot' : 'Hole complete') : 'Shot done';
   paintGolf(mine && phase === 'ready');
   $('message').textContent = over ? text(state.message) : '';
   const clubsOn = mine || (practice && lobby);
@@ -769,7 +771,7 @@ function refresh() {
   $('skip').hidden = !state?.replay;
   $('park').hidden = phase !== 'gameOver' || !state?.leading || Boolean(state.tour);
   paintSeats();
-  $('next').hidden = !over || state.replay || !(state?.leading || phase === 'result');
+  $('next').hidden = !over || state.replay || (quick && phase === 'holeOver') || !(state?.leading || phase === 'result');
   $('next').textContent = phase === 'gameOver' ? (state.tour ? 'Standings' : 'Play again') : phase === 'holeOver' ? 'Next hole' : 'Next';
   $('editCharacter').hidden = !lobby;
   $('settingsAvatar').hidden = $('settingsName').hidden = Boolean(state) && !lobby;

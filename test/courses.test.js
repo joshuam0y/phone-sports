@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, heightAt, surfaceAt } from '../js/course.js';
+import { ALL_COURSES, COURSES, heightAt, surfaceAt } from '../js/course.js';
 import { THEMES } from '../js/themes.js';
 import { CATALOG } from '../js/catalog.js';
 import { stepBall, suggestAim, CLUBS } from '../js/physics.js';
@@ -10,7 +10,8 @@ const NEW = ['canyon', 'snow', 'night'];
 const each = (f) => { for (const c of NEW) COURSES[c].forEach((h, i) => f(h, `${c} ${i + 1}`)); };
 
 test('every course is on the menu and has three holes and a look', () => {
-  assert.deepEqual(CATALOG[0].modes.map((m) => m.id).filter((id) => !['any', 'one'].includes(id)), Object.keys(COURSES)); // 'any' draws one of them, 'one' is a single hole for a crowd
+  assert.deepEqual(CATALOG[0].modes.map((m) => m.id).filter((id) => !['any', 'one', 'pin', 'drive'].includes(id)), Object.keys(COURSES)); // 'any' draws one of them, 'one' is a single hole for a crowd, the others are quick games
+  for (const id of ['pin', 'drive']) assert.ok(CATALOG[0].modes.some((m) => m.id === id) && ALL_COURSES[id].length === 1 && THEMES[ALL_COURSES[id][0].theme]);
   for (const holes of Object.values(COURSES)) assert.equal(holes.length, 3);
   for (const c of NEW) assert.ok(THEMES[c]);
   assert.equal(new Set(Object.values(COURSES).flat().map((h) => h.name)).size, 15);
