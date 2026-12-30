@@ -220,11 +220,12 @@ export function createKarts({ mode, players, random = Math.random }) {
     if (k.idle > 4) help = Math.min(help, 0.03);
     // Most computers race the best person, a few percent faster or slower. The last three keep the slowest person company.
     if (!me && best !== null) { const pal = k.pal && slow !== null, d = (pal ? slow - 14 + 22 * Math.sin(g.clock / 6 + k.i * 2.1) : best) - k.prog; help = pal ? (d < 0 ? Math.max(-1, d / 22) * 0.18 : Math.min(1, d / 120) * 0.055) : clamp(d / 120, -1, 1) * 0.055; }
-    const rough = Math.abs(k.off) > c.w && !k.air && k.boost <= 0 && k.big <= 0;
+    const rough = Math.abs(k.off) > c.w && !k.air && k.boost <= 0 && k.big <= 0 && track.cutAt(k.s, k.off) < 0.5;
     let top = DRIVE.top * (me ? 1 : k.done ? 0.8 : k.skill) * (1 + help) * (1 - 0.07 * Math.abs(k.steer));
     if (rough) top *= DRIVE.rough;
     if (me && k.idle > 5) top *= 0.92; // rolling along by itself is never the quick way
     if (k.scrape > 0) top *= DRIVE.scrape;
+    if (k.slowed > 0) top *= 0.7;
     if (k.storm > 0) top *= DRIVE.storm;
     if (k.big > 0) top *= 1.07;
     if (k.boost > 0) top *= DRIVE.boost;
@@ -253,10 +254,10 @@ export function createKarts({ mode, players, random = Math.random }) {
     // The kart never ends up facing the wrong way, and the verge turns it gently back to the road.
     const rel = wrapAngle(k.dir - c.dir), out = Math.abs(k.off) - c.w + 0.5;
     if (Math.abs(rel) > 0.95) k.dir -= (rel - Math.sign(rel) * 0.95) * (1 - Math.exp(-dt * 10));
-    if (out > 0 && rel * k.off > 0) k.dir -= rel * (1 - Math.exp(-dt * (1.2 + 2.5 * clamp(out / track.verge, 0, 1))));
+    if (out > 0 && rel * k.off > 0 && track.cutAt(k.s, k.off) < 0.5) k.dir -= rel * (1 - Math.exp(-dt * (1.2 + 2.5 * clamp(out / track.verge, 0, 1))));
 
     k.x += Math.sin(k.dir) * k.v * dt; k.z -= Math.cos(k.dir) * k.v * dt;
-    const n = track.near(k.x, k.z, k.s), limit = track.at(n.s).w + track.verge - 1;
+    const n = track.near(k.x, k.z, k.s), limit = track.at(n.s).w + track.verge - 1 + track.cutRoom(n.s, n.off);
     if (Math.abs(n.off) > limit) { // the soft fence: slide along it
       const e = track.at(n.s), side = Math.sign(n.off), into = Math.sin(wrapAngle(k.dir - e.dir)) * side;
       n.off = side * limit; k.x = e.x + Math.cos(e.dir) * n.off; k.z = e.z + Math.sin(e.dir) * n.off;
@@ -278,6 +279,11 @@ export function createKarts({ mode, players, random = Math.random }) {
     } else if (!k.air) { k.air = true; k.drift = k.charge = 0; }
 
     for (const p of track.pads) { const u = sideTo(p.s, k.s); if (!k.air && u > 0 && u < p.len && Math.abs(k.off - p.off) < p.w + 0.6) { if (k.boost < 0.5) g.event('boost', '', k.i); k.boost = Math.max(k.boost, 0.85); } }
+    k.slowed = Math.max(0, (k.slowed ?? 0) - dt);
+    if (g.phase === 'race' && !k.done && !k.air && k.safe <= 0) for (const h of track.hazards) {
+      const off = hazardOff(track, h, g.clock);
+      if (Math.abs(sideTo(k.s, h.s)) < 2.2 && Math.abs(k.off - off) < 1.9) { k.slowed = 1.1; k.v *= 0.55; k.safe = 1.4; g.event('bump', '', k.i); feel(k, 'bad', 'Ouch!'); break; }
+    }
     for (const b of g.boxes) if (b.wait <= 0 && Math.abs(sideTo(k.s, b.s)) < 1.5 && Math.abs(b.off - k.off) < 1.6 && !k.done && k.y - floor < 2.2) { b.wait = 3.5; g.event('box', '', k.i); if (!k.item) { draw(k); feel(k, 'good', `${ITEMS[k.item].name}!`); } }
     k.lean += ((k.drift ? k.drift * 0.3 : k.steer * 0.16) - k.lean) * (1 - Math.exp(-dt * 9));
 
@@ -359,3 +365,6 @@ export function createKarts({ mode, players, random = Math.random }) {
   };
   return g;
 }
+
+/** Where a moving hazard is across the road, in metres right of the middle. */
+export function hazardOff(track, h, time) { const w = track.at(h.s).w, side = h.phase ? -1 : 1; return side * ((w - 1.2) * 0.5 + Math.sin(time * 0.9 + h.phase) * (w - 1.2) * 0.5); }
