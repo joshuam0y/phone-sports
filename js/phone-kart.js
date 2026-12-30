@@ -1,3 +1,4 @@
+import { showClock } from './clock.js';
 import { BODIES, COLOURS, WHEEL_KINDS, EXTRAS } from './sports/kart-core.js';
 
 const LOOK_KEY = 'pocket-kart-look';
@@ -38,7 +39,7 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
 
   // ---------- the garage: see your kart, tap what you like ----------
   const garage = make(`<section id="kartGarage" hidden aria-label="Make your kart">
-    <header><h2>Make your kart</h2><p id="garageLeft"></p></header>
+    <header><h2>Make your kart</h2><p id="garageLeft" class="clock"></p></header>
     <div id="garageStage" aria-hidden="true"></div>
     <div id="garageTabs" role="group" aria-label="What to change">${PARTS.map(([part, name]) => `<button type="button" data-tab="${part}">${name}</button>`).join('')}<button type="button" data-tab="race">Race</button></div>
     <div id="garageParts">${PARTS.map(([part, name, names]) => `<div class="gTiles" data-part="${part}" role="group" aria-label="${name}" hidden>${part === 'colour'
@@ -151,7 +152,7 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
         if (taken.includes(look.colour)) look.colour = -1; // somebody was first: back to your own colour
         if (!sentLook) { sentLook = true; sendLook(); }
         const left = /\d+/.exec(play.status ?? '')?.[0];
-        set(garage.querySelector('#garageLeft'), left ? `Starts in ${left} s` : '');
+        showClock(garage.querySelector('#garageLeft'), left ? Number(left) : null);
         paintGarage();
         return;
       }

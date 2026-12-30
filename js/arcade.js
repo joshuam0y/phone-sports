@@ -1,6 +1,7 @@
 // Runs every sport except golf on the big screen: the menu, the match, its panels and its messages.
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
+import { showClock } from './clock.js';
 import { CATALOG, cleanChoice, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
@@ -118,7 +119,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   titleCard.append(title, info);
   corner.append(roomTag, soundButton, endButton); // the room's name stays in sight; a picture of the code would lie over the game
   tables.append(table, statsTable); card.append(cardTitle, tables, cardWait);
-  const call = el('div', 'ac-call'); call.hidden = true; const whoHere = el('div', 'ac-here'); whoHere.hidden = true;
+  const call = el('div', 'ac-call'), time = el('div', 'clock ac-clock'); call.hidden = time.hidden = true; const whoHere = el('div', 'ac-here'); whoHere.hidden = true;
   const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
@@ -144,7 +145,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   const sittingList = el('div', 'ac-sitting');
   sittingList.hidden = true;
   titleCard.append(sittingList);
-  ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, call, whoHere, corner, card);
+  ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, call, whoHere, time, corner, card);
   $('hud').before(ui);
   replayTag.disabled = watching;
   replayTag.onclick = () => { replayTag.blur(); match?.replays?.stop(); };
@@ -201,8 +202,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   let shownHud = '';
   function paintHud() {
-    const hud = match?.sport?.hud();
-    if (!hud) return;
+    const { clock, ...hud } = match?.sport?.hud() ?? {}; // clock: the seconds left, for games against time
+    if (!hud.scores) return;
+    showClock(time, match.over ? null : clock, true);
     const paused = !watching && !match.seats.some((s) => here(s));
     const words = paused ? 'Waiting for the players’ phones' : match.over ? '' : hud.prompt;
     const key = JSON.stringify([hud, words, match.over]);

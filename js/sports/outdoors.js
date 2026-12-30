@@ -30,7 +30,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     hud: (f) => {
       const hunt = f.part === 'hunt';
       return {
-        title: `${hunt ? 'Hunting' : 'Fishing'}${g.mode === 'both' ? ' · Both' : ''} · ${Math.ceil(f.left)} s`, info: hunt ? 'Leave the ones with a ribbon alone' : 'Most weight wins',
+        title: `${hunt ? 'Hunting' : 'Fishing'}${g.mode === 'both' ? ' · Both' : ''}`, clock: f.left, info: hunt ? 'Leave the ones with a ribbon alone' : 'Most weight wins',
         scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: g.mode === 'fish' ? `${f.kg[i].toFixed(1)} kg` : g.mode === 'hunt' ? `${f.huntPts[i]}` : `${f.kg[i].toFixed(1)} kg + ${f.huntPts[i]}`, active: false, off: !f.on[i] })),
         prompt: f.ph !== 'play' ? '' : hunt ? HUNT_HELP : 'Flick to cast, pull up when the float goes under, circle to reel',
       };

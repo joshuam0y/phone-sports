@@ -1,5 +1,6 @@
 // The "how to hold it" screen on the phone: before a sport this phone has not played yet, and whenever somebody asks.
 // The words come from lessons.js and the moving player from coach.js, which is loaded when it is first needed.
+import { clockText } from './clock.js';
 import { iconOf, sportById } from './catalog.js';
 import { LESSONS, lessonsFor } from './lessons.js';
 import { pressWords } from './tips.js';
@@ -88,7 +89,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     const more = part < what.kinds.length - 1 && !brief?.short, waiting = Boolean(brief?.done);
     const names = waiting && Array.isArray(brief.list) ? brief.list.filter((p) => !p.done).map((p) => String(p.name).slice(0, 14)) : [];
     $('lessonWait').hidden = !names.length;
-    setText($('lessonWait'), names.length ? `Waiting for ${names.join(' and ')}${Number.isFinite(brief.left) ? ` · ${brief.left} s` : ''}` : '');
+    setText($('lessonWait'), names.length ? `Waiting for ${names.join(' and ')}${Number.isFinite(brief.left) ? ` · ${clockText(brief.left)}` : ''}` : '');
     $('lessonDone').disabled = waiting && !leading;
     setText($('lessonDone'), more && !waiting ? 'Next' : !brief ? 'Done' : !waiting ? (brief.short ? 'I’m ready' : 'Got it') : leading ? 'Start now' : 'Ready!');
     $('lessonLine').hidden = !brief;

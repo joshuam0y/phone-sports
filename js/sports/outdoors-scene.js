@@ -1,4 +1,5 @@
 // Lake & Woods on the big screen: a pier over a lake for fishing, a meadow at the edge of the woods for hunting.
+import { clockText } from '../clock.js';
 import { THREE, Stage, pose, sign, text } from './baseball-kit.js';
 import { createCast, paintSky } from './scenery.js';
 import { buildLake, buildWoods, makeFish } from './outdoors-scenery.js';
@@ -283,7 +284,7 @@ export function createOutdoorsScene(canvas, { players }) {
 
   function render(f, dt) {
     if (f.part === 'hunt') renderHunt(f, dt); else renderFish(f, dt);
-    const words = f.ph === 'intro' ? (f.part === 'hunt' ? 'Point at the screen. Flick up to shoot' : 'Fishing! Flick to cast') : f.ph === 'over' ? "Time's up!" : `${Math.ceil(f.left ?? 0)} s`;
+    const words = f.ph === 'intro' ? (f.part === 'hunt' ? 'Point at the screen. Flick up to shoot' : 'Fishing! Flick to cast') : f.ph === 'over' ? "Time's up!" : clockText(f.left);
     if (banner.userData.words !== words) { banner.userData.words = words; banner.userData.set(words); }
     banner.visible = f.ph !== 'play' || Math.ceil(f.left ?? 0) <= 10 && overlay.hidden;
     holdUp();

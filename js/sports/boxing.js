@@ -27,7 +27,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     hud: (f) => {
       const [a, b] = f.box, foe = b[0] < 0;
       return {
-        title: cup ? cup.match().name : g.players.length > 4 ? 'One round each' : `Round ${(g.bouts[f.bout]?.[2] ?? 0) + 1} of 3`, info: f.ph === 'fight' ? `${Math.ceil(f.left)} s` : '',
+        title: cup ? cup.match().name : g.players.length > 4 ? 'One round each' : `Round ${(g.bouts[f.bout]?.[2] ?? 0) + 1} of 3`, info: '', clock: f.ph === 'fight' ? f.left : null,
         scores: cup ? f.box.map((q) => ({ name: g.players[q[0]].name, color: g.players[q[0]].color, text: String(q[12]), active: false, off: !f.on[q[0]] })) : g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: a[0] === i || b[0] === i, off: !f.on[i] })),
         prompt: f.ph === 'intro' ? `${foe ? (RIVALS[b[1]] ?? RIVALS[0]).name : 'Fists up'}: still is your guard` : f.ph === 'fight' && foe && b[8] && b[9] < 0.55 ? 'Guard, or hit first!' : f.ph === 'fight' && foe && b[4] ? 'An uppercut opens a guard' : f.ph === 'break' ? f.note : '',
       };

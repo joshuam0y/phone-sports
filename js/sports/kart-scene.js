@@ -1,5 +1,6 @@
 // Kart racing on the big screen: toy karts, their drivers, items, chase cameras and the split screen. Draws the plain frames of kart-core.js.
 // A kart with its driver is one mesh; steering and cheering are small moves stored with every point, so eight karts cost eight draws.
+import { clockText } from '../clock.js';
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, mergeColored, pose, rng, randomAvatar, FONT } from './baseball-kit.js';
 import { painted } from './scenery.js';
 import { trackOf } from './kart-tracks.js';
@@ -310,7 +311,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     if (p.held !== it) { p.held = it; const n = p.item.node; n.className = it ? 'item on' : 'item'; n.innerHTML = it ? `<svg viewBox="0 0 64 64">${ART[it] ?? ART[1]}</svg>` : ''; }
   }
   function drawOverlay(f) {
-    const left = f.left >= 0 && f.ph === 'race' ? `${Math.ceil(f.left)} s left` : ''; if (left !== lastLeft) { lastLeft = left; late.textContent = left; late.style.display = left ? '' : 'none'; late.style.color = f.left < 6 ? '#ff7a6a' : '#ffe14d'; }
+    const left = f.left >= 0 && f.ph === 'race' ? `Finish in ${clockText(f.left)}` : ''; if (left !== lastLeft) { lastLeft = left; late.textContent = left; late.style.display = left ? '' : 'none'; late.style.color = f.left < 6 ? '#ff7a6a' : '#ffe14d'; }
     const g = mapBox.getContext('2d'), order = cast.slice().sort((a, b) => (f.k[b.i]?.[K.place] ?? 9) - (f.k[a.i]?.[K.place] ?? 9)), own = new Set(f.view); g.clearRect(0, 0, mapBox.width, mapBox.height); g.drawImage(mapArt, 0, 0);
     for (const c of order) { const k = f.k[c.i]; if (!k) continue; const [x, y] = onMap(k[0], k[2], mapBox), me = own.has(c.i) && racers[c.i].who >= 0, q = me ? 13 : 8; g.beginPath(); g.arc(x, y, q + 3, 0, 7); g.fillStyle = me ? '#ffffff' : '#1c1530'; g.fill(); g.beginPath(); g.arc(x, y, q, 0, 7); g.fillStyle = c.color; g.fill(); }
     if (rank.style.display !== 'none') { const list = order.slice().reverse(), key = list.map((c) => c.i).join() + f.ph; if (key !== rankKey) { rankKey = key; rank.replaceChildren(...list.map((c, i) => { const li = document.createElement('li'), dot = document.createElement('i'); const human = racers[c.i]?.who >= 0; li.className = human ? (own.has(c.i) ? 'me real' : 'real') : 'cpu'; if (human) li.style.setProperty('--c', racers[c.i].color || c.color); dot.style.background = c.color; li.append(`${i + 1}`, dot, String(c.src.name ?? '').slice(0, 12)); if (!human) { const tag = document.createElement('em'); tag.textContent = 'CPU'; li.append(tag); } return li; })); } rank.style.visibility = f.ph === 'grid' ? 'hidden' : ''; }
@@ -340,7 +341,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
       for (const c of cast) { const d = Math.hypot(c.x - camera.position.x, c.z - camera.position.z), far = Math.max(1, d / 24), top = c.y + 2.95 * SIZE * c.size; const bx = c.x - camera.position.x, bz = c.z - camera.position.z, along = (bx * ax + bz * az) / al, inWay = c !== own && (d < (ended ? 4.8 : 3.8) || (along > 0 && along < al - (ended ? 0 : 0.9) && Math.abs(bx * az - bz * ax) / al < (ended ? 2.3 : 1.25) * c.size)); if (inWay) gone.add(c.i); c.m.visible = !inWay && (c === own || d < lod); c.far.visible = !inWay && !c.m.visible; if (c.tag) { c.tag.visible = c !== own && c.g.visible && d > 5 && d < (panes.length > 4 ? 60 : 130); c.tag.scale.set(3.2 * far, 0.8 * far, 1); c.tag.position.y = top + far * 0.2; }
         if (f.ph === 'race' && !own.was?.[K.done] && c.g.visible && c.was[K.place] === mine - 1 && d > 7) { const q = Math.max(0.9, d / 19); chase.visible = true; chase.position.set(c.x, top + (c.tag ? far * 0.9 : 0.1) + q * (0.4 + Math.abs(Math.sin(st.time * 4)) * 0.25), c.z); chase.scale.setScalar(q); chase.material.color.set(c.color).lerp(col.set('#ffffff'), 0.25); } }
       veil(gone); renderer.render(scene, camera); words(p, f); }
-    const want = f.ph === 'garage' ? `Make your kart on your phone · starts in ${Math.max(0, Math.round(f.left25 ?? 0))} s` : '';
+    const want = f.ph === 'garage' ? `Make your kart on your phone · ${clockText(f.left25)}` : '';
     if (want !== shopText) { shopText = want; shop.textContent = want; shop.style.display = want ? '' : 'none'; }
     drawOverlay(f);
   }

@@ -1,5 +1,6 @@
 // The cup on the big screen: the bracket between matches, and a line of cheers and countdowns while people play.
 // Plain HTML over the canvas of the sport; styles in css/arcade.css (.cup-). Names only ever become text.
+import { clockText } from './clock.js';
 import { pairOf, placesOf } from './bracket.js';
 
 function el(tag, className = '', text) {
@@ -32,7 +33,7 @@ export function createCheers(canvas, players, forWhom = () => '') {
 /** rule: how a match is won, in a few words. line: where a countdown goes while people play (createCheers). */
 export function createCupBoard(canvas, cup, { rule = '', line = el('p') } = {}) {
   const { players } = cup, board = el('section', 'cup-board');
-  const head = el('header'), title = el('h2'), info = el('p'), clock = el('b', 'cup-clock'), grid = el('div', 'cup-grid'), foot = el('footer');
+  const head = el('header'), title = el('h2'), info = el('p'), clock = el('b', 'cup-clock clock'), grid = el('div', 'cup-grid'), foot = el('footer');
   head.append(title, info, clock); board.append(head, grid, foot);
   canvas.after(board);
   let shown = '', before = '';
@@ -73,10 +74,10 @@ export function createCupBoard(canvas, cup, { rule = '', line = el('p') } = {}) 
         const key = JSON.stringify([cup.index, cup.bracket.matches.map((m) => m.winner), waiting.guess, waiting.bonus, cup.bracket.order]);
         if (key !== shown) { shown = key; draw(); }
         const s = Math.max(0, Math.ceil(cup.show - cup.t));
-        const words = away ? `Waiting for ${away}… ${Math.max(0, Math.ceil(cup.left))}` : `Starts in ${s}`;
+        const words = away ? `Waiting for ${away}… ${clockText(cup.left)}` : clockText(s);
         if (words !== before) clock.textContent = before = words;
       }
-      const says = !on && away && cup.phase === 'play' ? `Waiting for ${away}… ${Math.max(0, Math.ceil(cup.left))}` : '';
+      const says = !on && away && cup.phase === 'play' ? `Waiting for ${away}… ${clockText(cup.left)}` : '';
       if (line.textContent !== says) line.textContent = says;
     },
     dispose() { board.remove(); },

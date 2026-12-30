@@ -1,4 +1,5 @@
 // The big screen just before a game: what is next, a player showing how to hold the phone, a tip and who is ready.
+import { clockText } from './clock.js';
 import { iconOf, modeOf } from './catalog.js';
 import { LESSONS, lessonsFor } from './lessons.js';
 import { pressFor } from './tips.js';
@@ -60,7 +61,7 @@ export function createReadyCard(box, { player }) {
         return chip;
       }));
       for (const [id, d] of dots) if (!b.list?.some((p) => p.id === id)) { d.remove(); dots.delete(id); }
-      parts.left.textContent = Number.isFinite(b.left) ? `Tap Ready on your phone. Starting in ${b.left} s` : 'Tap Ready on your phone';
+      parts.left.textContent = Number.isFinite(b.left) ? `Tap Ready on your phone · ${clockText(b.left)}` : 'Tap Ready on your phone';
     },
     hide() { if (shown === null) return; sky.replaceChildren(); dots.clear(); stop(); shown = null; box.replaceChildren(); },
   };
