@@ -4,12 +4,13 @@
 import { peerOptions } from './ice.js';
 import { homesOf } from './voice.js';
 import { relayHost, relayJoin } from './relay.js';
+import { createFrames, createFrameReader } from './frames.js';
+import { playout } from './playout.js';
 
 const PREFIX = 'swinggolf-v1-';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
 const ICE = peerOptions(); // STUN first, plus a relay if one is set up in ice.js
 const MAX_QUEUE = 20;
-const MAX_BACKLOG = 65536; // bytes
 const PING_MS = 2000;
 const DEAD_MS = 9000;
 const CONNECT_MS = 15000;
@@ -116,7 +117,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
       const listeners = [];
       const closers = [];
       const queued = [];
-      const fast = role === 'watcher' ? null : fastChannel(conn, (msg) => {
+      const fast = role === 'watcher' ? fastChannel(conn) : fastChannel(conn, (msg) => {
         if (!FAST.has(msg.t)) return;
         link.seen();
         listeners.forEach((fn) => fn(msg));
@@ -130,7 +131,12 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
         home() { return homesOf(conn.peerConnection?.remoteDescription?.sdp); }, // which Wi-Fi it is on
         own() { return homesOf(conn.peerConnection?.localDescription?.sdp); },   // and which one we are on
         send(msg) { if (conn.open) conn.send(msg); },
-        get busy() { return (conn.dataChannel?.bufferedAmount ?? 0) > MAX_BACKLOG; },
+        /** Pictures for a friend's computer (frames.js). */
+        frames: role === 'watcher' ? createFrames({
+          sure: (msg) => { if (conn.open) conn.send(msg); }, relayed: Boolean(conn.relayed),
+          fast(text) { if (fast?.readyState !== 'open') return false; fast.send(text); return true; },
+          waiting: () => (conn.dataChannel?.bufferedAmount ?? 0) + (fast?.bufferedAmount ?? 0),
+        }) : null,
         on(fn) { listeners.push(fn); queued.splice(0).forEach((m) => fn(m)); },
         onClose(fn) { closers.push(fn); },
         close() { link.end(); },
@@ -139,6 +145,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
         link.seen();
         if (!isMessage(msg) || msg.t === 'ping') return;
         if (role === 'watcher' && msg.t === 'peer') { if (/^[\w-]{8,64}$/.test(msg.id ?? '')) { client.peerId = msg.id; client.onPeer?.(); } return; }
+        if (role === 'watcher' && msg.t === 'seen') { client.frames.seen(msg, performance.now()); return; }
         if (listeners.length) listeners.forEach((fn) => fn(msg));
         else if (role !== 'watcher' && queued.length < MAX_QUEUE) queued.push(msg);
       });
@@ -165,6 +172,13 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
   let takesAll = false; // and that it takes steering and pointing there too; an older big screen does not
   let count = 0;
   let done = false;
+  const reader = metadata.role === 'watcher' ? createFrameReader({ say: (msg) => { if (conn?.open) conn.send(msg); } }) : null;
+  const picture = (msg) => {
+    const now = performance.now(), whole = reader.take(msg, now, playout.behind);
+    if (!whole) return;
+    if (whole.t === 'snap' && Number.isFinite(whole.at)) playout.hear(whole.at, now);
+    onMessage?.(whole);
+  };
   const sentAt = {};
   const failed = {}; // why each way did not work out
   const finish = (reason) => {
@@ -196,7 +210,8 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
     const spare = way === around ? direct : around;
     try { spare?.close(); } catch { /* never opened */ }
     link = watchLink(conn, () => finish('lost'));
-    if (metadata.role === 'phone' && way === direct) fast = fastChannel(conn);
+    if (way === direct) fast = fastChannel(conn, reader && ((msg) => { if (!done && msg.t === 'f') { link.seen(); picture(msg); } }));
+    if (reader) { playout.reset(); reader.hello(); }
     tellPeer();
     onOpen?.();
   };
@@ -206,7 +221,8 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
       if (way !== conn) return;
       link?.seen();
       if (msg?.t === 'ping' && msg.fast === true) { fastWorks = true; if (msg.all === true) takesAll = true; }
-      if (isMessage(msg) && msg.t !== 'ping') onMessage?.(msg);
+      if (!isMessage(msg) || msg.t === 'ping') return;
+      if (reader && ['snap', 'f', 'part'].includes(msg.t)) picture(msg); else onMessage?.(msg);
     });
   };
   function goAround() {

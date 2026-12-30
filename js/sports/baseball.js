@@ -42,6 +42,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
     },
     input(id, msg, lag = 0) { if (!watching) g.input(id, msg, lag); },
     setConnected(id, on) { g.setConnected(id, on); },
+    setLate(id, s) { const p = g.players.find((q) => q.id === id); if (p) p.far = Math.min(0.5, Math.max(0, s)); }, // the catcher waits that much longer for them
     setHanded(id, handed) { g.setHanded(id, handed); },
     hud() {
       const f = frame, prompt = f.ph === 'ready' || f.ph === 'windup' ? (g.seat.pitch >= 0 && !watching && f.ph === 'ready' ? `${g.players[g.seat.pitch].name} pitches to ${batName(f)}` : `${batName(f)}, watch the ring`) : f.ph === 'pitch' ? 'Swing when the ring closes!' : !watching && f.bat >= 0 && (f.ph === 'play' || f.ph === 'result') ? g.tip ?? '' : '';

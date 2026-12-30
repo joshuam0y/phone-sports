@@ -11,6 +11,7 @@ import { paintStats } from './stats-table.js';
 import { NOBODY_PLAYING, activePlayers, rosterFor } from './sitout.js';
 
 const MAX_LAG = 0.25;        // seconds
+const MAX_LATE = 0.5;        // the same with an old picture on a friend's screen
 const ECHOES = 7;            // round trips remembered per phone
 const RESULT_WAIT = 2.6;     // seconds of celebration before the results cover it
 
@@ -97,7 +98,7 @@ function el(tag, className, text) {
  * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(winners): back in the lobby.
  * party: the tournament (party.js). onResult(result, seats, humanWon): a match has just been decided, on every screen.
  */
-export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, follow = () => null }) {
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, seenLate = () => 0, follow = () => null }) {
   const $ = (id) => document.getElementById(id);
   let menu = { sport: 'golf', mode: 'any' };
   let voted = null;       // {sport, mode, options} the group has voted for: nothing else may change it before it is played
@@ -109,6 +110,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!links.has(id)) links.set(id, { lag: createLag(), seen: createSeen() });
     return links.get(id);
   };
+
+  /** How long ago the player saw what they answer to: the way from the phone, and how old the picture on their screen is. */
+  const lateBy = (id) => Math.min(MAX_LATE, linkOf(id).lag.seconds + seenLate(id));
 
   // ---------- panels ----------
   const ui = el('section', '');
@@ -490,7 +494,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     }
     if (msg.t === 'aim' || msg.t === 'guard' || msg.t === 'blade' || msg.t === 'steer' || msg.t === 'reel' || msg.t === 'leap') { // no answer needed: the next one is on its way
       const seat = match.over ? null : match.seats.find((s) => s.id === id), clean = seat && match.sport && cleanInput(msg, match.def.inputs);
-      if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
+      if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, lateBy(id));
       return true;
     }
     if (!Number.isFinite(msg.seq)) return true; // golf's own messages
@@ -498,7 +502,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const seat = match.seats.find((s) => s.id === id);
     if (!seat || !match.sport || match.over || !linkOf(id).seen(msg.seq)) return true;
     const clean = cleanInput(msg, match.def.inputs, msg.t === 'button' ? match.sport.phoneState(seat.pid).buttons : []);
-    if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, linkOf(id).lag.seconds);
+    if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, lateBy(id));
     return true;
   }
 
@@ -513,7 +517,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
           mine.ping = [...mine.seats].some((s) => here(s) && !linkOf(s.id).lag.seconds) ? 0.25 : 1;
-          for (const s of mine.seats) phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() });
+          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id)); }
         }
         if ((mine.tell -= dt) <= 0) {
           mine.tell = 0.04;

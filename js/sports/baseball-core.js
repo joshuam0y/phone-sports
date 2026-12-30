@@ -370,7 +370,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
   g.input = (id, msg, lag = 0) => {
     const p = g.players.find((q) => q.id === id);
     if (!p || !msg) return false;
-    if (msg.t === 'bat') return p === g.batter && g.phase === 'pitch' && !g.swing ? swing(msg, g.clock - clamp(num(lag, 0), 0, 0.3), p) : false;
+    if (msg.t === 'bat') return p === g.batter && g.phase === 'pitch' && !g.swing ? swing(msg, g.clock - clamp(num(lag, 0), 0, 0.5), p) : false;
     if (msg.t === 'throw') { if (p !== g.pitcher || g.phase !== 'ready') return false; p.idle = false; throwPitch(msg); return true; }
     if (msg.t !== 'button') return false;
     if (msg.id === 'side') { if (p !== g.batter || g.phase === 'pitch' || g.phase === 'play') return false; p.side = -p.side; return true; }
@@ -401,7 +401,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random }
         if (g.bot && !g.batter && g.clock >= g.bot.at && g.bot.at < 90) swing(g.bot, g.bot.at, null);
       }
       if (g.swing?.hit) { if (g.clock >= g.swing.meet) meet(); }
-      else if (g.clock >= g.pitch.at + CATCH) call(g.swing ? 'miss' : 'taken');
+      else if (g.clock >= g.pitch.at + CATCH + Math.max(0, (g.batter?.far ?? 0) + WINDOW - CATCH)) call(g.swing ? 'miss' : 'taken');
     } else if (g.phase === 'play') { if (g.time >= g.play.end) endPlay(); }
     else if (g.phase === 'result') { if (g.time >= (g.note.kind === 'homer' ? 2.4 : g.note.kind === 'ball' || g.note.kind === 'strike' || g.note.kind === 'foul' ? 1.1 : TIMES.result)) nextPitch(); }
   };

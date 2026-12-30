@@ -5,6 +5,7 @@ import { createSportQuality } from '../quality.js';
 import { clamp, lerp, smooth, damp, roundedBox, mergeColored, disposeTree, rng } from '../scene-util.js';
 import { Particles } from '../scene-fx.js';
 import { randomAvatar } from '../avatar.js';
+import { playout } from '../playout.js';
 export { THREE, createCharacter, clamp, lerp, smooth, damp, roundedBox, mergeColored, rng, randomAvatar };
 
 export const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => {
@@ -199,11 +200,28 @@ export function blend(a, b, u, plain, lists, whole = false) {
   for (const k of lists) if (b[k] && a[k]) out[k] = b[k].map((row) => { const o = a[k].find((q) => q[0] === row[0]); return o ? [row[0], ...mix(o.slice(1), row.slice(1))] : row; });
   return out;
 }
-/** Shared watcher clock: keeps the last two snapshots and plays them slightly late. */
+/** Shared watcher clock: shows every snapshot at its own moment, a little late (js/playout.js). An older host does not say when
+ * it made them; then the last two are played as they come. */
 export class Mirror {
   /** whole: places, laps and other counts jump from one to the next instead of being 3.5 for a moment. */
-  constructor(plain, lists, whole) { this.keys = [plain, lists, whole]; this.a = this.b = null; this.at = 0; this.gap = 0.05; }
-  push(s) { this.a = this.now() || s; this.b = s; if (this.at) this.gap = clamp(lerp(this.gap, this.at, 0.2), 0.03, 0.2); this.at = 0; }
+  constructor(plain, lists, whole) { this.keys = [plain, lists, whole]; this.a = this.b = null; this.at = 0; this.gap = 0.05; this.list = []; }
+  push(s) {
+    const at = playout.stamp;
+    if (at !== null) {
+      if (this.list.length && at <= this.list.at(-1).at) return;
+      this.list.push({ at, s }); if (this.list.length > 40) this.list.shift();
+      return;
+    }
+    this.a = this.now() || s; this.b = s; if (this.at) this.gap = clamp(lerp(this.gap, this.at, 0.2), 0.03, 0.2); this.at = 0;
+  }
   tick(dt) { this.at += dt; }
-  now() { return this.b && blend(this.a, this.b, clamp(this.at / (this.gap * 1.1), 0, 1), ...this.keys); }
+  now() {
+    const list = this.list, t = playout.time ?? -Infinity;
+    if (list.length) {
+      while (list.length > 1 && list[1].at <= t) list.shift();
+      const [a, b] = list;
+      return !b || t <= a.at || b.at - a.at > 500 ? a.s : blend(a.s, b.s, (t - a.at) / (b.at - a.at), ...this.keys);
+    }
+    return this.b && blend(this.a, this.b, clamp(this.at / (this.gap * 1.1), 0, 1), ...this.keys);
+  }
 }

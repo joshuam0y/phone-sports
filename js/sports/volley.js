@@ -1,10 +1,12 @@
 // Sand volleyball. See docs/SPORTS.md.
 import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, pack, unpack, wordsFor, teamName } from './volley-core.js';
 import { armOf } from '../arm-live.js';
+import { playout } from '../playout.js';
 import { createVolleyScene } from './volley-scene.js';
 
 export const SPORTS = [{ id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
-const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot
+const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot of an older host; otherwise js/playout.js says how far
+const wait = (s) => (s.at === null || playout.time === null ? DELAY : Math.max(-0.25, (s.at - playout.time) / 1000));
 
 export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null }) {
   const m = createMatch({ mode, players, random }), scene = createVolleyScene(canvas, m, here), tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
@@ -32,7 +34,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   }
   function follow(dt) {
     if (!last) return;
-    const gap = last.t - DELAY - m.time; m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt + gap * Math.min(1, dt * 3));
+    const gap = last.t - wait(last) - m.time; m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt + gap * Math.min(1, dt * 3));
     while (queue.length && queue[0].t <= m.time) unpack(m, queue.shift());
     for (const p of m.players) if (p.nx !== undefined) { const k = Math.hypot(p.nx - p.x, p.nz - p.z) > 3 ? 1 : 1 - Math.exp(-12 * dt); p.nx += p.vx * dt; p.nz += p.vz * dt; p.x += (p.nx - p.x) * k; p.z += (p.nz - p.z) * k; }
   }
@@ -44,6 +46,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
     },
     input(id, msg, lagSec = 0) { if (watching) return; if (msg?.t === 'racket') swing(m, id, { ...msg, aim: armOf(id)?.turn }, lagSec); else if (msg?.t === 'leap') leap(m, id, lagSec, armOf(id)?.turn); },
     setConnected(id, on) { setConnected(m, id, on); },
+    setLate(id, s) { const p = me(id); if (p) p.late = Math.min(0.5, Math.max(0, s)); }, // the ball waits that much longer for them
     setHanded(id, handed) { const p = me(id); if (p) p.left = handed === 'left'; },
     hud() {
       // One instruction at a time: the person whose ball it is, or the one at the net.
@@ -67,6 +70,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
     snapshot: () => pack(m),
     applySnapshot(s) {
       if (!watching || !s || (last && s.t === last.t)) return;
+      s = { ...s, at: playout.stamp };
       if (last && s.t < last.t - 1) { queue = []; m.time = s.t - DELAY; m.eventId = seen = 0; } // the host started again
       if (!last) { m.time = s.t - DELAY; seen = m.eventId = s.ev.length ? s.ev.at(-1).id : 0; unpack(m, s); for (const p of m.players) { p.x = p.nx ?? p.x; p.z = p.nz ?? p.z; } }
       last = s; queue.push(s); if (queue.length > 60) queue.shift();

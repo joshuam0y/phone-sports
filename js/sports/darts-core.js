@@ -140,7 +140,7 @@ export function createDarts(options) {
       return true;
     }
     if (msg.t !== 'dart') return false;
-    toss(msg, g.clock - clamp(num(lag, 0), 0, 0.3));
+    toss(msg, g.clock - clamp(num(lag, 0), 0, 0.5));
     return true;
   };
   g.update = (dt) => {

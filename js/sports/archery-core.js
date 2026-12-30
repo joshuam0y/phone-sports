@@ -78,7 +78,7 @@ export function createArchery(options) {
       return true;
     }
     if (msg.t !== 'bow') return false;
-    release(msg, g.clock - clamp(num(lag, 0), 0, 0.3));
+    release(msg, g.clock - clamp(num(lag, 0), 0, 0.5));
     return true;
   };
   g.update = (dt) => {

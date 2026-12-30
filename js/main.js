@@ -23,6 +23,7 @@ import { golfPlaces, placesFrom, tourMode } from './tournament.js';
 import { throwConfetti } from './confetti.js';
 import { PLANS, createRun, createTape } from './replay.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
+import { playout } from './playout.js';
 import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
@@ -83,7 +84,7 @@ const arcade = createArcade({
   players: () => game.players,
   room: () => code || watchCode,
   leaderName: () => game.players.find((p) => p.id === leader)?.name,
-  playersHere: () => playersHere(),
+  playersHere: () => playersHere(), seenLate: (id) => seenLate(id),
   follow: (ids) => stands.follow(ids),
   canPick: () => game.phase === 'lobby' && !brief && !votes.on,
   onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
@@ -219,6 +220,12 @@ function watchView(id) {
   return { seats: on.map((who) => { const seat = seatOf(who), p = game.players[seat]; return p && { seat, name: p.name, color: p.color }; }).filter(Boolean),
     canPick: on.length > 1 && Boolean(homes[id]?.length) && !on.some((who) => near(who, id)), pick: pick ? seatOf(pick) : null,
     guess: g && { seat: seatOf(g.who), right: g.right }, points: stands.points(id), left: arcade.round() === null ? 0 : Math.ceil(stands.left(Date.now())) };
+}
+/** How much older the picture is that this player looks at (seconds): nothing here, more at a friend's computer. */
+function seenLate(id) {
+  const at = homes[id] ?? [];
+  if (!at.length || at.includes(SCREEN)) return 0;
+  return Math.min(...[...watchers].filter((w) => at.includes(w.screen)).map((w) => w.frames.late), 1) % 1;
 }
 const playersHere = () => peopleHere(homes, SCREEN, game.players.map((p) => p.id));
 
@@ -711,12 +718,16 @@ function withoutIds() {
   return { game: { ...game, players: game.players.map(hide) }, shooter: hide(shooter), range: alias.get(range) ?? null, leader: alias.get(leader) ?? null, spots: places, pen, homes: Object.fromEntries(Object.entries(homes).filter(([id]) => alias.has(id)).map(([id, keys]) => [alias.get(id), keys])) };
 }
 
-function sendSnapshot() {
+/** In every drawn picture: small ones go out up to 30 times a second (frames.js). */
+function keepSending(dt) {
+  if (!watching && watchers.size && (sendTimer += dt) > Math.min(...[...watchers].map((w) => w.frames.gap)) / 1000 - 0.005) sendSnapshot(false);
+}
+function sendSnapshot(must = true) {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
   const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), brief: briefView(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
-  for (const w of watchers) if (!w.busy) w.send(snap);
+  for (const w of watchers) w.frames.push(snap, performance.now(), must);
 }
 
 // ---------- on-screen panels ----------
@@ -913,6 +924,7 @@ const realId = (alias) => (watching ? alias : game.players[/^p\d$/.test(alias) ?
 let previous = performance.now();
 let resting = false;
 function frame(now) {
+  if (watching) playout.tick(now);
   bubbles.frame(now, headOf);
   fanRow.paint(arcade.active ? stands.fans() : []);
   // When everybody in the plaza stands still, half the frames are enough.
@@ -927,7 +939,7 @@ function frame(now) {
     $('nameTag').hidden = true;
     arcade.frame(dt);
     if (!watching) stands.frame(dt);
-    if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
+    keepSending(dt);
     requestAnimationFrame(frame);
     return;
   }
@@ -952,13 +964,13 @@ function frame(now) {
       if (moved || key !== practiceKey) { practiceKey = key; if (moved) changed(); }
     }
     lobby.frame(dt, { selected, choosing: !tour, ceremony: trophy ? tour.list.map((p) => ({ ...p, id: realId(p.id) })) : null, relaxed, practicing: watching ? null : practicing });
-    if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
+    keepSending(dt);
     requestAnimationFrame(frame);
     return;
   }
 
   if (golfReplay && playGolfReplay(dt)) {
-    if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
+    keepSending(dt);
     requestAnimationFrame(frame);
     return;
   }
@@ -989,7 +1001,7 @@ function frame(now) {
     pendingEvents.push(...events);
     ball.events = [];
   }
-  if (!watching && watchers.size && (sendTimer += dt) > 0.05) sendSnapshot();
+  keepSending(dt);
   requestAnimationFrame(frame);
 }
 
@@ -1264,6 +1276,7 @@ function watch() {
       if (msg.t === 'closed' || msg.t === 'room') return roomClosed();
       if (msg.t === 'voice') { voiceWho.set(String(msg.id), String(msg.who ?? '')); return voiceMessage(String(msg.id), msg); }
       if ((msg.t === 'chat' || msg.t === 'react') && typeof msg.text === 'string') return showChat(msg);
+      if (msg.t === 'late') { if (ball) ball.events = [...(ball.events ?? []), ...msg.events]; return; }
       if (msg.t !== 'snap' || !Array.isArray(msg.game?.players)) return;
       const before = JSON.stringify(game);
       game = msg.game;

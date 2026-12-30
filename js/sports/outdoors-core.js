@@ -157,7 +157,7 @@ export function createOutdoors(options) {
     const p = players.find((q) => q.id === id);
     if (!p || !msg || g.phase !== 'play') return;
     if (msg.t === 'aim') { if (msg.on !== false) { p.sx = clamp(num(msg.x, p.sx), -1, 1); p.sy = clamp(num(msg.y, p.sy), -1, 1); } return; }
-    if (msg.t === 'hunt') { shoot(p, msg, clamp(num(lag, 0), 0, 0.3)); return; }
+    if (msg.t === 'hunt') { shoot(p, msg, clamp(num(lag, 0), 0, 0.5)); return; }
     if (g.part() !== 'hunt') fishInput(p, msg);
   };
 

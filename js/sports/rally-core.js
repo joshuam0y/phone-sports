@@ -523,8 +523,8 @@ export function swing(m, id, msg, lagSec = 0) {
   const p = m.players.find((q) => q.human && q.id === id);
   if (!p || p.bot) return null;
   m.idle = 0;
-  const lag = clamp(+lagSec || 0, 0, 0.35), ts = m.time - lag;
-  p.lag = clamp(lerp(p.lag, lag, 0.3), 0.04, 0.3);
+  const lag = clamp(+lagSec || 0, 0, 0.5), ts = m.time - lag;
+  p.lag = clamp(lerp(p.lag, lag, 0.3), 0.04, 0.5);
   const show = (at, side, high) => { p.swing = { t: m.time, at, side, high }; };
   const hand = p.left ? -1 : 1, swungSide = msg.side === 'back' ? -hand : hand;
   if (m.phase === 'serve') {

@@ -221,7 +221,7 @@ function award(m, side, reason) {
 
 // ---------- people ----------
 const personOf = (m, id) => m.players.find((p) => p.human && !p.bot && p.id === id);
-const heard = (m, lagSec) => m.time - Math.min(0.3, clamp(+lagSec || 0, 0, 0.35));
+const heard = (m, lagSec) => m.time - clamp(+lagSec || 0, 0, 0.5);
 export const windowOf = (m) => m.level.window * (m.contact?.dive ? 0.75 : 1); // a dive leaves less time
 
 /** A swing of the phone. Too early never costs anything: the player may simply swing again. */
@@ -279,7 +279,7 @@ function tick(m, dt) {
         m.ball.slowAt = null; return;
       }
     } else if (k.hit && m.time >= k.t) { play(m); return; }
-    else if (k.reach && m.time > k.t + windowOf(m) * 0.7 + 0.12) {
+    else if (k.reach && m.time > k.t + windowOf(m) * 0.7 + Math.max(0.12, (p.late ?? 0) + 0.03)) {
       if (m.mode === 'easy' && k.kind !== 'spike') { k.hit = { q: 0.35, power: 0.4, e: 0, leaping: false, label: 'Saved!' }; play(m); return; } // easy: the body gets in the way
       const b = m.ball; b.t0 = m.time - along(b, m.time); b.slowAt = null; m.contact = null;
       emit(m, 'whiff', { seat: k.seat, kind: k.kind, label: 'Missed it!', x: k.x, y: k.y, z: k.z });

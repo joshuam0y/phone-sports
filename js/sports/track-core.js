@@ -420,7 +420,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   g.input = (id, msg, lag = 0) => {
     const slot = g.players.findIndex((p) => p.id === id); if (slot < 0 || !msg) return;
     const m = g.men[slot], kind = msg.t === 'track' ? msg.kind : null, power = clamp(num(msg.power, 0.6), 0, 1.1);
-    lag = clamp(num(lag, 0), 0, 0.3);
+    lag = clamp(num(lag, 0), 0, 0.5);
     const at = g.clock - lag;
     if (kind !== 'pump' && kind !== 'flick') return;
     if (relay) {

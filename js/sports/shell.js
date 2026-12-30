@@ -67,7 +67,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       tick?.(frame, dt);
       if (encore > 0 && (encore -= dt) <= 0) view.event('encore', '', null, frame);
     },
-    input(pid, msg, lag = 0) { if (!watching) g.input(pid, msg, Math.min(Math.max(Number(lag) || 0, 0), 0.3)); },
+    input(pid, msg, lag = 0) { if (!watching) g.input(pid, msg, Math.min(Math.max(Number(lag) || 0, 0), 0.5)); },
     setConnected(pid, on) { g.setConnected(pid, on); },
     setHanded(pid, handed) { const p = find(pid); if (p) p.left = handed === 'left'; },
     hud: () => { const h = hud(frame); if (solo && frame.best >= 0 && frame.ph !== 'over') h.info += `${h.info ? ' · ' : ''}best ${g.show(frame.best)}`; return h; },

@@ -1,5 +1,6 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
 import { armOf } from '../arm-live.js';
+import { playout } from '../playout.js';
 import { statsOf, SPORT, RALLY_MODES, serveWords, createMatch, step, swing, leap, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
 import { createRallyScene } from './rally-scene.js';
 import { createCup } from '../bracket.js';
@@ -13,7 +14,8 @@ const BLURB = {
 };
 export const SPORTS = Object.keys(SPORT).map((id) => ({ id, name: SPORT[id].name, blurb: BLURB[id], controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: RALLY_MODES.map((m) => ({ ...m })) }));
 
-const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot
+const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot of an older host; otherwise js/playout.js says how far
+const wait = (s) => (s.at === null || playout.time === null ? DELAY : Math.max(-0.25, (s.at - playout.time) / 1000));
 
 /** Beyond the contract: `view` 0 | 1 | 'split' picks the end a screen looks from (default: where the people are). */
 export function createSport({ sportId, mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, view = null, here = () => null }) {
@@ -85,7 +87,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
   /** Watching: apply buffered snapshots as the slightly delayed clock reaches them. */
   function follow(dt) {
     if (!last) return;
-    const aim = last.t - DELAY, gap = aim - m.time;
+    const aim = last.t - wait(last), gap = aim - m.time;
     m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt + gap * Math.min(1, dt * 3));
     while (queue.length && queue[0].t <= m.time) {
       const s = queue.shift();
@@ -110,6 +112,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, { ...msg, aim: armOf(playerId)?.turn }, lagSec); if (!watching && msg?.t === 'leap') leap(m, playerId, lagSec); },
     setConnected(playerId, on) { setConnected(m, playerId, on); },
     setHanded(playerId, handed) { for (const q of roster) if (q.id === playerId) q.handed = handed; const p = me(playerId); if (p) p.left = handed === 'left'; },
+    setLate(playerId, s) { const p = me(playerId); if (p && s > 0.12) p.lag = Math.min(0.5, s); }, // the ball waits that much longer for them
     setView: scene.setView,
     hud() {
       const serving = serveWords(m);
@@ -152,6 +155,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     snapshot: () => (cup ? { ...pack(m), pair } : pack(m)),
     applySnapshot(s) {
       if (!watching || !s || (last && s.t === last.t)) return;
+      s = { ...s, at: playout.stamp };
       if (last && s.t < last.t - 1) { queue = []; m.time = s.t - DELAY; m.eventId = seen = 0; } // the host started again
       if (!last) { if (cup && isPair(s.pair)) change(s.pair); m.time = s.t - DELAY; seen = m.eventId = s.ev.length ? s.ev.at(-1).id : 0; unpack(m, s); for (const p of m.players) { p.x = p.nx ?? p.x; p.z = p.nz ?? p.z; } }
       last = s; queue.push(s); if (queue.length > 60) queue.shift();

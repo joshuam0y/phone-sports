@@ -167,7 +167,7 @@ export function createBasketball(options) {
       p.leapAt = now; return true;
     }
     if (!p || msg?.t !== 'shoot' || !g.active(i) || p.state !== 'ready' || (timed && g.left <= 0)) return false;
-    const when = g.clock - clamp(num(lag, 0), 0, 0.3);
+    const when = g.clock - clamp(num(lag, 0), 0, 0.5);
     if (when - p.since < 0.15) return false; // still catching it
     shoot(p, i, clamp(num(msg.power, 0.5), 0, 1.1), when, clamp(num(msg.aim, 0), -1, 1));
     return true;
