@@ -101,3 +101,27 @@ test('only hunting turns the whole phone into a fire button, and it says so in o
   for (const f of readdirSync(new URL('../js/sports/', import.meta.url))) if (f !== 'hunt.js') assert.doesNotMatch(readFileSync(new URL(`../js/sports/${f}`, import.meta.url), 'utf8'), /pad: \{[^}]*\bfire:/, f);
   assert.equal(HOLD.hunt, 'Point your phone at the screen. Tap it to shoot.');
 });
+
+test('pitching: the throw is the old one, and it goes where the phone rested before the arm went back', async () => {
+  const { createDetector } = await import('../js/motion-more.js'), { MotionDetector } = await import('../js/motion.js');
+  const wave = (n, peak) => Array.from({ length: n }, (_, i) => peak * Math.sin(Math.PI * (i + 0.5) / n)), idle = [0, 0, 0];
+  const play = (turn) => {
+    const pitch = createDetector({ kind: 'throw', handed: 'right' }), old = new MotionDetector({ kind: 'throw', handed: 'right' }), out = [], was = []; let t = 0, alpha = 0, beta = 80, rested = null;
+    const go = (rx, ry) => { t += 1000 / 60; beta += rx / 60; alpha += ry / 60; const b = beta * Math.PI / 180, s = { t, rx, ry, rz: 0, gx: 0, gy: -9.81 * Math.sin(b), gz: -9.81 * Math.cos(b) }; const e = pitch.push({ ...s, orientation: { alpha, beta, gamma: 0 } }), o = old.push(s); if (e) out.push(e); if (o) was.push(o); };
+    for (let i = 0; i < 30; i++) go(...idle); pitch.expect('centre/1'); for (const v of wave(24, turn)) go(0, v); for (let i = 0; i < 40; i++) go(...idle);
+    rested = pitch.point; for (const v of wave(20, 300)) go(v, 0); for (let i = 0; i < 6; i++) go(...idle); for (const v of wave(16, -800)) go(v, 0); for (let i = 0; i < 30; i++) go(...idle);
+    return { out, was, rested };
+  };
+  for (const turn of [0, 45, -45]) {
+    const { out, was, rested } = play(turn); assert.equal(out.length, 1); assert.equal(was.length, 1);
+    assert.equal(out[0].power, was[0].power); assert.equal(out[0].spin, was[0].spin);
+    assert.ok(Math.abs(out[0].x - rested.x) < 0.08 && Math.abs(out[0].y - rested.y) < 0.12, `${JSON.stringify(out[0])} ${JSON.stringify(rested)}`);
+    if (turn) assert.ok(Math.sign(out[0].x) === -Math.sign(turn) && Math.abs(out[0].x) > 0.2, `turned ${turn}: ${out[0].x}`);
+  }
+});
+test('the big screen accepts an aim and a spot from a pitcher', async () => {
+  const { cleanInput } = await import('../js/arcade.js');
+  assert.deepEqual(cleanInput({ t: 'throw', power: 0.7, spin: 0, x: 5, y: -0.2 }, ['bat', 'throw']), { t: 'throw', power: 0.7, spin: 0, x: 1, y: -0.2 });
+  assert.deepEqual(cleanInput({ t: 'throw', power: 0.7, spin: 0 }, ['bat', 'throw']), { t: 'throw', power: 0.7, spin: 0 });
+  assert.equal(cleanInput({ t: 'aim', on: true, x: 0.2, y: 0.1 }, ['bat', 'throw']).x, 0.2);
+});

@@ -28,7 +28,7 @@ export const CATALOG = [
     modes: [{ id: 'easy', name: 'Same team: easy' }, { id: 'normal', name: 'Same team: normal' }, { id: 'hard', name: 'Same team: hard' }, { id: 'versus', name: 'Against each other' }],
     icon: '<circle cx="32" cy="32" r="26" fill="#fffdf3"/><path d="M32 32Q18 24 20 9A26 26 0 0 0 7 25Q18 38 32 32z" fill="#ffd23f"/><path d="M32 32Q46 24 58 32A26 26 0 0 0 45 10Q30 14 32 32z" fill="#3b8de0"/><path d="M32 32Q32 48 19 54A26 26 0 0 0 41 56Q50 42 32 32z" fill="#ff5a36"/>' },
   { id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', color: '#17496f', file: 'baseball', inputs: ['bat', 'throw'],
-    modes: [{ id: 'derby', name: 'Home Run Derby' }, { id: 'game', name: 'Quick Game' }],
+    modes: [{ id: 'derby', name: 'Home Run Derby' }, { id: 'inning', name: 'One inning' }, { id: 'game', name: 'Quick Game' }, { id: 'long', name: 'Five innings' }],
     icon: '<path d="M9 55L38 26" stroke="#f2c886" stroke-width="7" stroke-linecap="round"/><path d="M30 34L51 13" stroke="#f2c886" stroke-width="14" stroke-linecap="round"/><circle cx="20" cy="19" r="14" fill="#fffdf3"/><path d="M12 10q7 9 0 18M28 10q-7 9 0 18" fill="none" stroke="#e8432e" stroke-width="3"/>' },
   { id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', color: '#3a2f7d', file: 'bowling', inputs: ['bowl'], crowd: { 3: 'quick', 4: 'quick', 5: 'short' },
     modes: [{ id: 'full', name: '10 frames' }, { id: 'quick', name: 'Quick 5' }, { id: 'short', name: 'Short game' }],
@@ -100,7 +100,7 @@ export function groupMode(sportId, players) {
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball'].includes(sportId);
 
 // What a group may vote on. A sport may say `fit` itself: { least, most: how many people a mode is fun with (not named: everybody), together: modes with all on one side, so nobody can win a tournament round }.
 const LEVELS = ['easy', 'normal', 'hard']; // against the computer, with everybody on one side
@@ -140,7 +140,7 @@ export const HOLD = {
   racket: 'Hold it by the bottom edge, like a racket handle, with the top pointing up. Swing through the ball when the ring closes.',
   volley: 'Hold it by the bottom edge, top pointing up. Scoop up to bump, push up to set. Flick up to jump, then swing down to spike. Keep hold of it!',
   bat: 'Both hands round the bottom edge, top pointing up by your back shoulder, like a bat. Swing level, right across.',
-  throw: 'Hold it by the bottom edge with the top pointing up. Throw forward with a quick flick, and keep hold of it!',
+  throw: 'Hold it by the bottom edge, top pointing up. Point it at your spot, then throw forward with a quick flick. Keep hold of it!',
   bowl: 'Lay it along your palm, top pointing at the screen, thumb on the button. Swing your arm back, then forward, and lift your thumb at the bottom.',
   shoot: 'Hold it by the bottom edge in front of your chest, screen toward you. Flick up to jump. At the top, flick forward toward the hoop. Keep hold of it!',
   hoops: 'Hold it by the bottom edge in front of your chest, screen toward you. Pump it to run. Flick up, then forward, to shoot. Keep hold of it!',

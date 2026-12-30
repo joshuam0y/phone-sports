@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createBaseball, applyCall, advanceRunners, flight, fenceAt, contact, humanSwing, gauss, rng, WINDOW, inZone, PITCHES,
+  createBaseball, applyCall, advanceRunners, flight, fenceAt, contact, humanSwing, gauss, rng, WINDOW, inZone, PITCHES, planPlay, BASES, INNINGS,
 } from '../js/sports/baseball-core.js';
+import { tidy } from '../js/sports/shell.js';
 
 const player = (i, connected = true) => ({ id: 'p' + i, name: 'P' + i, color: ['#e8432e', '#2878e0', '#e39a00', '#8a44cf'][i], avatar: {}, connected });
 const seated = (n, on = true) => Array.from({ length: n }, (_, i) => player(i, on));
@@ -204,5 +205,92 @@ test('frames are small plain data and never NaN', () => {
     h(g); g.update(DT);
     const f = g.frame(), j = JSON.stringify(f);
     assert.deepEqual(JSON.parse(j), f); assert.ok(j.length < 1800, `${j.length}`);
+  }
+});
+
+// ---- running and fielding --------------------------------------------------
+const randomPlays = function* (n, seed = 3) {
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) {
+    const hit = contact({ err: 0.07 * gauss(r), ...humanSwing(r), pitch: { x: 0, y: 0.85 }, random: r, window: 0.15 }); if (!hit) continue;
+    const bases = [r() < 0.4 ? 1 : null, r() < 0.4 ? 2 : null, r() < 0.4 ? 3 : null], outs = Math.floor(r() * 3);
+    yield { bases, outs, play: planPlay(flight(hit), bases, outs, r) };
+  }
+};
+test('every play: nobody gets lost, nobody shares a base, and the text fits what happened', () => {
+  const seen = new Set();
+  for (const { bases, outs, play } of randomPlays(4000)) {
+    const before = bases.filter((b) => b !== null).length + 1, on = play.bases.filter((b) => b !== null);
+    assert.equal(new Set(on).size, on.length); assert.ok(outs + play.out.length <= 3, play.text);
+    if (play.kind === 'foul') { assert.deepEqual(play.bases, bases); continue; }
+    if (outs + play.out.length < 3) assert.equal(on.length + play.runs + play.out.length, before, `${play.text} ${bases}`);
+    assert.ok(play.end > 0 && play.end < 13); seen.add(play.text.replace(/^(Off|To|Into).*! /, ''));
+  }
+  for (const t of ['Single!', 'Double!', 'Caught!', 'DIVING CATCH!', 'Out at first', 'Out by a step!', 'Safe by a step!', 'DOUBLE PLAY!', 'Caught, but the runner scores']) assert.ok(seen.has(t), `never: ${t}`);
+});
+test('runners decide well: never out by choice, and they go when they beat the throw', () => {
+  let tagged = 0, held = 0, extra = 0;
+  for (const { bases, outs, play } of randomPlays(6000, 9)) {
+    if (play.kind === 'hit') { assert.equal(play.out.length, 0, play.text); if (play.runners.some((r) => r.id === 2 && r.to === 4) && play.text.includes('Single')) extra++; }
+    if (play.air && bases[2] !== null && outs < 2) { if (play.runs) tagged++; else held++; assert.equal(play.out.length, 1); }
+    if (play.close?.safe && play.throws.length) { const h = play.throws.find((t) => t.base === play.close.base); if (h) assert.ok(h.t1 >= play.close.t, 'the ball comes after the runner'); }
+  }
+  assert.ok(tagged > 20 && held > 20 && extra > 20, `${tagged} ${held} ${extra}`);
+});
+test('no steals: between pitches runners stay near their base', () => {
+  const r = rng(6), g = createBaseball({ mode: 'game', players: seated(1), random: r }), h = human(r); let looked = 0;
+  for (let i = 0; i < 40000 && g.phase !== 'over'; i++) {
+    h(g); g.update(DT); if (!['ready', 'windup', 'pitch'].includes(g.phase)) continue;
+    const f = g.frame(), on = f.bases.map((b, k) => (b ? k + 1 : 0)).filter(Boolean); assert.equal(f.run.length, on.length);
+    f.run.forEach(([, x, z, , what], k) => { looked++; assert.equal(what, 0); assert.ok(Math.hypot(x - BASES[on[k]][0], z - BASES[on[k]][1]) < 4.2); });
+  }
+  assert.ok(looked > 1000);
+});
+test('a frame says who is on base: a person by seat, the computer by 1', () => {
+  const r = rng(2), g = createBaseball({ mode: 'game', players: seated(3), random: r }), h = human(r), seen = new Set();
+  until(g, (x) => { const f = x.frame(); f.bases.forEach((b) => { if (b) { seen.add(b); if (b > 1) assert.ok(g.teams[f.half].members.includes(b - 2), 'somebody of the team that bats'); } }); return x.phase === 'over'; }, h);
+  assert.deepEqual([...seen].sort(), [2, 3, 4]);
+  const c = createBaseball({ mode: 'game', players: seated(1), random: rng(5) }); let cpu = false;
+  until(c, (x) => { const f = x.frame(); if (f.half) f.bases.forEach((b) => { assert.ok(b < 2); cpu ||= b === 1; }); return x.phase === 'over'; }, human(rng(5)));
+  assert.ok(cpu);
+});
+
+// ---- lengths, pitching, batters ---------------------------------------------
+test('one, three or five innings, two more at most', () => {
+  for (const [mode, n] of Object.entries(INNINGS)) for (let i = 0; i < 25; i++) {
+    const g = createBaseball({ mode, players: seated(1, false), random: rng(i) }); until(g, (x) => x.phase === 'over');
+    assert.ok(g.inning >= n && g.inning <= n + 2, `${mode}: ${g.inning}`); assert.equal(g.mode, mode);
+    assert.equal(g.line[0].reduce((a, b) => a + b, 0), g.teams[0].runs);
+  }
+});
+test('a pitch goes where the phone pointed; harder is quicker and wilder', () => {
+  const pitch = (power, x, y, seed) => { const g = createBaseball({ mode: 'game', players: seated(2), random: rng(seed) }); until(g, (q) => q.phase === 'ready'); g.input(g.pitcher.id, { t: 'aim', x: -1, y: -1 }); g.input(g.pitcher.id, { t: 'throw', power, spin: 0, x, y }); return g.pitch; };
+  const spread = (power) => { let sum = 0; for (let i = 0; i < 300; i++) sum += Math.abs(pitch(power, 0.3, 0.2, i).x - 0.186); return sum / 300; };
+  const left = pitch(0.7, -0.4, 0, 1), right = pitch(0.7, 0.4, 0, 1); assert.ok(left.x < -0.1 && right.x > 0.1);
+  assert.ok(pitch(1.05, 0, 0, 1).time < pitch(0.5, 0, 0, 1).time - 0.1); assert.ok(pitch(1.05, 0, 0, 1).mph > pitch(0.5, 0, 0, 1).mph + 5);
+  assert.ok(spread(1.1) > spread(0.7) * 2 && spread(0.7) < 0.06);
+});
+test('computer batters swing at strikes, let balls go, and chase more with two strikes', () => {
+  const rate = (x, strikes, balls = 0, type = 'fast') => { let n = 0; for (let i = 0; i < 300; i++) {
+    const g = createBaseball({ mode: 'game', players: seated(1), random: rng(i) }); g.half = 1; g.seat = { bat: -1, pitch: 0 }; g.phase = 'pitch'; g.clock = 0; g.strikes = strikes; g.balls = balls;
+    g.pitch = { type, x, y: 0.85, dx: PITCHES[type].dx, time: 1, at: 1, mph: 90, from: [0, 1.8, -16] }; g.update(DT); if (g.bot.at < 90) n++; } return n / 300; };
+  assert.ok(rate(0, 0) > 0.55 && rate(0, 2) > 0.85); assert.ok(rate(0.55, 0) < 0.35); assert.ok(rate(0.55, 2) > rate(0.55, 0) + 0.05); assert.ok(rate(0, 0, 3) < 0.4);
+  assert.ok(rate(0.55, 0, 0, 'slider') > rate(0.55, 0) + 0.04, 'a slider that starts as a strike is chased');
+});
+test('the winning run in the last inning ends it, and the frame says so', () => {
+  let n = 0;
+  for (let i = 0; i < 60; i++) { const r = rng(i), g = createBaseball({ mode: 'inning', players: seated(2), random: r }); until(g, (x) => x.phase === 'over', human(r)); if (g.walkOff) { n++; assert.ok(g.teams[1].runs > g.teams[0].runs); assert.match(g.note.text, /WALK-OFF/); assert.equal(g.frame().off, 1); } }
+  assert.ok(n > 5, `${n}`);
+});
+test('a friend\'s screen gets the same kinds of values in every frame of every mode', () => {
+  for (const mode of ['derby', ...Object.keys(INNINGS)]) for (const n of [1, 2, 8]) {
+    const r = rng(n), players = Array.from({ length: n }, (_, i) => ({ ...player(i % 4), id: 'p' + i, name: 'P' + i })), g = createBaseball({ mode, players, random: r }), h = human(r);
+    for (let i = 0; i < 20000 && g.phase !== 'over'; i++) {
+      h(g); if (g.pitcher && i % 20 === 0) g.input(g.pitcher.id, { t: 'aim', x: r() - 0.5, y: r() - 0.5 }); g.update(DT); if (i % 3) continue;
+      const raw = g.frame(), s = tidy(JSON.parse(JSON.stringify(raw))); assert.deepEqual(s, raw);
+      assert.ok(s.run.length <= 4 && s.run.every((q) => q.length === 6 && q.every(Number.isFinite))); assert.equal(s.bases.length, 3);
+      if (s.field) assert.ok(s.field.length === 9 && s.field.every((q) => q.length === 3 && [0, 1, 2, 3, 4, 5].includes(q[2])));
+      if (s.ball) assert.ok(s.ball.length === 3 && s.ball.every(Number.isFinite)); if (s.aim) assert.ok(s.aim.length === 2 && s.aim.every(Number.isFinite));
+    }
   }
 });

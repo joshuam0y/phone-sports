@@ -51,9 +51,9 @@ export const LESSONS = {
   },
   throw: {
     title: 'Pitching', view: 'back', tv: true,
-    steps: ['Hold the bottom edge, top pointing up.', 'Bring it back over your shoulder.', 'Flick it forward. Don’t let go of the phone!'],
+    steps: ['Hold the bottom edge, top up. Point it at your spot.', 'Bring it back over your shoulder.', 'Flick it forward. Don’t let go of the phone!'],
     frames: [
-      F(0, 0, [-0.4, 1.12, 0.4], [0, 1, 0.1], [0, 0, -1]), F(2.6, 1, [-0.4, 1.12, 0.4], [0, 1, 0.1], [0, 0, -1]),
+      F(0, 0, [-0.4, 1.12, 0.4], [0, 1, 0.1], [0, 0, -1]), F(0.8, 0, [-0.44, 1.12, 0.4], [-0.12, 1, 0.1], [0.3, 0, -1]), F(1.6, 0, [-0.34, 1.12, 0.4], [0.12, 1, 0.1], [-0.3, 0, -1]), F(2.6, 1, [-0.4, 1.12, 0.4], [0, 1, 0.1], [0, 0, -1]),
       F(3.4, 1, [-0.62, 1.55, -0.12], [0, 0.85, -0.5], [0, -0.5, -0.85], { turn: -0.5 }), F(4, 2, [-0.62, 1.55, -0.12], [0, 0.85, -0.5], [0, -0.5, -0.85], { turn: -0.5 }),
       F(4.3, 2, [-0.34, 1.5, 0.58], [0, 0.5, 0.85], [0, 0.85, -0.5], { turn: 0.25 }), F(4.55, 2, [-0.22, 1.12, 0.62], [0, -0.35, 0.95], [0, 0.95, 0.35], { turn: 0.4, lean: 0.2 }), F(5.7, 2, [-0.22, 1.12, 0.62], [0, -0.35, 0.95], [0, 0.95, 0.35], { turn: 0.4, lean: 0.2 }),
     ],

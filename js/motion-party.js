@@ -186,3 +186,53 @@ export class RodDetector extends MotionDetector {
     return { t: 'jerk', power: clamp(Math.max(rate / 600, this.vy / 2), 0.2, 1.1) };
   }
 }
+
+/**
+ * Pitching: the same throw as ever (the limits are those of MotionDetector), and the phone is a pointer in between.
+ * {t:'throw', power, spin, x, y}: x and y are where it pointed before the arm went back, -1..1, right and up.
+ */
+export class PitchDetector extends MotionDetector {
+  reset() {
+    super.reset();
+    this.finger ??= new HuntDetector({ kind: 'hunt', handed: this.hand < 0 ? 'left' : 'right' }); this.finger.reset();
+    this.shown = { x: 0, y: 0 }; this.recent = []; this.away = false; this.calmFrom = null; this.thrown = false; this.round = 0;
+  }
+  set lined(v) { this.finger.lined = v; }
+  expect(word) { if (typeof word === 'string' && word.startsWith('centre') && word !== this.middle) { this.middle = word; this.finger.expect(word); this.shown = { x: 0, y: 0 }; this.recent = []; } }
+  push(sample) { this.finger.push(sample); return super.push(sample); }
+  handle(now) {
+    const event = super.handle(now), { t, v } = now, p = this.finger.point, edge = Math.abs(p.x) > 0.97 || Math.abs(p.y) > 0.97;
+    if (v > 95 || edge && v > 25) { // the arm goes back, or is back: the aim stays where it last rested
+      if (!this.away) this.shown = this.#rest(t);
+      this.away = true; this.calmFrom = null;
+    } else if (this.away) {
+      if (v < 60 && !edge) this.calmFrom ??= t; else this.calmFrom = null;
+      if (this.calmFrom !== null && t - this.calmFrom > 220) {
+        this.away = false; this.recent = [];
+        // Without a compass a throw leaves the sideways aim a little off: the first rest after it is the middle again.
+        if (this.thrown && !this.finger.oriented) this.finger.expect(`centre-pitch${++this.round}`);
+        this.thrown = false;
+      }
+    }
+    if (!this.away) {
+      this.shown = { ...this.finger.point };
+      this.recent.push({ t, v, ...this.shown }); while (this.recent[0].t < t - 1500) this.recent.shift();
+    }
+    if (!event) return null;
+    this.thrown = true;
+    return { ...event, x: clamp(this.shown.x, -1, 1), y: clamp(this.shown.y, -1, 1) };
+  }
+  // The last time the hand was still for a moment; without one, a little before now.
+  #rest(t) {
+    const list = this.recent;
+    let end = -1;
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].v > 35) { end = -1; continue; }
+      if (end < 0) end = i;
+      if (list[end].t - list[i].t >= 120) return { x: list[i].x, y: list[i].y };
+    }
+    const p = list.findLast((q) => q.t <= t - 100) ?? list[0] ?? this.shown;
+    return { x: p.x, y: p.y };
+  }
+  get point() { return this.shown; }
+}

@@ -18,6 +18,7 @@ const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
 
 const AIM_MS = 50, POINT_MS = 32; // pointing has to feel attached to the hand
 // Shots that wait for the player; everything else is over by the time a repeat would arrive.
+const AIMS = ['hunt', 'throw']; // these point with the compass too, when the phone has one
 const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast'];
 const PARTY = { cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
 const PUNCHES = { jab: 'Jab!', hook: 'Hook!', upper: 'Uppercut!' };
@@ -226,12 +227,12 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       detectorKey = key;
       guard(false);
       detector = kind ? createDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
-      if (kind === 'hunt') detector.lined = lined;
+      if (AIMS.includes(kind)) detector.lined = lined;
       dropHold();
     }
     if (kind === 'hunt') detector.tap = Boolean(play?.pad && 'fire' in play.pad) || sport.id === 'hunting'; // a thumb shoots, not a flick
     // A new match centres the hunting pointer again, even when it is the same sport.
-    const word = kind === 'hunt' && typeof play?.stroke === 'string' && play.stroke.startsWith('centre') ? play.stroke + '/' + sport.n : play?.stroke;
+    const word = AIMS.includes(kind) && typeof play?.stroke === 'string' && play.stroke.startsWith('centre') ? play.stroke + '/' + sport.n : play?.stroke;
     detector?.expect(word, play.side);
     return detector;
   }
@@ -259,7 +260,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   function sample(s) {
     if (Math.hypot(s?.rx, s?.ry, s?.rz) > BUSY_RATE) busyUntil = performance.now() + BUSY_MS;
     const active = ready();
-    const event = active?.push(active?.kind === 'hunt' && orientation ? { ...s, orientation } : s);
+    const event = active?.push(AIMS.includes(active?.kind) && orientation ? { ...s, orientation } : s);
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
     if (active?.leapt?.() && play?.leap) { send({ t: 'leap' }); say(play.stroke === 'under' ? 'Up!' : 'Jump!'); navigator.vibrate?.(20); }
     if (event) swung(event);
@@ -438,6 +439,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     box.replaceChildren(...list.map((item) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text(item?.label) });
       b.dataset.id = text(item?.id);
+      if (item?.how) { b.dataset.how = ''; b.append(Object.assign(document.createElement('small'), { textContent: text(item.how) })); }
+      if (typeof item?.on === 'boolean') b.setAttribute('aria-pressed', String(item.on));
       if (item?.group) b.dataset.group = text(item.group); // js/waiting.js
       if (/^#[0-9a-f]{3,8}$/i.test(item?.color)) b.style.setProperty('--c', item.color);
       return b;

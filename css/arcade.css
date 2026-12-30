@@ -316,3 +316,13 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 #hpRacks [aria-pressed=true] { color:#3d2a00; background:radial-gradient(circle at 36% 20%,#ffe88a,#f7b500 62%); box-shadow:0 6px 0 #a87600,0 0 0 5px #fff; } #hpRacks [aria-pressed=true] u { background:conic-gradient(#ffd23f 25%,#4b62d8 0 50%,#ffd23f 0 75%,#4b62d8 0); }
 @media (prefers-reduced-motion:reduce) { #hpLens[data-now=true] i { animation:none; } }
 @media (orientation:landscape) and (max-height:560px) { #acHoops { flex-direction:row; } #hpPass { width:30%; } }
+
+/* ---------- baseball: who is on base, how the swing was timed, and the four pitches ---------- */
+.ball-bases { margin-top:6px; } .ball-bases svg { display:block; width:clamp(170px,17vw,300px); height:auto; overflow:visible; }
+.ball-bases rect { fill:#fffdf3; stroke:#8f8253; stroke-width:3; transition:fill .2s; } .ball-bases rect[data-on] { stroke:var(--ink); stroke-width:4; } .ball-bases circle { stroke:var(--ink); stroke-width:3; } .ball-bases text { font-size:21px; font-weight:800; paint-order:stroke; stroke:#fffdf3; stroke-width:5px; stroke-linejoin:round; }
+.ball-timing { left:50%; bottom:26px; transform:translateX(-50%); width:clamp(240px,28vw,460px); padding:8px 18px 10px; border-radius:18px; text-align:center; color:var(--ink); background:rgba(255,253,243,.95); } .ball-timing[hidden], #arcadeHud[data-replay] .ball-timing { display:none; }
+.ball-timing b { font-size:clamp(20px,2.2vw,36px); line-height:1.15; } .ball-timing[data-how=perfect] b { color:#187a37; } .ball-timing[data-how=miss] b { color:#a82d10; }
+.ball-timing div { position:relative; height:16px; margin:5px 0 3px; border-radius:9px; background:linear-gradient(90deg,#e8432e,#ffd23f 26%,#35b558 42% 58%,#ffd23f 74%,#e8432e); } .ball-timing i { position:absolute; top:-5px; width:8px; height:26px; margin-left:-4px; border-radius:4px; background:var(--ink); box-shadow:0 0 0 3px #fff; }
+.ball-timing p { display:flex; justify-content:space-between; margin:0; font-size:clamp(13px,1.1vw,18px); }
+#arcade #acButtons:has([data-how]) { grid-template-columns:1fr 1fr; gap:10px; } #arcade #acButtons:has([data-how]) button { min-height:clamp(60px,10.5svh,84px); font-size:21px; padding:4px 6px; } #acButtons [data-how] small { display:block; margin-top:3px; font-size:15px; font-weight:600; }
+#acButtons [data-how][aria-pressed=true] { background:#ffd23f; color:var(--ink); box-shadow:0 0 0 4px var(--ink); }

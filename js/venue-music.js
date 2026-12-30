@@ -107,9 +107,9 @@ export function intensityOf(sport, s, mode) {
         return closeRace(homers, 1) && homers.some((h) => h > 0) ? 1 : 0;
       }
       const inn = Number(s.inn) || 1, runs = pair(s.runs);
-      const close = runs && Math.abs(runs[0] - runs[1]) <= 1;
-      if (inn >= 3) return close || !runs ? 2 : 1;
-      return close && inn >= 2 ? 1 : 0;
+      const close = runs && Math.abs(runs[0] - runs[1]) <= 1, last = mode === 'inning' ? 1 : mode === 'long' ? 5 : 3;
+      if (inn >= last) return close || !runs ? 2 : 1;
+      return close && inn >= last - 1 ? 1 : 0;
     }
     case 'bowling': {
       if (over) return 2;
