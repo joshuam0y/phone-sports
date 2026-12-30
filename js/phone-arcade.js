@@ -35,6 +35,8 @@ const DUEL = { hit: 'Hit!', good: 'Blocked!', miss: 'Stopped!', bad: 'Ouch!' }; 
  * open(): the play screen is showing with nothing on top of it. fullRate(): the swing strength setting.
  * sound: {tone, whack}. stopPractice(): leave golf's driving range.
  */
+/** The first sentences only: the lesson before the game has already said the rest. */
+const brief = (words) => { let out = ''; for (const part of words.match(/[^.!]+[.!]+\s*/g) ?? [words]) { if (out && out.length + part.length > 84) break; out += part; } return out.trim(); };
 export function createPhoneArcade({ send, stream = send, store, sound, open, fullRate, refresh, stopPractice, look }) {
   const $ = (id) => document.getElementById(id);
   const make = (html) => {
@@ -459,7 +461,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
     const waits = !sport.over && Boolean(play?.buttons?.[0]?.group);
     panel.toggleAttribute('data-waits', waits);
-    setText($('acHow'), waits ? 'Your turn will come. Watch the big screen!' : sport.over ? 'The results are on the big screen.' : `${HOLD[play?.detect] ?? holdFor(def)}${play?.detect && !hold ? ' No need to press.' : ''}`);
+    setText($('acHow'), waits ? 'Your turn will come. Watch the big screen!' : sport.over ? 'The results are on the big screen.' : brief(HOLD[play?.detect] ?? holdFor(def)));
     ready();
   }
 

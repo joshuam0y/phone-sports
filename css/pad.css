@@ -98,3 +98,7 @@ input { border-color:var(--deep); border-radius:18px; background:#fff; box-shado
 #arcade[data-turn=true] #acIcon { animation:pad-lit 1.1s ease-in-out infinite alternate; } @keyframes pad-lit { from { filter:none; } to { filter:brightness(1.22); } }
 #garageLevel button[aria-pressed=true] { color:#fff !important; background:linear-gradient(#5aa4f2,#2878e0 45%) !important; }
 @media (prefers-reduced-motion:reduce) { #arcade[data-turn=true] #acIcon { animation:none; } }
+#seats li { background:linear-gradient(#fff,#eceae4); box-shadow:0 3px 0 #c4c0b6; } #group { padding:8px; background:var(--glass); }
+#closeSettings::before { background:#eeece6; } #tabs [aria-selected=true] { background:linear-gradient(#5aa4f2,#2878e0 45%); color:#fff; } #tabs button { background:none; box-shadow:none; }
+#tryBar, #meter { box-shadow:inset 0 2px 4px #0004; }
+#kartPad:is([data-side=left],[data-side=right]) #kartMid { flex:0 0 196px; min-height:0; height:196px; } #kartPlace { font-size:19px; white-space:nowrap; }
