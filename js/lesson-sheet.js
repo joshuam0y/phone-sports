@@ -5,24 +5,30 @@ import { iconOf, sportById } from './catalog.js';
 import { LESSONS, lessonsFor } from './lessons.js';
 import { pressWords } from './tips.js';
 
+/** Which way the glass looks when you take hold of it, from the first picture of the lesson. */
+export function faceWords(lesson) {
+  const [, up, ahead] = lesson.frames[0].scr;
+  return up > 0.6 ? 'Screen faces up' : ahead < 0 ? 'Screen faces you' : 'Screen faces away from you';
+}
+
 /** look(): this player's {avatar, color}. onReady(n): they have seen it. onStart(), onBack(): the leader's buttons. */
-export function createLessonSheet({ make, setText, look, refresh, onReady, onStart, onBack, onHand, onLine }) {
+export function createLessonSheet({ make, setText, look, refresh, onReady, onStart, onBack, onHand }) {
   const $ = (id) => document.getElementById(id);
   const box = make(`<section id="lesson" role="dialog" aria-modal="true" aria-labelledby="lessonTitle" hidden>
     <header><button type="button" id="lessonBack" class="quiet" hidden>‹ Back</button><i id="lessonIcon" aria-hidden="true"></i><div><h2 id="lessonTitle"></h2><p id="lessonPart"></p></div><button type="button" id="lessonHand" class="quiet"></button></header>
+    <p id="lessonFace"></p>
     <div id="lessonStage" aria-hidden="true"></div>
     <p id="lessonPress"></p>
     <ol id="lessonSteps"></ol><p id="lessonDots" aria-hidden="true"></p>
     <p id="lessonTip" hidden></p>
     <p id="lessonWait" role="status" hidden></p>
-    <button type="button" id="lessonLine" hidden></button>
     <button type="button" id="lessonDone" class="big"></button></section>`);
   $('settings').before(box);
 
   let what = null;    // {sport, mode, kinds}
   let part = 0;       // which of the kinds is showing
   let brief = null;   // the big screen is waiting for this phone: {n, done, list}
-  let leading = false, hand = 'right', linedUp = false;
+  let leading = false, hand = 'right';
   let coach = null, ticket = 0;
 
   // One step at a time, the one the player is showing.
@@ -70,6 +76,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     const lesson = LESSONS[what.kinds[part]];
     const short = Boolean(brief?.short); // seen before: only a look, a tip and the button
     setText($('lessonTitle'), sportById(what.sport).name);
+    setText($('lessonFace'), faceWords(lesson));
     setText($('lessonPress'), pressWords(what.kinds[part]));
     setText($('lessonTip'), brief?.tip ? `Tip: ${String(brief.tip).slice(0, 90)}` : '');
     $('lessonTip').hidden = !short;
@@ -92,9 +99,6 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     setText($('lessonWait'), names.length ? `Waiting for ${names.join(' and ')}${Number.isFinite(brief.left) ? ` · ${clockText(brief.left)}` : ''}` : '');
     $('lessonDone').disabled = waiting && !leading;
     setText($('lessonDone'), more && !waiting ? 'Next' : !brief ? 'Done' : !waiting ? (brief.short ? 'I’m ready' : 'Got it') : leading ? 'Start now' : 'Ready!');
-    $('lessonLine').hidden = !brief;
-    setText($('lessonLine'), linedUp ? '✓ Lined up' : 'Point at the big screen, then tap here');
-    $('lessonLine').dataset.done = String(linedUp);
     $('lessonBack').hidden = !brief || !leading; $('lessonIcon').hidden = !$('lessonBack').hidden;
   }
 
@@ -113,7 +117,6 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     close();
     refresh();
   };
-  $('lessonLine').onclick = () => { linedUp = true; onLine(); paint(); };
   $('lessonHand').onclick = () => { hand = hand === 'left' ? 'right' : 'left'; onHand(hand); fill(); };
   $('lessonBack').onclick = () => onBack();
   addEventListener('resize', () => { try { coach?.resize(); } catch { /* next time */ } });
@@ -132,7 +135,6 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
       if (!next) { if (brief) { close(); refresh(); } return; }
       const isNew = brief?.n !== next.n;
       brief = next;
-      if (isNew) linedUp = false;
       if (isNew) show(next, side); else paint();
     },
   };

@@ -180,8 +180,6 @@ body[data-voice] { right:auto; width:calc(100% / var(--fit,1)); transform:scale(
 #sitOutTracks button[aria-pressed=true] { outline:5px solid var(--sun); outline-offset:-1px; }
 @media (orientation:landscape) and (max-height:520px) { #sitOutPanel { gap:8px; padding:10px 20px; } #sitOutPanel h2 { font-size:26px; } #sitOutLeader { grid-template-columns:repeat(3,1fr); gap:8px; } #sitOutTracks { grid-column:1 / -1; grid-template-columns:repeat(4,1fr); } #sitOutPanel button.big { min-height:52px; } #sitOutPanel button { min-height:44px; } }
 #lesson #lessonBack { min-height:44px; padding:4px 12px; font-size:17px; } #lessonIcon[hidden] { display:none; }
-#lesson #lessonLine { min-height:48px; border:2px solid var(--ink); border-radius:16px; color:var(--ink); background:#fff; box-shadow:none; font-size:17px; } #lesson #lessonLine[data-done=true] { border-color:#2f9a4e; background:#e2f5e3; }
-@media (orientation:landscape) and (max-height:520px) { #lesson #lessonLine { grid-column:2; } }
 
 /* Golf: the hole on the left, the numbers on the right. */
 #golfView { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; align-items:center; height:clamp(150px,31svh,290px); } #golfView[hidden] { display:none; }
@@ -205,3 +203,11 @@ body[data-voice] { right:auto; width:calc(100% / var(--fit,1)); transform:scale(
 
 .icon { display:block; width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; } #bar #openVoice b { display:inline-block; vertical-align:middle; margin-right:5px; } #openVoice .icon { width:20px; height:20px; } #openVoice em { vertical-align:middle; }
 #bar #openVoice b::before { content:none; }
+
+/* Lining up: one instruction, nothing to press. */
+#lessonFace { flex:none; align-self:center; margin-bottom:-26px !important; padding:4px 18px; border-radius:99px; color:var(--ink); background:#fff; border:3px solid var(--ink); font-size:20px; font-weight:800; z-index:1; }
+@media (orientation:landscape) and (max-height:520px) { #lesson #lessonFace { grid-column:1; grid-row:1; align-self:start; justify-self:center; } }
+#lineUp { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:28px; padding:24px; text-align:center; color:var(--ink); background:var(--paper); } #lineUp[hidden], #lineHint[hidden] { display:none; }
+#lineUp h2 { margin:0; font-size:clamp(30px,9vw,44px); line-height:1.15; }
+#lineUp > i { width:min(46vw,34vh); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; background:conic-gradient(#2f9a4e calc(var(--p,0) * 360deg),#12321f22 0); } #lineUp > i b { width:80%; height:80%; border-radius:50%; display:grid; place-items:center; background:var(--paper); font:900 min(26vw,19vh)/1 system-ui; } #lineUp > i b::before { content:"\00d7"; color:#d8372a; } #lineUp[data-done=true] > i b::before { content:"\2713"; color:#2f9a4e; }
+#lineHint { position:fixed; z-index:39; left:16px; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); min-height:64px; border-radius:18px; border:3px solid var(--ink); color:var(--ink); background:#ffd23f; font-size:20px; font-weight:800; }

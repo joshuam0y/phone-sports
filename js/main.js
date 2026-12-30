@@ -302,6 +302,7 @@ function handleInput(id, msg, link) {
     if (!(msg.t === 'next' && id === leader)) return;
   }
   if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); brief.ready.add(id); changed(); } return; }
+  if (msg.t === 'line' && typeof msg.on === 'boolean') { if (msg.on) liningUp.set(id, performance.now() + 3000); else liningUp.delete(id); paintX(); sendSnapshot(); return; }
   if (votes.input(id, msg, id === leader)) return;
   if (msg.t === 'line') { if (brief && !sender?.sitOut) readyCard.dot(sender, msg.x, msg.y); return; }
   if (msg.t === 'notYet') { if (id === leader && brief) { brief = null; changed(); } return; }
@@ -501,7 +502,7 @@ function settleBrief() {
   if (game.phase !== 'lobby' || arcade.active || !students().length || next?.sport !== brief.sport || keysFor(next).join() !== brief.keys.join()) brief = null;
   else if (students().every((p) => brief.ready.has(p.id))) { brief = null; play(); }
 }
-const briefView = () => brief && { n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)),
+const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)),
   list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id) })) };
 function countBrief() {
   clearInterval(briefTimer);
@@ -732,7 +733,7 @@ function keepSending(dt) {
 function sendSnapshot(must = true) {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) w.frames.push(snap, performance.now(), must);
 }
@@ -811,6 +812,17 @@ function paintSitOutNotice() {
   }));
 }
 
+// Lining up phones: every computer shows its own X, for the people who sit at it.
+const liningUp = new Map(); // player -> until when, should their phone be gone
+let linesSeen = []; // on a friend's computer: who, from the host
+const bigX = Object.assign(document.createElement('div'), { id: 'bigX', hidden: true, innerHTML: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 18 82 82M82 18 18 82"/></svg>' });
+document.body.append(bigX);
+function paintX() {
+  for (const [id, until] of liningUp) if (performance.now() > until) liningUp.delete(id);
+  const mine = playersHere(), who = watching ? linesSeen : [...liningUp.keys()], known = (id) => homes[id]?.length;
+  bigX.hidden = !who.some((id) => !mine || mine.has(id) || !known(id));
+}
+setInterval(paintX, 500);
 const readyCard = createReadyCard($('briefing'), { player: () => game.players.find((p) => p.id === leader) ?? game.players[0] });
 function paintBrief(b) {
   const sport = b && sportById(b.sport);
@@ -1298,6 +1310,7 @@ function watch() {
       const tourChanged = party.apply(msg.tour);
       const briefChanged = JSON.stringify(briefSeen) !== JSON.stringify(msg.brief ?? null);
       briefSeen = msg.brief ?? null;
+      linesSeen = Array.isArray(msg.lines) ? msg.lines.slice(0, 8).map(String) : []; paintX();
       range = msg.range;
       leader = msg.leader;
       practice = msg.practice;

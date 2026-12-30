@@ -40,3 +40,23 @@ test('karts: somebody who turns the wheel hard in the countdown does not move th
   const hold = (deg, ms) => { const a = deg * Math.PI / 180; for (let i = 0; i < ms / 17; i++) { t += 17; d.push({ t, rz: 0, gx: -9.8 * Math.cos(a), gy: -9.8 * Math.sin(a), gz: 0 }); } };
   d.expect('lineup'); hold(0, 1500); hold(45, 1500); d.expect(undefined); hold(0, 600); assert.equal(d.steer, 0);
 });
+
+test('line up: point and hold still for a second is all; reading, moving and trembling are not mistaken', async () => {
+  const { StillWatch } = await import('../js/line-up.js');
+  for (const flip of [1, -1]) { // an iPhone and an Android phone report gravity the other way round
+    const w = new StillWatch(); let t = 0, at = null;
+    const hold = (deg, ms, shake = 0) => { for (let i = 0; i < ms / 16; i++) { t += 16; const a = (deg + Math.sin(t / 40) * shake * 0.1) * Math.PI / 180, s = Math.sin(t / 50) * shake; if (w.push({ t, rx: s, ry: -s, rz: s / 2, gx: 0, gy: -9.8 * Math.sin(a) * flip, gz: -9.8 * Math.cos(a) * flip })) at ??= t; } };
+    hold(50, 2000, 2); assert.equal(at, null, 'still reading');
+    hold(15, 500, 40); assert.equal(at, null, 'on its way');
+    const from = t; hold(10, 1500, 3); assert.ok(at - from > 900 && at - from < 1300, `${at - from}`);
+    assert.equal(w.push({ t: t + 16, rx: 0, ry: 0, rz: 0, gx: 0, gy: 0, gz: -9.8 }), false, 'said once');
+  }
+  const flat = new StillWatch(); let done = 0; for (let t = 0; t < 6000; t += 16) if (flat.push({ t, rx: 0, ry: 0, rz: 0, gx: 0, gy: -5, gz: -8 })) done = t;
+  assert.ok(done > 4500 && done < 5500, 'already pointing: it just takes a moment longer');
+});
+
+test('the lesson says which way the screen faces', async () => {
+  const { faceWords } = await import('../js/lesson-sheet.js'), { LESSONS } = await import('../js/lessons.js');
+  assert.equal(faceWords(LESSONS.racket), 'Screen faces you'); assert.equal(faceWords(LESSONS.dart), 'Screen faces up'); assert.equal(faceWords(LESSONS.golf), 'Screen faces away from you');
+  for (const l of Object.values(LESSONS)) assert.match(faceWords(l), /^Screen faces/);
+});

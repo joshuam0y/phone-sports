@@ -152,3 +152,6 @@ body[data-replay] #fans { visibility:hidden; }
 .bubble { position:absolute; left:0; top:0; max-width:min(320px,34vw); width:max-content; padding:8px 14px; border-radius:16px; background:var(--paper); color:var(--ink); border:3px solid var(--c); font-weight:bold; font-size:clamp(16px,1.5vw,26px); line-height:1.2; overflow-wrap:anywhere; }
 .bubble::after { content:""; position:absolute; left:50%; top:100%; margin-left:-8px; border:8px solid transparent; border-bottom:0; border-top-color:var(--c); }
 .bubble.big { font-size:clamp(20px,2.1vw,38px); }
+
+/* Phones are being lined up: one big X, right in the middle. */
+#bigX { position:fixed; left:50%; top:50%; z-index:60; width:min(46vh,46vw); aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:#fffdf3; box-shadow:0 0 0 1.2vh #12321f,0 2vh 6vh #0008; pointer-events:none; } #bigX[hidden] { display:none; } #bigX svg { display:block; width:100%; height:100%; } #bigX path { fill:none; stroke:#d8372a; stroke-width:15; stroke-linecap:round; }
