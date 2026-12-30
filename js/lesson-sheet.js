@@ -5,7 +5,7 @@ import { LESSONS, lessonsFor } from './lessons.js';
 import { pressWords } from './tips.js';
 
 /** look(): this player's {avatar, color}. onReady(n): they have seen it. onStart(), onBack(): the leader's buttons. */
-export function createLessonSheet({ make, setText, look, refresh, onReady, onStart, onBack, onHand }) {
+export function createLessonSheet({ make, setText, look, refresh, onReady, onStart, onBack, onHand, onLine }) {
   const $ = (id) => document.getElementById(id);
   const box = make(`<section id="lesson" role="dialog" aria-modal="true" aria-labelledby="lessonTitle" hidden>
     <header><i id="lessonIcon" aria-hidden="true"></i><div><h2 id="lessonTitle"></h2><p id="lessonPart"></p></div><button type="button" id="lessonHand" class="quiet"></button></header>
@@ -14,6 +14,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     <ol id="lessonSteps"></ol>
     <p id="lessonTip" hidden></p>
     <p id="lessonWait" role="status" hidden></p>
+    <button type="button" id="lessonLine" hidden></button>
     <button type="button" id="lessonDone" class="big"></button>
     <button type="button" id="lessonBack" class="quiet" hidden>Back</button></section>`);
   $('settings').before(box);
@@ -21,7 +22,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
   let what = null;    // {sport, mode, kinds}
   let part = 0;       // which of the kinds is showing
   let brief = null;   // the big screen is waiting for this phone: {n, done, list}
-  let leading = false, hand = 'right';
+  let leading = false, hand = 'right', linedUp = false;
   let coach = null, ticket = 0;
 
   const light = (n) => [...$('lessonSteps').children].forEach((li, i) => li.classList.toggle('on', i === n));
@@ -87,6 +88,9 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     setText($('lessonWait'), names.length ? `Waiting for ${names.join(' and ')}${Number.isFinite(brief.left) ? ` · ${brief.left} s` : ''}` : '');
     $('lessonDone').disabled = waiting && !leading;
     setText($('lessonDone'), more && !waiting ? 'Next' : !brief ? 'Done' : !waiting ? (brief.short ? 'I’m ready' : 'Got it') : leading ? 'Start now' : 'Ready!');
+    $('lessonLine').hidden = !brief;
+    setText($('lessonLine'), linedUp ? '✓ Lined up · tap to do it again' : 'Point at the TV, then tap to line up');
+    $('lessonLine').dataset.done = String(linedUp);
     $('lessonBack').hidden = !brief || !leading;
   }
 
@@ -105,6 +109,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     close();
     refresh();
   };
+  $('lessonLine').onclick = () => { linedUp = true; onLine(); paint(); };
   $('lessonHand').onclick = () => { hand = hand === 'left' ? 'right' : 'left'; onHand(hand); fill(); };
   $('lessonBack').onclick = () => onBack();
   addEventListener('resize', () => { try { coach?.resize(); } catch { /* next time */ } });
@@ -112,6 +117,8 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
 
   return {
     get open() { return !box.hidden; },
+    /** The get-ready screen of this game is up, also after Ready. */
+    get waitingFor() { return brief?.n ?? null; },
     close,
     /** Asked for by the player: closes with Done. */
     review(next, isLeft) { if (!brief) show(next, isLeft); },
@@ -121,6 +128,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
       if (!next) { if (brief) { close(); refresh(); } return; }
       const isNew = brief?.n !== next.n;
       brief = next;
+      if (isNew) linedUp = false;
       if (isNew) show(next, side); else paint();
     },
   };

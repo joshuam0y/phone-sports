@@ -198,6 +198,7 @@ function handleSample(sample) {
     if (problemKind === 'silent' || problemKind === 'nogyro') clearProblem();
   }
   if (!$('settings').hidden) { if (Number.isFinite(sample?.rx) && Number.isFinite(sample.rz)) tryOut(sample); }
+  if (arcade.lining(sample)) return;
   if (arcade.on) { arcade.sample(sample); return; }
   if (drill) {
     if (drill.detector) {

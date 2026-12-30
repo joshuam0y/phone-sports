@@ -233,6 +233,7 @@ function handleInput(id, msg, link) {
     if (!(msg.t === 'next' && id === leader)) return;
   }
   if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); brief.ready.add(id); changed(); } return; }
+  if (msg.t === 'line') { if (brief && !sender?.sitOut) readyCard.dot(sender, msg.x, msg.y); return; }
   if (msg.t === 'notYet') { if (id === leader && brief) { brief = null; changed(); } return; }
   if (brief && ['practice', 'range'].includes(msg.t)) return;
   if (party.input(msg, id === leader)) return;
@@ -417,7 +418,7 @@ function settleBrief() {
   else if (students().every((p) => brief.ready.has(p.id))) { brief = null; play(); }
 }
 const briefView = () => brief && { n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)),
-  list: students().map((p) => ({ name: p.name, color: p.color, done: brief.ready.has(p.id) })) };
+  list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id) })) };
 function countBrief() {
   clearInterval(briefTimer);
   briefTimer = setInterval(() => {

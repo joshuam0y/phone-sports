@@ -11,7 +11,8 @@ const RAD = 180 / Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num
 export class SteerDetector {
   constructor(limits = TUNING.steer) { this.kind = 'steer'; this.limits = limits; this.tilt = new TiltDetector(); this.reset(); }
   reset() { this.angle = null; this.side = 1; this.sideways = true; this.last = null; this.upright = 0; this.tilt.reset(); }
-  expect() {}
+  /** 'lineup' (the countdown): however the phone is held now becomes level. */
+  expect(word) { if (word === this.word) return; this.word = word; this.tilt.settle(word === 'lineup'); }
   push({ t, rz, gx, gy, gz } = {}) {
     if (![t, gx, gy, gz].every(num)) return null;
     const n = Math.hypot(gx, gy, gz); if (n < 2) return null; // falling, or no reading
@@ -56,6 +57,8 @@ export const FLICK = { rate: 110, rise: 9, cool: 0.9 };
 export class TiltDetector {
   constructor({ dead = 12, full = 30, pull = 16, window = 0.26 } = {}) { this.limits = { dead, full, pull, window }; this.reset(); }
   reset() { this.neutral = null; this.pitch = 0; this.calm = 0; this.hist = []; this.pulled = false; this.cool = 0; this.last = null; this.flicked = false; this.flickCool = 0; this.prevBack = null; this.rate = 0; this.flickFrom = null; }
+  /** on: keep taking the way it is held as neutral, until told otherwise. */
+  settle(on) { if (on) this.reset(); this.settling = on; }
   push({ t, gx, gy, gz } = {}) {
     if (![t, gx, gy, gz].every(num)) return;
     const n = Math.hypot(gx, gy, gz); if (n < 2) return;
@@ -65,6 +68,7 @@ export class TiltDetector {
     if (this.neutral === null) { this.neutral = back; this.since = 0; }
     this.since = (this.since ?? 0) + dt;
     if (this.since < 0.6) this.neutral += (back - this.neutral) * (1 - Math.exp(-dt / 0.15)); // settling into the grip
+    else if (this.settling) this.neutral += (back - this.neutral) * (1 - Math.exp(-dt / 0.6));
     const pitch = back - this.neutral;
     this.pitch += (pitch - this.pitch) * (1 - Math.exp(-dt / 0.06));
     // Held near neutral and still: let neutral follow very slowly, so a new way of sitting becomes the new middle.

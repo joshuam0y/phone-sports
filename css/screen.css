@@ -120,3 +120,7 @@ body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(va
 #sitOutNotice { margin:8px 0 0; padding:8px 14px; border-radius:14px; background:#fffdf3; color:#12321f; font-size:18px; width:fit-content; }
 #tourSitting { display:flex; flex-wrap:wrap; gap:12px; margin:8px 0 0; width:fit-content; padding:6px 12px; border-radius:14px; background:#fffdf3; color:#12321f; }
 .ac-sitting { margin-top:4px; font-size:16px; opacity:.8; }
+/* Lining up before a game: where every phone points. */
+.rc-dots { position:fixed; inset:0; z-index:30; overflow:hidden; pointer-events:none; }
+.rc-dot { position:absolute; left:0; top:0; transition:transform .07s linear; } .rc-dot i { position:absolute; left:-22px; top:-22px; width:44px; height:44px; box-sizing:border-box; border-radius:50%; border:5px solid #fff; background:var(--c); box-shadow:0 0 0 3px var(--ink),0 4px 14px #0006; }
+.rc-dot b { position:absolute; top:28px; left:0; transform:translateX(-50%); padding:2px 12px; border-radius:99px; color:#fff; background:var(--ink); font-size:20px; white-space:nowrap; }

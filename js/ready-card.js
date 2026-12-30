@@ -27,7 +27,19 @@ export function createReadyCard(box, { player }) {
   }
   addEventListener('resize', () => { try { coach?.resize(); } catch { /* next time */ } });
 
+  // Everybody's phone points at the big screen: one dot each, over everything.
+  const dots = new Map(), sky = make('div', 'rc-dots');
+  document.body.append(sky);
+  const clean = (v) => Math.min(1, Math.max(-1, Number(v) || 0));
+
   return {
+    /** Where a phone points: -1..1, right and up of the middle. */
+    dot(p, x, y) {
+      if (shown === null || !p) return;
+      let d = dots.get(p.id);
+      if (!d) { d = make('div', 'rc-dot'); d.append(make('i'), make('b', '', p.name)); d.style.setProperty('--c', p.color); dots.set(p.id, d); sky.append(d); }
+      d.style.transform = `translate(${(50 + clean(x) * 46).toFixed(2)}vw,${(50 - clean(y) * 44).toFixed(2)}vh)`;
+    },
     show(sport, b) {
       if (shown !== b.n) {
         stop();
@@ -47,8 +59,9 @@ export function createReadyCard(box, { player }) {
         chip.style.setProperty('--c', p.color);
         return chip;
       }));
+      for (const [id, d] of dots) if (!b.list?.some((p) => p.id === id)) { d.remove(); dots.delete(id); }
       parts.left.textContent = Number.isFinite(b.left) ? `Tap Ready on your phone. Starting in ${b.left} s` : 'Tap Ready on your phone';
     },
-    hide() { if (shown === null) return; stop(); shown = null; box.replaceChildren(); },
+    hide() { if (shown === null) return; sky.replaceChildren(); dots.clear(); stop(); shown = null; box.replaceChildren(); },
   };
 }

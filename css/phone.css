@@ -165,3 +165,5 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 #sitOutTracks { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
 #sitOutTracks button[aria-pressed=true] { background:var(--sun); }
 @media (orientation:landscape) and (max-height:520px) { #sitOutPanel { gap:8px; padding:10px 20px; } #sitOutPanel h2 { font-size:26px; } #sitOutLeader { grid-template-columns:repeat(3,1fr); gap:8px; } #sitOutTracks { grid-column:1 / -1; grid-template-columns:repeat(4,1fr); } #sitOutPanel button.big { min-height:52px; } #sitOutPanel button { min-height:44px; } }
+#lesson #lessonLine { min-height:56px; border:3px solid var(--ink); border-radius:18px; color:var(--ink); background:#fff; font-size:18px; } #lesson #lessonLine[data-done=true] { border-color:#2f9a4e; background:#e2f5e3; }
+@media (orientation:landscape) and (max-height:520px) { #lesson #lessonLine { grid-column:2; } }

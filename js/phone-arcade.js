@@ -72,7 +72,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
     <h2 id="tourTitle">Tournament night</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Sports"></div>
     <div class="pair"><button type="button" id="tourSurprise">Surprise me</button><button type="button" id="tourCancel">Cancel</button></div><button type="button" id="tourStart" class="big"></button></div></section>`);
   $('settings').before(tourSheet);
-  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => send({ t: 'ready', n }), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h) });
+  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => send({ t: 'ready', n }), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h), onLine: () => lineUp() });
   /** The lesson of what is on now, whenever somebody asks for it. */
   const review = () => lesson.review(sport ? { sport: sport.id, mode: menu.mode } : state?.phase === 'lobby' ? menu : { sport: 'golf' }, hand);
   const tourBox = make('<div id="tourBox" hidden><b></b><ol></ol></div>');
@@ -204,6 +204,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       detectorKey = key;
       guard(false);
       detector = kind ? createDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
+      if (kind === 'hunt') detector.lined = lined;
       dropHold();
     }
     // A new match centres the hunting pointer again, even when it is the same sport.
@@ -218,6 +219,18 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
       if (Number.isFinite(e.alpha) && Number.isFinite(e.beta)) orientation = { alpha: e.alpha, beta: e.beta, gamma: Number.isFinite(e.gamma) ? e.gamma : 0 };
       else if (e.alpha === null && e.beta === null) orientation = null;
     });
+  }
+
+  // Lining up before a game: every phone moves a dot on the big screen, and a tap puts the dot in the middle.
+  let liner = null, linerFor = null, lines = 0, lined = null, lineAt = 0;
+  function lineUp() { if (!liner) return; liner.expect(`centre${++lines}`); lined = liner.pointer.lined; navigator.vibrate?.(30); sound.tone(660, 990, 0.12, 0.25); }
+  function lining(s) {
+    const n = lesson.waitingFor;
+    if (!n) { liner = linerFor = null; return false; }
+    if (n !== linerFor) { linerFor = n; lined = null; liner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); liner.expect(`centre${++lines}`); }
+    liner.push(orientation ? { ...s, orientation } : s);
+    if (performance.now() - lineAt >= AIM_MS) { lineAt = performance.now(); const { x, y } = liner.point; send({ t: 'line', x: round(x), y: round(y) }); }
+    return true;
   }
 
   function sample(s) {
@@ -449,6 +462,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   }
 
   return {
+    lining,
     get on() { return Boolean(sport); },
     get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open; },
     get handed() { return hand; },

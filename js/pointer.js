@@ -71,6 +71,13 @@ export class OrientationPointer {
     this.still = 0;
   }
 
+  /** What was lined up before the game: {base, axis}. The middle stays there. */
+  get lined() { return this.base && { base: { ...this.base }, axis: [...this.axis] }; }
+  adopt(lined, o = this.orientation) {
+    this.axis = [...lined.axis]; this.base = { ...lined.base }; this.anchor = { ...lined.base }; this.still = 0;
+    this.current = validOrientation(o) ? directionAngles(o, this.axis, this.base.yaw) : { ...this.base };
+  }
+
   update(o, dt, paused = false) {
     if (!validOrientation(o)) return false;
     this.orientation = { alpha: o.alpha, beta: o.beta, gamma: Number.isFinite(o.gamma) ? o.gamma : 0 };

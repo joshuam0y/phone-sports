@@ -52,7 +52,7 @@ export class HuntDetector extends PointDetector {
     super.expect(word);
     if (this.word !== was) {
       this.history = []; this.flick = null; this.frozen = null;
-      this.pointer.centre(this.orientation);
+      if (this.lined) this.pointer.adopt(this.lined, this.orientation); else this.pointer.centre(this.orientation);
     }
   }
   handle(now) {
