@@ -16,14 +16,14 @@ export const SPORTS = Object.keys(SPORT).map((id) => ({ id, name: SPORT[id].name
 const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot
 
 /** Beyond the contract: `view` 0 | 1 | 'split' picks the end a screen looks from (default: where the people are). */
-export function createSport({ sportId, mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, view = null }) {
+export function createSport({ sportId, mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, view = null, here = () => null }) {
   // More than two people, one against one: a cup, on the same court. A court holds four, so with more people it is always one.
   // pair: the slots of the two who are on it.
   if (players.length > 4) mode = 'versus';
   const cup = mode === 'versus' && players.length > 2 ? createCup({ players, random }) : null, rules = cup && cupRules(sportId, players.length);
   const roster = players.map((p) => ({ ...p, tally: {} })), two = () => pair.map((s) => ({ ...roster[s], connected: cup.isOn(s) }));
   let pair = cup?.pair();
-  const m = createMatch({ sportId, mode, players: cup ? two() : roster, random, rules }), scene = createRallyScene(canvas, m, { view });
+  const m = createMatch({ sportId, mode, players: cup ? two() : roster, random, rules }), scene = createRallyScene(canvas, m, { view, here });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   let seen = 0, last = null, queue = [];
   scene.resize();

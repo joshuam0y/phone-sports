@@ -2,6 +2,7 @@
 // game messages then travel directly between them. If a strict network blocks the direct route,
 // the messages go through the relay in relay.js instead (or a TURN server, if one is set up in ice.js).
 import { peerOptions } from './ice.js';
+import { homesOf } from './voice.js';
 import { relayHost, relayJoin } from './relay.js';
 
 const PREFIX = 'swinggolf-v1-';
@@ -124,8 +125,10 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
       if (fast) conn.send({ t: 'ping', fast: true, all: true });
       const client = {
         id: null,
-        peerId: role === 'watcher' && !conn.relayed ? conn.peer : null, // where a friend's computer can be called; not through the relay
+        peerId: role === 'watcher' && !conn.relayed ? conn.peer : null, // where a friend's computer can be called; one on the relay tells it (t: 'peer')
         screen: String(conn.metadata?.screen ?? '').slice(0, 4),
+        home() { return homesOf(conn.peerConnection?.remoteDescription?.sdp); }, // which Wi-Fi it is on
+        own() { return homesOf(conn.peerConnection?.localDescription?.sdp); },   // and which one we are on
         send(msg) { if (conn.open) conn.send(msg); },
         get busy() { return (conn.dataChannel?.bufferedAmount ?? 0) > MAX_BACKLOG; },
         on(fn) { listeners.push(fn); queued.splice(0).forEach((m) => fn(m)); },
@@ -135,6 +138,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
       conn.on('data', (msg) => {
         link.seen();
         if (!isMessage(msg) || msg.t === 'ping') return;
+        if (role === 'watcher' && msg.t === 'peer') { if (/^[\w-]{8,64}$/.test(msg.id ?? '')) { client.peerId = msg.id; client.onPeer?.(); } return; }
         if (listeners.length) listeners.forEach((fn) => fn(msg));
         else if (role !== 'watcher' && queued.length < MAX_QUEUE) queued.push(msg);
       });
@@ -181,6 +185,8 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
     goAround();
     if (failed.direct && failed.around) finish([failed.direct, failed.around].includes('not-found') ? 'not-found' : failed.direct);
   };
+  // Voices do not go through the relay, but the host's computer can still try to call this one.
+  const tellPeer = () => { if (metadata.role === 'watcher' && conn?.relayed && conn.open && peer.open) conn.send({ t: 'peer', id: peer.id }); };
   const use = (way) => {
     if (done || conn) { if (way !== conn) way.close(); return; }
     conn = way;
@@ -191,6 +197,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
     try { spare?.close(); } catch { /* never opened */ }
     link = watchLink(conn, () => finish('lost'));
     if (metadata.role === 'phone' && way === direct) fast = fastChannel(conn);
+    tellPeer();
     onOpen?.();
   };
   const listen = (way) => {
@@ -212,6 +219,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
   const detour = setTimeout(goAround, neededRelay() ? 0 : DIRECT_MS);
   if (onCall) peer.on('call', (call) => { if (call.peer === PREFIX + code) onCall(call); else call.close(); }); // only from the room we are in
   peer.on('open', () => {
+    tellPeer();
     if (done || conn || direct) return;
     direct = peer.connect(PREFIX + code, { reliable: true, metadata, serialization: 'json' });
     if (direct) listen(direct);
@@ -242,12 +250,12 @@ const ROUTE = 'pocket-needs-relay';
 const neededRelay = () => { try { return sessionStorage.getItem(ROUTE) === '1'; } catch { return false; } };
 const remember = (yes) => { try { sessionStorage.setItem(ROUTE, yes ? '1' : '0'); } catch { /* private mode */ } };
 
-export function joinAsPhone(code, { name, id, avatar, handed, color, ...callbacks }) {
+export function joinAsPhone(code, { name, id, avatar, handed, color, at = '', ...callbacks }) {
   let session;
   session = join(code, { role: 'phone', id }, {
     ...callbacks,
     onOpen() { // always async, so `session` is assigned by now
-      session.send({ t: 'hello', name, id, avatar, handed, color });
+      session.send({ t: 'hello', name, id, avatar, handed, color, at });
       callbacks.onOpen?.();
     },
   });

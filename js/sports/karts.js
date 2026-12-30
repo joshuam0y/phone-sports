@@ -6,9 +6,11 @@ import { musicMood } from '../kart-music.js';
 
 export const SPORTS = [{ id: 'karts', name: 'Karts', controller: 'steer', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null }) {
   const g = createKarts({ mode, players, random }), { racers, track } = g, solo = g.players.length === 1;
-  const view = createKartScene(canvas, { players: g.players, mode: g.mode, racers });
+  const scene = createKartScene(canvas, { players: g.players, mode: g.mode, racers });
+  // Friends at other computers see their own kart there: this screen is only split for the people who sit at it.
+  const view = { ...scene, get stage() { return scene.stage; }, render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(own?.length ? { ...f, view: own } : f, dt); } };
   const tune = { over: 0 };
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), row = (n) => (n ? Math.floor(n) : 0);
   const person = (who) => row(who) < g.players.length && who !== null; // only what happens to people is heard, or it is one long din

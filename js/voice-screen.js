@@ -1,17 +1,24 @@
 // Voice chat on the big screen: plays phones that are talking, shows a mic by their name,
 // and lowers the music while someone talks. Voice problems never touch the game.
-import { createTalkers } from './voice.js';
+import { createTalkers, homesOf } from './voice.js';
 import * as sound from './sound.js';
 
 const talkers = createTalkers();
 const calls = new Map();  // player id -> media call
 const audio = new Map();  // player id -> <audio>
 /** A short name for this computer. It is in the link of its own code, so a phone's voice is not played back in the room it comes from. */
-export const SCREEN = Math.random().toString(36).slice(2, 5).padEnd(3, '0');
+export const SCREEN = (() => { // kept when the page is refreshed: the phones still have the old link
+  const made = Math.random().toString(36).slice(2, 5).padEnd(3, '0');
+  try { const old = sessionStorage.getItem('pocket-screen'); if (/^[a-z0-9]{3}$/.test(old ?? '')) return old; sessionStorage.setItem('pocket-screen', made); } catch { /* private mode */ }
+  return made;
+})();
+const told = new Set();    // players who sit by this friend's computer, as the host's computer said
 const voices = new Map();  // player id -> { stream, at }: what the host's computer hears
 const heard = new Map();   // player id -> name, as the host's computer told it
 const screens = new Map(); // friend's computer -> { call(stream, options), calls: Map(player id -> call) }
 let names = () => new Map(); // id -> name
+let near = () => false;      // is this player in the room with this computer?
+let volumeOf = () => 1;      // in the park, people far away are softer
 let prompt = null;
 
 function showPrompt(show) {
@@ -66,12 +73,22 @@ function schedule() {
   requestAnimationFrame(() => { queued = false; try { paint(); } catch { /* never break the picture */ } });
 }
 
+/** Only somebody who is talking, and is not in this room, is heard. While somebody in this room talks the others are soft, so their voices do not go back into that phone. */
+function mix() {
+  const here = new Set([...audio.keys()].filter((id) => told.has(id) || near(id)));
+  const busy = talkers.ids().some((id) => here.has(id));
+  for (const [id, el] of audio) { el.muted = here.has(id) || !talkers.has(id); el.volume = (busy ? 0.2 : 1) * Math.max(0, Math.min(1, volumeOf(id))); }
+}
+/** The Wi-Fi somebody calls from, and the one a friend's computer is called on: also known when their game goes through the relay. */
+export const voiceNet = (id) => homesOf(calls.get(id)?.peerConnection?.remoteDescription?.sdp);
+export const voiceNetOf = (w) => new Set([...screens.get(w)?.calls.values() ?? []].flatMap((c) => [...homesOf(c.peerConnection?.remoteDescription?.sdp)]));
+
 function drop(id, call) {
   if (call && calls.get(id) !== call) return;
   calls.delete(id);
   const el = audio.get(id);
   if (el) { el.pause(); el.srcObject = null; el.remove(); audio.delete(id); }
-  voices.delete(id);
+  voices.delete(id); told.delete(id);
   for (const s of screens.values()) { try { s.calls.get(id)?.close(); } catch { /* already closed */ } s.calls.delete(id); }
   talkers.set(id, false);
   schedule();
@@ -80,15 +97,18 @@ function drop(id, call) {
 /** The host's computer passes a voice on to a friend's computer, unless the speaker sits right there. */
 function pass(w, id) {
   const s = screens.get(w), v = voices.get(id);
-  if (!s || !v || !w.peerId || (v.at && v.at === w.screen)) return;
+  if (!s || !v || !w.peerId || s.calls.has(id) && s.calls.get(id).open || (v.at && v.at === w.screen)) return;
   try { s.calls.get(id)?.close(); } catch { /* already closed */ }
   try { const c = s.call(v.stream, { metadata: { role: 'voice', id } }); if (c) s.calls.set(id, c); } catch { /* the game goes on without it */ }
 }
 export function voiceScreen(w, call) { screens.set(w, { call, calls: new Map() }); for (const id of voices.keys()) pass(w, id); }
 export function voiceScreenLeft(w) { for (const c of screens.get(w)?.calls.values() ?? []) { try { c.close(); } catch { /* already closed */ } } screens.delete(w); }
 
-export function startScreenVoice({ playerNames }) {
+export function startScreenVoice({ playerNames, isNear, volume }) {
+  if (isNear) near = isNear;
+  if (volume) volumeOf = volume;
   if (playerNames) names = playerNames;
+  setInterval(() => { if (talkers.size) mix(); }, 150); // which Wi-Fi a phone is on may only be known a moment later
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
   for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type, unlock, true);
 }
@@ -116,7 +136,7 @@ export function answerVoice(call) {
         audio.set(id, el);
       }
       el.srcObject = remote;
-      el.muted = at === SCREEN; // they are in this room: no echo. It still has to play, or nothing is passed on
+      mix(); // even without a sound it has to play, or nothing is passed on
       playAll(); // the button only shows when the browser really refuses
     });
     call.on('close', () => drop(id, call));
@@ -129,6 +149,8 @@ export function voiceMessage(id, msg) {
   if (msg?.t !== 'voice') return false;
   if (typeof msg.name === 'string') heard.set(id, msg.name.slice(0, 20)); // a friend's computer does not know the ids
   talkers.set(id, msg.on === true);
+  if (msg.here === true) told.add(id); else told.delete(id);
+  mix();
   schedule();
   return true;
 }

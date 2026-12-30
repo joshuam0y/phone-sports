@@ -27,7 +27,10 @@ import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
-import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, SCREEN } from './voice-screen.js';
+import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, voiceNet, voiceNetOf, SCREEN } from './voice-screen.js';
+import { homesFor, peopleHere, cleanHomes, loudness } from './homes.js';
+import { sameHome } from './voice.js';
+import { createBubbles } from './bubbles.js';
 import { intensityOf } from './venue-music.js';
 import QR from '../vendor/qrcode.js';
 
@@ -77,6 +80,7 @@ const arcade = createArcade({
   players: () => game.players,
   room: () => code || watchCode,
   leaderName: () => game.players.find((p) => p.id === leader)?.name,
+  playersHere: () => playersHere(),
   canPick: () => game.phase === 'lobby' && !brief,
   onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
   onEnd(winners) { game.players = game.players.filter((p) => phones.has(p.id)); view.resize(); backInPark(winners); },
@@ -177,6 +181,21 @@ function seat(id, name, rawAvatar, wish) {
   return game.players.find((p) => p.id === id);
 }
 
+// ---------- who sits at which computer ----------
+let homes = {}; // player -> the computers they sit at
+const netOf = (id) => new Set([...phones.get(id)?.link.home?.() ?? [], ...voiceNet(id)]);
+const ownNet = () => new Set([...phones.values()].map((p) => p.link).concat([...watchers]).flatMap((l) => [...l.own?.() ?? []]));
+const screenNet = (w) => new Set([...w.home?.() ?? [], ...voiceNetOf(w)]);
+/** Would this player hear themselves on this computer (or on a friend's)? */
+function inRoom(id, w = null) { return Boolean(phones.get(id)?.at) && phones.get(id).at === (w ? w.screen : SCREEN) || sameHome(netOf(id), w ? screenNet(w) : ownNet()); }
+function findHomes() {
+  if (watching || !watchers.size) { homes = watching ? homes : {}; return; }
+  homes = homesFor([...phones].map(([id, p]) => ({ id, at: p.at, net: netOf(id) })), [{ key: SCREEN, net: ownNet() }, ...[...watchers].map((w) => ({ key: w.screen, net: screenNet(w) }))]);
+}
+if (!watching) setInterval(findHomes, 1000);
+/** The players at this computer, or null when that makes no difference. */
+const playersHere = () => peopleHere(homes, SCREEN, game.players.map((p) => p.id));
+
 function onPhone(link) {
   let id = null;
   link.on((msg) => {
@@ -195,7 +214,7 @@ function onPhone(link) {
       }
       player.handed = msg.handed === 'left' ? 'left' : 'right';
       const previous = phones.get(id);
-      phones.set(id, { link, lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayDress: previous?.mayDress ?? createLimiter() });
+      phones.set(id, { link, at: String(msg.at ?? '').slice(0, 4), lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayDress: previous?.mayDress ?? createLimiter() });
       if (previous && previous.link !== link) previous.link.close();
       link.send({ t: 'you', color: player.color, name: player.name, version: VERSION });
       if (!hadSeat && !moving) { // somebody new: a chime, and what happens next for them
@@ -206,7 +225,7 @@ function onPhone(link) {
       return;
     }
     if (!id || phones.get(id)?.link !== link) return;
-    if (voiceMessage(id, msg)) { for (const w of watchers) w.send({ t: 'voice', id, on: msg.on === true, name: game.players.find((p) => p.id === id)?.name ?? '' }); return; }
+    if (voiceMessage(id, msg)) { for (const w of watchers) w.send({ t: 'voice', id, on: msg.on === true, who: party.alias(id), here: inRoom(id, w), name: game.players.find((p) => p.id === id)?.name ?? '' }); return; }
     handleInput(id, msg, link);
   });
   link.onClose(() => {
@@ -318,9 +337,9 @@ function handleInput(id, msg, link) {
       const body = react ? REACTIONS.find((r) => r === msg.text) : cleanText(msg.text);
       if (!player || !body || !phones.get(id)?.mayChat(performance.now())) return;
       const line = { t: msg.t, name: player.name, color: player.color, text: body };
-      showChat(line);
+      showChat({ ...line, who: id });
       for (const p of phones.values()) p.link.send(line);
-      for (const w of watchers) w.send(line);
+      for (const w of watchers) w.send({ ...line, who: party.alias(id) });
       break;
     }
     case 'start': if (id === leader) start(); break;
@@ -651,7 +670,7 @@ function withoutIds() {
   const alias = new Map(game.players.map((p, i) => [p.id, `p${i}`]));
   const hide = (p) => p && { ...p, id: alias.get(p.id) ?? 'gone' };
   const places = Object.fromEntries(Object.entries(spots).map(([id, spot]) => [alias.get(id) ?? 'gone', spot]));
-  return { game: { ...game, players: game.players.map(hide) }, shooter: hide(shooter), range: alias.get(range) ?? null, leader: alias.get(leader) ?? null, spots: places, pen };
+  return { game: { ...game, players: game.players.map(hide) }, shooter: hide(shooter), range: alias.get(range) ?? null, leader: alias.get(leader) ?? null, spots: places, pen, homes: Object.fromEntries(Object.entries(homes).filter(([id]) => alias.has(id)).map(([id, keys]) => [alias.get(id), keys])) };
 }
 
 function sendSnapshot() {
@@ -678,7 +697,15 @@ function toast(text, ms = 2200) {
   toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
 }
 
-function showChat({ t, name, color, text }) {
+const bubbles = createBubbles($('bubbles'));
+/** Where somebody's head is right now; null when they are not in the picture. */
+function headOf(id) {
+  if (arcade.active) return null;
+  const at = lobby.open ? lobby.above(id) : game.phase !== 'lobby' && !golfReplay ? view.above(id) : null;
+  return at && { ...at, up: lobby.open ? at.up : $('nameTag').hidden ? 0 : $('nameTag').offsetHeight };
+}
+function showChat({ t, name, color, text, who }) {
+  if (who && headOf(who)) return bubbles.say(who, text, color, performance.now(), t === 'react'); // over their head; everybody else in the corner
   if (t === 'react') {
     const node = el('span', text);
     node.append(el('small', name));
@@ -848,6 +875,7 @@ const realId = (alias) => (watching ? alias : game.players[/^p\d$/.test(alias) ?
 let previous = performance.now();
 let resting = false;
 function frame(now) {
+  bubbles.frame(now, headOf);
   // When everybody in the plaza stands still, half the frames are enough.
   const inPlaza = !arcade.active && game.phase === 'lobby' && !practice && !onRange(range);
   const tour = inPlaza ? party.view() : null, trophy = tour?.stage === 'trophy';
@@ -1147,7 +1175,6 @@ async function showRoom(roomCode) {
   $('joinLink').textContent = url.replace(/^https?:\/\//, '');
   // The library builds this SVG from our own URL, so it is safe to insert.
   $('qr').innerHTML = await QR.toString(url, { type: 'svg', margin: 1, color: { dark: '#12321f', light: '#fffdf3' } });
-  for (const box of document.querySelectorAll('.mini-qr')) box.innerHTML = $('qr').innerHTML;
 }
 
 /** How many friends' computers are in this room. */
@@ -1180,6 +1207,7 @@ function leaveRoom() {
   sessionStorage.removeItem(SAVE_KEY);
 }
 let leaving = false;
+const voiceWho = new Map(); // on a friend's computer: whose voice it is, as a public id
 function watch() {
   if (gone) return;
   waitingFor('Connecting…');
@@ -1189,7 +1217,7 @@ function watch() {
     onOpen: () => { shut = 0; $('qr').dataset.off = 'false'; $('copyWatch').hidden = false; showRoom(watchCode); $('help').textContent = 'You’re in your friend’s room. Scan the code to play too.'; $('roomWhose').textContent = 'Your friend’s room'; },
     onMessage(msg) {
       if (msg.t === 'closed' || msg.t === 'room') return roomClosed();
-      if (msg.t === 'voice') return voiceMessage(String(msg.id), msg);
+      if (msg.t === 'voice') { voiceWho.set(String(msg.id), String(msg.who ?? '')); return voiceMessage(String(msg.id), msg); }
       if ((msg.t === 'chat' || msg.t === 'react') && typeof msg.text === 'string') return showChat(msg);
       if (msg.t !== 'snap' || !Array.isArray(msg.game?.players)) return;
       const before = JSON.stringify(game);
@@ -1205,6 +1233,7 @@ function watch() {
       leader = msg.leader;
       practice = msg.practice;
       spots = msg.spots ?? {};
+      homes = cleanHomes(msg.homes);
       pen = msg.pen ?? null;
       target = msg.ball;
       if (msg.replay) hostReplayed = true; else if (hostReplayed && golfReplay?.on && golfReplay.left > 0.6) stopGolfReplay();
@@ -1257,7 +1286,8 @@ function openRoom(wanted, onReady) {
       watchers.add(w);
       if (game.phase === 'lobby' && !arcade.active) { toast('A friend’s computer is connected!', 2400); sound.event('join'); }
       paintScreens();
-      voiceScreen(w, (stream, options) => room.call(w.peerId, stream, options)); // friends' computers hear everybody too
+      const hear = () => voiceScreen(w, (stream, options) => room.call(w.peerId, stream, options)); // friends' computers hear everybody too
+      w.onPeer = hear; hear();
       w.onClose(() => { watchers.delete(w); voiceScreenLeft(w); paintScreens(); });
       sendSnapshot();
     },
@@ -1298,6 +1328,11 @@ function newCode() {
     toast('Couldn’t get a new code. Try again.', 2200);
   }, 10000);
 }
-startScreenVoice({ playerNames: () => new Map(game.players.map((p) => [p.id, p.name])) });
+startScreenVoice({
+  playerNames: () => new Map(game.players.map((p) => [p.id, p.name])),
+  isNear: (id) => !watching && inRoom(id),
+  // In the park you hear whoever is close to you best; in a game everybody is as loud.
+  volume(id) { const mine = playersHere(); return mine && lobby.open ? loudness(watching ? voiceWho.get(id) : id, mine, lobby.places()) : 1; },
+});
 window.__screenTest = Object.assign(arcade, { lobby, party, view, sound, golf: () => game, __swing: (power) => swing(game.players[game.turn].id, power, 0) }); // for the end-to-end tests
 requestAnimationFrame(frame);

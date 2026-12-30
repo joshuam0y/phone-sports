@@ -22,8 +22,8 @@ export const DRIVE = { top: 25, turn: 1.12, guide: 0.42, gravity: 21, boost: 1.3
 // How hard computers race, picked in the garage by the host. least and spread: their own speed. wait: how much they slow down for the best
 // person when they are ahead. chase: how much they speed up when behind; hunt: on top of that, once that person is more than `from` metres away.
 export const CPU = {
-  easy: { least: 0.85, spread: 0.075, wait: 0.07, chase: 0.04, hunt: 0.04, from: 60 },
-  normal: { least: 0.862, spread: 0.075, wait: 0.08, chase: 0.04, hunt: 0.13, from: 60 },
+  easy: { least: 0.825, spread: 0.07, wait: 0.08, chase: 0.03, hunt: 0.03, from: 60 },
+  normal: { least: 0.85, spread: 0.075, wait: 0.09, chase: 0.04, hunt: 0.09, from: 60 },
   hard: { least: 0.92, spread: 0.08, wait: 0.03, chase: 0.09, hunt: 0.34, from: 10 },
 };
 const NAMES = ['Biscuit', 'Zigzag', 'Moss', 'Pepper', 'Dot', 'Waffles', 'Captain Crumb', 'Noodle', 'Sprocket', 'Olive', 'Pickle', 'Turnip', 'Mochi', 'Dumpling'];

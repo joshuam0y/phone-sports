@@ -6,8 +6,8 @@ import { createVolleyScene } from './volley-scene.js';
 export const SPORTS = [{ id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot
 
-export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const m = createMatch({ mode, players, random }), scene = createVolleyScene(canvas, m), tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
+export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null }) {
+  const m = createMatch({ mode, players, random }), scene = createVolleyScene(canvas, m, here), tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   let seen = 0, last = null, queue = []; scene.resize();
   const me = (id) => m.players.find((p) => p.human && p.id === id), people = m.players.filter((p) => p.human);
   const color = (t) => (m.players.find((p) => p.team === t && p.human) ?? m.players.find((p) => p.team === t)).color;

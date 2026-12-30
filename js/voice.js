@@ -43,3 +43,17 @@ export function createTalkers() {
     clear() { ids.clear(); },
   };
 }
+
+/** The addresses a connection is seen from on the internet: the same for everything on one Wi-Fi. Only compared here, never sent on. */
+export function homesOf(sdp) {
+  const out = new Set();
+  for (const [, ip, type] of String(sdp ?? '').matchAll(/^a=candidate:\S+ \d+ \S+ \d+ (\S+) \d+ typ (\S+)/gm)) {
+    if (/^[23][0-9a-f]{0,3}:/i.test(ip)) { // IPv6: the first half is the home, the rest the device
+      const [head, tail] = ip.toLowerCase().split('::'), left = head.split(':'), right = tail ? tail.split(':') : [];
+      const all = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+      if (type !== 'relay') out.add(all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':'));
+    } else if (type === 'srflx' && /^\d+(\.\d+){3}$/.test(ip)) out.add(ip);
+  }
+  return out;
+}
+export const sameHome = (a, b) => [...a].some((x) => b.has(x));

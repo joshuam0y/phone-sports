@@ -46,7 +46,7 @@ export function startPhoneVoice({ getSession, send }) {
   talk.id = 'talk';
   talk.hidden = true;
   talk.textContent = 'Hold to talk';
-  document.body.append(talk);
+  document.documentElement.append(talk); // a strip of its own under the page, see #talk in phone.css: it never lies on a button
 
   // The same switch at the top of the screen, for everybody. What went wrong is said right under it.
   const top = $('openVoice'), said = Object.assign(document.createElement('p'), { id: 'voiceSaid', hidden: true }); let saidTimer;
@@ -72,7 +72,7 @@ export function startPhoneVoice({ getSession, send }) {
     said.hidden = !state.problem && !asking; said.textContent = asking ? 'Allow the microphone if your phone asks.' : state.problem;
     clearTimeout(saidTimer); if (state.problem) saidTimer = setTimeout(() => { said.hidden = true; }, 7000);
     document.body.toggleAttribute('data-voice', state.on);
-    talk.hidden = !state.on;
+    if (talk.hidden === state.on) { talk.hidden = !state.on; dispatchEvent(new Event('pocket-fit')); }
     talk.classList.toggle('talking', state.talking);
     talk.textContent = state.talking ? 'Talking…' : 'Hold to talk';
   }

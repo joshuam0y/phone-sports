@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STUN, TURN, iceServers, peerOptions } from '../js/ice.js';
-import { createVoice, micAllowed, micRefused, turnOff, pressTalk, releaseTalk, musicLevel, VOICE_DUCK, DENIED, createTalkers } from '../js/voice.js';
+import { createVoice, micAllowed, micRefused, turnOff, pressTalk, releaseTalk, musicLevel, VOICE_DUCK, DENIED, createTalkers, homesOf, sameHome } from '../js/voice.js';
 
 test('STUN comes first, and the relay follows only when one is set up', () => {
   assert.deepEqual(iceServers(), [...STUN, ...TURN]);
@@ -62,4 +62,16 @@ test('the music gets quieter while anyone is talking, and normal again after', (
   assert.equal(t.size, 1);
   t.set('b', false);
   assert.equal(musicLevel(t.size), 1);
+});
+
+test('two devices on one Wi-Fi are known by their address on the internet, so nobody hears their own voice', () => {
+  const line = (ip, type) => `a=candidate:1 1 udp 1677729535 ${ip} 54321 typ ${type} raddr 0.0.0.0 rport 0\r\n`;
+  const phone = homesOf(`v=0\r\n${line('192.168.1.5', 'host')}${line('x-1.local', 'host')}${line('203.0.113.7', 'srflx')}`);
+  assert.deepEqual([...phone], ['203.0.113.7']);
+  assert.ok(sameHome(phone, homesOf(line('203.0.113.7', 'srflx'))));
+  assert.ok(!sameHome(phone, homesOf(line('198.51.100.9', 'srflx'))));
+  assert.ok(!sameHome(homesOf(line('192.168.1.5', 'host')), homesOf(line('192.168.1.5', 'host'))), 'every house has a 192.168.1.5');
+  assert.ok(!sameHome(homesOf(line('203.0.113.7', 'relay')), phone), 'a relay is nobody’s house');
+  assert.ok(sameHome(homesOf(line('2001:db8:1:2:aaaa::1', 'host')), homesOf(line('2001:0db8:1:2:bbbb:0:0:9', 'srflx'))));
+  assert.equal(homesOf(undefined).size, 0);
 });

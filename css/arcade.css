@@ -281,6 +281,8 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 
 #garageLevel { display:grid; grid-template-columns:auto 1fr 1fr 1fr; gap:6px; align-items:center; flex:none; } #garageLevel[hidden] { display:none; } #garageLevel b { font-size:15px; } #garageLevel button { min-height:44px; padding:4px; font-size:16px; color:#fffdf3; background:#3a2e66; box-shadow:none; border-radius:12px; } #garageLevel button[aria-pressed=true] { color:#1c1530; background:#ffd23f; }
 .gTiles [data-taken=true] { opacity:.35; }
-/* Room for the Hold to talk button at the bottom, so it lies on nothing. */
-body[data-voice] :is(#play[data-walk],#kartGarage,#kartPad) { padding-bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px); }
-body[data-voice] #kartGarage #garageStage { min-height:60px; } body[data-voice] #kartPad { box-sizing:border-box; }
+
+/* Friends at other computers: whose picture this is */
+.ac-here { left:50%; top:18px; transform:translateX(-50%); display:flex; gap:6px; align-items:center; white-space:nowrap; padding:5px 10px; border-radius:12px; background:rgba(255,253,243,.93); font-size:clamp(12px,1.15vw,20px); } .ac-here[data-short] .far { display:none; }
+.ac-here[hidden] { display:none; } .ac-here b { padding:2px 10px; border-radius:10px; color:#fff; background:var(--c); text-shadow:0 1px 2px #0009; } .ac-here .far { font-size:.82em; opacity:.85; }
+@media (max-width:1150px) { .ac-here .far { display:none; } } #arcadeHud[data-replay] .ac-here { visibility:hidden; }

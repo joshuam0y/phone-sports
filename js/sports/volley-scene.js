@@ -57,7 +57,7 @@ function makeBall() {
   const m = new THREE.Mesh(mergeColored(parts, false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x443f33 })); m.scale.setScalar(COURT.r * 1.12); m.castShadow = true; return m;
 }
 
-export function createVolleyScene(canvas, match) {
+export function createVolleyScene(canvas, match, here = () => null) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), venue = beach(scene); renderer.setClearColor(venue.clear);
@@ -80,7 +80,7 @@ export function createVolleyScene(canvas, match) {
 
   let frames = 0, joy = 0, time = 0, dead = false; const ratio = Math.min(globalThis.devicePixelRatio || 1, 2), tuner = createSportQuality(), o = new THREE.Object3D(), last = new THREE.Vector3();
   const cams = [0, 1].map((team) => ({ team, cam: new THREE.PerspectiveCamera(47, 1, 0.1, 500), x: 0, first: true }));
-  const sides = () => { const h = [0, 1].filter((t) => match.players.some((p) => p.human && p.team === t)); return h.length ? h : [0]; };
+  const sides = () => { const at = here(), ids = at && new Set([...at].map((i) => `p${i}`)), h = [0, 1].filter((t) => match.players.some((p) => p.human && p.team === t && (!ids || ids.has(p.id)))); return h.length ? h : [0]; };
   function resize() { const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720; renderer.setPixelRatio(Math.min(ratio, Math.sqrt(MAX_PIXELS / (w * h))) * tuner.value); renderer.setSize(w, h, false); }
   function aim(v, aspect, dt) {
     const s = v.team === 0 ? 1 : -1, mine = match.players.filter((p) => p.team === v.team), x = mine.reduce((a, p) => a + p.x, 0) / mine.length * 0.3;
@@ -107,7 +107,17 @@ export function createVolleyScene(canvas, match) {
     closing.scale.setScalar(R * (1 + 2.4 * clamp(left / 0.9, 0, 1.4))); closing.material.opacity = smooth(1.3, 0.8, left); target.material.opacity = smooth(1.6, 1, left); halo.material.opacity = hot ? 0.4 : 0.1;
     verb.material.map = word(k.dive ? 'Dive!' : VERB[k.kind], k.dive ? '#ffd23f' : '#ffffff'); verb.position.set(k.x, k.y + 0.75, k.z); verb.material.opacity = target.material.opacity;
   }
+  // Names over the heads of the people, as soon as there is more than one of them.
+  const nameTags = [];
+  function drawNames() {
+    const human = match.players.filter((p) => p.human), many = human.length > 1 && match.winner === null;
+    match.players.forEach((p, i) => {
+      const on = many && p.human, tag = (nameTags[i] ??= sprite(word(p.name, p.color))); tag.visible = on; if (!on) return;
+      tag.material.map = word(String(p.name).slice(0, 12), p.color); tag.scale.set(2, 0.5, 1); tag.position.set(p.x, 2.12 + Math.max(0, p.y ?? p.h ?? 0), p.z);
+    });
+  }
   function drawPeople(dt) {
+    drawNames();
     const over = match.phase === 'over', since = match.time - match.phaseAt;
     match.players.forEach((p, i) => {
       const won = over ? match.winner === p.team : match.pointTo === p.team, mood = over ? (won ? 1 : -1) : match.phase === 'point' && since > 0.45 && since < 1.7 ? (won ? 1 : -1) : 0;

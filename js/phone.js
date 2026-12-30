@@ -333,7 +333,7 @@ function connect() {
   const current = () => mine === attempt;
   try {
     session = joinAsPhone(room, {
-      name: myName, id, avatar, handed: arcade.handed, color: myColor,
+      name: myName, id, avatar, handed: arcade.handed, color: myColor, at: new URLSearchParams(location.search).get('at') ?? '',
       onOpen() {
         if (!current()) return;
         connected = true;
@@ -379,11 +379,15 @@ function fit() {
   if (document.activeElement?.matches('input')) return; // the keyboard is up
   const seen = Math.round(window.visualViewport?.height ?? innerHeight);
   if (seen > 200) document.documentElement.style.setProperty('--seen', `${Math.min(seen, innerHeight)}px`);
+  // With voice chat on, the whole page gets a little smaller, so everything keeps its place and Hold to talk has the bottom for itself.
+  const strip = $('talk')?.offsetHeight ?? 0, high = Math.min(seen, innerHeight);
+  if (seen > 200) document.documentElement.style.setProperty('--fit', strip ? ((high - strip) / high).toFixed(4) : '1');
   if (scrollY) scrollTo(0, 0);
 }
 fit();
 for (const type of ['resize', 'orientationchange', 'pageshow', 'focusout']) addEventListener(type, () => { fit(); setTimeout(fit, 350); });
 window.visualViewport?.addEventListener('resize', fit);
+addEventListener('pocket-fit', fit);
 
 // Locking the iPhone or switching apps freezes this page, and the link dies without a word.
 let hiddenAt = 0;

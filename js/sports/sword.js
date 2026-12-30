@@ -8,7 +8,7 @@ export const SPORTS = [{ id: 'sword', name: 'Swordplay', controller: 'sword', mi
 const HOW = 'Swing to slash. Hold still to block.';
 const SAME = [1, 7, 9, 12]; // of a row of men: who, act, dir and kind are never halfway
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null }) {
   const g = createSword({ mode, players, random }), scene = createSwordScene(canvas, { players: g.players, mode: g.mode }), frameOf = g.frame;
   // Always as many views as fit, so that a watching screen knows the shape: -1 is nobody.
   g.frame = () => { const f = frameOf(); return { ...f, view: Array.from({ length: PLATFORM }, (_, i) => f.view[i] ?? -1) }; };
@@ -21,7 +21,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
         const now = latest.men.find((m) => Array.isArray(m) && m[0] === row[0]); if (!now) return row;
         const out = [...row]; for (const k of SAME) if (Number.isFinite(now[k])) { if (k === 7 && row[7] !== now[7] && Number.isFinite(now[8])) out[8] = now[8]; out[k] = now[k]; } return out;
       });
-      scene.render({ ...f, men, view: f.view.filter((v) => v >= 0) }, dt);
+      const all = f.view.filter((v) => v >= 0), at = here(), own = at ? all.filter((v) => men.some((m) => m[0] === v && at.has(m[1]))) : all; // friends at other computers have their own picture there
+      scene.render({ ...f, men, view: own.length ? own : all }, dt);
     },
   };
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);

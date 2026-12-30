@@ -33,7 +33,7 @@ function makeBall(id) {
   m.scale.setScalar(r); return m;
 }
 
-export function createRallyScene(canvas, match, { view = null } = {}) {
+export function createRallyScene(canvas, match, { view = null, here = () => null } = {}) {
   const id = match.sportId, c = SPORT[id], cfg = VIEW[id], renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), venue = buildVenue(id, scene, { doubles: match.doubles });
@@ -76,8 +76,9 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
   const sides = () => {
     if (side === 0 || side === 1) return [side];
     if (side === 'split') return [0, 1];
-    const h = [0, 1].filter((t) => match.players.some((p) => p.human && p.team === t));
-    return h.length ? h : [0];
+    const at = here(), ids = at && new Set([...at].map((i) => `p${i}`)), ends = (own) => [0, 1].filter((t) => match.players.some((p) => p.human && p.team === t && (!own || own.has(p.id)))), h = ids ? ends(ids) : [];
+    if (h.length) return h; // people at other computers have their own end there
+    const all = ends(null); return ids ? all.slice(0, 1) : all.length ? all : [0];
   };
   const tuner = createSportQuality();
   function resize() {
@@ -138,7 +139,17 @@ export function createRallyScene(canvas, match, { view = null } = {}) {
       target.material.opacity = smooth(1.3, 0.8, left); halo.material.opacity = hot ? 0.38 : 0.1;
     }
   }
+  // Names over the heads of the people, as soon as there is more than one of them.
+  const nameTags = [];
+  function drawNames() {
+    const human = match.players.filter((p) => p.human), many = human.length > 1 && match.winner === null;
+    match.players.forEach((p, i) => {
+      const on = many && p.human, tag = (nameTags[i] ??= (() => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: word(p.name, p.color), transparent: true, depthTest: false, depthWrite: false })); m.renderOrder = 18; scene.add(m); return m; })()); tag.visible = on; if (!on) return;
+      tag.material.map = word(String(p.name).slice(0, 12), p.color); tag.scale.set(c.top ? 1.1 : 2, c.top ? 0.275 : 0.5, 1); tag.position.set(p.x, (c.top ? 2 : 2.1) + Math.max(0, p.y ?? p.h ?? 0), p.z);
+    });
+  }
   function drawPeople(dt, b) {
+    drawNames();
     match.players.forEach((p, i) => {
       const a = people[i], k = match.contact?.seat === i ? match.contact : null, serving = match.phase === 'serve' && match.server === i;
       let prep = 0, reach = null;

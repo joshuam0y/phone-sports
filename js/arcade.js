@@ -96,7 +96,7 @@ function el(tag, className, text) {
  * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(winners): back in the lobby.
  * party: the tournament (party.js). onResult(result, seats, humanWon): a match has just been decided, on every screen.
  */
-export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null }) {
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null }) {
   const $ = (id) => document.getElementById(id);
   let menu = { sport: 'golf', mode: 'any' };
   const lastMode = {};    // sport -> mode chosen last
@@ -116,9 +116,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), statsTable = el('table', 'stats'), tables = el('div', 'ac-tables');
   const replayTag = el('button', 'ac-replay', watching ? 'Replay' : 'Replay · click to skip'), veil = el('div', 'ac-loading', 'Getting ready…');
   titleCard.append(title, info);
-  corner.append(el('i', 'mini-qr'), roomTag, soundButton, endButton); // the code stays in sight, so people can still come in
+  corner.append(roomTag, soundButton, endButton); // the room's name stays in sight; a picture of the code would lie over the game
   tables.append(table, statsTable); card.append(cardTitle, tables, cardWait);
-  const call = el('div', 'ac-call'); call.hidden = true;
+  const call = el('div', 'ac-call'); call.hidden = true; const whoHere = el('div', 'ac-here'); whoHere.hidden = true;
   const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
@@ -144,7 +144,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   const sittingList = el('div', 'ac-sitting');
   sittingList.hidden = true;
   titleCard.append(sittingList);
-  ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, call, corner, card);
+  ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, call, whoHere, corner, card);
   $('hud').before(ui);
   replayTag.disabled = watching;
   replayTag.onclick = () => { replayTag.blur(); match?.replays?.stop(); };
@@ -187,6 +187,18 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     }
   }
 
+  /** Friends at other computers: says whose picture this is, so that nobody drives along with the wrong kart. */
+  let hereKey = '', hereTimer;
+  function paintHere(at) {
+    const key = at ? match.seats.map((s, i) => `${s.info.name}/${s.info.color}/${at.has(i)}`).join() : '';
+    if (key === hereKey) return;
+    hereKey = key; whoHere.hidden = !at; clearTimeout(hereTimer); whoHere.removeAttribute('data-short');
+    if (!at) return;
+    hereTimer = setTimeout(() => whoHere.setAttribute('data-short', ''), 12000); // by then everybody knows; the names here stay
+    const chip = (s) => { const n = el('b', '', s.info.name); n.style.setProperty('--c', s.info.color); return n; }, mine = match.seats.filter((_, i) => at.has(i)), far = match.seats.filter((_, i) => !at.has(i));
+    whoHere.replaceChildren(el('span', '', 'This screen:'), ...mine.map(chip), el('span', 'far', 'Other screens:'), ...far.map((s) => { const c = chip(s); c.className = 'far'; return c; }));
+  }
+
   let shownHud = '';
   function paintHud() {
     const hud = match?.sport?.hud();
@@ -194,6 +206,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const paused = !watching && !match.seats.some((s) => here(s));
     const words = paused ? 'Waiting for the players’ phones' : match.over ? '' : hud.prompt;
     const key = JSON.stringify([hud, words, match.over]);
+    paintHere(seatsHere(match));
     if (key === shownHud) return;
     shownHud = key;
     title.textContent = hud.title;
@@ -275,6 +288,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   const here = (seat) => !seat.out && phones.has(seat.id) && players().some((p) => p.id === seat.id);
   const publicOf = (p, pid) => ({ id: pid, name: p.name, color: p.color, avatar: p.avatar, connected: true, handed: p.handed === 'left' ? 'left' : 'right' });
 
+  /** With friends at other computers: the seats (numbers) of the people at this one. Null shows everybody. */
+  function seatsHere(m) {
+    const mine = playersHere(), idOf = (s) => s.id ?? players().find((p) => p.name === s.info.name && p.color === s.info.color)?.id; // a friend's computer only knows public names
+    if (!mine) return null;
+    const list = m.seats.flatMap((s, i) => (mine.has(idOf(s)) ? [i] : []));
+    return list.length && list.length < m.seats.length ? new Set(list) : null;
+  }
   /** Loads the sport and puts it on a new canvas. `mine.info` holds public ids only. */
   async function open(mine) {
     try {
@@ -289,6 +309,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       mine.sport = module.createSport({
         sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
         players: mine.seats.map((s) => ({ ...s.info })),
+        here: () => seatsHere(mine),
         send(pid, msg) {
           const seat = mine.seats.find((s) => s.pid === pid);
           if (seat && !seat.out && match === mine) phones.get(seat.id)?.link.send(msg);

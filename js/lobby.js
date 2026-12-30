@@ -131,6 +131,9 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
       if (ceremony) $('parkNote').hidden = true; else paintNote(list);
     },
     hideTags,
+    /** Where somebody's head is, as shares of the picture, and how high their name is in pixels. */
+    above(id) { const at = scene?.above(id), tag = tags.get(id); return at && { ...at, up: (tag?.lift ?? 0) + (tag?.size?.[1] ?? 0) + 4 }; },
+    places: () => (watching ? eased : Object.fromEntries(players().map((p) => [p.id, plaza.person(p.id)]))),
     close() { hideTags(); scene?.dispose(); scene = null; if (!watching) { practice = []; practiceOwner = null; } },
     get open() { return Boolean(scene); },
     snapshot: (aliasOf) => ({ people: plaza.snapshot(aliasOf), look: plaza.yard.look(aliasOf), practice: practice.map(({ id, ...p }) => p), practiceOwner: practiceOwner ? aliasOf(practiceOwner) : null }),
