@@ -6,7 +6,7 @@ import { ALL_COURSES, COURSES, onPath, surfaceAt } from '../js/course.js';
 import { launch, stepBall, suggestAim, suggestClub } from '../js/physics.js';
 import { contestBoard } from '../js/golf-games.js';
 import { powerNeeded, puttLine, slopeWords, swingWords } from '../js/advice.js';
-import { readShot, shotParts } from '../js/units.js';
+import { fliesWords, readShot, shotParts, stopsWords } from '../js/units.js';
 
 const YD = 0.9144;
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: 'ABCDEFGH'[i], color: '#fff' }));
@@ -21,6 +21,10 @@ test('after a shot: how far it went and how far from the flag, in plain words', 
   assert.equal(g.message, 'On the green! 139 yards, 10 feet from the flag');
   assert.deepEqual(readShot(g.message), { head: 'On the green!', far: '139 yards', rest: '10 feet from the flag' });
   for (const other of ['Birdie!', 'In the water, +1', 'Picked up at 8. On to the next!', '', undefined]) assert.equal(readShot(other), null);
+});
+
+test('what a club can do and where the shot ends are worded apart, so 230 and 259 do not clash', () => {
+  assert.equal(fliesWords(210), 'flies up to 230 yards'); assert.equal(stopsWords(236.8), '◎ Stops at 259 yards'); assert.equal(stopsWords(3), '◎ Stops at 10 feet');
 });
 
 test('a slow putt that would stop beside the hole curls in; a chip or a quick putt does not', () => {

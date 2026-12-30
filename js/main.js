@@ -3,7 +3,7 @@ import { surfaceAt } from './course.js';
 import { createCrowd } from './crowd.js';
 import { CLUBS, launch, stepBall } from './physics.js';
 import { drawHole, holeKey } from './hole-map.js';
-import { far, farParts, mph, readShot, yards } from './units.js';
+import { far, farParts, fliesWords, mph, readShot, stopsWords } from './units.js';
 import { tipOf } from './tips.js';
 import { createReadyCard } from './ready-card.js';
 import { CONTESTS, bestOf, contestBoard, contestOf, shown } from './golf-games.js';
@@ -910,8 +910,8 @@ function paint() {
   if (active) {
     $('turnName').textContent = active.golfOut ? 'Waiting for the players' : active.connected ? active.name : `Waiting for ${active.name}'s phone`;
     const [n, unit] = quick?.big ?? farParts(distanceFor(active)); $('turnFar').firstElementChild.textContent = n; $('turnFar').lastElementChild.textContent = quick?.big ? unit : `${unit} to the flag`;
-    const slopes = aidNow(active)?.slope;
-    $('turnInfo').textContent = slopes ? slopes : quick?.best && !quick.big ? quick.best : `${CLUBS[active.club]?.name ?? ''}, up to ${yards(CLUBS[active.club]?.carry ?? 0)} yards`;
+    const aid = aidNow(active), slopes = aid?.slope, stops = aid?.land ? `\n${stopsWords(Math.hypot(aid.land.x - active.pos.x, aid.land.z - active.pos.z))}` : '';
+    $('turnInfo').textContent = slopes ? slopes : quick?.best && !quick.big ? `${quick.best}${stops}` : `${CLUBS[active.club]?.name ?? ''}, ${fliesWords(CLUBS[active.club]?.carry ?? 0)}${stops}`;
     if (golfing && !inLobby) paintMap(active);
   }
 

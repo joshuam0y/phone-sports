@@ -162,4 +162,4 @@ body[data-replay] #fans { visibility:hidden; }
 /* The mark on the power bar is a wide green zone with a line in the middle: anywhere in it is good. */
 #power { height:28px; } #power b { width:14%; margin-left:-7%; border-radius:10px; background:linear-gradient(90deg,transparent calc(50% - 3px),#2b1b4d calc(50% - 3px) calc(50% + 3px),transparent calc(50% + 3px)),#35e08f; box-shadow:0 0 0 3px #fffafc; }
 #powerWords { margin:6px 0 0; font-size:clamp(20px,1.7vw,32px); font-weight:bold; }
-#powerWords:has(~ #swingNote:not([hidden])) { display:none; } #tvMap { height:clamp(150px,34vh,420px); }
+#powerWords:has(~ #swingNote:not([hidden])) { display:none; } #tvMap { height:clamp(140px,30vh,400px); } #turnInfo { white-space:pre-line; }

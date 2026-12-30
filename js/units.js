@@ -17,4 +17,7 @@ export function readShot(message) {
   const m = /^(.+?)([.!]) (\d+ (?:yards|feet|foot))(?:, (.+))?$/.exec(message ?? '');
   return m && { head: m[2] === '!' ? `${m[1]}!` : m[1], far: m[3], rest: m[4] ?? '' };
 }
+/** What a club does and where this shot ends, so the two numbers are never mistaken for each other. The same on the phone and on the big screen. */
+export const fliesWords = (carry) => `flies up to ${yards(carry)} yards`;
+export const stopsWords = (metres) => `◎ Stops at ${far(metres)}`;
 export const mph = (metresPerSecond) => Math.round(metresPerSecond * 2.23694);

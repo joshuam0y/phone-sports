@@ -3,7 +3,7 @@ import { VERSION, watchForUpdates } from './update.js';
 import { QUICK, REACTIONS, cleanText } from './chat.js';
 import { SwingDetector } from './swing.js';
 import { drawHole, holeFrom, holeView } from './hole-map.js';
-import { far, farParts, mph, yards } from './units.js';
+import { farParts, fliesWords, mph, stopsWords } from './units.js';
 import { swingWords } from './advice.js';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
 import { joinAsPhone, cleanCode } from './net.js';
@@ -706,7 +706,7 @@ const bag = () => (Array.isArray(state?.clubs) ? state.clubs : []).filter((c) =>
 function paintClubs() {
   const clubs = bag(), at = clubs.findIndex((c) => c.id === localClub), club = clubs[at];
   setText($('clubNow').firstElementChild, text(club?.name));
-  setText($('clubNow').lastElementChild, !club ? '' : club.id === 'putter' ? 'for the green' : `goes ${yards(club.carry)} yd`);
+  setText($('clubNow').lastElementChild, !club ? '' : club.id === 'putter' ? 'for the green' : fliesWords(club.carry));
   for (const b of $('clubs').querySelectorAll('button')) b.disabled = !clubs[at + Number(b.dataset.step)];
 }
 /** The hole, how far it is, where a good shot lands and the wind: all for the one whose shot it is. */
@@ -717,7 +717,7 @@ function paintGolf(shown) {
   const [n, unit] = farParts(Math.hypot(hole.cup.x - m.pos.x, hole.cup.z - m.pos.z)), land = Number.isFinite(m.land?.x) && Number.isFinite(m.land?.z) ? m.land : null;
   const big = Array.isArray(state.contest?.big) ? state.contest.big.map(text) : null;
   setText($('distance').firstElementChild, big ? big[0] : String(n)); setText($('distance').lastElementChild, big ? big[1] : `${unit} to the flag`);
-  setText($('lands'), text(state.slope) ? text(state.slope) : land ? `◎ Lands at ${far(Math.hypot(land.x - m.pos.x, land.z - m.pos.z)).replace('yards', 'yd')}` : '');
+  setText($('lands'), text(state.slope) ? text(state.slope) : land ? stopsWords(Math.hypot(land.x - m.pos.x, land.z - m.pos.z)) : '');
   const w = m.wind ?? { x: 0, z: 0 }, speed = mph(Math.hypot(w.x, w.z)), view = holeView(hole, m.pos, 100, 100);
   $('wind').hidden = !speed;
   $('wind').firstElementChild.style.transform = `rotate(${Math.atan2(w.x, -w.z) - view.angle}rad)`; // the map turns, so the arrow turns with it
