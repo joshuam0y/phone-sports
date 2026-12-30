@@ -1,6 +1,6 @@
 // What a character wears: every hat, haircut, shirt and costume as [geometry, colour] pairs, merged by scene-character.js.
 import * as THREE from '../vendor/three.module.js';
-import { roundedBox } from './scene-util.js';
+import { softBox as roundedBox } from './scene-util.js';
 
 export const tint = (c, k) => new THREE.Color(c).multiplyScalar(k);
 const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);

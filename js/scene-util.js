@@ -61,6 +61,19 @@ export function roundedBox(w, h, d, r = 0.04, seg = 3) {
  * Merge [geometry, color] pairs into one vertex-coloured geometry and dispose the inputs.
  * `flat` recomputes hard-edged normals (low-poly look), otherwise normals are kept.
  */
+/** A box with soft edges and even squares on its sides, so it can be bent: small ones cost little, large ones stay smooth. */
+export function softBox(w, h, d, r = 0.04, step = 0.11) {
+  r = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4);
+  const size = [w, h, d], lim = size.map((s) => s / 2 - r), cuts = lim.map((l) => Math.max(1, Math.round(l * 2 / step)));
+  const g = new THREE.BoxGeometry(w, h, d, cuts[0] + 2, cuts[1] + 2, cuts[2] + 2), p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3();
+  const move = (val, i) => { const k = Math.round((val / size[i] + 0.5) * (cuts[i] + 2)); return k === 0 ? -size[i] / 2 : k === cuts[i] + 2 ? size[i] / 2 : lim[i] * (2 * (k - 1) / cuts[i] - 1); };
+  for (let i = 0; i < p.count; i++) {
+    v.set(move(p.getX(i), 0), move(p.getY(i), 1), move(p.getZ(i), 2)); c.set(clamp(v.x, -lim[0], lim[0]), clamp(v.y, -lim[1], lim[1]), clamp(v.z, -lim[2], lim[2]));
+    v.sub(c).normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(r).add(c); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
 export function mergeColored(parts, flat = true) {
   const pos = [], col = [], nor = [];
   const c = new THREE.Color();

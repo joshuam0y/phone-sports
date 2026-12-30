@@ -1,9 +1,10 @@
-// Blocky golfer built from avatar data. Local axes: +z faces the ball, +x points at the target, y up.
+// Soft round people built from avatar data. Local axes: +z faces the ball, +x points at the target, y up.
 import * as THREE from '../vendor/three.module.js';
 import { cleanAvatar } from './avatar.js';
 import { armOf, armPose } from './arm-live.js';
 import { clamp, lerp, smooth, damp, roundedBox, mergeColored } from './scene-util.js';
 import { armParts, at, headParts, legParts, torsoParts } from './scene-outfit.js';
+import { plush, soften } from './scene-round.js';
 
 const ARM = 0.56;            // chest pivot to hands
 const SEG = 0.36;            // upper arm and forearm length
@@ -22,7 +23,7 @@ const BUILDS = { small: [0.84, 1.16, 1.14], regular: [1, 1, 1], tall: [1.16, 0.9
 
 let paint = null, shine = null; // shared by every character on the page
 const materials = () => {
-  paint ||= new THREE.MeshLambertMaterial({ vertexColors: true });
+  paint ||= plush(new THREE.MeshLambertMaterial({ vertexColors: true }));
   shine ||= new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x999999, shininess: 50 });
 };
 
@@ -109,10 +110,10 @@ export class Character {
     const w = this.wide;
     this.body.scale.setScalar(this.size); this.head.scale.setScalar(this.headSize);
     const set = (m, parts) => { m.geometry?.dispose(); m.geometry = mergeColored(parts, false); };
-    set(this.m.head, headParts(av, c));
-    set(this.m.torso, torsoParts(av, c, w));
-    this.m.legs.forEach((l) => set(l, legParts(av, c, w)));
-    for (const a of this.arms) { const [up, low, hand] = armParts(av, c, a.s, SEG); set(a.up, up); set(a.low, low); set(a.hand, hand); }
+    set(this.m.head, soften(headParts(av, c), 'head'));
+    set(this.m.torso, soften(torsoParts(av, c, w), 'torso', w));
+    this.m.legs.forEach((l) => set(l, soften(legParts(av, c, w), 'leg', w)));
+    for (const a of this.arms) { const [up, low, hand] = armParts(av, c, a.s, SEG); set(a.up, soften(up, 'up', w, SEG / 2)); set(a.low, soften(low, 'low', w, SEG / 2)); set(a.hand, soften(hand, 'hand')); }
     this.ring.material.color.set(c);
     this.solve();
   }

@@ -15,8 +15,8 @@ export const PLACES = {
     light: { sky: '#ffd9c9', ground: '#8a6a8c', ambient: 2.05, sun: '#ffd9a8', power: 2.5, from: [-9, 14, 7] }, floor: [CORAL, TEAL, '#f08a4b', CREAM], ground: '#6d5a86', stand: ['#5f4180', '#7a4f8f'], build: city },
   gym: { sky: [[0, '#5a4636'], [1, '#8a6a4c']], fog: ['#8a6a4c', 40, 160],
     light: { sky: '#fff1dc', ground: '#b98a58', ambient: 2.3, sun: '#fff6e6', power: 1.9, from: [-4, 18, 9] }, floor: ['#d9a566', '#e2b277', '#a8372f', '#fffdf3'], wood: true, ground: '#8f6a45', stand: ['#a8372f', '#c24a3e'], build: gym },
-  beach: { sky: [[0, '#2f8fe0'], [0.4, '#7cc8f5'], [0.6, '#d6f1fb'], [1, '#d6f1fb']], fog: ['#cdeefa', 50, 220],
-    light: { sky: '#e8f7ff', ground: '#e8cf9a', ambient: 2.2, sun: '#fff4d2', power: 3, from: [-8, 18, 8] }, floor: ['#35b7c4', '#ffd76a', '#ff7d6b', '#fffdf3'], ground: '#f0d9a2', stand: ['#fffdf3', '#8fd6ea'], build: beach },
+  beach: { sky: [[0, '#5a4fc8'], [0.22, '#a765d6'], [0.4, '#ff7fb6'], [0.53, '#ffb19c'], [0.62, '#ffe0b8'], [1, '#ffe0b8']], fog: ['#ffb3ae', 60, 260],
+    light: { sky: '#ffe3f4', ground: '#7fd0d6', ambient: 2.25, sun: '#ffe2c4', power: 2.5, from: [-8, 15, 8] }, floor: ['#ff8fb8', '#ffd3dd', '#2cc4c4', '#fffaf5'], ground: '#ffe6d6', stand: ['#fffaf5', '#7fe0dc'], hoop: ['#ff4f9a', '#fffaf5', '#2cc4c4', '#ff8fb8'], shirts: ['#ff6fa8', '#fffaf5', '#2cc4c4', '#ffb3c6', '#b98bff', '#ffd98a', '#8fd8ee'], build: beach },
   roof: { sky: [[0, '#070b22'], [0.35, '#141a45'], [0.55, '#2c2a6b'], [0.75, '#4b3a86'], [1, '#4b3a86']], fog: ['#1c1c4a', 30, 150],
     light: { sky: '#a9b4ff', ground: '#4a3a7a', ambient: 1.75, sun: '#dfe6ff', power: 2.4, from: [5, 16, 9] }, floor: ['#23264f', '#3b2f7d', '#16182f', '#37f0e0'], ground: '#2b2d4a', stand: ['#2c3060', '#3b4180'], build: roof },
 };
@@ -62,15 +62,26 @@ function gym(kit) {
   for (const z of [0, 6, 12]) for (const x of [-9, 0, 9]) { set.push([cyl(0.03, 0.03, 1.4, x, 10.5, z, 6), '#3a2a20'], [cyl(0.25, 0.75, 0.5, x, 9.7, z, 14), '#2f3a36']); lit.push([cyl(0.7, 0.7, 0.04, x, 9.44, z, 14), '#fffbe6']); }
   for (let i = 0; i < 3; i++) set.push([at(new THREE.SphereGeometry(BALL, 12, 8), 6.6 + i * 0.3, 0.12, -3 - r() * 0.8), '#ee7a2e']);
 }
+/** A summer evening by the sea: no brown and no grey anywhere, only pink, turquoise, cream and violet. */
 function beach(kit) {
   const { set, lit } = kit;
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(420, 170).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#2aa6c9' })); sea.position.set(0, -0.35, -104); kit.group.add(sea);
-  for (let i = 0; i < 3; i++) lit.push([box(260, 0.05, 0.5 + i * 0.25, i * 6, -0.24 + i * 0.01, -20.5 - i * 5.5), '#f4fdff']); disc(kit, 26, 30, -150, 50, [[0, '#ffffff'], [0.3, '#fff8d8'], [0.34, '#fff2b480'], [1, '#fff2b400']]);
-  const palm = (x, z, q, lean) => { for (let k = 0; k < 6; k++) set.push([cyl(0.13 * q, 0.17 * q, 1.05 * q, x + lean * k * k * 0.05, (0.5 + k) * q, z, 8), k % 2 ? '#a07448' : '#8f6640']); const tx = x + lean * 1.5, ty = 6 * q; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, leaf = new THREE.ConeGeometry(0.34 * q, 2.6 * q, 4).scale(1, 1, 0.25).rotateZ(-Math.PI / 2 - 0.42).translate(1.15 * q, -0.35 * q, 0).rotateY(a); set.push([leaf.translate(tx, ty, z), k % 2 ? '#2f9a5a' : '#45b56c']); } for (const k of [-0.2, 0.15]) set.push([at(new THREE.SphereGeometry(0.17 * q, 8, 6), tx + k, ty - 0.25, z + 0.2), '#6b4326']); };
-  for (const [x, z, q, l] of [[-8.6, -6, 1.05, 1], [-13, -9, 1.25, -1], [9, -6.6, 1.15, -1], [13.5, -9.5, 1, 1], [5.2, -11, 0.9, 1], [-11.8, 9, 1.1, 1], [11.8, 9.6, 1.1, -1]]) palm(x, z, q, l);
-  for (const [x, z, a, b] of [[-5.4, -8, '#ff7d6b', '#fffdf3'], [2.8, -9.2, '#ffd23f', '#fffdf3'], [7.4, -9.6, '#5b8def', '#fffdf3']]) { set.push([cyl(0.05, 0.05, 2.3, x, 1.15, z, 8), '#fffdf3']); for (let k = 0; k < 8; k++) set.push([new THREE.ConeGeometry(1.5, 0.7, 1, 1, false, k * Math.PI / 4, Math.PI / 4).translate(x, 2.4, z), k % 2 ? a : b]); set.push([box(0.8, 0.16, 1.9, x + 1.5, 0.2, z), b]); }
-  for (const [x, z] of [[-34, -75], [22, -95]]) set.push([at(new THREE.ConeGeometry(4, 11, 3), x, 6, z), '#fffdf3'], [box(7, 1.2, 2, x, 0.2, z), '#ff7d6b']);
-  lamps(kit, '#fffdf3', '#fff7d8'); kit.beams.length = 0;
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(420, 170).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#25a9c0' })); sea.position.set(0, -0.35, -104); kit.group.add(sea);
+  // The sun goes down in stripes, and its light lies on the water.
+  const map = painted(512, 512, (g) => { const k = g.createLinearGradient(0, 40, 0, 470); [[0, '#fff3a6'], [0.5, '#ffb45e'], [1, '#ff5f9e']].forEach((a) => k.addColorStop(...a)); g.fillStyle = k; g.beginPath(); g.arc(256, 256, 214, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 6; i++) g.fillRect(0, 262 + i * 34, 512, 5 + i * 3.4); });
+  const sun = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), withMap(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false }), map)); sun.position.set(-31, 17, -150); sun.renderOrder = -20; kit.group.add(sun);
+  for (let i = 0; i < 9; i++) lit.push([box(17 - i * 1.3 + (i % 3) * 2, 0.04, 0.35 + (9 - i) * 0.1, -14 - (9 - i) * 1.4 + (i % 2), -0.2, -28 - (8 - i) * 6), i % 2 ? '#ffd0b8' : '#ffb0c4']);
+  for (let i = 0; i < 2; i++) lit.push([box(260, 0.05, 0.5 + i * 0.25, i * 6, -0.24 + i * 0.01, -20.5 - i * 5.5), '#fff2f2']);
+  const palm = (x, z, q, lean) => { for (let k = 0; k < 14; k++) { const u = k / 14 * 5.6; set.push([at(new THREE.CylinderGeometry((0.155 - k * 0.004) * q, (0.18 - k * 0.004) * q, 0.5 * q, 9).rotateZ(-lean * u * 0.1), x + lean * u * u * 0.05, (0.2 + u) * q, z), k % 2 ? '#ffb3c6' : '#f58fae']); } const tx = x + lean * 1.5, ty = 6 * q; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, leaf = new THREE.ConeGeometry(0.34 * q, 2.6 * q, 4).scale(1, 1, 0.25).rotateZ(-Math.PI / 2 - 0.42).translate(1.15 * q, -0.35 * q, 0).rotateY(a); set.push([leaf.translate(tx, ty, z), k % 2 ? '#12a39a' : '#2cc4a8']); } for (const k of [-0.2, 0.15]) set.push([at(new THREE.SphereGeometry(0.17 * q, 8, 6), tx + k, ty - 0.25, z + 0.2), '#6b4326']); };
+  for (const [x, z, q, l] of [[-8.6, -6, 1.05, 1], [-13, -9, 1.25, -1], [8.4, -6.2, 1.1, 1], [-11.8, 9, 1.1, 1], [11.8, 9.6, 1.1, -1]]) palm(x, z, q, l);
+  // Little hotels along the beach: round corners, a band under each row of windows, a fin with a neon line.
+  [[9.5, 7.4, '#ffc2d4', '#ff4f9a'], [15.4, 9.6, '#bdeee9', '#2ff0e4'], [21.6, 7, '#fff0dc', '#ffb14a'], [27.4, 10.4, '#d9c8f7', '#b98bff'], [-24.5, 8, '#bdeee9', '#ff4f9a'], [-30.5, 10, '#ffc2d4', '#2ff0e4']].forEach(([x, h, wall, neon], n) => {
+    const z = -15 - (n % 2) * 1.2, w = 5; set.push([at(roundedBox(w, h, 4, 0.9), x, h / 2 - 0.4, z), wall], [at(roundedBox(w * 0.6, 1.2, 3, 0.4), x, h, z), '#fffaf5']);
+    for (let y = 1.7; y < h - 1; y += 1.75) { set.push([at(roundedBox(w + 0.25, 0.16, 4.2, 0.07), x, y - 0.65, z), '#fffaf5']); for (const k of [-1.5, 0, 1.5]) if (k || y > 2) lit.push([box(0.85, 0.75, 0.06, x + k, y, z + 2.02), (k + n + Math.round(y)) % 2 ? '#fff0b8' : '#8fd8ee']); }
+    set.push([at(roundedBox(0.5, h * 0.62, 0.9, 0.2), x, h * 0.86, z + 2), '#fffaf5']); lit.push([box(0.12, h * 0.55, 0.06, x, h * 0.87, z + 2.48), neon], [box(w * 0.8, 0.1, 0.06, x, h - 0.75, z + 2.05), neon]);
+  });
+  for (const [x, z, a] of [[-5.4, -8, '#ff6fa8'], [3.4, -9.2, '#2cc4c4']]) { set.push([cyl(0.05, 0.05, 2.3, x, 1.15, z, 8), '#fffaf5']); for (let k = 0; k < 12; k++) set.push([new THREE.ConeGeometry(1.5, 0.7, 2, 1, false, k * Math.PI / 6, Math.PI / 6).translate(x, 2.4, z), k % 2 ? a : '#fffaf5']); }
+  for (const [x, z] of [[-46, -95], [2, -85]]) set.push([at(new THREE.ConeGeometry(4, 11, 3), x, 6, z), '#fffaf5'], [box(7, 1.2, 2, x, 0.2, z), '#ff6fa8']);
+  lamps(kit, '#fffaf5', '#fff0d0'); kit.beams.length = 0;
 }
 function roof(kit) {
   const { set, lit, r } = kit; skyline(kit, [[-70, 26, '#232658', 40, -14], [-48, 22, '#1d1f4a', 27, -14], [-30, 17, '#171839', 17, -14]], ['#ffd98a', '#7fd6ff', '#ff8fd0', '#ffe9b8']);
@@ -91,7 +102,7 @@ export function createCourt(canvas, { board = [], place = 0 } = {}) {
   const seats = [];
   for (const s of [-1, 1]) for (let k = 0; k < 2; k++) for (let i = 0; i < 9; i++) if ((i * 5 + k * 3 + s) % 7) seats.push([s * (9.6 + k), 0.44 + k * 0.42, -1.6 + i, -s * Math.PI / 2 - s * 0.25]);
   const some = rng(5); for (let i = 0; i < 15; i++) { const x = -8.4 + i * 1.2; if (Math.abs(x) > 2.6) seats.push([x + (some() - 0.5) * 0.3, 0, -3.5 - (i % 2) * 0.35, 0]); } // and along the back
-  const crowd = new Crowd(st, seats, 5);
+  const crowd = new Crowd(st, seats, 5, PLACES[IDS[Math.max(0, Math.min(IDS.length - 1, Math.round(place) || 0))]].shirts);
   let now = -1, group = null, old = [];
   /** Puts up another place and takes the last one down. */
   function dress(n) {
@@ -112,7 +123,10 @@ export function createCourt(canvas, { board = [], place = 0 } = {}) {
       g.beginPath(); g.arc(X(0), Z(0), 1.25 * k, 0, Math.PI); g.stroke(); g.strokeRect(0.2 * k, Z(-1.55), w - 0.4 * k, h - Z(-1.55) - 0.2 * k);
       g.save(); g.globalAlpha = 0.9; text(g, choicesOf('basketball', 'court')[n].name.toUpperCase(), X(0), Z(9.7), 0.95 * k, line, 'center', w * 0.8); g.restore();
     }); old.push(map); floor.material.map = map; floor.material.needsUpdate = true;
-    st.solid([[box(90, 0.2, 60, 0, -0.12, 14), q.ground], [box(W + 0.7, 0.1, D + 0.7, 0, -0.06, D / 2 - 2), NAVY]], { cast: false, parent: group });
+    st.solid([[box(90, 0.2, 60, 0, -0.12, 14), q.ground], [box(W + 0.7, 0.1, D + 0.7, 0, -0.06, D / 2 - 2), q.hoop ? q.hoop[1] : NAVY]], { cast: false, parent: group });
+    const [frame, pole, foot, pad] = q.hoop ?? [CORAL, NAVY, TEAL, GOLD], bz = BOARD.z;
+    st.solid([[box(BOARD.w * 2 + 0.12, BOARD.high - BOARD.low + 0.12, 0.06, 0, (BOARD.low + BOARD.high) / 2, bz - 0.06), frame], [cyl(0.13, 0.17, 3.7, 0, 1.85, -1.9, 14), pole], [box(0.13, 0.13, 1.35, 0, 3.5, -1.2), pole], [at(roundedBox(1.5, 0.35, 1.1, 0.12), 0, 0.18, -1.95), foot], [at(roundedBox(0.44, 1.7, 0.44, 0.12), 0, 1.15, -1.9), pad],
+      ...[-2.7, 2.7].map((x) => [cyl(0.07, 0.07, 5.6, x, 2.8, -3.9, 8), pole])], { parent: group, flat: false });
     const kit = { group, set: [], lit: [], beams: [], r: rng(11) }; q.build(kit);
     for (const s of [-1, 1]) for (let k = 0; k < 2; k++) kit.set.push([box(0.9, 0.42 + k * 0.42, 9, s * (9.6 + k), (0.42 + k * 0.42) / 2, 2.4), q.stand[k]]);
     st.solid(kit.set, { parent: group, cast: false }); if (kit.lit.length) st.solid(kit.lit, { cast: false, receive: false, material: shine, parent: group }); if (kit.beams.length) st.solid(kit.beams, { cast: false, receive: false, flat: false, material: haze, parent: group });
@@ -122,10 +136,6 @@ export function createCourt(canvas, { board = [], place = 0 } = {}) {
   // ---- the hoop
   const hoop = new THREE.Group(); scene.add(hoop);
   const z0 = BOARD.z, mid = (BOARD.low + BOARD.high) / 2, tall = BOARD.high - BOARD.low;
-  st.solid([
-    [box(BOARD.w * 2 + 0.12, tall + 0.12, 0.06, 0, mid, z0 - 0.06), CORAL],
-    [cyl(0.13, 0.17, 3.7, 0, 1.85, -1.9, 14), NAVY], [box(0.13, 0.13, 1.35, 0, 3.5, -1.2), NAVY], [box(1.5, 0.35, 1.1, 0, 0.18, -1.95), TEAL], [at(roundedBox(0.44, 1.7, 0.44, 0.12), 0, 1.15, -1.9), GOLD],
-  ], { parent: hoop });
   // The board itself glows a little, so that it stands out against the evening.
   st.solid([
     [at(roundedBox(BOARD.w * 2, tall, 0.07, 0.03), 0, mid, z0 - 0.035), '#fff6e2'], ...[[0.62, 0.05, 0, 3.24], [0.62, 0.05, 0, 3.7]].map(([w, h, x, y]) => [box(w, h, 0.02, x, y, z0 + 0.01), CORAL]), ...[-0.29, 0.29].map((x) => [box(0.05, 0.5, 0.02, x, 3.47, z0 + 0.01), CORAL]),
@@ -150,7 +160,7 @@ export function createCourt(canvas, { board = [], place = 0 } = {}) {
     else { const cell = (w - 40) / Math.max(4, n); rows.forEach(([name, score, color], i) => { const x = w / 2 + (i - (n - 1) / 2) * cell; g.fillStyle = color; g.beginPath(); g.roundRect(x - cell * 0.45, h * 0.62, cell * 0.9, h * 0.32, 14); g.fill(); text(g, String(score), x, h * 0.735, 66, '#ffffff', 'center', cell * 0.8); text(g, name, x, h * 0.88, 26, '#ffffff', 'center', cell * 0.82); }); }
   });
   let shown = { time: '', late: false, rows: board, small: '' };
-  panel.position.set(0, 6.55, -3.7); st.solid([[box(6.7, 2.2, 0.16, 0, 6.55, -3.82), NAVY], ...[-2.7, 2.7].map((x) => [cyl(0.07, 0.07, 5.6, x, 2.8, -3.9, 8), NAVY])], { cast: false });
+  panel.position.set(0, 6.55, -3.7); st.solid([[box(6.7, 2.2, 0.16, 0, 6.55, -3.82), NAVY]], { cast: false });
   /** What the board says; painted only when it changes. */
   function score(seconds, rows, small = '', on = true) {
     const time = on ? clockText(seconds) : '', late = on && seconds < 10; const key = `${time}|${late}|${small}|${rows.map((q) => q[1]).join()}`;
