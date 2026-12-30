@@ -308,7 +308,7 @@ export function createPhoneArcade({ send, store, sound, open, fullRate, refresh,
   }
 
   // ---------- the wheel of a kart ----------
-  const pad = createKartPad({ make, sound, steer: (x, p) => send({ t: 'steer', x, p }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
+  const pad = createKartPad({ make, sound, who: look, steer: (x, p) => send({ t: 'steer', x, p }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
   const driving = () => Boolean(sport && !sport.over && play?.detect === 'steer' && play.yourTurn && open());
   $('acButtons').after(make('<button type="button" id="acDrive" class="big" hidden>Back to the wheel</button>'));
   $('acDrive').onclick = () => { pad.back(); paint(); };
