@@ -114,7 +114,7 @@ export function createHunt(options) {
   const tied = () => { const top = Math.max(...players.map((p) => p.wins)); return players.length > 1 && players.filter((p) => p.wins === top).length > 1 && (g.duel?.round ?? 0) < ROUNDS + 4; };
   function drawShot(p, best, when) {
     const d = g.duel; if (!d || d.over || p.early) { if (best) best[9] = 0; return; }
-    if (!best) { if (d.id < 0) { p.early = 1; p.oops++; say(p, 'Too soon! Wait for it', 'no'); g.event('early', `${p.name} was too quick!`, p.id); if (players.every((q) => q.early || !g.here(q))) d.over = g.clock; } else say(p, 'Missed! Again!', 'no'); return; }
+    if (!best) { if (d.id < 0) { p.early = 1; p.oops++; say(p, 'You are back in the next round', 'no'); g.event('early', `${p.name} was too quick!`, p.id); if (players.every((q) => q.early || !g.here(q))) d.over = g.clock; } else say(p, 'Missed! Again!', 'no'); return; }
     const took = Math.max(0.05, when - d.at); d.over = g.clock; p.wins++; p.hits++; p.pts = p.wins; p.best = Math.min(p.best, took);
     say(p, `${took.toFixed(2)} seconds!`, 'win'); g.puffs.at(-1)[5] = 1; g.event('goose', `${p.name} wins the round: ${took.toFixed(2)} seconds!`, p.id);
   }

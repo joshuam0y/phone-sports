@@ -23,8 +23,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (['big', 'out', 'ton', 'over'].includes(kind)) [659, 784, 988, 1319].slice(0, kind === 'big' ? 3 : 4).forEach((f, i) => tone(f, 0.26, { type: 'triangle', gain: 0.18, delay: 0.08 + i * 0.09 }));
     },
     hud: (f) => ({
-      title: `${down ? `${g.from} · ` : ''}Round ${f.round} of ${g.rounds}`, info: [party ? PARTY[f.stage]?.name ?? '' : f.lucky ? `Lucky ${f.lucky}: double` : '', f.stuck.length ? `this turn ${f.taken}` : ''].filter(Boolean).join(' · '),
-      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i] })),
+      title: `${down ? `${g.from} · ` : ''}Round ${f.round} of ${g.rounds}`, info: [party ? PARTY[f.stage]?.name ?? '' : f.lucky ? `Lucky ${f.lucky}: double` : down && !f.stuck.length ? 'First to zero wins' : '', f.stuck.length ? `${party || f.lucky ? 't' : 'T'}his turn ${f.taken}` : ''].filter(Boolean).join(' · '),
+      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i], done: f.round >= g.rounds && i <= f.turn })),
       prompt: f.ph === 'ready' ? (f.aim ? (under(f) ? `On ${under(f)}. Flick and let go!` : party ? 'Tilt the ring onto a target' : 'Tilt the ring onto the board') : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
     }),
     phoneState(p) {

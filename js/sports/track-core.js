@@ -500,7 +500,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   };
   /** One event: every try. More of them: every mark. */
   g.stats = () => {
-    const slot = (p) => g.players.indexOf(p), speed = ['Top speed', (p) => (got(p, 'fast') ? `${(got(p, 'fast') * 3.6).toFixed(1)} km/h` : '')], ends = [['Clean hurdles', 'clean'], ['False starts', 'false'], ['Fouls', 'foul']];
+    const slot = (p) => g.players.indexOf(p), speed = ['Top speed', (p) => (got(p, 'fast') ? `${(got(p, 'fast') * 2.237).toFixed(1)} mph` : '')], ends = [['Clean hurdles', 'clean'], ['False starts', 'false'], ['Fouls', 'foul']];
     if (relay) return tallies(g.players, [['Legs run', (p) => legsOf(slot(p)).length], speed, ...ends]);
     const mark = (r, p) => { const v = r.rows.find((row) => row[0] === slot(p))?.[2] ?? -1; return v < 0 ? 'none' : show(r.event, v); };
     if (g.plan.length > 1) return tallies(g.players, [...g.results.map((r) => [EVENTS[r.event].name, (p) => mark(r, p)]), ['Events won', 'wins'], speed, ...ends].slice(0, 10));
@@ -517,12 +517,12 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       title: top ? nameOf(top.m) + ' wins!' : 'Track & Field',
       ...(race && !many && { lowWins: true }),
       headline: true,
-      rows: list.map((x) => ({ name: nameOf(x.m), text: many ? x.m.pts + ' pts' : show(g.event, valueOf(x.m)), winner: Boolean(top) && val(x.m) === val(top.m) })),
+      rows: list.map((x) => ({ name: nameOf(x.m), text: many ? x.m.pts + ' points' : show(g.event, valueOf(x.m)), winner: Boolean(top) && val(x.m) === val(top.m) })),
     };
   };
   g.soloScore = () => (g.plan.length > 1 ? g.men[0].pts : valueOf(g.men[0]) ?? 0);
   g.lowIsBest = g.plan.length === 1 && !EVENTS[g.plan[0]].field;
-  g.show = (v) => (g.plan.length > 1 ? v + ' pts' : show(g.plan[0], v));
+  g.show = (v) => (g.plan.length > 1 ? v + ' points' : show(g.plan[0], v));
   /** For the phone: what this player should be doing in the relay right now. */
   g.relayTurn = (slot) => {
     if (!relay) return null;

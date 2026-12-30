@@ -3,7 +3,7 @@ import { sportById } from './catalog.js';
 import { valueOf } from './awards.js';
 
 // Columns of the statistics (js/tally.js) that are a record; true: the lowest is the best.
-const RECORD = { 'Longest shot': false, 'Longest rally': false, 'Longest hit': false, 'Best streak': false, 'Best turn': false, 'Best run': false, 'Best lap': true, Biggest: false, 'Top speed': false, 'Strikes in a row': false, 'Best pin': false };
+const RECORD = { 'Longest shot': false, 'Longest rally': false, 'Longest hit': false, 'Best streak': false, 'Best turn': false, 'Best run': false, 'Best lap': true, 'Biggest fish': false, 'Top speed': false, 'Strikes in a row': false, 'Best pin': false };
 const SHOWN = 3;
 
 export function createRecords() {

@@ -57,7 +57,7 @@ const pointing = (m) => ({ x: between(m.x, -1, 1), y: between(m.y, -1, 1), draw:
 export function upNext(rows) {
   const now = rows.findIndex((r) => r.active), n = rows.length;
   if (n < 3 || now < 0 || rows.filter((r) => r.active).length > 1) return -1;
-  for (let k = 1; k < n; k++) if (!rows[(now + k) % n].off) return (now + k) % n;
+  for (let k = 1; k < n; k++) if (!rows[(now + k) % n].off && !rows[(now + k) % n].done) return (now + k) % n;
   return -1;
 }
 
@@ -186,7 +186,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       b.dataset.order = plan?.includes(id) ? plan.indexOf(id) + 1 : '';
     }
     const now = $('sportNow'), key = `${sport.id}/${menu.mode}`;
-    now.hidden = !players().length;
+    now.hidden = !players().length || Boolean(party().planning || party().running); // a tournament says itself what comes next
     if (now.dataset.key !== key) {
       now.dataset.key = key;
       now.style.setProperty('--c', sport.color);
@@ -266,7 +266,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   function paint() {
     paintMenu();
-    ui.hidden = !match;
+    ui.hidden = !match; ui.dataset.sport = match?.def.id ?? '';
     veil.hidden = !match || Boolean(match.sport) || Boolean(match.choosing);
     if (trackPick) { trackPick.hidden = !match?.choosing; paintTrackPick(); }
     if (!veil.hidden && match) { const karts = match.def.id === 'karts', want = karts ? 'kart' : 'other'; if (veil.dataset.kind !== want) { veil.dataset.kind = want; veil.replaceChildren(...(karts ? [el('b', '', 'Getting the karts ready'), el('span', 'ac-load-bar'), el('small', '', 'Next: make your kart on your phone')] : [el('b', '', 'Getting ready…'), el('span', 'ac-load-bar')])); } }
