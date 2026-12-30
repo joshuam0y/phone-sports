@@ -2,7 +2,7 @@
 // moves the people and keeps their names above their heads. plaza.js has the walking, plaza-scene.js the drawing.
 import { CATALOG } from './catalog.js';
 import { createLimiter } from './chat.js';
-import { createPlaza, cleanPeople, liftTags } from './plaza.js';
+import { REACH, createPlaza, cleanPeople, liftTags } from './plaza.js';
 import { createPlazaScene } from './plaza-scene.js';
 import { cleanLook } from './playground.js';
 import { cleanExtraSnapshot } from './plaza-drills.js';
@@ -54,6 +54,19 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
     });
     for (const [id, tag] of tags) if (!seen.has(id)) { tag.remove(); tags.delete(id); }
   }
+  /** How many people stand at each game. */
+  const counts = new Map(); // sport -> element
+  function paintCounts(list, selected) {
+    for (const s of plaza.spots) {
+      const n = selected === null || s.soon ? 0 : list.filter((p) => Math.hypot(p.x - s.x, p.z - s.z) < REACH).length, spot = n ? scene.spotAt(s.id) : null;
+      let tag = counts.get(s.id);
+      if (!spot) { tag?.remove(); counts.delete(s.id); continue; }
+      if (!tag) { tag = document.createElement('div'); tag.className = 'spot-count'; $('tags').append(tag); counts.set(s.id, tag); }
+      const words = `${n} here`; if (tag.textContent !== words) tag.textContent = words;
+      tag.toggleAttribute('data-picked', s.id === selected);
+      tag.style.transform = `translate(${(spot.x * innerWidth).toFixed(1)}px, ${(spot.y * innerHeight).toFixed(1)}px) translate(-50%, 0)`;
+    }
+  }
   /** What goes on in the playground, in words at the top of the picture. */
   function paintNote(list) {
     const box = $('parkNote'), name = (id) => list.find((p) => p.id === id)?.name ?? '', r = look?.result, run = look?.runs?.[0];
@@ -69,7 +82,7 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
     if (box.firstElementChild.textContent !== head) box.firstElementChild.textContent = head;
     if (box.lastElementChild.textContent !== words) box.lastElementChild.textContent = words;
   }
-  const hideTags = () => { for (const tag of tags.values()) tag.remove(); tags.clear(); $('parkNote').hidden = true; };
+  const hideTags = () => { for (const tag of [...tags.values(), ...counts.values()]) tag.remove(); tags.clear(); counts.clear(); $('parkNote').hidden = true; };
 
   return {
     plaza,
@@ -88,7 +101,7 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
     celebrate(ids) { const now = performance.now(); for (const id of ids) plaza.emote(id, 'dance', now); burst = 1; },
     get calm() { return !burst && !practice.length && (watching ? !Object.values(told).some((p) => p.emote || p.speed > 0.05 || p.air) && !look?.result : plaza.calm); },
     /** ceremony: null or [{id, name, color, avatar, place}] from first to last. */
-    frame(dt, { selected, ceremony = null, relaxed, practicing = null }) {
+    frame(dt, { selected, choosing = false, ceremony = null, relaxed, practicing = null }) {
       if (!scene) { scene = createPlazaScene(view, plaza.spots); insets = null; }
       if (!insets || (insetsFor -= dt) <= 0) { measure(); insetsFor = 0.3; }
       if (watching) ease(dt);
@@ -114,6 +127,7 @@ export function createLobby({ view, watching, players, bumped, jumped, happened 
       const roomForNames = ceremony ? { ...insets, top: Math.max(insets.top, Math.min(110, innerHeight * 0.15)) } : insets;
       scene.update({ people: list, selected, insets: roomForNames, ceremony, dt, relaxed, look, practice });
       paintTags(list, dt);
+      paintCounts(list, choosing ? selected : null);
       if (ceremony) $('parkNote').hidden = true; else paintNote(list);
     },
     hideTags,

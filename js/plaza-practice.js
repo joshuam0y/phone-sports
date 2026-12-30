@@ -27,8 +27,8 @@ export function scoreDrill(sport, d) {
   const off = Math.hypot(d.x ?? 0, d.y ?? 0);
   switch (PRACTICE[sport]) {
     case 'swing': {
-      const m = Math.round(20 + d.power * 180);
-      return { good: d.power > 0.35, words: d.power > 0.35 ? `Nice hit! About ${m} m.` : `A little tap, about ${m} m. Swing a bit harder!` };
+      const m = Math.round(22 + d.power * 197);
+      return { good: d.power > 0.35, words: d.power > 0.35 ? `Nice hit! About ${m} yards.` : `A little tap, about ${m} yards. Swing a bit harder!` };
     }
     case 'shoot': {
       const good = d.power > 0.2 && Math.abs(d.aim) < 0.6;

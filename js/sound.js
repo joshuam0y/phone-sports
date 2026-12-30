@@ -172,6 +172,7 @@ export function event(name) {
     case 'step': tone(660, 0.09, { type: 'triangle', to: 780, gain: 0.16 }); break;
     case 'whistle': tone(2300, 0.16, { type: 'triangle', gain: 0.12 }); tone(2300, 0.42, { type: 'triangle', to: 2150, gain: 0.12, delay: 0.22 }); break;
     case 'jump': tone(300, 0.14, { to: 620, gain: 0.1 }); break;
+    case 'join': fanfare([523, 659, 784, 1047], 0.08, 0.2); break;
     case 'pick': fanfare([659, 880], 0.07, 0.12); break;
     case 'replay': puff(0.45, 300, 0.4, { attack: 0.2, to: 2400 }); break;
     case 'slow hit': tone(120, 0.5, { to: 45, gain: 0.5 }); puff(0.4, 420, 0.5, { to: 160 }); break;

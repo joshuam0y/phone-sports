@@ -430,11 +430,11 @@ export function createScene(canvas, { adaptive = true } = {}) {
     // pin
     knock *= 1 - damp(2.2, dt); world.pin.rotation.x = Math.sin(time * 34) * 0.09 * knock;
     const pd = camera.position.distanceTo(world.pinGroup.position);
-    const ps = clamp(pd / 42, 1, 3.1);
+    const ps = clamp(pd / 36, 1, 4.4);
     world.pin.scale.set(lerp(1, ps, 0.8), ps, lerp(1, ps, 0.8));
     world.flag.rotation.y = lerpAngle(world.flag.rotation.y, Math.atan2(-w.y, w.x || 1e-3), damp(4, dt));
     world.marker.visible = pd > 32 && phase !== 'lobby';
-    const ms = pd * 0.016; world.marker.scale.setScalar(ms);
+    const ms = pd * 0.028; world.marker.scale.setScalar(ms);
     world.marker.position.y = 3.05 * ps + ms * (1.1 + Math.abs(Math.sin(time * 2.6)) * 0.9); world.marker.rotation.y = time * 1.6;
 
     // light and ambience follow the action

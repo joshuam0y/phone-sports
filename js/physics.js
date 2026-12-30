@@ -16,8 +16,11 @@ const RAD = Math.PI / 180;
 // grip: how hard backspin checks the first bounce. face: how strongly face error matters.
 export const CLUBS = {
   driver: { id: 'driver', name: 'Driver', carry: 210, speed: 72.25, loft: 13, lift: 0.0026, grip: 0, face: 1 },
-  iron: { id: 'iron', name: 'Iron', carry: 150, speed: 51.5, loft: 21, lift: 0.0028, grip: 0.15, face: 1 },
+  wood: { id: 'wood', name: '3 wood', carry: 180, speed: 61.76, loft: 16, lift: 0.0027, grip: 0.05, face: 1 },
+  iron: { id: 'iron', name: '5 iron', carry: 150, speed: 51.5, loft: 21, lift: 0.0028, grip: 0.15, face: 1 },
+  short: { id: 'short', name: '9 iron', carry: 118, speed: 41.74, loft: 30, lift: 0.0025, grip: 0.27, face: 0.9 },
   wedge: { id: 'wedge', name: 'Wedge', carry: 85, speed: 33.4, loft: 42, lift: 0.002, grip: 0.4, face: 0.8 },
+  sand: { id: 'sand', name: 'Sand wedge', carry: 55, speed: 26.9, loft: 54, lift: 0.0016, grip: 0.5, face: 0.7 }, // short, high and soft; best out of sand
   putter: { id: 'putter', name: 'Putter', carry: 35, speed: Math.sqrt(2 * 0.9 * 35), loft: 0, lift: 0, grip: 0, face: 0.17 },
 };
 
@@ -93,22 +96,22 @@ function fullShot(hole, pos, club, aim, wind) {
 export function suggestClub(hole, pos, wind) {
   const here = surfaceAt(hole, pos.x, pos.z);
   if (here === 'green' || canPutt(hole, pos)) return 'putter';
-  if (here === 'bunker') return 'wedge';
   const t = target(hole, pos);
   const dist = Math.hypot(t.x - pos.x, t.z - pos.z), line = bearing(pos, t);
-  const pick = dist <= fullShot(hole, pos, 'wedge', line, wind) + 3 ? 0 : dist <= fullShot(hole, pos, 'iron', line, wind) + 8 ? 1 : 2;
-  const order = ['wedge', 'iron', 'driver'];
+  if (here === 'bunker') return dist <= CLUBS.sand.carry * 0.8 ? 'sand' : 'wedge';
+  const order = ['sand', 'wedge', 'short', 'iron', 'wood', 'driver']; // the shortest one that gets there with a full swing
+  const found = order.findIndex((c) => dist <= fullShot(hole, pos, c, line, wind) + (CLUBS[c].carry < 100 ? 3 : 8)), pick = found < 0 ? order.length - 1 : found;
   if (!hole.water.length && !hole.sea) return order[pick];
   // Avoid a club whose full shot would finish in water: first try shorter ones, then longer.
   const a = bearing(pos, t);
   const wet = (club) => {
     const full = CLUBS[club].carry;
-    for (let d = full - 8; d <= full + (club === 'wedge' ? 16 : 45); d += 4) {
+    for (let d = full - 8; d <= full + (full < 100 ? 16 : 45); d += 4) {
       if (surfaceAt(hole, pos.x + Math.sin(a) * d, pos.z - Math.cos(a) * d) === 'water') return true;
     }
     return false;
   };
-  for (const i of [pick, pick - 1, pick - 2, pick + 1, pick + 2]) {
+  for (const i of [0, -1, -2, -3, -4, -5, 1, 2, 3, 4, 5].map((k) => pick + k)) {
     if (order[i] && !wet(order[i])) return order[i];
   }
   return order[pick];
@@ -129,7 +132,7 @@ export function launch({ hole, pos, club, power, faceDeg, aim, wind }) {
   let speed = c.speed * clamp(num(power, 0), 0.02, 1.1);
   if (c.loft) {
     if (lie === 'rough') speed *= 0.95;
-    if (lie === 'bunker') speed *= c.id === 'wedge' ? 0.9 : 0.6;
+    if (lie === 'bunker') speed *= c.id === 'sand' ? 0.97 : c.id === 'wedge' ? 0.9 : 0.6;
   }
   const err = faceError(faceDeg) * c.face;
   // Part of the error starts the ball off line; the rest becomes sidespin.

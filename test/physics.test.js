@@ -148,13 +148,16 @@ test('water, out of bounds and trees', () => {
   assert.ok(play(t, at(t, 0, -29.3), 'wedge', 1).total > 60);
 });
 
-test('bunkers damp the ball, and a wedge gets out of every bunker', () => {
+test('bunkers damp the ball, and the suggested wedge gets out of every bunker', () => {
   for (const h of HOLES) for (const b of h.bunkers) {
     for (const [dx, dz] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) {
       const pos = at(h, b.x + dx * b.rx, b.z + dz * b.rz);
-      assert.equal(suggestClub(h, pos), 'wedge');
-      const r = play(h, pos, 'wedge', 0.6, { aim: suggestAim(h, pos) });
-      assert.notEqual(surfaceAt(h, r.ball.x, r.ball.z), 'bunker');
+      const club = suggestClub(h, pos);
+      assert.ok(['wedge', 'sand'].includes(club), club);
+      for (const c of new Set([club, 'wedge'])) {
+        const r = play(h, pos, c, 0.6, { aim: suggestAim(h, pos) });
+        assert.notEqual(surfaceAt(h, r.ball.x, r.ball.z), 'bunker', c);
+      }
     }
   }
   const h = flat({ bunkers: [{ x: 0, z: -150, rx: 12, rz: 12 }] });

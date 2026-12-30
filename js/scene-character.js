@@ -10,8 +10,11 @@ const SEG = 0.36;            // upper arm and forearm length
 const HIP = 0.74;
 const CLUBS = {
   driver: { len: 1.12, lean: 0.3, behind: 0.17 },
+  wood: { len: 1.06, lean: 0.32, behind: 0.15 },
   iron: { len: 0.96, lean: 0.36, behind: 0.12 },
+  short: { len: 0.92, lean: 0.38, behind: 0.12 },
   wedge: { len: 0.88, lean: 0.4, behind: 0.12 },
+  sand: { len: 0.86, lean: 0.41, behind: 0.12 },
   putter: { len: 0.76, lean: 0.46, behind: 0.13 },
 };
 // Overall size, body width and head size. Small golfers get relatively big heads.
@@ -33,17 +36,19 @@ function makeClub(id) {
     [at(new THREE.CylinderGeometry(0.029, 0.023, 0.3, 8), 0, -0.02, 0), id === 'putter' ? '#d42a2a' : '#22252e'],
   ]));
   const p = [];
-  if (id === 'driver') {
+  if (id === 'driver' || id === 'wood') {
+    const small = id === 'wood' ? 0.8 : 1; // a 3 wood is a smaller driver
+    g.userData.small = small;
     p.push([at(new THREE.SphereGeometry(0.14, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.85, 0.85, 1.1), -0.03, 0.012, 0.07), '#20232b'],
       [at(roundedBox(0.03, 0.1, 0.23, 0.012), 0.078, 0.058, 0.07), '#ef342c'], [at(roundedBox(0.21, 0.03, 0.26, 0.012), -0.03, 0.014, 0.07), '#ef342c']);
   } else if (id === 'putter') {
     p.push([at(roundedBox(0.1, 0.065, 0.3, 0.015), 0, 0.036, 0.07), '#e3e9f0'], [at(roundedBox(0.1, 0.05, 0.14, 0.015), -0.08, 0.032, 0.07), '#ef342c'],
       [at(roundedBox(0.16, 0.012, 0.024, 0.005), -0.04, 0.072, 0.07), '#ffffff']);
   } else {
-    const w = id === 'wedge';
-    p.push([at(roundedBox(0.045, w ? 0.19 : 0.13, w ? 0.27 : 0.23, 0.018), 0, w ? 0.08 : 0.062, 0.08, 0, 0, w ? 0.75 : 0.35), w ? '#f2a63a' : '#dbe3ec']);
+    const w = id === 'wedge' || id === 'sand';
+    p.push([at(roundedBox(0.045, w ? 0.19 : 0.13, w ? 0.27 : 0.23, 0.018), 0, w ? 0.08 : 0.062, 0.08, 0, 0, w ? 0.75 : 0.35), id === 'sand' ? '#c9803a' : w ? '#f2a63a' : '#dbe3ec']);
   }
-  g.userData.head = mesh(p); g.userData.head.position.y = -len; g.add(g.userData.head);
+  g.userData.head = mesh(p); g.userData.head.position.y = -len; g.userData.head.scale.setScalar(g.userData.small ?? 1); g.add(g.userData.head);
   return g;
 }
 

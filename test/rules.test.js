@@ -53,7 +53,7 @@ test('everybody tees off, then farthest from the cup plays', () => {
   go(g, 'rest', 40); assert.equal(turn(g), 'a');
   go(g, 'rest', 60); assert.equal(turn(g), 'a');
   go(g, 'rest', 10); assert.equal(turn(g), 'c');
-  assert.equal(currentPlayer(g).club, 'wedge');
+  assert.equal(currentPlayer(g).club, 'sand'); // 40 m: the sand wedge reaches 55
 });
 
 test('only the current player can act, and only when ready', () => {

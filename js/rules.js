@@ -1,5 +1,6 @@
 // Turn order, scoring and phases. Pure: `game` is plain JSON; every function mutates it in place.
 import { COURSES, heightAt, surfaceAt } from './course.js';
+import { far, yards } from './units.js';
 import { CLUBS, launch, suggestAim, suggestClub } from './physics.js';
 import { add, most, got, tallies } from './tally.js';
 
@@ -13,6 +14,8 @@ const randoms = new WeakMap();
 
 /** The short game ('one'): a single par 3 from any course, another one every time. */
 const SHORT = Object.entries(COURSES).flatMap(([course, holes]) => holes.flatMap((h, hole) => (h.par === 3 && !h.mini ? [{ course, hole }] : [])));
+/** The courses a surprise is drawn from. */
+export const ROUNDS = ['lake', 'adventure', 'canyon', 'snow', 'night'];
 const randomOf = (game) => randoms.get(game) ?? Math.random;
 function pickShort(game) {
   const list = SHORT.filter((s) => s.course !== game.short?.course);
@@ -133,6 +136,11 @@ function newGame(game) {
 
 export function startGame(game, course = 'lake') {
   if (game.phase === 'lobby' && game.players.some((p) => p.connected)) {
+    if (course === 'any') { // another one than last time
+      const list = ROUNDS.filter((c) => c !== game.lastCourse);
+      course = list[Math.floor(randomOf(game)() * list.length)] ?? 'lake';
+    }
+    if (course !== 'one') game.lastCourse = course;
     game.course = course;
     newGame(game);
   }
@@ -223,7 +231,7 @@ function scoreName(strokes, par) {
 
 function restMessage(hole, p) {
   const left = distance(hole, p);
-  const togo = `${left < 10 ? left.toFixed(1) : Math.round(left)} m to go`;
+  const togo = `${far(left)} to go`;
   const where = { green: 'On the green!', bunker: 'In the bunker', rough: 'In the rough', fairway: 'On the fairway' };
   return `${where[surfaceAt(hole, p.pos.x, p.pos.z)] ?? 'Safe'}, ${togo}`.replace('!,', '!');
 }
@@ -236,7 +244,7 @@ function count(hole, p, ball) {
   if (holed) { if (p.strokes === 1) add(p, 'aces'); if (p.strokes < hole.par) add(p, 'birdies'); else if (p.strokes === hole.par) add(p, 'pars'); }
   else { const where = surfaceAt(hole, ball.x, ball.z); if (where === 'bunker') add(p, 'sand'); if (p.strokes === 1 && (where === 'fairway' || where === 'green')) add(p, 'good'); }
 }
-export const golfStats = (players) => tallies(players, [['Holes in one', 'aces'], ['Under par', 'birdies'], ['Pars', 'pars'], ['Good tee shots', 'good'], ['Longest shot', (p) => (got(p, 'far') ? `${got(p, 'far')} m` : '')], ['Putts', 'putts'], ['Bunkers', 'sand'], ['In the water', 'water'], ['Out of bounds', 'out']]);
+export const golfStats = (players) => tallies(players, [['Holes in one', 'aces'], ['Under par', 'birdies'], ['Pars', 'pars'], ['Good tee shots', 'good'], ['Longest shot', (p) => (got(p, 'far') ? `${yards(got(p, 'far'))} yd` : '')], ['Putts', 'putts'], ['Bunkers', 'sand'], ['In the water', 'water'], ['Out of bounds', 'out']]);
 
 export function finishShot(game, ball) {
   if (game.phase !== 'flight') return;

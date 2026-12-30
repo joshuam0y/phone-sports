@@ -95,7 +95,7 @@ export class SwingDetector {
   setClub(id) {
     if (id === this.club) return;
     this.club = id;
-    this.limits = TUNING[id === 'putter' || id === 'wedge' ? id : 'full'];
+    this.limits = TUNING[id === 'putter' ? 'putter' : id === 'wedge' || id === 'sand' ? 'wedge' : 'full'];
     if (this.state !== 'waiting') this.reset();
   }
 

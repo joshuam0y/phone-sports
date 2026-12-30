@@ -1,7 +1,7 @@
 // Runs every sport except golf on the big screen: the menu, the match, its panels and its messages.
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
-import { CATALOG, cleanChoice, groupMode, friendsPick, iconOf, sportById, usualMode } from './catalog.js';
+import { CATALOG, cleanChoice, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
 import { MAX_PLAYERS } from './rules.js';
@@ -96,9 +96,9 @@ function el(tag, className, text) {
  * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(winners): back in the lobby.
  * party: the tournament (party.js). onResult(result, seats, humanWon): a match has just been decided, on every screen.
  */
-export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party }) {
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null }) {
   const $ = (id) => document.getElementById(id);
-  let menu = { sport: 'golf', mode: 'lake' };
+  let menu = { sport: 'golf', mode: 'any' };
   const lastMode = {};    // sport -> mode chosen last
   let match = null;       // {n, def, mode, seats:[{pid, id, info}], sport, canvas, over, ...}
   const links = new Map(); // real id -> {lag, seen}; outlives a dropped connection
@@ -112,20 +112,19 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   ui.id = 'arcadeHud';
   ui.hidden = true;
   const title = el('b'), info = el('span'), scores = el('ol', 'ac-scores'), prompt = el('div', 'ac-prompt');
-  const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), soundButton = el('button', 'sound-button'), endButton = el('button', '', 'End game'), restartButton = el('button', '', 'Restart');
-  const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), statsTable = el('table', 'stats'), tables = el('div', 'ac-tables'), leave = el('button', '', 'Back to the park'), again = el('button', 'quiet', 'Play again');
-  const cardButtons = el('div', 'ac-buttons'), replayTag = el('button', 'ac-replay', watching ? 'Replay' : 'Replay · click to skip'), veil = el('div', 'ac-loading', 'Getting ready…');
+  const titleCard = el('div', 'ac-title'), corner = el('div', 'ac-corner'), roomTag = el('span'), soundButton = el('button', 'sound-button'), endButton = el('button', '', 'End game'), cardWait = el('p', 'ac-wait');
+  const card = el('div', 'ac-card'), cardTitle = el('h2'), table = el('table'), statsTable = el('table', 'stats'), tables = el('div', 'ac-tables');
+  const replayTag = el('button', 'ac-replay', watching ? 'Replay' : 'Replay · click to skip'), veil = el('div', 'ac-loading', 'Getting ready…');
   titleCard.append(title, info);
-  corner.append(roomTag, soundButton, restartButton, endButton);
-  cardButtons.append(leave, again);
-  tables.append(table, statsTable); card.append(cardTitle, tables, cardButtons);
+  corner.append(el('i', 'mini-qr'), roomTag, soundButton, endButton); // the code stays in sight, so people can still come in
+  tables.append(table, statsTable); card.append(cardTitle, tables, cardWait);
   const call = el('div', 'ac-call'); call.hidden = true;
   const trackPick = el('div', 'ac-trackpick'); trackPick.hidden = true;
   const TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city', 'Neon City', '#2a2150', '#ff4fd8'], ['volcano', 'Lava Beach', '#f2c879', '#ff6a2a'], ['candy', 'Candy Cosmos', '#f7a8d8', '#7a4fd8']];
   // Each card is a picture of the real track; the chosen one plays a short silent film of it. The film lies over the picture and only shows once it runs.
   const release = document.querySelector?.('meta[name="version"]')?.content ?? '';
   const trackFile = (id, type) => `assets/tracks/${id}.${type}?v=${release}`;
-  trackPick.innerHTML = `<h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}" style="background:linear-gradient(160deg, ${b}, ${a})"><img alt="" loading="lazy" decoding="async" src="${trackFile(id, 'jpg')}"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="${trackFile(id, 'mp4')}"></video><b>${name}</b></div>`).join('')}</div><p>The leader picks on their phone</p>`;
+  trackPick.innerHTML = `<h2>Pick a track</h2><div>${TRACKS.map(([id, name, a, b]) => `<div class="tp" data-mode="${id}" style="background:linear-gradient(160deg, ${b}, ${a})"><img alt="" loading="lazy" decoding="async" src="${trackFile(id, 'jpg')}"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="${trackFile(id, 'mp4')}"></video><b>${name}</b></div>`).join('')}</div><p>The host picks on their phone</p>`;
   for (const v of trackPick.querySelectorAll('video')) {
     v.muted = true; // the attribute alone does not count for a page made in script, and only silent films may start by themselves
     v.onplaying = () => { if (!v.paused) v.classList.add('runs'); };
@@ -147,7 +146,6 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   titleCard.append(sittingList);
   ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, call, corner, card);
   $('hud').before(ui);
-  endButton.hidden = restartButton.hidden = cardButtons.hidden = watching;
   replayTag.disabled = watching;
   replayTag.onclick = () => { replayTag.blur(); match?.replays?.stop(); };
   let endTimer;
@@ -159,67 +157,34 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     else endTimer = setTimeout(() => { endButton.textContent = 'End game'; }, 3500);
     endButton.blur();
   };
-  let restartTimer;
-  restartButton.onclick = () => { // two clicks as well
-    const sure = restartButton.textContent !== 'Restart';
-    clearTimeout(restartTimer);
-    restartButton.textContent = sure ? 'Restart' : 'Click again to restart';
-    if (sure) restart(); else restartTimer = setTimeout(() => { restartButton.textContent = 'Restart'; }, 3500);
-    restartButton.blur();
-  };
-  again.onclick = () => { again.blur(); if (match?.over) begin(); };
-  leave.onclick = () => { leave.blur(); if (match?.over) end(); };
 
   const tiles = new Map();
   for (const sport of CATALOG) {
-    const b = el('button', 'sport-tile');
-    b.type = 'button';
+    const b = el('div', 'sport-tile'); // to look at: the leader picks on the phone
     b.style.setProperty('--c', sport.color);
     b.innerHTML = iconOf(sport); // our own drawing
     b.append(el('span', '', sport.name));
-    b.disabled = watching;
-    b.onclick = () => { b.blur(); if (party().planning) party().toggle(sport.id); else { pick(sport.id); openTiles(false); } };
     tiles.set(sport.id, b);
     $('sportTiles').append(b);
   }
-
-  // the full list stays closed until someone asks for it; planning a tournament always shows it
-  function openTiles(open) { $('lobby').toggleAttribute('data-tiles', open); $('sportNow').setAttribute('aria-expanded', String(open)); }
-  $('sportNow').disabled = watching;
-  $('sportNow').onclick = () => { $('sportNow').blur(); openTiles(!$('lobby').hasAttribute('data-tiles')); };
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#sportTiles, #sportNow')) openTiles(false); });
 
   function paintMenu() {
     const sport = sportById(menu.sport);
     const plan = party().planning ? party().view().sports : null;
     for (const [id, b] of tiles) {
-      b.setAttribute('aria-pressed', String(plan ? plan.includes(id) : id === menu.sport));
+      b.toggleAttribute('data-in', Boolean(plan?.includes(id)));
       b.dataset.order = plan?.includes(id) ? plan.indexOf(id) + 1 : '';
     }
-    if ($('sportNow').dataset.sport !== sport.id) {
-      $('sportNow').dataset.sport = sport.id;
-      $('sportNow').style.setProperty('--c', sport.color);
-      $('sportNow').innerHTML = iconOf(sport); // our own drawing
-      const words = el('span', '', sport.name);
-      if (!watching) words.append(el('small', '', 'Change sport'));
-      $('sportNow').append(words);
+    const now = $('sportNow'), key = `${sport.id}/${menu.mode}`;
+    now.hidden = !players().length;
+    if (now.dataset.key !== key) {
+      now.dataset.key = key;
+      now.style.setProperty('--c', sport.color);
+      now.innerHTML = iconOf(sport); // our own drawing
+      const mode = sport.modes.length > 1 && menu.mode !== 'normal' ? modeOf(sport, menu.mode) : '', words = el('span', '', `Next: ${sport.name}`);
+      words.append(el('small', '', mode ? `${mode} · walk to a game to pick it` : 'Walk to a game to pick it'));
+      now.append(words);
     }
-    const box = $('sportModes'), key = `${sport.id}/${menu.mode}`;
-    if (box.dataset.key !== key) {
-      box.dataset.key = key;
-      box.replaceChildren(...sport.modes.map((m) => {
-        const b = el('button', '', m.name);
-        b.type = 'button';
-        b.disabled = watching;
-        b.setAttribute('aria-pressed', String(m.id === menu.mode));
-        b.onclick = () => pick(sport.id, m.id);
-        return b;
-      }));
-    }
-    $('sportModes').hidden = players().filter((p) => p.connected !== false && !p.sitOut).length >= 2 && sport.id !== 'karts' && !friendsPick(sport.id); // the rest is played in the standard mode
-    const action = party().action(menu.sport);
-    $('start').textContent = action.label;
-    $('start').disabled = !players().length || !action.ready || (players().some((p) => p.sitOut) && !players().some((p) => !p.sitOut && p.connected !== false) && party().view()?.stage !== 'trophy');
   }
 
   let shownHud = '';
@@ -264,8 +229,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     paintStats(statsTable, stats, (id) => match.seats.find((s) => s.pid === id)?.info);
     const rival = beatenBy(result);
     cardTitle.textContent = rival && !watching && !result.headline ? `You lost to ${rival}` : result.title;
-    again.hidden = party().running;
-    leave.textContent = party().running ? 'Standings' : 'Back to the park';
+    cardWait.textContent = `${leaderName() ?? 'The host'} goes on, on the phone`;
     table.replaceChildren(...result.rows.map((r) => {
       const row = el('tr', r.winner ? 'win' : '');
       if (r.cpu === true) row.classList.add('cpu');
@@ -288,7 +252,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const sittingText = sittingNames.map((name) => name + ' · sitting out').join(', ');
     if (sittingList.textContent !== sittingText) sittingList.textContent = sittingText;
     if (!match?.sport) prompt.hidden = true;
-    roomTag.textContent = `Room ${room()}`; restartButton.hidden = !canRestart();
+    roomTag.textContent = `Room ${room()}`; endButton.hidden = watching || phones.size > 0; // only when no phone is left to do it
     $('view').style.visibility = match?.sport ? 'hidden' : '';
     paintCard();
   }

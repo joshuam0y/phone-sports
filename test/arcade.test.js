@@ -35,7 +35,7 @@ test('the menu matches the sport modules', () => {
 test('a choice from a phone is always one that exists', () => {
   assert.deepEqual(cleanChoice('bowling', 'quick'), { sport: 'bowling', mode: 'quick' });
   assert.deepEqual(cleanChoice('bowling', 'nonsense'), { sport: 'bowling', mode: 'full' });
-  assert.deepEqual(cleanChoice('golf', 'quick'), { sport: 'golf', mode: 'lake' });
+  assert.deepEqual(cleanChoice('golf', 'quick'), { sport: 'golf', mode: 'any' });
   for (const bad of ['chess', '__proto__', null, {}, 7]) assert.equal(cleanChoice(bad), null);
 });
 
@@ -92,7 +92,7 @@ test('racket sports start on normal, and the leader can still choose easy or ano
     for (const mode of ['easy', 'normal', 'hard', 'versus', 'doubles']) assert.deepEqual(cleanChoice(id, mode), { sport: id, mode });
     assert.equal(usualMode(id, 5), 'versus');
   }
-  assert.equal(usualMode('golf', 1), 'lake');
+  assert.equal(usualMode('golf', 1), 'any');
 });
 
 test('boxing and swordplay put people against each other by default, and the leader can change it', async () => {

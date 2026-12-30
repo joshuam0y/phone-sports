@@ -72,7 +72,7 @@ test('the club that comes up by itself can do the job, on every hole', () => {
 test('long grass and wind ask for more club, short grass by the green for the putter', () => {
   const open = { ...hole, green: { x: 0, z: 0, rx: 8, rz: 8, y: 0 }, cup: { x: 0, z: 0 }, path: [{ x: 0, z: 400 }, { x: 0, z: 0 }], width: 20 };
   assert.equal(suggestClub(open, { x: 0, z: 84 }), 'wedge');
-  assert.equal(suggestClub(open, { x: 0, z: 84 }, { x: 0, z: 7 }), 'iron', 'against the wind');
+  assert.equal(suggestClub(open, { x: 0, z: 84 }, { x: 0, z: 7 }), 'short', 'against the wind');
   assert.equal(suggestClub(open, { x: 0, z: 10 }), 'putter');
-  assert.equal(suggestClub(open, { x: 0, z: 40 }), 'wedge');
+  assert.equal(suggestClub(open, { x: 0, z: 40 }), 'sand');
 });

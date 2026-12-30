@@ -99,7 +99,7 @@
 #sports > div > * { flex:none; } #sports #pickTiles { flex:0 1 auto; min-height:90px; overflow-y:auto; margin:0 -20px; padding:8px 20px 10px; } #pickTiles, #pickTiles * { touch-action:pan-y; }
 @media (max-height:520px) { #sports > div { padding-top:12px; gap:8px; } #sports #pickDone { min-height:54px; } #pickModes { gap:5px; } #pickModes button { min-height:42px; font-size:14px; } }
 /* The park keeps the phone simple: walk, jump, pick, start, and one menu for the rest. */
-#play[data-lobby] #tools > :not(#openMenu), #play[data-lobby] #extras { display:none; }
+#play[data-lobby] #tools > :not(#openMenu,#openPeople), #play[data-lobby] #extras { display:none; }
 #openMenu { min-width:92px !important; font-size:18px !important; }
 #menuTiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } #menuTiles button { display:flex; align-items:center; gap:10px; min-height:clamp(50px,10svh,76px); padding:6px 12px; font-size:17px; line-height:1.1; text-align:left; background:#e9e4cb; } #menuTiles button[hidden] { display:none; } #menuTiles b { font-size:26px; }
 @media (max-height:520px) { #menu > div { gap:10px; padding-top:14px; } #menuTiles { gap:7px; } }
@@ -110,7 +110,7 @@
 #play[data-lobby] #emotes { gap:5px; } #play[data-lobby] #emotes button { min-height:44px; font-size:22px; border-radius:13px; } #play[data-lobby] #emotes small { display:none; }
 #play[data-lobby] #grip { padding-inline:18px; } #play[data-lobby] #walk { --stick:min(57cqw,100cqh - 62px,236px); justify-content:space-between; gap:10px; margin:auto 0; }
 #play[data-lobby] #jump { width:min(37cqw,calc(var(--stick)*.72)); height:min(37cqw,calc(var(--stick)*.72)); font-size:22px; }
-#play #myName::after { content:"✎"; margin-left:.35em; font-size:.8em; opacity:.6; } #nameForm { display:grid; gap:12px; } #nameEdit { width:100%; min-height:58px; font-size:24px; } #nameForm .pair { display:grid; grid-template-columns:1fr 2fr; gap:10px; } #nameForm .big { color:#fff; background:#cf3514; font-size:20px; }
+#play[data-lobby] #myName::after { content:"✎"; margin-left:.35em; font-size:.8em; opacity:.6; } #nameForm { display:grid; gap:12px; } #nameEdit { width:100%; min-height:58px; font-size:24px; } #nameForm .pair { display:grid; grid-template-columns:1fr 2fr; gap:10px; } #nameForm .big { color:#fff; background:#cf3514; font-size:20px; }
 #play[data-lobby]:has(#start[hidden]) #sportCard { min-height:clamp(60px,29svh,250px); }
 /* ---------- a cup: the bracket between matches (js/cup-board.js) and the phones of people who wait ---------- */
 .cup-board { position:fixed; inset:0; z-index:1; display:none; flex-direction:column; justify-content:center; gap:2.4vh; padding:3vh 4vw 9vh; color:var(--paper); background:#0e2418d9; font-size:clamp(15px,1.5vw,24px); }
@@ -147,8 +147,7 @@
 @media (max-height:340px) and (orientation:landscape) { #kartWheel { width:70px; height:70px; } #kartMid > div { gap:4px; } }
 
 /* The leader opens the menu to end a game for everyone. */
-#play #bar:has(#endGame:not([hidden])) { flex-wrap:wrap; row-gap:8px; }
-#play #bar #endGame { flex:0 0 100%; width:100%; min-height:54px; padding:4px 16px; font-size:22px; color:#fff; background:var(--deep); box-shadow:0 4px 0 #06180d; }
+#play #bar #endGame { flex:none; min-height:48px; padding:4px 14px; border-radius:14px; font-size:17px; color:#fff; background:var(--deep); box-shadow:0 4px 0 #06180d; }
 #kartMid #kartEnd { width:100%; min-height:56px; padding:4px 20px; font-size:24px; border-radius:14px; color:#fff; background:var(--deep); border:0; box-shadow:0 4px 0 #06180d; }
 #kartMid:has(#kartEnd:not([hidden])) #kartWheel { width:64px; height:64px; }
 @media (max-height:340px) and (orientation:landscape) { #kartMid:has(#kartEnd:not([hidden])) #kartWheel { display:none; } }
@@ -276,3 +275,6 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 .ac-call b { font-size:clamp(44px,9vh,110px); line-height:1.05; } .ac-call span { font-size:clamp(16px,2.9vh,34px); } .ac-call[data-now] { color:#fff; background:#1f8f43; }
 #endConfirm #restartGame { color:var(--ink); background:#ffd23f; box-shadow:0 5px 0 #b98f12; min-height:64px; font-size:22px; }
 @media (min-width:821px) { .ac-prompt { max-width:max(260px,min(56vw,100vw - 590px)); } }
+/* In a game only what helps the game: inviting, clothes and the name wait for the park. */
+#play:not([data-lobby]) :is(#invite,#editCharacter) { display:none; } #extras:not(:has(> button:not([hidden]):not(#editCharacter))) { display:none; }
+#play:not([data-lobby]) #openPeople { display:none; } #openPeople em { font-style:normal; }

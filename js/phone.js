@@ -2,6 +2,8 @@
 import { VERSION, watchForUpdates } from './update.js';
 import { QUICK, REACTIONS, cleanText } from './chat.js';
 import { SwingDetector } from './swing.js';
+import { drawHole, holeFrom, holeView } from './hole-map.js';
+import { far, farParts, mph, yards } from './units.js';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
 import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
@@ -471,7 +473,7 @@ function onMessage(msg) {
     case 'kicked':
       hangUp();
       show('home');
-      $('homeError').textContent = 'The group leader removed you from this game.';
+      $('homeError').textContent = 'The host removed you from this game.';
       break;
     case 'full':
       hangUp();
@@ -637,16 +639,19 @@ function paintGrip() {
 
 let confirming = null;
 function paintSeats() {
-  const others = state?.leading && Array.isArray(state.seats) ? state.seats.filter((s) => s && !s.me).slice(0, 7) : [];
-  $('group').hidden = !others.length;
-  const key = JSON.stringify([others, confirming]);
+  const all = Array.isArray(state?.seats) ? state.seats.filter(Boolean).slice(0, 8) : [], leading = Boolean(state?.leading);
+  $('openPeople').hidden = !all.length;
+  setText($('openPeople').lastElementChild, String(all.length));
+  setText($('peopleTitle'), `In the room: ${all.length} of 8`);
+  const key = JSON.stringify([all, confirming, leading]);
   if ($('seats').dataset.key === key) return;
   $('seats').dataset.key = key;
-  $('seats').replaceChildren(...others.map((s) => {
-    const li = document.createElement('li');
-    const id = `${s.seat}/${s.name}`;
-    li.append(Object.assign(document.createElement('span'), { textContent: `${text(s.name)}${s.here ? '' : ' (away)'}` }));
-    for (const [action, label] of [['promote', 'Make leader'], ['kick', 'Remove']]) {
+  $('seats').replaceChildren(...all.map((s) => {
+    const li = document.createElement('li'), who = document.createElement('span'), id = `${s.seat}/${s.name}`;
+    if (/^#[0-9a-f]{3,8}$/i.test(s.color)) li.style.setProperty('--c', s.color);
+    who.append(Object.assign(document.createElement('b'), { textContent: text(s.name) }), Object.assign(document.createElement('small'), { textContent: [s.host ? '👑 Host' : 'Player', s.me ? 'you' : '', s.here ? '' : 'phone away', s.out ? 'sitting out' : ''].filter(Boolean).join(' · ') }));
+    li.append(who);
+    for (const [action, label] of leading && !s.me ? [['promote', 'Make host'], ['kick', 'Remove']] : []) {
       if (action === 'promote' && !s.here) continue;
       const which = `${action}/${id}`;
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: confirming === which ? 'Tap to confirm' : label });
@@ -663,20 +668,27 @@ function paintSeats() {
   }));
 }
 
+/** The bag in the state, longest club first. */
+const bag = () => (Array.isArray(state?.clubs) ? state.clubs : []).filter((c) => c && Number.isFinite(c.carry)).slice(0, 9);
 function paintClubs() {
-  const clubs = (Array.isArray(state?.clubs) ? state.clubs : []).slice(0, 4);
-  const key = JSON.stringify(clubs);
-  const box = $('clubs');
-  if (box.dataset.key !== key) { // rebuild only when the bag changes, so a press is never lost
-    box.dataset.key = key;
-    box.replaceChildren(...clubs.map((club) => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text(club?.name) });
-      b.dataset.club = text(club?.id);
-      if (Number.isFinite(club?.carry)) b.append(Object.assign(document.createElement('small'), { textContent: `${club.carry} m` }));
-      return b;
-    }));
-  }
-  for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.club === localClub));
+  const clubs = bag(), at = clubs.findIndex((c) => c.id === localClub), club = clubs[at];
+  setText($('clubNow').firstElementChild, text(club?.name));
+  setText($('clubNow').lastElementChild, !club ? '' : club.id === 'putter' ? 'for the green' : `goes ${yards(club.carry)} yd`);
+  for (const b of $('clubs').querySelectorAll('button')) b.disabled = !clubs[at + Number(b.dataset.step)];
+}
+/** The hole, how far it is, where a good shot lands and the wind: all for the one whose shot it is. */
+function paintGolf(shown) {
+  const m = state?.map, hole = shown ? holeFrom(m?.hole) : null, ok = hole && Number.isFinite(m.pos?.x) && Number.isFinite(m.pos?.z);
+  $('golfView').hidden = !ok; $('play').toggleAttribute('data-golf', Boolean(ok));
+  if (!ok) return;
+  const [n, unit] = farParts(Math.hypot(hole.cup.x - m.pos.x, hole.cup.z - m.pos.z)), land = Number.isFinite(m.land?.x) && Number.isFinite(m.land?.z) ? m.land : null;
+  setText($('distance').firstElementChild, String(n)); setText($('distance').lastElementChild, `${unit} to the flag`);
+  setText($('lands'), land ? `◎ Lands at ${far(Math.hypot(land.x - m.pos.x, land.z - m.pos.z)).replace('yards', 'yd')}` : '');
+  const w = m.wind ?? { x: 0, z: 0 }, speed = mph(Math.hypot(w.x, w.z)), view = holeView(hole, m.pos, 100, 100);
+  $('wind').hidden = !speed;
+  $('wind').firstElementChild.style.transform = `rotate(${Math.atan2(w.x, -w.z) - view.angle}rad)`; // the map turns, so the arrow turns with it
+  setText($('wind').lastElementChild, `${speed} mph wind`);
+  drawHole($('map'), { hole, pos: m.pos, land, color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : undefined });
 }
 
 let endFor = '';
@@ -692,9 +704,7 @@ function refresh() {
       : mine ? 'Your shot'
         : phase === 'ready' ? `${text(state.turnName) || 'Next player'}’s shot`
           : phase === 'flight' ? 'In the air' : phase === 'gameOver' ? 'Final scores' : phase === 'holeOver' ? 'Hole complete' : 'Shot done';
-  const distance = state?.distance;
-  $('distance').hidden = !(phase === 'ready' && Number.isFinite(distance));
-  if (Number.isFinite(distance)) $('distance').firstElementChild.textContent = distance < 10 ? distance.toFixed(1) : String(Math.round(distance));
+  paintGolf(mine && phase === 'ready');
   $('message').textContent = over ? text(state.message) : '';
   const clubsOn = mine || (practice && lobby);
   $('clubs').hidden = $('aim').hidden = !clubsOn;
@@ -714,19 +724,21 @@ function refresh() {
   $('kartLeave').hidden = !$('endGame').hidden;
   if ($('endGame').hidden || endFor !== endKey) $('endConfirm').hidden = true;
   $('newCode').hidden = !state?.leading || !lobby;
-  setText($('roomNote'), state && !state.leading ? `${text(state.leader) || 'The leader'} leads this room.` : '');
+  setText($('roomNote'), state && !state.leading ? `${text(state.leader) || 'The host'} is the host.` : '');
   $('settingsInvite').textContent = `Invite friends · Room ${room}`;
   $('phoneSound').textContent = `This phone: sound ${quiet ? 'off' : 'on'}`;
   $('screenSound').hidden = !state?.leading;
   $('screenSound').textContent = `Big screen: sound ${state?.sound === 'muted' ? 'off' : 'on'}`;
-  $('ledBy').textContent = state && !state.leading && (lobby || over) && state.leader ? `${text(state.leader)} leads the group and ${lobby ? 'picks the sport' : 'moves on'}.` : '';
+  const boss = text(state?.leader);
+  $('ledBy').textContent = lobby && !state.tour ? (state.leading ? 'Walk to a game to pick it, or tap Change.' : `Walk to the game you want.${boss ? ` ${boss} starts it.` : ''}`) : state && !state.leading && over && boss ? `${boss} moves on.` : '';
   if (state?.sound === 'waiting' && lobby && state.leading) $('ledBy').textContent = 'No music? Click once on the big screen.';
   $('skip').hidden = !state?.replay;
   $('park').hidden = phase !== 'gameOver' || !state?.leading || Boolean(state.tour);
   paintSeats();
   $('next').hidden = !over || state.replay || !(state?.leading || phase === 'result');
   $('next').textContent = phase === 'gameOver' ? (state.tour ? 'Standings' : 'Play again') : phase === 'holeOver' ? 'Next hole' : 'Next';
-  $('editCharacter').hidden = mine || !state || phase === 'flight';
+  $('editCharacter').hidden = !lobby;
+  $('settingsAvatar').hidden = $('settingsName').hidden = Boolean(state) && !lobby;
   $('social').hidden = !state || strolling || (mine && !practice); // keep the shot screen simple
   $('walk').hidden = !canWalk();
   $('play').toggleAttribute('data-walk', !$('walk').hidden);
@@ -1037,8 +1049,9 @@ document.addEventListener('pointerdown', () => { if (audio) unlockAudio(); }); /
 
 $('clubs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (!b || !canAim()) return;
-  localClub = b.dataset.club;
+  const clubs = bag(), next = b && clubs[clubs.findIndex((c) => c.id === localClub) + Number(b.dataset.step)];
+  if (!next || !canAim()) return;
+  localClub = next.id;
   clubSentAt = performance.now(); clubPhase = state?.phase;
   detector.setClub(localClub);
   send({ t: 'club', club: localClub });
@@ -1175,7 +1188,8 @@ $('openMenu').onclick = () => {
   $('parkWords').hidden = true; $('menu').hidden = false; $('closeMenu').focus({ preventScroll: true });
 };
 // A new name without leaving the game: tap the name at the top, or Name in the menu.
-$('rename').onclick = $('myName').onclick = () => { if (!state) return; $('nameEdit').value = myName; $('nameSheet').hidden = false; $('nameEdit').focus(); };
+$('rename').onclick = $('myName').onclick = () => { if (state?.phase !== 'lobby') return; // not in the middle of a game
+  $('nameEdit').value = myName; $('nameSheet').hidden = false; $('nameEdit').focus(); };
 $('settingsName').onclick = () => { $('settings').hidden = true; $('rename').click(); };
 $('nameCancel').onclick = () => { $('nameSheet').hidden = true; $('nameEdit').blur(); };
 $('nameForm').onsubmit = (e) => {
@@ -1186,6 +1200,9 @@ $('nameForm').onsubmit = (e) => {
   send({ t: 'name', name });
   $('nameSheet').hidden = true; $('nameEdit').blur();
 };
+$('openPeople').onclick = () => { $('people').hidden = false; refresh(); $('closePeople').focus({ preventScroll: true }); };
+$('closePeople').onclick = () => { $('people').hidden = true; };
+$('peopleInvite').onclick = invite;
 $('closeMenu').onclick = () => { $('menu').hidden = true; };
 $('menuTiles').onclick = (e) => { // every tile presses the button it stands for
   const does = e.target.closest('button')?.dataset.does;

@@ -15,7 +15,7 @@ export const EMOTES = [
 export const FOUNTAIN = 2.5;                 // radius nobody can enter
 const RADIUS = 0.42;
 const SPEED = 5.4;
-const REACH = 1.75;      // this close to the middle of a spot counts as standing on it
+export const REACH = 1.75;      // this close to the middle of a spot counts as standing on it
 const SETTLE = 0.3;      // seconds on a spot before it counts, so walking past picks nothing
 const PROP = 0.75;       // size of the obstacle at the back of every spot
 const STICK = 0.15;
@@ -153,6 +153,15 @@ function bump(p, o) {
   if (d >= need) return;
   if (d < 1e-3) { dx = 0; dz = 1; d = 1; }
   p.r = cx + dx / d * need; p.f = -(cz + dz / d * need);
+}
+
+/** The game most people stand at: standing is [[id, sport or null]]. Even: the one the leader stands at, otherwise the one that was on already. Null when nobody stands anywhere. */
+export function popular(standing, leader, current) {
+  const count = new Map();
+  for (const [, sport] of standing) if (sport) count.set(sport, (count.get(sport) ?? 0) + 1);
+  if (!count.size) return null;
+  const top = Math.max(...count.values()), tied = [...count.keys()].filter((s) => count.get(s) === top), boss = standing.find(([id]) => id === leader)?.[1];
+  return tied.includes(boss) ? boss : tied.includes(current) ? current : tied[0];
 }
 
 /** Who the shared camera shows: everybody, however far apart they walk, so nobody loses sight of themselves. */

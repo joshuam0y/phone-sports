@@ -118,18 +118,14 @@ export function createParty({ watching, players, aliasOf, canPlan, play, liked, 
     panel.replaceChildren(el('h2', '', words), table);
   }
 
-  function paintButtons(leaderName) {
-    const v = view(), planning = v?.stage === 'plan', menu = !v;
-    $('planTour').hidden = watching || !menu;
-    $('surprise').hidden = watching || !planning;
-    $('stopTour').hidden = watching || !v || v.stage === 'trophy';
-    $('stopTour').textContent = planning ? 'Cancel' : 'End tournament';
+  function paintHint(leaderName) {
+    const planning = view()?.stage === 'plan';
     $('tourHint').hidden = !planning;
-    $('tourHint').textContent = `Tournament: pick ${MIN_SPORTS} to ${MAX_SPORTS} sports${leaderName ? ` (${leaderName} can do it on the phone)` : ''}. Points for every finish: ${prizesFor(players().length).join(', ')}.`;
+    $('tourHint').textContent = `${leaderName ?? 'The host'} is picking ${MIN_SPORTS} to ${MAX_SPORTS} sports for the tournament. Points for every finish: ${prizesFor(players().length).join(', ')}.`;
   }
 
   return {
-    alias: aliasOf, input, go, stop, score, toggle, surprise, paint, paintButtons, view,
+    alias: aliasOf, input, go, stop, score, toggle, surprise, paint, paintHint, view,
     plan() { if (canPlan() && !tour) { draft = []; changed(); } },
     get planning() { return view()?.stage === 'plan'; },
     get running() { return running(); },

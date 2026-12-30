@@ -8,6 +8,14 @@ function reach(hole, shot, power) {
   return ball.mode === 'holed' ? null : Math.hypot(ball.x - x, ball.z - z);
 }
 
+/** Where a straight shot of this power ends up along this aim: what the maps draw. In the hole or in water counts too. */
+export function landing({ hole, pos, club, wind, aim, power }) {
+  if (!hole || !pos || !CLUBS[club] || !Number.isFinite(power)) return null;
+  const ball = launch({ hole, pos, club, wind, aim, power, faceDeg: 0 });
+  for (let i = 0; i < 1500 && (ball.mode === 'fly' || ball.mode === 'roll'); i++) { stepBall(hole, ball, 1 / 60); ball.events.length = 0; }
+  return { x: Math.round(ball.x * 10) / 10, z: Math.round(ball.z * 10) / 10 };
+}
+
 /** The power (0.05 to 1) that brings a straight shot to the hole; 1 when it is out of reach. */
 export function powerNeeded({ hole, pos, club, wind }) {
   if (!hole || !pos || !CLUBS[club]) return null;

@@ -45,7 +45,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 120) : '');
   const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 
-  let menu = { sport: 'golf', mode: 'lake' };
+  let menu = { sport: 'golf', mode: 'any' };
   let state = null;       // the last full state message
   let sport = null;       // state.sport while a match runs
   let play = null;        // what the sport wants from this phone
@@ -172,9 +172,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('setModes').hidden = !free || !alone || s.id === 'karts';
     $('setSport').hidden = !free || s.id === 'karts';
     $('pickModes').hidden = !alone;
-    setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the sports.' : `${text(state?.leader) || 'The leader'} picks the sport.`);
+    setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the sports.' : `${text(state?.leader) || 'The host'} picks the sport.`);
     $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
-    $('practice').hidden = lobby && (s.id !== 'golf' || Boolean(tour)); // the driving range is golf's
+    $('practice').hidden = !lobby ? $('practice').getAttribute('aria-pressed') !== 'true' : s.id !== 'golf' || Boolean(tour); // the driving range is golf's
   }
 
   // ---------- hands ----------
@@ -423,7 +423,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       const mode = menu.mode;
       for (const b of trackPick.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !state?.leading; }
       trackPick.querySelector('#kartTracksNext').hidden = !state?.leading;
-      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? 'Tap a track, then Next' : (state?.leader || 'The leader') + ' is picking the track';
+      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? 'Tap a track, then Next' : (state?.leader || 'The host') + ' is picking the track';
     }
     $('acDrive').hidden = !driving() || pad.open || pad.shopping;
     const partying = Boolean(sport && !sport.over && play?.pad && open());
@@ -452,7 +452,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('acMenu').hidden = !state?.leading;
     $('acAgain').hidden = !state?.leading || Boolean(state.tour);
     setText($('acMenu'), state?.tour ? 'Standings' : 'Back to the park');
-    $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The leader'} picks what is next.`;
+    $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The host'} picks what is next.`;
     const hold = !sport.over && Object.hasOwn(HOLDING, play?.detect ?? '');
     if (hold && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
     $('acHold').hidden = !hold;

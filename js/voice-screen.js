@@ -45,7 +45,7 @@ function paint() {
     el.classList.toggle('talking', on);
   };
   for (const li of document.querySelectorAll('#players li, #scores li')) {
-    const text = [...li.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim().replace(/ \(leader\)$/, '');
+    const text = [...li.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
     mark(li, talking.has(text));
   }
   // Name tags over the players' heads in the park, and the tag over whoever is swinging in golf.

@@ -292,6 +292,14 @@ export function createPlazaScene(view, plazaSpots) {
     return q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 ? { x: (q.x + 1) / 2, y: (1 - q.y) / 2 } : null;
   }
 
+  /** Where the count of a game's spot goes: on the ground, just in front of it. */
+  function spotAt(id) {
+    const s = spots.find((b) => b.id === id);
+    if (!s) return null;
+    q.set(s.x, 0, s.z + 1.5); q.project(camera);
+    return q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 ? { x: (q.x + 1) / 2, y: (1 - q.y) / 2 } : null;
+  }
+
   function dispose() {
     if (dead) return; dead = true;
     for (const c of people.values()) c.dispose();
@@ -306,5 +314,5 @@ export function createPlazaScene(view, plazaSpots) {
     else if (e.t === 'bell') { yard.ring(); fx.emit(70, { x: 9.3, y: 5, z: 16.4 }, { colors: CONFETTI, speed: 3, up: 7, size: 0.13, life: 2.6, gravity: 5, drag: 1.1, flat: 0.25 }); } else if (e.t === 'bounce' && p) yard.dip(p.x, p.z);
     else if (e.t === 'over') burst(0.8);
   }
-  return { update, above, burst, event, dispose, debug: { scene, camera, people } };
+  return { update, above, spotAt, burst, event, dispose, debug: { scene, camera, people } };
 }
