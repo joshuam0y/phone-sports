@@ -3,7 +3,7 @@
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, mergeColored, pose, rng, randomAvatar, FONT } from './baseball-kit.js';
 import { painted } from './scenery.js';
 import { trackOf } from './kart-tracks.js';
-import { COLOURS } from './kart-core.js';
+import { COLOURS, hazardOff } from './kart-core.js';
 import { buildWorld, strip } from './kart-scenery.js';
 
 const TAU = Math.PI * 2, SIZE = 1.22, wrap = (a) => a - TAU * Math.round(a / TAU);
@@ -34,7 +34,15 @@ function kartParts(kind, color, trim) {
 function starShape(q) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, k = i % 2 ? q * 0.46 : q; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k, Math.sin(a) * k); } return new THREE.ShapeGeometry(s); }
 
 /** The driver in three poses (straight, wheel to the right, cheering), as one list of triangles. */
+// Building a driver is the slow part of getting the karts ready, so each one is built once and kept.
+const driverCache = new Map();
 function driverShape(avatar, color) {
+  const key = color + '|' + JSON.stringify(avatar ?? null);
+  let d = driverCache.get(key);
+  if (!d) { d = buildDriverShape(avatar, color); driverCache.set(key, d); if (driverCache.size > 48) driverCache.delete(driverCache.keys().next().value); }
+  return d;
+}
+function buildDriverShape(avatar, color) {
   const ch = createCharacter(avatar, color), scale = 0.8, R = 0.21, wheelAt = [0, 1.08, 0.5]; ch.ring.visible = false;
   const seat = (a, cheer) => {
     const s = Math.sin(a) * R, c = Math.cos(a) * R, dz = 0.4; ch.animate('idle', 0, 0);
@@ -137,8 +145,8 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   // ---- racers
   const TRIM = ['#fff6e3', '#ffd23f', '#3a4152', '#7fe0ff', '#fff6e3', '#ff9ad5', '#3a4152', '#ffd23f'];
   const cast = racers.map((a, i) => { const color = a.color || '#ff5a36', avatar = a.avatar || (a.who >= 0 && players[a.who]?.avatar) || randomAvatar(r, { full: true }), paint = kartPaint(night ? 0xb9a4ff : mode === 'candy' ? 0xffd9f4 : 0xe8f6ff), trim = TRIM[i % 8];
-    const m = new THREE.Mesh(kartGeometry(i % 4, color, trim, avatar), paint), g = new THREE.Group(); const far = new THREE.Mesh(coarse(m.geometry, FAR), paint); g.add(m, far); scene.add(g);
-    return { i, kind: i % 4, color, trim, look: JSON.stringify(avatar), src: a, g, m, far, u: paint.userData.u, hint: null, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, slide: 0, squash: 0, vy: 0, wheel: 0, steer: 0, cheer: 0, hurt: 0, was: null, old: [null, null], fx: 0, size: 1, on: { s: 0, off: 0 }, tag: null }; });
+    const m = new THREE.Mesh(new THREE.BufferGeometry(), paint), g = new THREE.Group(); const far = new THREE.Mesh(new THREE.BufferGeometry(), paint); m.visible = far.visible = false; g.add(m, far); scene.add(g);
+    return { i, kind: i % 4, builtKind: i % 4, pending: true, color, trim, avatar, builtCol: color, look: JSON.stringify(avatar), src: a, g, m, far, u: paint.userData.u, hint: null, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, slide: 0, squash: 0, vy: 0, wheel: 0, steer: 0, cheer: 0, hurt: 0, was: null, old: [null, null], fx: 0, size: 1, on: { s: 0, off: 0 }, tag: null }; });
   const col2 = (wk, col) => wk === 3 ? new THREE.Color('#f4f1e6') : new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.25);
   const extraShape = (kind) => {
     const m = new THREE.Mesh(kind === 1 ? mergeColored([[box(0.05, 0.9, 0.05, 0.62, 1.25, -0.95), '#dfe6ee'], [box(0.02, 0.34, 0.5, 0.62, 1.5, -0.72), '#ff4f6a']], false)
@@ -158,6 +166,23 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   const flame = new THREE.InstancedMesh(mergeColored([[new THREE.ConeGeometry(0.2, 1, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), '#ff8a1c'], [new THREE.ConeGeometry(0.12, 0.62, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.31), '#fff2b0']], false), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), 24); flame.frustumCulled = false; flame.count = 0; flame.renderOrder = 6; scene.add(flame);
   const bubble = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 22, 14), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: world.time }, vertexShader: 'varying vec3 n, e; varying float h; void main(){ vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); n = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); e = normalize(-p.xyz); h = position.y; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n, e; varying float h; uniform float t; void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 2.0), s = pow(max(dot(normalize(n), normalize(vec3(-0.5, 0.7, 0.6))), 0.0), 40.0); vec3 c = 0.6 + 0.4 * cos(6.28 * (h * 0.6 + t * 0.35 + vec3(0.0, 0.33, 0.67))); gl_FragColor = vec4(mix(c, vec3(1.0), s), 0.1 + f * 0.7 + s * 0.8); }' }), 12); bubble.frustumCulled = false; bubble.count = 0; bubble.renderOrder = 7; scene.add(bubble);
   if (night) { const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 q; varying vec3 c; void main(){ q = uv * 2.0 - 1.0; c = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 q; varying vec3 c; void main(){ gl_FragColor = vec4(c * pow(max(0.0, 1.0 - length(q)), 1.6) * 0.9, 1.0); }' }), Math.max(1, cast.length)); cast.forEach((c) => glow.setColorAt(c.i, col.set(c.color).lerp(new THREE.Color('#ffffff'), 0.2))); glow.frustumCulled = false; glow.renderOrder = 3; scene.add(glow); wake.push(glow); }
+
+  // ---- shortcuts and moving hazards
+  if (track.cut) { const c = track.cut, inner = c.side * (track.at(c.s0).w - 0.3), outer = c.side * (track.at(c.s0).w + c.extra - 0.4);
+    const paint = { park: '#d9c27a', city: '#3b3470', volcano: '#e8c98a', candy: '#fff0fa' }[mode] ?? '#d9c27a';
+    const m = new THREE.Mesh(strip(track, c.s0, c.s1, Math.min(inner, outer), Math.max(inner, outer), 0.025, 4), new THREE.MeshLambertMaterial({ color: paint })); m.receiveShadow = true; scene.add(m);
+    const line = new THREE.Mesh(strip(track, c.s0 + 6, c.s1 - 6, outer - c.side * 0.35, outer + c.side * 0.35, 0.05, 1), new THREE.MeshBasicMaterial({ color: { park: '#ff5a36', city: '#29e6ff', volcano: '#ff7a2f', candy: '#ff4f8b' }[mode] ?? '#fff' })); scene.add(line);
+    // a few signs and bits of scenery at the entrance, so the shortcut is easy to spot
+    for (const s of [c.s0 + 4, c.s1 - 4]) { const p = track.spot(s, c.side * (track.at(s).w + c.extra + 1.2)); const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3, 8), new THREE.MeshLambertMaterial({ color: '#f4f1e6' })); post.position.set(p.x, p.y + 1.5, p.z); post.castShadow = true; scene.add(post);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 0.18), new THREE.MeshLambertMaterial({ color: { park: '#ffd23f', city: '#ff3fb4', volcano: '#ffd23f', candy: '#7af0ff' }[mode] ?? '#ffd23f' })); sign.position.set(p.x, p.y + 2.8, p.z); sign.rotation.y = -track.at(s).dir; scene.add(sign); } }
+    const flagCol = { park: ['#ff5a36', '#ffd23f'], city: ['#29e6ff', '#ff3fb4'], volcano: ['#ff7a2f', '#fff1c9'], candy: ['#ff4f8b', '#7af0ff'] }[mode] ?? ['#ff5a36', '#fff'];
+    for (let i = 1; i < 6; i++) { const s = c.s0 + c.len * i / 6, p = track.spot(s, c.side * (track.at(s).w + c.extra + 1.6)), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.4, 6), new THREE.MeshLambertMaterial({ color: '#f4f1e6' })); pole.position.set(p.x, p.y + 1.7, p.z); scene.add(pole); const flag = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.06), new THREE.MeshLambertMaterial({ color: flagCol[i % 2], side: THREE.DoubleSide })); flag.position.set(p.x, p.y + 3.0, p.z); flag.rotation.y = -track.at(s).dir + Math.PI / 2; scene.add(flag); }
+  const hazardLook = { ball: ['#ff4f6a', 1.5], barrier: ['#29e6ff', 1.2], rock: ['#ff7a2f', 1.4], candy: ['#ffe45e', 1.4] };
+  const hazards = track.hazards.map((h) => { const [col, size] = hazardLook[h.kind] ?? hazardLook.ball;
+    const geo = h.kind === 'barrier' ? new THREE.BoxGeometry(3.2, 1.3, 0.7) : h.kind === 'candy' ? new THREE.TorusGeometry(1.1, 0.45, 8, 18) : new THREE.SphereGeometry(size, 16, 12);
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col, emissive: h.kind === 'barrier' || h.kind === 'rock' ? col : '#000000', emissiveIntensity: 0.35 })); m.castShadow = true; scene.add(m); return { h, m, size }; });
+  const moveHazards = (time) => { for (const { h, m, size } of hazards) { const off = hazardOff(track, h, time), p = track.spot(h.s, off); const hop = h.kind === 'rock' ? Math.abs(Math.sin(time * 2.2 + h.phase)) * 1.6 : h.kind === 'ball' ? Math.abs(Math.sin(time * 3 + h.phase)) * 0.5 : 0; m.position.set(p.x, p.y + size * 0.8 + hop, p.z); m.rotation.y = -track.at(h.s).dir; m.rotation.x += h.kind === 'ball' ? 0.05 : 0; if (h.kind === 'candy') m.rotation.z = time * 1.5; } };
+  moveHazards(0);
 
   // ---- on the road: boost pads, ramps, presents, thrown things
   const arrows = painted(128, 256, (g) => { const k = g.createLinearGradient(0, 0, 128, 0); k.addColorStop(0, '#ff8a1c'); k.addColorStop(0.5, '#ffb52e'); k.addColorStop(1, '#ff8a1c'); g.fillStyle = k; g.fillRect(0, 0, 128, 256); g.strokeStyle = '#fffbe0'; g.lineWidth = 24; for (const y of [64, 192]) { g.beginPath(); g.moveTo(10, y + 34); g.lineTo(64, y - 22); g.lineTo(118, y + 34); g.stroke(); } }); arrows.wrapT = THREE.RepeatWrapping;
@@ -288,14 +313,16 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     if (shut || !f?.k) return; dt = clamp(dt || 0, 0, 0.1); st.time += dt; const view = (f.view?.length ? f.view : [0]).filter((k) => cast[k]).slice(0, 8), key = view.join() + `/${W}x${H}`; if (key !== shownView) layout(view); const focus = new Set(view);
     cast.forEach((c, i) => { const k = f.k[i]; c.g.visible = !!k;
       const lk = f.looks?.[i]; if (lk) { const key = lk.slice(0, 4).join(); if (key !== c.lookKey) { c.lookKey = key; const [body, colour, wk, ex] = lk; c.kind = body; c.wheelKind = wk;
-        const col = colour >= 0 && COLOURS[colour] ? COLOURS[colour][1] : c.color; c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, col, c.trim, c.src.avatar || {}); c.far.geometry = coarse(c.m.geometry, FAR);
+        const col = colour >= 0 && COLOURS[colour] ? COLOURS[colour][1] : c.color;
+        // The body shape only depends on the body, its colour and the driver: wheels and extras are separate, so leave the body alone when only those changed.
+        if (c.pending) { c.builtKind = c.kind; c.builtCol = col; } else if (c.kind !== c.builtKind || col !== c.builtCol) { c.builtKind = c.kind; c.builtCol = col; c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, col, c.trim, c.avatar || {}); c.far.geometry = coarse(c.m.geometry, FAR); }
         for (let j = 0; j < 4; j++) wheels.setColorAt(c.i * 4 + j, col2(wk, col)); wheels.instanceColor.needsUpdate = true;
         if (c.extraMesh) { c.g.remove(c.extraMesh); c.extraMesh.geometry.dispose(); c.extraMesh = null; }
         if (ex > 0) { c.extraMesh = extraShape(ex); c.g.add(c.extraMesh); } } }
-      if (k) drive(c, k, dt, f, focus.has(i)); if (c.src.avatar && (st.frames + i * 7) % 60 === 0) { const l = JSON.stringify(c.src.avatar); if (l !== c.look) { c.look = l; c.lookKey = ''; c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, c.color, c.trim, c.src.avatar); c.far.geometry = coarse(c.m.geometry, FAR); } } });
+      if (k) drive(c, k, dt, f, focus.has(i)); if (c.src.avatar && (st.frames + i * 7) % 60 === 0) { const l = JSON.stringify(c.src.avatar); if (l !== c.look) { c.look = l; c.avatar = c.src.avatar; c.builtKind = -1; c.lookKey = ''; if (!c.pending) { c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.kind, c.color, c.trim, c.src.avatar); c.far.geometry = coarse(c.m.geometry, FAR); } } } });
     // Names over heads: when karts bunch up, lift the ones behind so no name covers another.
     { const tags = cast.filter((c) => c.tag && c.g.visible).sort((a, b) => a.i - b.i); for (let pass = 0; pass < 3; pass++) for (let a = 0; a < tags.length; a++) for (let b = a + 1; b < tags.length; b++) { const p = tags[a].tag.position, q = tags[b].tag.position; if (Math.hypot(p.x - q.x, p.z - q.z) < 3.2 && Math.abs(p.y - q.y) < 0.75) { if (p.y <= q.y) q.y = p.y + 0.75; else p.y = q.y + 0.75; } } }
-    wheels.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = true; if (wake[0]) wake[0].instanceMatrix.needsUpdate = true; things(f, dt); arrows.offset.y -= dt * 1.5; world.update(dt); dots.update(dt); marks.update(); saveShared(); st.fx.update(dt, AIR);
+    wheels.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = true; if (wake[0]) wake[0].instanceMatrix.needsUpdate = true; things(f, dt); arrows.offset.y -= dt * 1.5; world.update(dt); moveHazards(f.ph === 'race' || f.ph === 'over' ? f.t : 0); dots.update(dt); marks.update(); saveShared(); st.fx.update(dt, AIR);
     // Slower computers get fewer pixels.
     st.slow = lerp(st.slow, dt, 0.02); if (st.slow > 0.027 && st.quality > 0.55) { st.quality *= 0.85; st.slow = 0.016; resize(); } if (st.frames++ === 1 || baked-- > 0) renderer.shadowMap.needsUpdate = true;
     const many = panes.length > 1; renderer.setScissorTest(many); renderer.getSize(buf); const free = panes.length % 2 && many; world.detail(camera, panes.length > 4 ? 0 : panes.length > 2 ? 1 : 2); if (free && st.frames % 30 === 1) { renderer.setViewport(0, 0, buf.x, buf.y); renderer.setScissor(0, 0, buf.x, buf.y); renderer.setClearColor(night ? 0x14112b : 0x26305c, 1); renderer.clear(); }
@@ -328,5 +355,20 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
   const paper = (p) => dots.burst(70, { ...p, y: p.y + 2 }, { colors: ['#ff4f6a', '#39b6ff', '#fff06a', '#9d6bff', '#ffffff', '#57f06a'], look: 2, speed: 6, rise: 8, g: 6, drag: 1.3, size: 0.32, life: 2.4, alpha: 1 });
   function resize() { st.resize(); if (panes.length > 3) { renderer.setPixelRatio(renderer.getPixelRatio() * (panes.length > 4 ? 0.8 : 0.88)); } W = canvas.clientWidth || canvas.width || 1280; H = canvas.clientHeight || canvas.height || 720; ui.style.cssText = `left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;right:auto;bottom:auto;width:${W}px;height:${H}px`; if (getComputedStyle(canvas).position === 'fixed') ui.style.position = 'fixed'; const z = getComputedStyle(canvas).zIndex; if (z !== 'auto') ui.style.zIndex = z; }
   resize(); chase.visible = false; renderer.compile(scene, camera);
-  return { render, event, stage: st, track, resize, dispose() { if (shut) return; shut = true; ui.remove(); world.dispose(); st.dispose(); } };
+  // The drivers are the slow part, so they are made a few at a time on the next frames, with the loading screen still up and its bar moving.
+  const cover = document.createElement('div'); cover.className = 'ac-loading'; cover.style.cssText = 'position:fixed;inset:0;z-index:6;display:grid;place-items:center;text-align:center;align-content:center;gap:18px;color:#fffdf3;background:#14112b';
+  cover.innerHTML = '<b>Getting the karts ready</b><span class="ac-load-bar"></span><small>Next: make your kart on your phone</small>'; document.body.append(cover);
+  let warming = false;
+  const buildOne = (c) => { c.pending = false; c.m.geometry.dispose(); c.far.geometry.dispose(); c.m.geometry = kartGeometry(c.builtKind, c.builtCol, c.trim, c.avatar || {}); c.far.geometry = coarse(c.m.geometry, FAR); c.m.visible = c.far.visible = true; };
+  const step = () => {
+    if (shut) { cover.remove(); return; }
+    const t0 = performance.now();
+    for (const c of cast) { if (!c.pending) continue; buildOne(c); if (performance.now() - t0 > 24) break; }
+    if (cast.some((c) => c.pending)) { requestAnimationFrame(step); return; }
+    if (!warming) { warming = true; renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); requestAnimationFrame(() => { cover.remove(); }); return; }
+  };
+  requestAnimationFrame(step);
+  // Draw once now, while the loading screen is still up, so the shaders and the shadow picture are ready before the karts first show.
+  renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+  return { render, event, stage: st, track, resize, dispose() { if (shut) return; shut = true; cover.remove(); ui.remove(); world.dispose(); st.dispose(); } };
 }
