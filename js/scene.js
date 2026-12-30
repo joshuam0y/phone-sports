@@ -1,6 +1,7 @@
 // The big-screen view. See docs/DESIGN.md for the contract.
 import * as THREE from '../vendor/three.module.js';
 import { surfaceAt } from './course.js';
+import { createQuality } from './quality.js';
 import { Character } from './scene-character.js';
 import { buildHole, buildSky, HORIZON } from './scene-world.js';
 import { AimLine, BallWatcher, Particles, Petals, Trail } from './scene-fx.js';
@@ -437,7 +438,7 @@ export function createScene(canvas, { adaptive = true } = {}) {
     camera.getWorldDirection(tmp); tmp.multiplyScalar(11).add(camera.position);
     petals.update(dt, w, tmp, world.ground(tmp.x, tmp.z), camera.position);
     particles.update(dt, w);
-    if (cold && --cold === 0) { warmUp(); last = 0; }
+    if (cold && --cold === 0) { warmUp(); tuner.reset(); }
     draw(scene, camera, relaxed);
   }
 
@@ -461,19 +462,16 @@ export function createScene(canvas, { adaptive = true } = {}) {
   function draw(what, from, relaxed = false) {
     if (frames++ % (quality < 0.8 ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true;
     renderer.render(what, from);
-    if (adaptive && !relaxed) tune(); else last = performance.now();
+    if (adaptive && !relaxed) tune(); else tuner.skip();
   }
 
   const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 
   // ---- size and automatic quality ----
-  let quality = 1, slow = 0, last = 0, avg = 16, frames = 0;
+  let quality = 1, frames = 0;
+  const tuner = createQuality();
   function tune() {
-    const now = performance.now(), ms = now - last; last = now;
-    if (ms > 250) return;
-    avg += (ms - avg) * 0.04;
-    slow = avg > 21 ? slow + ms : 0;
-    if (slow > 700 && quality > 0.5) { quality *= 0.8; slow = 0; avg = 16; thin(); resize(); }
+    if (tuner.tick()) { quality = tuner.value; thin(); resize(); }
   }
   // Fewer blades of grass on a computer that struggles.
   function thin() {

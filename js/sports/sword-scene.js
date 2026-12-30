@@ -446,7 +446,7 @@ export function createSwordScene(canvas, { players, mode }) {
     const [me, a] = list[0]; st.shot(a.eye.toArray(), a.look.toArray(), 0, dt, a.fov);
     if (list.length === 1 || st.eye.distanceToSquared(a.eye) > 1e-3) { camera.position.copy(st.eye); camera.lookAt(st.look); camera.updateMatrixWorld(); tags(f, me); things(f, null, false); st.render(dt); return; } // also a replay with its own camera
     // several panes: the steps of Stage.render, the drawing once for each
-    st.time += dt; st.fx.update(dt, { x: 0, y: 0 }); st.shake = Math.max(0, st.shake - dt * 1.6); st.slow = lerp(st.slow, dt, 0.02); if (st.slow > 0.027 && st.quality > 0.55) { st.quality *= 0.85; st.slow = 0.016; st.resize(); }
+    st.time += dt; st.fx.update(dt, { x: 0, y: 0 }); st.shake = Math.max(0, st.shake - dt * 1.6); st.tune();
     if (st.frames++ % 2 === 0) renderer.shadowMap.needsUpdate = true;
     const W = canvas.clientWidth || 1280, T = canvas.clientHeight || 720, n = list.length, cols = n === 4 ? 2 : n, rows = n === 4 ? 2 : 1, w = (W - GAP * (cols - 1)) / cols, h = (T - GAP * (rows - 1)) / rows, s = st.shake ** 2 * 0.1;
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, T); renderer.setClearColor(0xfffdf3); renderer.clear(); renderer.setScissorTest(true);

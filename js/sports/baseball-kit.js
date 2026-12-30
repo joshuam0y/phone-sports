@@ -1,6 +1,7 @@
 // Drawing helpers shared by the baseball and bowling screens: renderer, crowd, signs, trails and character poses.
 import * as THREE from '../../vendor/three.module.js';
 import { createCharacter } from '../scene-character.js';
+import { createSportQuality } from '../quality.js';
 import { clamp, lerp, smooth, damp, roundedBox, mergeColored, disposeTree, rng } from '../scene-util.js';
 import { Particles } from '../scene-fx.js';
 import { randomAvatar } from '../avatar.js';
@@ -23,7 +24,7 @@ export class Stage {
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(sky);
     this.camera = new THREE.PerspectiveCamera(fov, 1, 0.2, far); this.fov = fov;
     this.eye = new THREE.Vector3(0, 2, 5); this.look = new THREE.Vector3(0, 1, -5); this.shake = 0; this.time = 0;
-    this.quality = 1; this.slow = 0; this.frames = 0;
+    this.quality = 1; this.tuner = createSportQuality(); this.frames = 0;
     this.fx = new Particles(this.scene);
     this.paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.resize();
@@ -59,10 +60,15 @@ export class Stage {
     this.camera.lookAt(this.look);
     const fov = (this.zoom ?? this.fov) * (this.camera.aspect < 1.2 ? 1.25 : 1);
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
-    this.slow = lerp(this.slow, dt, 0.02);
-    if (this.slow > 0.027 && this.quality > 0.55) { this.quality *= 0.85; this.slow = 0.016; this.resize(); }
+    if (this.tune()) this.resize();
     if (this.frames++ % 2 === 0) this.renderer.shadowMap.needsUpdate = true; // every second frame is enough
     this.renderer.render(this.scene, this.camera);
+  }
+  /** Shared with scenes that draw several panes themselves. */
+  tune() {
+    if (!this.tuner.tick()) return false;
+    this.quality = this.tuner.value;
+    return true;
   }
   resize() {
     const w = this.canvas.clientWidth || this.canvas.width || 1280, h = this.canvas.clientHeight || this.canvas.height || 720;
