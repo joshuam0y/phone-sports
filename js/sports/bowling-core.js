@@ -82,9 +82,9 @@ export const RESULT = 2.6, PARTY = 1.1; // a strike is celebrated that much long
 export const FUN = ['parade', 'flamingo', 'hop', 'spin'];
 export const TIMES = { INTRO, THROW, RESULT };
 
-export function createBowling({ mode = 'full', players, random = Math.random, pinfall = null, guards = false }) {
+export function createBowling({ mode = 'full', players, random = Math.random, pinfall = null, guards = false, started = players.length }) {
   const g = {
-    frames: mode === 'short' ? (players.length > 6 ? 3 : 4) : mode === 'quick' ? 5 : 10, mode, phase: 'intro', time: 0, turn: 0, events: [], eventId: 0,
+    frames: mode === 'short' ? (started > 6 ? 3 : 4) : mode === 'quick' ? 5 : 10, mode, phase: 'intro', time: 0, turn: 0, events: [], eventId: 0,
     players: players.map((p) => ({ ...p, connected: p.connected !== false, left: p.handed === 'left', rolls: [], away: 9 })),
     pins: rackPins(), aim: suggestAim(rackPins()), lane: null, shot: null, last: null, fresh: true, rest: 0, guards: Boolean(guards), parties: -1,
   };
@@ -141,6 +141,15 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     go('intro');
   }
 
+  /** Somebody new: they bowl from this frame on. What they missed counts 0. */
+  g.join = (p) => {
+    if (g.phase === 'over') return null;
+    if (g.phase !== 'intro') return false;
+    const missed = card(g.current).index;
+    g.players.push({ ...p, connected: true, left: p.handed === 'left', rolls: Array(missed * (mode === 'short' ? 1 : 2)).fill(0), away: 0 });
+    g.joined = true;
+    return true;
+  };
   g.input = (id, msg) => {
     const p = g.current;
     if (!p || p.id !== id || g.phase !== 'ready' || !msg) return false;

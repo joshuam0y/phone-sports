@@ -13,8 +13,8 @@ const SAME = [1, 7, 9, 12]; // of a row of men: who, act, dir and kind are never
 export { ARENAS };
 let place = Math.floor(Math.random() * ARENAS.length); // another arena for every fight of this evening
 /** arena: the id of one of ARENAS for the whole match; without it every fight is somewhere else. */
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, arena = null, here = () => null }) {
-  const g = createSword({ mode, players, random, arena, from: place++ }), scene = createSwordScene(canvas, { players: g.players, mode: g.mode }), frameOf = g.frame;
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, arena = null, here = () => null, game }) {
+  const g = game ?? createSword({ mode, players, random, arena, from: place++ }), scene = createSwordScene(canvas, { players: g.players, mode: g.mode }), frameOf = g.plainFrame ?? g.frame; g.plainFrame = frameOf;
   // Always as many views as fit, so that a watching screen knows the shape: -1 is nobody.
   g.frame = () => { const f = frameOf(); return { ...f, view: Array.from({ length: PLATFORM }, (_, i) => f.view[i] ?? -1) }; };
   let latest = null;

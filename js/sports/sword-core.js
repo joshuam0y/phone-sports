@@ -415,6 +415,19 @@ export function createSword(options) {
     return out;
   }
 
+  /** Somebody new: in "Beat the crowd" from the next stage on, in "Slice it" at once. Everything else is one against another. */
+  g.join = (p) => {
+    const people = g.men.filter((m) => !m.kind);
+    if (g.phase === 'over' || !(crowd || slice) || g.heats.length > 1 || people.length >= PLATFORM || (crowd && g.wave >= g.stages.length && g.phase !== 'intro')) return null;
+    if (g.phase !== 'intro' && (crowd ? !(g.phase === 'between' && g.onward) : g.phase !== 'fight')) return false;
+    if (slice && g.left < 10) return null;
+    const who = players.length; g.add(p); g.heats[0].push(who);
+    const m = make(who, { level: 1, z: crowd ? -g.dist : 1.5, chain: [] }), all = [...people, m];
+    g.men = [...all, ...g.men.filter((o) => o.kind)];
+    all.forEach((o, i) => { if (slice || o === m) o.x = (i - (all.length - 1) / 2) * (crowd ? LANE : 2.8); });
+    return true;
+  };
+
   // ---------- the match ----------
   g.slotOf = (id) => g.men.findIndex((m) => m.who >= 0 && players[m.who].id === id);
   g.input = (id, msg, lag = 0) => {

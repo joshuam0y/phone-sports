@@ -36,11 +36,11 @@ export function createBasketball(options) {
     score: 0, made: 0, shots: 0, streak: 0, long: 0, x: 0, z: 9, state: 'wait', since: 0, at: 0, ball: 0, slot: 0, shift: 0, sway: 0, flicks: [], clean: 0, last: null, tip: 0, money: CONTEST.money, sure: false,
   }));
   const courts = choicesOf('basketball', 'court'), chosen = courts.findIndex((c) => c.id === options.court);
-  const { random, players } = g, jumps = options.jump === true, n = players.length;
+  const { random, players } = g, jumps = options.jump === true, n = options.started ?? players.length;
   // Up to five shoot at once. Six to eight take two turns, so nobody waits longer than one clock.
-  const heats = n > 5 ? 2 : 1, each = Math.ceil(n / heats);
+  const each = Math.ceil(n / (n > 5 ? 2 : 1));
   players.forEach((p, i) => { p.heat = Math.floor(i / each); p.route = routeFor(i % each, Math.min(each, n - p.heat * each)); });
-  g.court = chosen < 0 ? Math.floor(random() * courts.length) : chosen; g.heat = 0; g.heats = heats; g.balls = []; g.ballId = 0; g.left = CONTEST.time; g.phase = 'pick';
+  g.court = chosen < 0 ? Math.floor(random() * courts.length) : chosen; g.heat = 0; g.heats = n > 5 ? 2 : 1; g.balls = []; g.ballId = 0; g.left = CONTEST.time; g.phase = 'pick';
   const inHeat = (p) => p.heat === g.heat, stop = (p) => STOPS[p.route[Math.min(p.at, STOPS.length - 1)]], size = (s) => (s.rack < 0 ? 1 : RACK);
   g.stop = stop;
   g.active = (i) => g.phase === 'play' && inHeat(players[i]) && players[i].at < STOPS.length;
@@ -49,10 +49,10 @@ export function createBasketball(options) {
   g.worth = (p, k = p.ball) => { const s = stop(p); return s.rack < 0 ? 3 : k === RACK - 1 || s.rack === p.money ? 2 : 1; };
 
   function place(p, i) {
-    if (g.phase === 'over') return [(i - (n - 1) / 2) * 1.2, 6];
+    if (g.phase === 'over') return [(i - (players.length - 1) / 2) * 1.2, 6];
     if (inHeat(p) && g.phase !== 'pick' && p.at < STOPS.length) return standAt(p.route[p.at], p.slot);
-    if (g.phase === 'pick') return [(i - (n - 1) / 2) * 1.15, 5.2 + Math.abs(i - (n - 1) / 2) * 0.12];
-    return [(i - (n - 1) / 2) * 1.25, 10.7];
+    if (g.phase === 'pick') return [(i - (players.length - 1) / 2) * 1.15, 5.2 + Math.abs(i - (players.length - 1) / 2) * 0.12];
+    return [(i - (players.length - 1) / 2) * 1.25, 10.7];
   }
   /** A free side of the rack. */
   function settle(p) {
@@ -63,7 +63,7 @@ export function createBasketball(options) {
   function begin() {
     for (const p of players) if (inHeat(p)) { p.ball = p.at = p.clean = p.streak = 0; p.state = 'run'; settle(p); }
     g.turn = players.findIndex(inHeat); g.left = CONTEST.time;
-    g.event('round', heats > 1 ? `Group ${g.heat + 1} of ${heats}` : `${CONTEST.time} seconds. Go get them!`); g.go('intro');
+    g.event('round', g.heats > 1 ? `Group ${g.heat + 1} of ${g.heats}` : `${CONTEST.time} seconds. Go get them!`); g.go('intro');
   }
 
   function shoot(p, i, power, when, aim) {
@@ -88,6 +88,15 @@ export function createBasketball(options) {
     if (b.last) { if (p.clean === RACK) { add(p, 'perfect'); g.event('perfect', `${p.name}: perfect rack!`, p.id); } p.clean = 0; }
   }
 
+  /** Somebody new shoots with the group after this one, on a full clock of their own; before the first group starts, with that one. */
+  g.join = (p) => {
+    if (g.phase === 'over' || (g.phase === 'break' && g.heat + 1 >= g.heats)) return null;
+    if (g.phase === 'pick' && players.filter(inHeat).length < 5) { const q = g.add(p); q.heat = 0; q.route = routeFor(players.filter(inHeat).length - 1, 3); return true; }
+    const last = g.heats - 1, room = last > g.heat && players.filter((q) => q.heat === last).length < 5, q = g.add(p);
+    if (!room) g.heats++;
+    q.heat = g.heats - 1; q.route = routeFor(players.filter((o) => o.heat === q.heat).length - 1, 3);
+    return true;
+  };
   g.input = (id, msg, lag = 0) => {
     const i = players.findIndex((p) => p.id === id), p = players[i];
     if (!p) return false;
@@ -140,7 +149,7 @@ export function createBasketball(options) {
       const busy = g.balls.some((b) => !b.done), going = players.some((p, i) => g.active(i) && (g.here(p) || !players.some(g.here)));
       if ((g.left <= 0 || !going) && !busy) g.go('break');
     } else if (g.phase === 'break' && g.time > 1.6) {
-      if (++g.heat < heats) begin(); else { g.heat = heats - 1; g.event('over'); g.go('over'); }
+      if (++g.heat < g.heats) begin(); else { g.heat = g.heats - 1; g.event('over'); g.go('over'); }
     }
   };
 
@@ -149,7 +158,7 @@ export function createBasketball(options) {
   g.result = () => (g.phase === 'over' ? g.table((p) => p.score, (p) => `${p.score} of ${CONTEST.best} points, ${p.made} of ${p.shots} in`, (s) => `${s} of ${CONTEST.best} points`) : null);
   const STATES = ['run', 'catch', 'ready', 'shot', 'wait'], at = [0, 0, 0];
   g.frame = () => ({
-    ...g.common(), court: g.court, heat: g.heat, left: round(g.left),
+    ...g.common(), court: g.court, heat: g.heat, heats: g.heats, left: round(g.left),
     // index, x, z, state, its age, look of the ball in hand, streak, seconds to the beat, height, stop (-1: not shooting), balls gone here
     p: players.map((p, i) => { const air = g.clock - (p.leapAt ?? -9), on = inHeat(p) && p.at < STOPS.length && g.phase !== 'pick'; return [i, round(p.x), round(p.z), STATES.indexOf(p.state), round(g.clock - p.since), on ? stop(p).rack < 0 ? 2 : g.worth(p) - 1 : 0, p.streak, p.state !== 'ready' ? 9 : jumps ? (air < JUMP.air ? round((JUMP.up - air) * BEAT / JUMP.up) : 9) : round(toBeat(g.clock - p.since)), round(jumpHeight(air)), on ? p.route[p.at] : -1, p.ball]; }),
     score: players.map((p) => p.score), money: players.map((p) => p.money), sure: players.map((p) => (p.sure ? 1 : 0)), aim: players.map((p) => p.last ?? [-1, 0, 0]),

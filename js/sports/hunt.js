@@ -6,8 +6,8 @@ import { createShell } from './shell.js';
 export const SPORTS = [{ id: 'hunting', name: 'Hunting', controller: 'hunt', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const TEAM = ['#e8432e', '#2878e0'];
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createHunt({ mode, players, random }), view = createHuntScene(canvas, { players: g.players });
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
+  const g = game ?? createHunt({ mode, players, random }), view = createHuntScene(canvas, { players: g.players });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), chime = (...n) => n.forEach((f, i) => tone(f, 0.16, { type: 'triangle', gain: 0.2, delay: i * 0.08 }));
   return createShell({
     id: 'hunting', g, view, watching, send, sound, toast: (words, ms) => { if (!AREAS.some((a) => a.name === words)) toast(words, ms); }, // the scene says the names of places itself

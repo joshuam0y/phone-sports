@@ -53,10 +53,10 @@ export function sway(t, held) {
 
 export function createDarts(options) {
   const g = createMatch({ ...options, mode: MODES.some((m) => m.id === options.mode) ? options.mode : 'party' }, () => ({ score: 0, hits: 0, thrown: 0, best: 0, idle: false, turns: 0 }));
-  const down = g.mode === '301', party = g.mode === 'party', { players, random } = g, hurry = players.length > 4 ? 0.7 : 1; // shorter pauses when many wait
-  g.from = !down ? 0 : players.length > 4 ? 101 : 301; g.each = players.length > 5 ? 2 : 3; // a crowd starts lower, so somebody can finish, and throws fewer darts a turn
+  const down = g.mode === '301', party = g.mode === 'party', { players, random } = g, n = options.started ?? players.length, hurry = players.length > 4 ? 0.7 : 1; // shorter pauses when many wait
+  g.from = !down ? 0 : n > 4 ? 101 : 301; g.each = n > 5 ? 2 : 3; // a crowd starts lower, so somebody can finish, and throws fewer darts a turn
   for (const p of players) p.score = g.from;
-  g.rounds = ROUNDS[g.mode][players.length - 1] ?? 1; g.round = 1; g.lowIsBest = down;
+  g.rounds = ROUNDS[g.mode][n - 1] ?? 1; g.round = 1; g.lowIsBest = down;
   g.stuck = []; g.dart = null; g.aim = null; g.start = players[0].score; g.taken = 0; g.note = '';
   // Balloons first, then the other stages in any order, and round again but quicker.
   g.plan = [0, ...[1, 2, 3].map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((v) => v[1])]; g.gone = []; g.mix = random(); g.lucky = 0;
@@ -128,6 +128,8 @@ export function createDarts(options) {
     intro();
   }
 
+  /** Somebody new: they throw in this round, after the others. */
+  g.join = (p) => { if (g.phase === 'over') return null; if (g.phase !== 'intro') return false; g.add(p).score = g.from; return true; };
   g.input = (id, msg, lag = 0) => {
     const p = g.current;
     if (!p || p.id !== id || !msg || (g.phase !== 'ready' && !(g.phase === 'stick' && msg.t === 'aim'))) return false;

@@ -5,8 +5,8 @@ import { createShell } from './shell.js';
 
 export const SPORTS = [{ id: 'donkey', name: 'Pin the Tail', controller: 'point', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
-export function createSport({ canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createDonkey({ players, random }), view = createDonkeyScene(canvas, { players: g.players });
+export function createSport({ canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
+  const g = game ?? createDonkey({ players, random }), view = createDonkeyScene(canvas, { players: g.players });
   const tone = (...a) => sound?.tone?.(...a);
   return createShell({
     id: 'donkey', g, view, watching, send, toast, sound, plain: ['t'], rows: { pins: 3, stuck: 5 },

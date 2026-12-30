@@ -52,6 +52,7 @@ export function preyAt(a, t) {
   return [wrap(a[5] + a[6] * age), a[7] + Math.sin(age * 2.2 + a[0]) * 0.08]; // ducks and the goose fly, bobbing
 }
 
+const LAST_IN = 15; // seconds: with less than this left nobody new comes in
 export function createOutdoors(options) {
   const mode = MODES.some((m) => m.id === options.mode) ? options.mode : 'fish';
   const g = createMatch({ ...options, mode }, () => ({
@@ -153,6 +154,8 @@ export function createOutdoors(options) {
     else { p.huntPts += PREY[best[1]].points; p.hits++; if (best[1] === 3) add(p, 'goose'); if (best[1] === 2) add(p, 'deer'); g.puffs.push([who, round(bx), round(by), best[1], g.clock]); g.event(best[1] === 3 ? 'goose' : 'hit', best[1] === 3 ? `${p.name} got the golden goose! +50` : '', p.id); }
   }
 
+  /** Somebody new: they cast at once, unless it is nearly over. */
+  g.join = (p) => { if (g.phase === 'over' || g.left() < LAST_IN) return null; g.add(p); return true; };
   g.input = (id, msg, lag = 0) => {
     const p = players.find((q) => q.id === id);
     if (!p || !msg || g.phase !== 'play') return;

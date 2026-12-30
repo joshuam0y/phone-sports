@@ -7,8 +7,8 @@ const HUNT_HELP = 'Point your phone at the screen. Flick up to shoot.';
 
 export const SPORTS = [{ id: 'fishing', name: 'Fishing', controller: 'rod', minPlayers: 1, maxPlayers: 8, modes: [{ id: 'fish', name: 'Most weight' }] }];
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createOutdoors({ mode, players, random }), view = createOutdoorsScene(canvas, { players: g.players });
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
+  const g = game ?? createOutdoors({ mode, players, random }), view = createOutdoorsScene(canvas, { players: g.players });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   return createShell({
     id: 'fishing', g, view, watching, send, sound,

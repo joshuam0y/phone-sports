@@ -7,12 +7,12 @@ import { withWaiting } from '../cup-stage.js';
 export const SPORTS = [{ id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', controller: 'bowl', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const BUTTONS = [{ id: 'left', label: 'Step left' }, { id: 'right', label: 'Step right' }, { id: 'aimLeft', label: 'Aim left' }, { id: 'aimRight', label: 'Aim right' }];
 
-export function createSport({ mode = 'full', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, guards = 'off' }) {
-  const g = createBowling({ mode, players, random, guards: guards === 'on' }), card = cardFor(mode), short = mode === 'short';
+export function createSport({ mode = 'full', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, guards = 'off', started: first, game }) {
+  const g = game ?? createBowling({ mode, players, random, guards: guards === 'on', started: first }), card = cardFor(mode), short = mode === 'short';
   const view = createBowlingScene(canvas, { players: g.players, frames: g.frames, card, short });
   const mirror = watching ? new Mirror(['ball', 't', 'aim'], ['pins']) : null;
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
-  let frame = g.frame(), seen = 0, final = null, started = false, rumble = 0;
+  let frame = g.frame(), seen = g.joined ? g.eventId : 0, final = null, started = false, rumble = 0;
 
   function onEvent([, kind, text]) {
     view.event(kind);
@@ -31,6 +31,7 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
     }
   }
   const sport = {
+    join: (player) => g.join(player), game: g,
     update(dt) {
       dt = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
       if (watching) { mirror.tick(dt); frame = mirror.now() || frame; } else { g.update(dt); frame = g.frame(); }

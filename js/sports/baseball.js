@@ -40,13 +40,13 @@ function createBoard(g) {
   };
 }
 
-export function createSport({ mode = 'derby', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createBaseball({ mode, players, random }), derby = g.derby;
+export function createSport({ mode = 'derby', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started: first, game }) {
+  const g = game ?? createBaseball({ mode, players, random, started: first }), derby = g.derby;
   const view = createBaseballScene(canvas, { derby, each: g.each, innings: g.innings, players: g.players, teams: g.teams });
   const mirror = watching ? new Mirror(['ball', 'clock', 't', 'swing', 'field', 'aim'], ['run']) : null;
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   const board = createBoard(g);
-  let frame = g.frame(), ticks = 9, seen = 0, final = null, started = false;
+  let frame = g.frame(), ticks = 9, seen = g.joined ? g.eventId : 0, final = null, started = false;
 
   const cheer = (v) => { noise(1.6, 1400, 0.3 * v); noise(1.1, 2600, 0.2 * v); };
   function onEvent([, kind, text]) {
@@ -84,6 +84,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
     frame.run = frame.run.map((r, i) => [b.run[i][0], r[1], r[2], ...b.run[i].slice(3)]);
   }
   return {
+    join: (player) => g.join(player), game: g,
     update(dt) {
       dt = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
       if (watching) { mirror.tick(dt); frame = mirror.now() || frame; settle(); } else { g.update(dt); frame = g.frame(); }

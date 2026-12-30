@@ -7,8 +7,8 @@ export const SPORTS = [{ id: 'frisbee', name: 'Frisbee', controller: 'disc', min
 const windWords = (w) => (Math.abs(w) < 0.15 ? 'No wind' : `Wind blows ${w > 0 ? 'right' : 'left'}${Math.abs(w) > 0.8 ? ' hard' : ''}`);
 const count = (n) => `${n} ${n === 1 ? 'throw' : 'throws'}`;
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
-  const g = createFrisbee({ mode, players, random }), view = createFrisbeeScene(canvas, { players: g.players, mode: g.mode }), course = g.mode === 'course';
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
+  const g = game ?? createFrisbee({ mode, players, random, started }), view = createFrisbeeScene(canvas, { players: g.players, mode: g.mode }), course = g.mode === 'course';
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), chime = (list, gain = 0.2) => list.forEach((f, i) => tone(f, 0.2, { type: 'triangle', gain, delay: i * 0.07 }));
   return createShell({
     id: 'frisbee', g, view, watching, send, sound, whole: true, toast: (words, ms) => { if (!String(words).startsWith('+')) toast(words, ms); }, // points pop up where they were made
