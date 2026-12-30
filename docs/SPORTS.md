@@ -55,7 +55,7 @@ button: {t:'button', id}                             one of phoneState.buttons
 ```
 `phoneState` may add `stroke: 'over' | 'under'` when a racket game expects a serve or a high ball, or `'point'` when a sword should point at the screen. docs/MOTION.md compares every motion with the real one.
 
-Swordplay's Fight has its own rules (`sword-fight-core.js`) and draws its bars and big words itself (`sword-fight-hud.js`); which blade stops which slash is shared (`sword-rules.js`).
+Swordplay's Fight has its own rules (`sword-fight-core.js`) and draws its bars and big words itself (`sword-fight-hud.js`); which blade stops which slash is shared (`sword-rules.js`). Its arenas are a plain list, `ARENAS` in `sword-arenas.js` (id, name); `createSport({ arena: id })` fixes one, otherwise every fight is somewhere else.
 Host -> phone `{t:'feel', kind:'hit'|'miss'|'good'|'bad'}` triggers a sound and a screen flash. With `say` it also shows those words; a core that uses `shell.js` writes `g.event('feel', 'miss|A bit softer', id)`.
 
 ## Basketball, darts, boxing, archery

@@ -15,7 +15,7 @@ const CSS = `.fight-ui{position:absolute;inset:0;pointer-events:none;overflow:hi
 .fight-ui .row{font-size:calc(var(--v)*6.4);color:#ffd23f;margin-top:calc(var(--v)*1.4);transform-origin:0 50%} .fight-ui .r .row{text-align:right;transform-origin:100% 50%} .fight-ui .pop{animation:fight-pop .3s} @keyframes fight-pop{0%{transform:scale(1.7)}}
 .fight-ui .middle{position:absolute;left:0;right:0;top:18%;display:grid;justify-items:center;gap:calc(var(--v)*1.2);text-align:center} .fight-ui .middle.down{top:auto;bottom:13%} .fight-ui .big{font-size:calc(var(--v)*13)} .fight-ui .big.go{animation:fight-big .35s} @keyframes fight-big{0%{transform:scale(2.1);opacity:0}} .fight-ui .big b{color:color-mix(in srgb,var(--b,#fff) 72%,#fff)} .fight-ui .big b~b{color:color-mix(in srgb,var(--b2,#fff) 72%,#fff)} .fight-ui .big.vs{font-size:calc(var(--v)*9.5)} .fight-ui .big small{font-size:.5em;margin:0 .5em}
 .fight-ui .sub{font-size:calc(var(--v)*4.6);padding:.25em .8em;border-radius:.6em;color:#1c1530;background:#fffdf3ee;white-space:normal;max-width:84vw} .fight-ui .sub:empty{display:none}
-.fight-ui .cue{position:absolute;left:50%;bottom:calc(var(--v)*3);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--v)*3);padding:calc(var(--v)*1.6) calc(var(--v)*4) calc(var(--v)*2.6);border-radius:calc(var(--v)*3);color:#1c1530;background:#fffdf3f2;font-size:calc(var(--v)*6);line-height:1.05;overflow:hidden;box-shadow:0 0 0 calc(var(--v)*.8) #1fa7d6} .fight-ui .cue[data-super]{box-shadow:0 0 0 calc(var(--v)*.8) #ff5a36} .fight-ui .cue svg{width:calc(var(--v)*15);height:calc(var(--v)*15);flex:none} .fight-ui .cue i{position:absolute;left:0;right:0;bottom:0;height:calc(var(--v)*1.1);background:#1fa7d6;transform-origin:0 50%} .fight-ui .cue[data-super] i{background:#ff5a36}
+.fight-ui .cue{position:absolute;left:50%;bottom:calc(var(--v)*3);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--v)*3);padding:calc(var(--v)*1.6) calc(var(--v)*4) calc(var(--v)*2.6);border-radius:calc(var(--v)*3);color:#1c1530;background:#fffdf3f2;font-size:calc(var(--v)*6);line-height:1.05;white-space:nowrap;overflow:hidden;box-shadow:0 0 0 calc(var(--v)*.8) #1fa7d6} .fight-ui .cue[data-super]{box-shadow:0 0 0 calc(var(--v)*.8) #ff5a36} .fight-ui .cue svg{width:calc(var(--v)*15);height:calc(var(--v)*15);flex:none} .fight-ui .cue i{position:absolute;left:0;right:0;bottom:0;height:calc(var(--v)*1.1);background:#1fa7d6;transform-origin:0 50%} .fight-ui .cue[data-super] i{background:#ff5a36}
 .fight-ui .next{position:absolute;left:calc(var(--v)*3);bottom:calc(var(--v)*3);padding:.35em .8em;border-radius:.6em;font-size:calc(var(--v)*3.6);color:#1c1530;background:#fffdf3e6} .fight-ui [hidden]{display:none!important}
 body:has(.fight-ui) #arcadeHud :is(.ac-title,.ac-scores){display:none}`;
 // A sword that points to the right, turned to where the blade has to be. The same for the one who looks at the screen.
@@ -31,7 +31,7 @@ export function answer(cut) {
 export function coming(f) {
   const foe = f.men.find((m) => m[1] < 0 && m[7] === 7), me = f.men.find((m) => m[1] >= 0);
   if (!foe || !me || f.ph !== 'fight') return null;
-  const [turn, words] = answer(foe[9]); return { turn, words, left: 1 - foe[8], big: Boolean(f.bars[foe[0]]?.[3]) };
+  const [turn, words] = answer(foe[9]), left = 1 - foe[8]; return f.bars[foe[0]]?.[3] ? { turn: Math.sin(foe[8] * 22), words: 'Super hit coming! Hit first!', left, big: true } : { turn, words: `Block! ${words}`, left, big: false }; // a super hit cannot be blocked
 }
 
 export function createFightHud(canvas, players) {
@@ -74,12 +74,12 @@ export function createFightHud(canvas, players) {
         const m = f.men[i], [fill, combo, wins, , tired] = f.bars[i], hp = m[6], who = m[1] + '/' + m[12];
         if (s.who !== who) { s.who = who; text(s.name, nameOf(m)); s.root.style.setProperty('--c', colorOf(m)); s.white = hp; }
         s.white = hp > s.white ? hp : Math.max(hp, s.white - dt * (m[7] === 3 ? 0.05 : 0.5)); s.hp.style.transform = `scaleX(${hp})`; s.lag.style.transform = `scaleX(${s.white.toFixed(3)})`; const state = hp > 0.5 ? 'ok' : hp > 0.25 ? 'mid' : 'low'; if (s.hp.dataset.s !== state) s.hp.dataset.s = state;
-        s.power.style.transform = `scaleX(${fill})`; s.root.classList.toggle('full', fill >= 1); text(s.say, f.ph !== 'fight' ? '' : fill >= 1 ? 'Swing big!' : tired && m[1] >= 0 ? 'Out of breath' : '');
+        s.power.style.transform = `scaleX(${fill})`; s.root.classList.toggle('full', fill >= 1); text(s.say, f.ph !== 'fight' ? '' : fill >= 1 ? (m[1] >= 0 ? 'Swing big!' : '') : tired && m[1] >= 0 ? 'Out of breath' : '');
         s.pips.forEach((p, k) => { hide(p, f.need < 2); p.classList.toggle('on', wins > k); });
         if (combo !== s.combo) { if (combo > 1) { text(s.row, `${combo} hits!`); again(s.row, 'pop'); s.shown = 1.1; } s.combo = combo; } s.shown -= dt; hide(s.row, s.shown <= 0);
       });
       middleOf(f);
-      const c = coming(f); hide(cue, !c); if (c) { blade.setAttribute('transform', `rotate(${Math.round(-c.turn * 180 / Math.PI)})`); text(how, c.big ? `Super hit! ${c.words}` : `Block! ${c.words}`); time.style.transform = `scaleX(${c.left.toFixed(3)})`; cue.toggleAttribute('data-super', c.big); }
+      const c = coming(f); hide(cue, !c); if (c) { blade.setAttribute('transform', `rotate(${Math.round(-c.turn * 180 / Math.PI)})`); text(how, c.words); time.style.transform = `scaleX(${c.left.toFixed(3)})`; cue.toggleAttribute('data-super', c.big); }
       const [x, y] = f.line, name = (i) => players[i]?.name ?? ''; hide(next, x === undefined || Boolean(c)); if (x !== undefined) text(next, `Next: ${name(x)} against ${y === undefined ? 'the winner' : name(y)}`);
     },
     dispose() { ui.remove(); },

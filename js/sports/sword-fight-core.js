@@ -2,6 +2,7 @@
 // They stand on a line, x from left to right. A slash and a block work as everywhere in Swordplay (sword-rules.js).
 import { clamp, createMatch, num, round } from './match.js';
 import { add, most, tallies } from '../tally.js';
+import { ARENAS, arenaAt } from './sword-arenas.js';
 import { KEEP, SLASH, angles, stops, wrap } from './sword-rules.js';
 
 const Q = Math.PI / 2, DOWNWARD = [-Q], SIDES = [0, Math.PI], STRAIGHT = [-Q, 0, Math.PI, Q], WAYS = [...STRAIGHT, Q / 2, -Q / 2, 3 * Q / 2, -3 * Q / 2];
@@ -14,7 +15,7 @@ export const FIGHTERS = [
   { name: 'Buzzy Bea', tip: 'Always cuts from the side. Hold your sword upright!', style: 'double', cuts: SIDES, tell: 1, gap: [1.1, 2], guard: 0.2, smart: 0.1, power: 0.45, thick: 0.92, tough: 0.15, fill: 0.5 },
   { name: 'Sir Clank', tip: 'Hides behind his sword. Block his swing, then hit back!', style: 'plain', cuts: STRAIGHT, tell: 0.95, gap: [1, 1.9], guard: 0.75, smart: 0.3, power: 0.75, thick: 0.85, tough: 0.35, fill: 0.7 },
   { name: 'Slippery Sal', tip: 'Likes to change his mind. Keep watching!', style: 'feint', cuts: STRAIGHT, tell: 0.85, gap: [0.8, 1.6], guard: 0.4, smart: 0.5, power: 0.8, thick: 0.8, tough: 0.45, fill: 0.85 },
-  { name: 'Queen Coral', tip: 'The champion. She can do it all!', style: 'both', cuts: WAYS, tell: 0.78, gap: [0.7, 1.4], guard: 0.55, smart: 0.7, power: 0.92, thick: 0.75, tough: 0.6, fill: 1 },
+  { name: 'Queen Coral', tip: 'The champion. She can do it all!', style: 'both', cuts: WAYS, tell: 0.78, gap: [0.7, 1.4], guard: 0.55, smart: 0.7, power: 1, thick: 0.68, tough: 0.7, fill: 1 },
 ];
 export const LADDER = 11; // the kind of the first of them, for the scene
 export const HEALTH = 100, SUPER = 28, BIG = 0.6; // a super hit; how hard a swing has to be to become one (the third try always is)
@@ -26,6 +27,8 @@ export function createFight(options) {
   const { players, random } = g, n = players.length, alone = n === 1;
   const between = (a, b) => a + random() * (b - a), pickOf = (list) => list[Math.floor(random() * list.length)];
   // Who fights next: the first two of the line. The winner goes to the back of it, so eight people make a proper knockout and nobody waits longer than they must.
+  // Where: the arena somebody chose, or another one every fight, beginning with number `from`.
+  const chosen = arenaAt(options.arena), from = Math.abs(Math.floor(num(options.from, Math.floor(random() * ARENAS.length)))); let matches = 0; g.arena = 0;
   g.line = alone ? [] : players.map((p, i) => i);
   g.level = 0; g.beaten = 0; g.tries = 1; // one person: which computer, and one more try against the first that wins
   g.men = []; g.round = 0; g.need = 2; g.heat = 0; g.slow = 0; g.left = SPAN.ROUND; g.length = SPAN.ROUND; g.extra = false; g.winner = -1; g.how = 0; g.fought = 0;
@@ -46,6 +49,7 @@ export function createFight(options) {
     g.left = g.length; g.extra = false; g.slow = 0; g.winner = -1; g.how = 0;
   }
   function match() { // the next two
+    g.arena = chosen >= 0 ? chosen : (from + matches++) % ARENAS.length;
     const pair = alone ? [0, -1] : [g.line.shift(), g.line.shift()];
     g.final = !alone && !g.line.length;
     g.need = n < 4 || g.final ? 2 : 1; g.length = g.need > 1 ? SPAN.ROUND : SPAN.SHORT;
@@ -95,19 +99,20 @@ export function createFight(options) {
   const push = (m, metres) => { m.vx += side(m) * metres * 6; m.pushed = 0.4; }; // slows down at 6 a second
   function hurt(m, t, much) { t.hp = Math.max(0, t.hp - much * (t.hp < 30 ? 0.75 : 1) * (t.who < 0 ? t.skill.thick : 1)); if (t.hp <= 0) end(m.slot, 1); }
   function parried(m, by) {
-    const heavy = m.big; m.combo = 0; m.again = false; by.shield -= heavy ? 1 : 0.3; charge(by, 0.24); add(players[by.who], 'blocks');
-    push(by, heavy ? 0.7 : 0.15);
-    if (by.shield <= 0) { // worn down, or a super hit: the sword is pushed away
+    m.combo = 0; m.again = false; by.shield -= 0.3; charge(by, 0.24); add(players[by.who], 'blocks');
+    push(by, 0.15);
+    if (by.shield <= 0) { // worn down: the sword is pushed away
       Object.assign(by, { guard: false, cover: 0, stun: 0.7, tell: 0, shield: 0.4 }); feel(by, 'bad'); feel(m, 'hit'); g.event('clang', '', by.slot); g.event('stun', '', by.slot);
     } else { Object.assign(m, { stun: human(m) ? 0.8 : 1.3, at: -1, wait: Math.max(m.wait, 0.7) }); push(m, 0.15); feel(by, 'good'); feel(m, 'miss'); g.event('clang', '', by.slot); g.event('stun', '', m.slot); }
-    hurt(m, by, heavy ? m.force * 0.35 : m.force * 0.1);
+    hurt(m, by, m.force * 0.1);
   }
   function wound(m, t) {
     m.combo = g.clock - m.chain < CHAIN ? m.combo + 1 : 1; m.chain = g.clock; t.combo = 0; m.hits++;
     if (m.who >= 0) { add(players[m.who], 'hits'); most(players[m.who], 'row', m.combo); } add(players[t.who], 'taken');
     const much = m.force * (t.stun > 0.3 ? 1.3 : 1) * (1 + 0.08 * Math.min(4, m.combo - 1)), last = m.combo >= MOST;
     charge(m, m.big ? 0 : 0.05 + 0.006 * m.force); charge(t, 0.06);
-    const goesOn = t.tell > 0 && !m.big && random() < t.skill.tough; // the tough ones finish what they started
+    const heavy = t.tell > 0 && t.fill >= 1; if (heavy) { t.fill = 0.5; g.event('saved', '', t.slot); if (human(m)) feel(m, 'good|You stopped it!'); } // nothing blocks a super hit, but whoever strikes first stops it
+    const goesOn = t.tell > 0 && !heavy && !m.big && random() < t.skill.tough; // the tough ones finish what they started
     Object.assign(t, { hurt: HURT, stun: goesOn ? 0 : 0.36, safe: last ? 1 : 0.32, guard: false, cover: 0, ...(!goesOn && { at: -1, tell: 0, again: false, wait: Math.max(t.wait, 0.5) }) });
     if (m.big) Object.assign(t, { down: 1.5, stun: 0, safe: 2, combo: 0 });
     push(t, m.big ? 1.5 : last ? 1.1 : 0.32);
@@ -118,7 +123,8 @@ export function createFight(options) {
   function land(m) {
     const t = other(m);
     if (t.safe > 0 || t.down > 0 || Math.abs(t.x - m.x) > REACH) return;
-    if (t.guard && stops(t.held, m.dir)) return parried(m, t);
+    if (t.guard && m.big) { t.shield = 0.3; g.event('broken', '', t.slot); } // a super hit goes right through a block
+    else if (t.guard && stops(t.held, m.dir)) return parried(m, t);
     if (t.at >= 0 && !t.landed && !m.big) { // both at once: the stronger one gets through
       if (t.big || t.force > m.force * 1.15) return;
       if (m.force <= t.force * 1.15) { for (const f of g.men) { f.at = -1; f.stun = 0.25; f.landed = true; push(f, 0.35); charge(f, 0.06); feel(f, 'miss'); } g.event('clang', '', t.slot); return; }
@@ -145,7 +151,7 @@ export function createFight(options) {
     if (m.again) { m.long = m.tell = SPAN.FOLLOW; return; }
     m.plan = pickOf(s.cuts); m.feint = /feint|both/.test(s.style) && random() < 0.4;
     if (t.guard && random() < s.smart) m.plan = pickOf(s.cuts.filter((w) => !stops(t.held, w)).concat(m.plan));
-    m.long = m.tell = m.fill >= 1 ? Math.max(1.1, s.tell * 1.25) : s.tell * between(0.95, 1.1); if (m.fill >= 1) m.feint = false; // a super hit is told for longer
+    m.long = m.tell = m.fill >= 1 ? Math.max(1.5, s.tell * 1.4) : s.tell * between(0.95, 1.1); if (m.fill >= 1) m.feint = false; // a super hit is told for longer
   }
 
   // ---------- moving ----------
@@ -156,11 +162,12 @@ export function createFight(options) {
     if (g.clock - m.chain > CHAIN) m.combo = 0;
     m.x += m.vx * dt;
     if (m.fly) {
-      if (m.wet) { m.h += (-1.95 + 0.07 * Math.sin(g.clock * 5) - m.h) * Math.min(1, dt * 3); m.vx = 0; return false; } // bobbing about
+      const land = ARENAS[g.arena].land;
+      if (m.wet) { m.vx = 0; const bob = land === 'hot' ? -2 + 1.3 * Math.abs(Math.sin(g.clock * 6)) : land === 'hay' ? -1.55 : -1.95 + 0.07 * Math.sin(g.clock * 5); m.h += (bob - m.h) * Math.min(1, dt * (land === 'hot' ? 14 : 3)); return false; } // bobbing about, or hopping with a hot seat
       m.vh -= 9.8 * dt; m.h += m.vh * dt;
       if (Math.abs(m.x) < EDGE + 0.3 && m.h < 0) { m.h = 0; m.vh = 2.2; m.vx = side(m) * Math.max(5, Math.abs(m.vx)); } // one bounce on the boards
       m.x = clamp(m.x, -7.3, 7.3); // short of the boats
-      if (m.h <= WATER) { m.h = WATER; m.wet = true; m.vx = 0; g.event('splash', '', m.slot); }
+      if (m.h <= WATER) { m.h = WATER; m.wet = true; m.vx = 0; g.event(land, '', m.slot); }
       return false;
     }
     m.vx *= Math.exp(-6 * dt); m.x = clamp(m.x, -WALL, WALL);
@@ -244,7 +251,7 @@ export function createFight(options) {
   const act = (m) => (m.fly ? [4, 1] : m.lying ? [4, m.down] : m.down > 0 ? [4, clamp((1.5 - m.down) / 0.4, 0, 1) * clamp(m.down / 0.3, 0, 1)] : m.at >= 0 ? [1, m.at / SLASH.end] : m.tell > 0 ? [7, 1 - m.tell / m.long] : m.hurt ? [3, 1 - m.hurt / HURT]
     : m.guard ? [2, m.up] : m.cheer ? [5, (g.clock * 0.8) % 1] : m.walking ? [6, m.stride] : [0, (g.clock * 0.4) % 1]);
   g.frame = () => ({
-    ...g.common(), left: round(g.left), wave: g.round, waves: 3, heat: g.heat, need: g.need, final: g.final ? 1 : 0, tries: g.tries, slow: g.slow > 0 ? 1 : 0, winner: g.winner, how: g.how, extra: g.extra ? 1 : 0, dist: 0, view: [0],
+    ...g.common(), left: round(g.left), wave: g.round, waves: 3, heat: g.heat, need: g.need, final: g.final ? 1 : 0, tries: g.tries, slow: g.slow > 0 ? 1 : 0, arena: g.arena, winner: g.winner, how: g.how, extra: g.extra ? 1 : 0, dist: 0, view: [0],
     men: g.men.map((m) => { const [a, u] = act(m); return [m.slot, m.who, round(m.x), 0, round(-side(m) * Q), round(m.h), round(m.hp / HEALTH), a, round(u), round(a === 7 ? m.plan : a === 1 ? m.dir : m.held), round(m.up * (0.3 + 0.7 * m.shield)), round(clamp(m.hurt ? 0 : m.stun, 0, 1)), m.kind]; }),
     // power bar, hits in a row, rounds won, a super hit under way (or told), out of breath
     bars: g.men.map((m) => [round(m.fill), m.combo, m.wins, (m.at >= 0 && m.big) || (m.tell > 0 && m.fill >= 1) ? 1 : 0, m.tired ? 1 : 0]),

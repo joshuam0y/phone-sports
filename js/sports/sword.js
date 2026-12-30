@@ -1,5 +1,6 @@
 // Swordplay: the phone is the sword. Duel, fight, crowd, slice and free for all. See docs/SPORTS.md.
 import { createSword, MODES, PLATFORM, RIVALS } from './sword-core.js';
+import { ARENAS } from './sword-arenas.js';
 import { coming } from './sword-fight-hud.js';
 import { createSwordScene } from './sword-scene.js';
 import { createShell } from './shell.js';
@@ -9,8 +10,11 @@ export const SPORTS = [{ id: 'sword', name: 'Swordplay', controller: 'sword', mi
 const HOW = 'Swing to slash. Hold still to block.';
 const SAME = [1, 7, 9, 12]; // of a row of men: who, act, dir and kind are never halfway
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null }) {
-  const g = createSword({ mode, players, random }), scene = createSwordScene(canvas, { players: g.players, mode: g.mode }), frameOf = g.frame;
+export { ARENAS };
+let place = Math.floor(Math.random() * ARENAS.length); // another arena for every fight of this evening
+/** arena: the id of one of ARENAS for the whole match; without it every fight is somewhere else. */
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, arena = null, here = () => null }) {
+  const g = createSword({ mode, players, random, arena, from: place++ }), scene = createSwordScene(canvas, { players: g.players, mode: g.mode }), frameOf = g.frame;
   // Always as many views as fit, so that a watching screen knows the shape: -1 is nobody.
   g.frame = () => { const f = frameOf(); return { ...f, view: Array.from({ length: PLATFORM }, (_, i) => f.view[i] ?? -1) }; };
   let latest = null;
@@ -36,7 +40,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     if (g.phase === 'intro' || g.phase === 'ready') return { ...f, stroke: 'point', prompt: 'Point your sword at the screen' };
     if (g.phase === 'between') return { ...f, prompt: g.winner === slot ? 'You won the round!' : foe.wins >= g.need ? 'Well fought!' : 'Shake it off. You can come back!' };
     const c = coming(g.frame());
-    const words = m.down > 0 ? 'Getting up…' : m.stun > 0.4 ? 'Dizzy! Wait a moment' : c ? `Block! ${c.words}` : m.fill >= 1 ? 'Super hit ready! Swing big!' : m.tired ? 'Slow down. Big swings hit harder' : HOW;
+    const words = m.down > 0 ? 'Getting up…' : m.stun > 0.4 ? 'Dizzy! Wait a moment' : c ? c.words : m.fill >= 1 ? 'Super hit ready! Swing big!' : m.tired ? 'Slow down. Big swings hit harder' : HOW;
     return { ...f, yourTurn: true, prompt: words };
   }
   const shell = createShell({
@@ -54,6 +58,9 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (kind === 'round') tone(392, 0.45, { type: 'triangle', gain: 0.2 });
       if (kind === 'stun') [880, 1040, 880].forEach((f, i) => tone(f, 0.1, { gain: 0.07, delay: 0.1 + i * 0.1 }));
       if (kind === 'splash') { noise(0.7, 650, 0.8); noise(0.35, 1800, 0.4); tone(160, 0.3, { to: 60, gain: 0.3 }); }
+      if (kind === 'hay') { noise(0.5, 1500, 0.6); noise(0.2, 400, 0.6); }
+      if (kind === 'hot') { noise(0.9, 3200, 0.45); tone(330, 0.5, { type: 'triangle', to: 990, gain: 0.25 }); }
+      if (kind === 'broken') { for (const [f, k] of [[990, 0.18], [1480, 0.12]]) tone(f, 0.4, { type: 'triangle', to: f / 3, gain: k }); noise(0.3, 2600, 0.6); }
       if (kind === 'slice') { noise(0.1, 3000, 0.5); tone(520, 0.09, { type: 'triangle', to: 880, gain: 0.2 }); }
       if (kind === 'wrong') tone(210, 0.12, { type: 'triangle', to: 150, gain: 0.22 });
       if (kind === 'bomb') { noise(0.6, 260, 1); tone(90, 0.5, { to: 35, gain: 0.5 }); }

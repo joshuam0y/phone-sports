@@ -4,6 +4,8 @@
 // blade [pitch, roll]: right = sin(roll), up = cos(roll) sin(pitch), ahead = cos(roll) cos(pitch).
 import { THREE, Stage, Crowd, createCharacter, pose, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, rng, randomAvatar, FONT } from './baseball-kit.js';
 import { TREES } from '../scene-trees.js';
+import { castleRoof, city, volcano } from './sword-arenas-scene.js';
+import { ARENAS } from './sword-arenas.js';
 import { createFightHud, RIVAL_COLORS } from './sword-fight-hud.js';
 import { createCast, merged, painted, paintSky, withMap } from './scenery.js';
 
@@ -220,6 +222,19 @@ function ribbons(c) {
   if (c.avatar.hat === 'none' && c.avatar.costume === 'none') list.push([merged([[at(roundedBox(0.63, 0.1, 0.61, 0.04, 2), 0, 0.36, -0.015), c.color], [at(roundedBox(0.09, 0.26, 0.03, 0.012, 2), -0.05, 0.26, -0.34, 0.35, 0, 0.3), c.color], [at(roundedBox(0.09, 0.22, 0.03, 0.012, 2), 0.06, 0.28, -0.34, 0.35, 0, -0.35), c.color], [at(roundedBox(0.12, 0.11, 0.06, 0.02, 2), 0, 0.36, -0.33), '#fff8e8']]), 1]);
   return list;
 }
+/** Armour for the fight, over everybody's own clothes: [geometry, number of the part it sits on]. Hats and costumes stay in sight. */
+function armour(c) {
+  const w = c.wide || 1, own = c.color, STEEL = '#c3ccd8', DARK = '#8c98a8', dressed = c.avatar.costume !== 'none', k = dressed ? 1.13 : 1, list = [];
+  list.push([merged([
+    [at(roundedBox(0.62 * w * k, 0.44, 0.43 * w * k, 0.09, 2), 0, 0.43, 0), STEEL], [at(roundedBox(0.2, 0.36, 0.05, 0.02, 2), 0, 0.42, 0.215 * w * k), own], [at(roundedBox(0.64 * w * k, 0.07, 0.45 * w * k, 0.03, 2), 0, 0.21, 0), GOLD],
+    [at(roundedBox(0.58 * w * k, 0.14, 0.41 * w * k, 0.05, 2), 0, 0.1, 0), DARK], [at(new THREE.OctahedronGeometry(0.075).scale(1, 1.2, 0.5), 0, 0.46, 0.245 * w * k), GOLD],
+  ]), 0]);
+  for (const i of [4, 7]) list.push([merged([[at(new THREE.SphereGeometry(0.175, 14, 10).scale(1, 0.85, 1), 0, -0.13, 0), STEEL], [at(new THREE.CylinderGeometry(0.165, 0.175, 0.05, 14), 0, -0.03, 0), own]]), i]); // shoulders
+  for (const i of [5, 8]) list.push([merged([[at(new THREE.CylinderGeometry(0.115, 0.135, 0.2, 12), 0, 0.03, 0), STEEL], [at(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 12), 0, -0.07, 0), GOLD]]), i]); // forearms
+  for (const i of [2, 3]) list.push([merged([[at(roundedBox(0.27 * k, 0.26, 0.29 * k, 0.05, 2), 0, -0.46, 0.01), STEEL], [at(new THREE.SphereGeometry(0.085, 12, 8).scale(1, 1, 0.6), 0, -0.33, 0.14 * k), GOLD]]), i]); // shins and knees
+  if (c.avatar.hat === 'none' && !dressed) list.push([merged([[at(roundedBox(0.65, 0.12, 0.63, 0.04, 2), 0, 0.385, -0.015), STEEL], [at(roundedBox(0.67, 0.035, 0.65, 0.015, 2), 0, 0.33, -0.015), GOLD], [at(new THREE.OctahedronGeometry(0.07).scale(1, 1.3, 0.5), 0, 0.4, 0.31), own], ...[-1, 1].map((s) => [at(roundedBox(0.07, 0.26, 0.2, 0.03, 2), s * 0.285, 0.2, 0.02), STEEL])]), 1]); // an open helmet, the face and the hair stay free
+  return list;
+}
 const shieldGeometry = () => merged([[new THREE.CylinderGeometry(0.4, 0.4, 0.07, 26).rotateX(Math.PI / 2), '#3f86e0'], [at(new THREE.TorusGeometry(0.4, 0.05, 8, 28), 0, 0, 0.02), GOLD], [at(new THREE.SphereGeometry(0.12, 14, 9).scale(1, 1, 0.6), 0, 0, 0.05), GOLD], ...[0, 1, 2, 3].map((i) => [box(0.09, 0.2, 0.03, 0, 0.23, 0.035).rotateZ(i * Math.PI / 2), CREAM])]);
 
 /** Copies the triangles of a part, joining corners closer than `cell`: round edges need far fewer of them on the screen. */
@@ -269,7 +284,14 @@ let games = 0; // the first game on this screen also shows how to answer a cut
 export function createSwordScene(canvas, { players, mode }) {
   const fight = mode === 'fight', teach = mode !== 'slice' && !fight && ++games < 2;
   const st = new Stage(canvas, { fov: 42, far: 420 }), { scene, camera, renderer } = st;
-  const slice = mode === 'slice', crowdMode = mode === 'crowd', place = crowdMode ? castle(st) : slice ? garden(st) : lagoon(st);
+  const slice = mode === 'slice', crowdMode = mode === 'crowd', built = new Map();
+  let place = fight ? null : crowdMode ? castle(st) : slice ? garden(st) : lagoon(st);
+  /** The arena of this fight. Each is built when it is first needed and then kept; the others are hidden with their lights. */
+  function travel(id) {
+    if (!built.has(id)) { const before = new Set(scene.children), make = { castle: castleRoof, volcano, city }[id] ?? lagoon, p = make(st, { sea, clouds }); built.set(id, { p, kids: scene.children.filter((c) => !before.has(c)), sky: scene.background, fog: scene.fog, sun: st.sun, from: st.sunFrom, hemi: st.hemi }); }
+    for (const [k, b] of built) for (const c of b.kids) c.visible = k === id;
+    const b = built.get(id); scene.background = b.sky; scene.fog = b.fog; st.sun = b.sun; st.sunFrom = b.from; st.hemi = b.hemi; place = b.p; place.id = id; renderer.shadowMap.needsUpdate = true;
+  }
   const cast = createCast(st, players), actors = new Map(), pool = [[], [], [], [], [], [], []], hud = fight ? createFightHud(canvas, players) : null, own = [], blades = {}, skins = {};
   const halo = roundedBox(0.36, 1.12, 0.22, 0.1).translate(0, 0.6, 0), shield = shieldGeometry();
 
@@ -279,7 +301,7 @@ export function createSwordScene(canvas, { players, mode }) {
     if (!geo.attributes.position) {
       const out = { position: [], normal: [], color: [] }, bone = [], weight = [];
       parts.forEach((m, b) => thin(m.geometry, b === 1 ? (a.kind && !fight ? 0.022 : 0.016) : a.kind && !fight ? 0.04 : 0.028, out, () => { bone.push(b, 0, 0, 0); weight.push(1, 0, 0, 0); }));
-      if (!a.kind) for (const [g, b] of ribbons(a.c)) { thin(g, 0.004, out, () => { bone.push(b, 0, 0, 0); weight.push(1, 0, 0, 0); }); g.dispose(); }
+      for (const [g, b] of fight ? armour(a.c) : a.kind ? [] : ribbons(a.c)) { thin(g, 0.004, out, () => { bone.push(b, 0, 0, 0); weight.push(1, 0, 0, 0); }); g.dispose(); }
       for (const key in out) geo.setAttribute(key, new THREE.Float32BufferAttribute(out[key], 3)); geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bone, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4)); if (a.kind) skins[a.kind] = geo;
     }
     if (a.skin) { a.skin.geometry.dispose(); a.skin.geometry = geo; return; }
@@ -510,6 +532,7 @@ export function createSwordScene(canvas, { players, mode }) {
   function render(f, dt) {
     if (held > 0 && frame && f.ph === frame.ph) { held -= dt; f = frame; dt = 0; } // a hit stops the picture for a moment
     if (f.slow) dt *= 0.35;
+    if (fight) { const id = ARENAS[f.arena]?.id ?? 'water'; if (place?.id !== id) travel(id); }
     f.bars?.forEach((q, i) => { const a = f.men[i] && figure(f.men[i]); if (a) a.power = q[0] >= 1 || q[3] > 0; });
     const enter = f.ph !== last; since = enter ? 0 : since + dt; for (const a of own) a.seen = false;
     for (const row of f.men) { const a = actorOf(row); a.seen = true; drive(a, row, row[1] >= 0 ? f.blade?.[row[0]] : null, dt); }
@@ -526,11 +549,15 @@ export function createSwordScene(canvas, { players, mode }) {
   /** A point in front of a fighter, where swords meet. */
   function reach(row, d = 0.75, y = 1.25) { const s = sizeOf(row[12]); return new V(row[2] + Math.sin(row[4]) * d * s, Math.max(row[5], WATER) + y * s, row[3] - Math.cos(row[4]) * d * s); }
   function event(kind, words, slot) {
-    const row = frame?.men.find((m) => m[0] === slot), a = row && figure(row), c = place.crowd;
+    const row = frame?.men.find((m) => m[0] === slot), a = row && figure(row), c = place?.crowd;
     if (kind === 'hit' && row) { const p = reach(row, 0.3), big = row[12] > 2; if (a) a.hurt = 1; late = HOLD; st.shake = Math.max(st.shake, 0.4); flash(p, big ? 1.7 : 1.25, '#ffb52e', 0.18); flash(p, big ? 1 : 0.75, '#ffffff', 0.12); st.fx.emit(13, p, { colors: [GOLD, '#ffffff', a?.color ?? CORAL], speed: 2.6, up: 2.1, size: 0.12, life: 0.45, gravity: 5 }); c?.cheer(0.4); }
     if (kind === 'clang' && row) { const p = reach(row, 0.65); late = HOLD; st.shake = Math.max(st.shake, 0.3); flash(p, 1.5, '#8fe6ff', 0.22); flash(p, 0.8, '#ffffff', 0.14); st.fx.emit(24, p, { colors: ['#ffffff', '#ffe98f', '#8fe6ff'], speed: 3.6, up: 2.9, size: 0.06, life: 0.5, gravity: 8 }); c?.cheer(0.25); }
     if (kind === 'smash' && row) { const p = reach(row, 0.3); if (a) a.hurt = 1; late = 0.16; st.shake = 1; flash(p, 3, '#ffcf3f', 0.34); flash(p, 1.7, '#ffffff', 0.2); st.fx.emit(40, p, { colors: [GOLD, '#ffffff', '#ff8a1f'], speed: 5, up: 3.6, size: 0.17, life: 0.75, gravity: 6 }); st.fx.ring(new V(row[2], 0.05, 0), 2.6, '#ffe48a', 0.7); c?.cheer(1.3); }
     if (kind === 'last' && row) { const p = reach(row, 0.3); late = 0.2; st.shake = 0.9; flash(p, 2.6, '#ffffff', 0.3); st.fx.emit(34, p, { colors: [GOLD, '#ffffff', a?.color ?? CORAL], speed: 4.4, up: 3.2, size: 0.15, life: 0.8, gravity: 4 }); c?.cheer(1.9); }
+    if (kind === 'broken' && row) { const p = reach(row, 0.65); flash(p, 2.2, '#8fe6ff', 0.3); st.fx.emit(26, p, { colors: ['#8fe6ff', '#ffffff', '#5fc8ff'], speed: 5, up: 2.4, size: 0.12, life: 0.7, gravity: 7 }); }
+    if (kind === 'saved' && row) flash(reach(row, 0.2, 1.9), 1.6, '#5fe36a', 0.3);
+    if (kind === 'hay' && row) { const p = new V(row[2], WATER + 0.8, row[3]); st.shake = Math.max(st.shake, 0.4); st.fx.emit(60, p, { colors: ['#ffe08a', '#f2cf63', '#dcb347'], speed: 3, up: 6, size: 0.13, life: 1.6, gravity: 6, drag: 1, flat: 0.25 }); c?.cheer(1.4); }
+    if (kind === 'hot' && row) { const p = new V(row[2], WATER, row[3]); st.shake = Math.max(st.shake, 0.4); st.fx.emit(34, p, { colors: ['#ffd257', '#ff8a1f', '#ff5a24'], speed: 2.4, up: 7, size: 0.16, life: 1, gravity: 10 }); st.fx.emit(22, p, { colors: ['#e9dede', '#c9b8bc'], speed: 0.9, up: 3.4, size: 0.34, life: 1.8, gravity: -0.6, drag: 1.6, delay: 0.3 }); st.fx.ring(p, 2.2, '#ffe08a', 0.9); c?.cheer(1.4); }
     if (kind === 'full' && row) st.fx.ring(new V(row[2], 0.05, 0), 1.3, '#ffd23f', 0.6);
     if (kind === 'stun' && row) st.fx.emit(8, reach(row, 0, 1.9), { colors: ['#ffd83a', '#ffffff'], speed: 1.2, up: 1.4, size: 0.08, life: 0.5, gravity: 2 });
     if (kind === 'splash') { const p = row ? new V(row[2], WATER, row[3]) : new V(0, WATER, -6); st.shake = Math.max(st.shake, 0.35); st.fx.emit(46, p, { colors: ['#ffffff', '#c9f6f4', '#8fe6e0'], speed: 2.1, up: 7.5, size: 0.17, life: 1.15, gravity: 11 }); st.fx.emit(26, p, { colors: ['#ffffff', '#dffbf8'], speed: 4, up: 3, size: 0.2, life: 0.8, gravity: 9 }); st.fx.ring(p, 2.2, '#ffffff', 0.9); st.fx.ring(p, 3.6, '#e2fffb', 1.4, 0.18); c?.cheer(1.4); }
@@ -540,5 +567,5 @@ export function createSwordScene(canvas, { players, mode }) {
     if (kind === 'bomb') boom(row ? reach(row, 1.3) : new V(0, 1.3, -1.3));
     if (kind === 'over') { c?.cheer(1.9); const [x, z] = row ? [row[2], row[3]] : [0, middle]; for (const k of [-1.6, 0, 1.6]) st.fx.emit(46, { x: x + k, y: 0, z: z + Math.abs(k) * 0.3 }, { colors: [GOLD, CORAL, TEAL, '#ffffff', '#ff8fb8', '#8a63e8'], speed: 2.4, up: 8, size: 0.1, life: 2.8, gravity: 4.5, drag: 1.1, flat: 0.25, delay: 0.7 }); }
   }
-  return { render, event, stage: st, resize: () => st.resize(), dispose() { if (st.dead) return; hud?.dispose(); place.undo(); for (const a of own) { a.mat.dispose(); a.edge.dispose(); a.skin.skeleton.dispose(); if (!cast.list.includes(a.c)) a.c.dispose(); } cast.dispose(); halo.dispose(); shield.dispose(); for (const g of Object.values(blades)) g.dispose(); st.dispose(); } };
+  return { render, event, stage: st, resize: () => st.resize(), dispose() { if (st.dead) return; hud?.dispose(); if (fight) for (const b of built.values()) { b.p.undo(); b.sun.shadow.dispose?.(); b.sun.dispose?.(); } else place.undo(); for (const a of own) { a.mat.dispose(); a.edge.dispose(); a.skin.skeleton.dispose(); if (!cast.list.includes(a.c)) a.c.dispose(); } cast.dispose(); halo.dispose(); shield.dispose(); for (const g of Object.values(blades)) g.dispose(); st.dispose(); } };
 }

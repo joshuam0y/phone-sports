@@ -120,7 +120,7 @@ test('with friends each sport starts in its standard mode; karts keep their trac
   for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) assert.equal(groupMode(id, 2), 'versus');
   assert.equal(groupMode('boxing', 2), 'versus');
   for (const n of [2, 4, 8]) assert.equal(groupMode('airhockey', n), 'versus');
-  assert.equal(groupMode('sword', 2), 'duel');
+  assert.equal(groupMode('sword', 2), 'fight');
   assert.equal(groupMode('sword', 3), 'melee');
   assert.equal(groupMode('karts', 4), null);
   assert.equal(groupMode('fishing', 2), 'fish'); assert.equal(groupMode('hunting', 2), 'points');
