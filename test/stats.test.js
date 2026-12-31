@@ -71,7 +71,7 @@ function volley(seed, miss = 0) {
   return { m, told, t: table(V.statsOf(m)).p0 };
 }
 test('stats: volleyball says what somebody won, and shares as percentages', () => {
-  const { t, told, m } = volley(5), kills = m.players[0].tally.kills ?? 0, share = (v) => Number(/^(\d+)%$/.exec(v)[1]);
+  const { t, told, m } = volley(1), kills = m.players[0].tally.kills ?? 0, share = (v) => Number(/^(\d+)%$/.exec(v)[1]);
   assert.ok(kills > 0); assert.equal(share(t['Spikes scored']), Math.round(100 * kills / told.spike));
   assert.ok(Number(t['Points won']) >= kills && Number(t['Points won']) <= m.score[0], JSON.stringify(t));
   assert.equal(share(t['Balls saved']), 100); assert.equal(Number(t.Sets), told.set); assert.equal(t['Good serves'], undefined);
