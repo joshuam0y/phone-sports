@@ -36,8 +36,8 @@ export function fits(raw, own, loose = {}, rows = {}) {
  * near(pid, msg), ahead(frame, list, dt): on a friend's computer, what people at it do right now, and the picture with that in it (js/near.js); list: what has come from the host and is not over yet.
  * great(kind, text, who, frame): worth a replay. The scene hears 'encore' a moment later, when its last frames are on the tape.
  */
-export function createShell({ id, g, view, watching, send, toast, sound, react, tick, plain, lists = [], whole = false, loose = {}, rows = {}, great = () => false, hud, phoneState, near = null, ahead = null }) {
-  const mirror = watching ? new Mirror(plain, lists, whole) : null, key = `${id}/${g.bestKey ?? g.mode}`, solo = g.players.length === 1 && !g.noBest;
+export function createShell({ id, g, view, watching, send, toast, sound, react, tick, plain, lists = [], whole = false, loose = {}, rows = {}, great = () => false, hud, phoneState, near = null, ahead = null, roll = null }) {
+  const mirror = watching ? new Mirror(plain, lists, whole, roll) : null, key = `${id}/${g.bestKey ?? g.mode}`, solo = g.players.length === 1 && !g.noBest;
   let frame = null, seen = g.joined ? g.eventId : 0, final = null, started = false, record = null, encore = 0;
   const now = () => {
     if (g.phase === 'over' && !record) {

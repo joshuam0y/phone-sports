@@ -27,7 +27,7 @@ function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, 
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), row = (n) => (n ? Math.floor(n) : 0);
   const person = (who) => row(who) < g.players.length && who !== null; // only what happens to people is heard, or it is one long din
   const shell = createShell({
-    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k', 'ghosts'], lists: ['things'], whole: true, rows: { k: 24, ghosts: 5, things: 6, looks: 5, view: 0, own: 24 },
+    id: 'karts', g, view, watching, toast, sound, plain: ['t', 'left', 'k', 'ghosts'], lists: ['things'], whole: true, roll: { key: 'k', most: [6, 2, 6, 0.6] }, rows: { k: 24, ghosts: 5, things: 6, looks: 5, view: 0, own: 24 },
     near: (pid, msg) => nearby.tell(pid, msg, performance.now() - playout.lag + lead(pid) * 1000), ahead: (f, list, dt) => nearby.show(f, list, playout.time, dt),
     // 'good:Boost!' is a flash with words of its own
     send: (id, msg) => { const [kind, say] = msg.t === 'feel' ? String(msg.kind).split(':') : []; send(id, kind ? { ...msg, kind, ...(say && { say }) } : msg); },

@@ -1,3 +1,4 @@
+import { createHeartbeat } from './heartbeat.js';
 import { createComings, createNews } from './comings.js';
 import { cleanArm, setArm } from './arm-live.js';
 import { surfaceAt } from './course.js';
@@ -1061,6 +1062,8 @@ function paintCard() {
 const realId = (alias) => (watching ? alias : game.players[/^p\d$/.test(alias) ? alias[1] : -1]?.id ?? alias);
 let previous = performance.now();
 let resting = false;
+const heart = createHeartbeat(frame, () => !watching && (phones.size > 0 || watchers.size > 0));
+document.addEventListener('visibilitychange', heart.look);
 function frame(now) {
   if (watching) playout.tick(now);
   bubbles.frame(now, headOf);
@@ -1069,7 +1072,7 @@ function frame(now) {
   const inPlaza = !arcade.active && game.phase === 'lobby' && !practice && !onRange(range);
   const tour = inPlaza ? party.view() : null, trophy = tour?.stage === 'trophy' && !tour.award;
   const relaxed = inPlaza && lobby.calm && !trophy;
-  if (relaxed && (resting = !resting)) { requestAnimationFrame(frame); return; }
+  if (relaxed && (resting = !resting)) { heart.next(); return; }
   const dt = Math.min(0.1, (now - previous) / 1000);
   previous = now;
   followMusic(now);
@@ -1078,7 +1081,7 @@ function frame(now) {
     arcade.frame(dt);
     if (!watching) stands.frame(dt);
     keepSending(dt);
-    requestAnimationFrame(frame);
+    heart.next();
     return;
   }
 
@@ -1106,13 +1109,13 @@ function frame(now) {
     }
     lobby.frame(dt, { selected, choosing: !tour, ceremony: trophy ? tour.list.map((p) => ({ ...p, id: realId(p.id) })) : null, relaxed, practicing: watching ? null : practicing });
     keepSending(dt);
-    requestAnimationFrame(frame);
+    heart.next();
     return;
   }
 
   if (golfReplay && playGolfReplay(dt)) {
     keepSending(dt);
-    requestAnimationFrame(frame);
+    heart.next();
     return;
   }
 
@@ -1144,7 +1147,7 @@ function frame(now) {
     ball.events = [];
   }
   keepSending(dt);
-  requestAnimationFrame(frame);
+  heart.next();
 }
 
 // ---------- music for wherever the players are ----------
@@ -1639,4 +1642,4 @@ startScreenVoice({
   volume(id) { const mine = playersHere(); return mine && lobby.open ? loudness(watching ? voiceWho.get(id) : id, mine, lobby.places()) : 1; },
 });
 window.__screenTest = Object.assign(arcade, { lobby, party, view, sound, golf: () => game, __swing: (power) => swing(game.players[game.turn].id, power, 0) }); // for the end-to-end tests
-requestAnimationFrame(frame);
+heart.next();

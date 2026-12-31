@@ -205,9 +205,17 @@ export function blend(a, b, u, plain, lists, whole = false) {
 }
 /** Shared watcher clock: shows every snapshot at its own moment, a little late (js/playout.js). An older host does not say when
  * it made them; then the last two are played as they come. */
+const ROLL = 250; // ms
+/** `b`, a little later: the first numbers of every row go on as they did from `a` to `b`. most: what they can change between two pictures; more is a jump. */
+function rollOn(a, b, u, { key, most }) {
+  return { ...b, [key]: b[key].map((row, n) => {
+    const o = a[key]?.[n]; if (!o) return row;
+    return row.map((v, i) => { const m = most[i], d = v - o[i]; return m && Math.abs(d) < m ? v + d * u : v; });
+  }) };
+}
 export class Mirror {
   /** whole: places, laps and other counts jump from one to the next instead of being 3.5 for a moment. */
-  constructor(plain, lists, whole) { this.keys = [plain, lists, whole]; this.a = this.b = null; this.at = 0; this.gap = 0.05; this.list = []; }
+  constructor(plain, lists, whole, roll = null) { this.roll = roll; this.keys = [plain, lists, whole]; this.a = this.b = null; this.at = 0; this.gap = 0.05; this.list = []; this.was = null; }
   push(s) {
     const at = playout.stamp;
     if (at !== null) {
@@ -221,8 +229,10 @@ export class Mirror {
   now() {
     const list = this.list, t = playout.time ?? -Infinity;
     if (list.length) {
-      while (list.length > 1 && list[1].at <= t) list.shift();
-      const [a, b] = list;
+      while (list.length > 1 && list[1].at <= t) this.was = list.shift();
+      const [a, b] = list, w = this.was;
+      // Nothing came for a moment (Wi-Fi): karts roll on the way they went instead of standing still.
+      if (!b && this.roll && w && t > a.at && a.at - w.at < 200 && w.s.ph === a.s.ph) return rollOn(w.s, a.s, Math.min(t - a.at, ROLL) / (a.at - w.at), this.roll);
       return !b || t <= a.at || b.at - a.at > 500 ? a.s : blend(a.s, b.s, (t - a.at) / (b.at - a.at), ...this.keys);
     }
     return this.b && blend(this.a, this.b, clamp(this.at / (this.gap * 1.1), 0, 1), ...this.keys);
