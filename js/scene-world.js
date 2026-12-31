@@ -5,6 +5,7 @@ import { LOOP_SHIFT } from './physics.js';
 import { clamp, lerp, smooth, rng, noise2, mergeColored, disposeTree } from './scene-util.js';
 import { THEMES, themeOf } from './themes.js';
 import { PROPS, TREES, wheelGeometry } from './scene-trees.js';
+import { FONT } from './fonts.js';
 
 export { pineGeometry, roundGeometry } from './scene-trees.js';
 export const HORIZON = THEMES.lake.horizon;
@@ -525,7 +526,7 @@ function buildTargets(hole, ground) {
     flat(new THREE.PlaneGeometry(wide, 0.7 * k), 0xffffff, 0.75, hole.tee.x, z);
     const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 128;
     const c = canvas.getContext('2d'); c.fillStyle = yd % 100 ? '#0c8f97' : '#e8337f'; c.beginPath(); c.roundRect(4, 4, 248, 120, 46); c.fill(); c.lineWidth = 9; c.strokeStyle = '#ffffff'; c.stroke();
-    c.fillStyle = '#ffffff'; c.font = '900 92px "Arial Rounded MT Bold", Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(yd), 128, 69);
+    c.fillStyle = '#ffffff'; c.font = `900 92px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(yd), 128, 69);
     const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
     for (const s of [-1, 1]) {
       const x = hole.tee.x + s * (hole.width + 1.5), y = ground(x, z), board = new THREE.Mesh(new THREE.PlaneGeometry(4.4 * k, 2.2 * k), new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide }));

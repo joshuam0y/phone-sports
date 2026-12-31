@@ -2,6 +2,7 @@
 import { THREE, Stage, Crowd, Trail, sign, text, pose, flip, runPose, teamAvatar, createCharacter, at, box, cyl, clamp, lerp, smooth, roundedBox, rng } from './baseball-kit.js';
 import { BASES, FIELDERS, MOUND, ZONE, PERFECT, fenceAt, WALL } from './baseball-core.js';
 import { AVATAR_OPTIONS } from '../avatar.js';
+import { FONT } from '../fonts.js';
 
 const RAD = Math.PI / 180, BALL = 0.115;
 const polar = (deg, r) => [Math.sin(deg * RAD) * r, -Math.cos(deg * RAD) * r];
@@ -120,7 +121,7 @@ function createTags(st, players, teams) {
   function look(who, team) {
     const key = who >= 0 ? who : `t${team}`; if (looks.has(key)) return looks.get(key);
     const name = who >= 0 ? players[who].name.slice(0, 10) : '', color = who >= 0 ? players[who].color : teams[team].color, canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 96;
-    const c = canvas.getContext('2d'); c.font = '800 44px sans-serif'; const w = name ? 250 : 0;
+    const c = canvas.getContext('2d'); c.font = `800 44px ${FONT}`; const w = name ? 250 : 0;
     c.fillStyle = '#fffdf3'; if (name) { c.beginPath(); c.roundRect(3, 3, w, 64, 26); c.fill(); }
     c.beginPath(); c.moveTo(98, name ? 60 : 30); c.lineTo(158, name ? 60 : 30); c.lineTo(128, 94); c.fill();
     c.fillStyle = color; if (name) { c.beginPath(); c.roundRect(9, 9, w - 12, 52, 21); c.fill(); }

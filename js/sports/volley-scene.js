@@ -6,6 +6,7 @@ import { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crow
 import { randomAvatar } from '../avatar.js';
 import { createSportQuality } from '../quality.js';
 import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored } from '../scene-util.js';
+import { FONT } from '../fonts.js';
 
 const MAX_PIXELS = 1600 * 1000, TAU = Math.PI * 2;
 const VERB = { bump: 'Bump', set: 'Set', spike: 'Spike' };
@@ -72,7 +73,7 @@ export function createVolleyScene(canvas, match, here = () => null) {
   const words = new Map(), pops = [], sprite = (map) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false })); m.renderOrder = 30; scene.add(m); return m; };
   function word(text, color) {
     const key = text + color;
-    if (!words.has(key)) words.set(key, canvasTexture(512, 128, (x) => { x.font = '900 84px "Arial Rounded MT Bold","Trebuchet MS",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 20; x.strokeStyle = '#14203a'; x.strokeText(text, 256, 66, 490); x.fillStyle = color; x.fillText(text, 256, 66, 490); }));
+    if (!words.has(key)) words.set(key, canvasTexture(512, 128, (x) => { x.font = `900 84px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 20; x.strokeStyle = '#14203a'; x.strokeText(text, 256, 66, 490); x.fillStyle = color; x.fillText(text, 256, 66, 490); }));
     return words.get(key);
   }
   const verb = sprite(word('Bump', '#ffffff')); verb.visible = false; verb.scale.set(1.9, 0.475, 1);

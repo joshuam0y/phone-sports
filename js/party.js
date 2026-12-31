@@ -1,7 +1,7 @@
 // Tournament night on the big screen: choosing the sports, the panel with the standings, what comes next.
 // The rules and points are in tournament.js; main.js starts the sports and says how they ended.
 import { drawAvatar } from './avatar-flat.js';
-import { iconOf, sportById, CATALOG } from './catalog.js';
+import { iconOf, modesFor, sportById, CATALOG } from './catalog.js';
 import { AWARD_TIME, awardsFor, gameLog, soloAward } from './awards.js';
 import { pickGames } from './vote.js';
 import { MAX_SPORTS, MIN_SPORTS, actionFor, cleanTour, cleanView, createTour, isReady, joinTour, keepBest, nextSport, prizesFor, scoreTour, standings, tourMode, tourView } from './tournament.js';
@@ -42,7 +42,8 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
   }
   function start() {
     joinTour(tour, players());
-    const id = tour.sports[tour.index], sport = sportById(id), chosen = tour.modes?.[tour.index];
+    const id = tour.sports[tour.index], sport = sportById(id), wish = tour.modes?.[tour.index], here = players().length;
+    const chosen = wish && modesFor(sport, here, here > 1).some((m) => m.id === wish) ? wish : null; // chosen long ago: somebody may have come or gone since
     if (!play(id, chosen ?? tourMode(sport, players().length, liked(id)), Boolean(chosen), tour.options?.[tour.index])) toast('Somebody has to join first', 1800);
   }
 
@@ -70,8 +71,8 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
   const GONE = 60; // seconds without anybody: that tournament is over
   let empty = 0;
   const nobody = () => !players().some((p) => p.connected !== false);
-  /** The sport nobody has voted for yet is the one that would be next. */
-  const needsVote = () => Boolean(tour?.total) && ((tour.stage === 'play' && !tour.sports[tour.index]) || (tour.stage === 'standings' && !tour.sports[tour.index + 1]));
+  /** Everybody votes on all the games before the first one starts. */
+  const needsVote = () => Boolean(tour?.total) && ['play', 'standings'].includes(tour.stage) && tour.sports.length < tour.total;
 
   function stop(words) {
     if (!tour && !draft) return;
@@ -169,11 +170,13 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     plan() { if (canPlan() && !tour) { draft = []; changed(); } },
     get planning() { return view()?.stage === 'plan'; },
     get running() { return running(); },
-    /** A tournament where everybody votes before every game. */
+    /** A tournament where everybody votes on the games. */
     voted(total) { if (canPlan() && !tour) { draft = null; tour = createTour({ sports: [], total, players: players(), n: Date.now() }); tour.help = true; changed(); } },
     get needsVote() { return !watching && needsVote(); },
     /** What everybody has voted for next. */
     chosen(sport, mode, options) { if (!needsVote()) return; tour.sports.push(sport); (tour.modes ??= [])[tour.sports.length - 1] = mode; (tour.options ??= [])[tour.sports.length - 1] = options ?? null; },
+    /** "Golf, then Karts, then Boxing" */
+    get programme() { return (tour?.sports ?? []).map((id) => sportById(id).name).join(', then '); },
     get chosenMode() { return tour?.modes?.[tour.stage === 'standings' ? tour.index + 1 : tour.index] ?? null; },
     /** Only while the park is on the big screen. */
     tick(dt) {

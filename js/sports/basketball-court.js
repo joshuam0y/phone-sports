@@ -5,6 +5,7 @@ import { ARC, BALL, BOARD, RIM } from './basketball-shot.js';
 import { choicesOf } from '../catalog.js';
 import { clockText } from '../clock.js';
 import { painted, withMap } from './scenery.js';
+import { FONT } from '../fonts.js';
 
 export const CORAL = '#e8653f', TEAL = '#1f8c8f', CREAM = '#fff3da', NAVY = '#28305e', GOLD = '#ffd23f';
 const W = 17, D = 13.4;
@@ -184,7 +185,7 @@ export function createCourt(canvas, { board = [], place = 0 } = {}) {
 /** Names over heads, in everybody's own colour, readable from far away. set(i, x, y, z) puts one there; hide(i). */
 export function createTags(st, people) {
   const list = people.map((p) => {
-    const map = painted(384, 88, (g) => { g.font = '800 52px "Arial Rounded MT Bold","Nunito",system-ui,sans-serif'; const name = String(p.name).slice(0, 14), w = Math.min(370, g.measureText(name).width + 52); g.fillStyle = p.color; g.strokeStyle = '#fffdf3'; g.lineWidth = 6; g.beginPath(); g.roundRect(192 - w / 2, 8, w, 72, 30); g.fill(); g.stroke(); g.strokeStyle = '#00000060'; g.lineWidth = 7; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeText(name, 192, 46, 330); g.fillStyle = '#ffffff'; g.fillText(name, 192, 46, 330); });
+    const map = painted(384, 88, (g) => { g.font = `800 52px ${FONT}`; const name = String(p.name).slice(0, 14), w = Math.min(370, g.measureText(name).width + 52); g.fillStyle = p.color; g.strokeStyle = '#fffdf3'; g.lineWidth = 6; g.beginPath(); g.roundRect(192 - w / 2, 8, w, 72, 30); g.fill(); g.stroke(); g.strokeStyle = '#00000060'; g.lineWidth = 7; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeText(name, 192, 46, 330); g.fillStyle = '#ffffff'; g.fillText(name, 192, 46, 330); });
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true, fog: false })); m.material.userData.textures = [map]; m.renderOrder = 58; m.visible = false; st.scene.add(m); return m;
   });
   return {

@@ -3,6 +3,7 @@ import { THREE, Trail, pose, flip, runPose, at, box, clamp, lerp, smooth, text }
 import { BEAT, FAR, FEEL, RIM, STAND, STOPS, TIPS, flight } from './basketball-core.js';
 import { CORAL, GOLD, NAVY, createCourt, createTags } from './basketball-court.js';
 import { createCast, fromBody, painted } from './scenery.js';
+import { FONT } from '../fonts.js';
 
 const RAD = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0);
 
@@ -34,7 +35,7 @@ export function createBasketballScene(canvas, { players, heats = 1, place = 0 })
     return { g, aim, close, dot, bar, good, mark, word, age: 9, seen: '' };
   });
   const words = ['Great!', ...TIPS.slice(1).map((s) => s.split(':')[0])].map((s, i) => painted(400, 80, (g) => { g.fillStyle = i ? '#1c1530e0' : '#2f9a4ef0'; g.beginPath(); g.roundRect(4, 4, 392, 72, 36); g.fill(); text(g, s, 200, 42, 46, '#fffdf3', 'center', 360); }));
-  const plus = ['+1', '+2', '+3'].map((s, i) => { const map = painted(160, 96, (g) => { g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#1c1530'; g.font = '800 80px "Arial Rounded MT Bold",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(s, 80, 50); g.fillStyle = ['#fffdf3', GOLD, '#7dff9f'][i]; g.fillText(s, 80, 50); }); return map; });
+  const plus = ['+1', '+2', '+3'].map((s, i) => { const map = painted(160, 96, (g) => { g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#1c1530'; g.font = `800 80px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(s, 80, 50); g.fillStyle = ['#fffdf3', GOLD, '#7dff9f'][i]; g.fillText(s, 80, 50); }); return map; });
   const pops = Array.from({ length: 8 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, fog: false })); m.visible = false; m.renderOrder = 72; m.age = 9; scene.add(m); return m; }); let popped = 0;
   // A dotted line shows the way to the hoop, and lights up when it is time.
   const DOTS = 9, dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, fog: false }), DOTS * players.length), tint = new THREE.Color(), spot = new THREE.Object3D();

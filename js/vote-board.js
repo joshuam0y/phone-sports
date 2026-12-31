@@ -48,7 +48,7 @@ export function createVoteBoard({ player, sound }) {
         parts.grid.replaceChildren(...v.cards.map((_, i) => { const card = drawCard(v, i, 'div'); card.append(el('div', 'vote-names')); return card; }));
       }
       const words = wordsOf(v); if (parts.words.textContent !== words) parts.words.textContent = words;
-      showClock(parts.clock, v.phase === 'vote' ? v.left : null);
+      showClock(parts.clock, v.phase === 'vote' && !v.lining ? v.left : null);
       const votes = JSON.stringify(v.votes);
       if (votes !== chips) {
         chips = votes;

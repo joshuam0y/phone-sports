@@ -1,8 +1,8 @@
 // Park name boards. Each board stays at its own spot and turns only about the vertical axis, toward the shared camera.
 import * as THREE from '../vendor/three.module.js';
 import { HOODS, HOOD_GATES } from './plaza.js';
+import { FONT } from './fonts.js';
 
-const FONT = '"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const INK = '#101827', PAPER = '#fffdf3';
 const USUAL_CAMERA = { x: 0, z: 38 };
 const WOOD = '#ff8fb8';

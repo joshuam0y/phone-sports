@@ -8,6 +8,9 @@ export function cleanText(raw) {
   return typeof raw === 'string' ? Array.from(raw.slice(0, 400).replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim()).slice(0, MAX_TEXT).join('') : '';
 }
 
+/** For people who only watch a game. */
+export const FAN = { burst: 1, every: 6000 };
+
 /** Allows short bursts, then about one message every 1.2 s. */
 export function createLimiter({ burst = 5, every = 1200 } = {}) {
   let tokens = burst;

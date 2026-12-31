@@ -1,7 +1,7 @@
 /* Getting in: the whole screen until it worked, a short "You're in!", and the question on the host's phone. */
 #link[data-out] { color:var(--ink); background:var(--shell); gap:18px; font-size:24px; }
 #link[data-out] b { font-size:clamp(38px,11vw,52px); color:var(--flag); }
-#link[data-out] :is(#changeCode,#tryNow) { min-height:76px; padding:12px 34px; font-size:26px; color:#fff; text-shadow:0 1px 0 #0003; background:linear-gradient(#ff6aa6,#ee2b7b 55%); box-shadow:0 7px 0 #a81353,var(--lit); }
+#link[data-out] :is(#changeCode,#tryNow) { min-height:76px; padding:12px 34px; font-size:26px; color:#fff; text-shadow:0 1px 0 #0003; background:linear-gradient(#f2609b,#d92f78 55%); box-shadow:0 7px 0 #a81353,var(--lit); }
 #link[data-out] small { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); left:0; right:0; }
 #link i { display:none; } #link[data-out][data-busy] i { display:block; width:64px; height:64px; border-radius:50%; border:9px solid #f3c9dc; border-top-color:var(--flag); animation:joining 1s linear infinite; }
 @keyframes joining { to { transform:rotate(1turn); } }

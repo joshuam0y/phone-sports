@@ -102,7 +102,8 @@ export function sign(stage, w, h, px, draw, { emissive = true } = {}) {
   };
   stage.scene.add(mesh); return mesh;
 }
-export const FONT = '"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
+export { FONT } from '../fonts.js';
+import { FONT } from '../fonts.js';
 export function text(c, value, x, y, size, color, align = 'center', max) {
   c.font = `800 ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(value, x, y, max);
 }
