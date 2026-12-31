@@ -10,10 +10,10 @@ import { createCup } from '../bracket.js';
 import { withCup } from '../cup-stage.js';
 
 const BLURB = {
-  tennis: 'Big swings by the sea. First to 2 games.',
-  pickleball: 'Paddles in the park. Mind the kitchen! First to 7.',
-  badminton: 'Smash the shuttle in the big hall. First to 7.',
-  tabletennis: 'Quick hands on the rooftop. First to 7.',
+  tennis: 'Full swings, by the sea. First to 2 games.',
+  pickleball: 'Like tennis on a smaller court. First to 7.',
+  badminton: 'Hit the shuttle before it lands. First to 7.',
+  tabletennis: 'Small, quick swings. First to 7.',
 };
 export const SPORTS = Object.keys(SPORT).map((id) => ({ id, name: SPORT[id].name, blurb: BLURB[id], controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: RALLY_MODES.map((m) => ({ ...m })) }));
 

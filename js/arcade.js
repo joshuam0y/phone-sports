@@ -219,7 +219,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!hud.scores) return;
     showClock(time, match.over ? null : clock, true);
     const paused = !watching && !match.seats.some((s) => here(s)), at = seatsHere(match), ours = wordsHere(hud, at);
-    const words = paused ? 'Waiting for the players’ phones' : match.over ? '' : ours.prompt;
+    const words = paused ? 'Waiting for everyone’s phone' : match.over ? '' : ours.prompt;
     const key = JSON.stringify([hud, words, ours.call, match.over]);
     paintHere(at);
     if (key === shownHud) return;
@@ -257,7 +257,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     paintStats(statsTable, stats, (id) => match.seats.find((s) => s.pid === id)?.info);
     const rival = beatenBy(result);
     cardTitle.textContent = rival && !watching && !result.headline ? `You lost to ${rival}` : result.title;
-    cardWait.textContent = `${leaderName() ?? 'The host'} chooses what is next on the phone`;
+    cardWait.textContent = `${leaderName() ?? 'The host'} picks what’s next on their phone`;
     table.replaceChildren(...result.rows.map((r) => {
       const row = el('tr', r.winner ? 'win' : '');
       if (r.cpu === true) row.classList.add('cpu');

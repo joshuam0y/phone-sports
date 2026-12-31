@@ -11,9 +11,9 @@ export const ROWS = [{ z: 12, wide: 5 }, { z: 17, wide: 6.6 }, { z: 22, wide: 7.
 export const STAGES = [{ name: 'Throw it through the rings' }, { name: 'Now they move!' }, { name: 'Gold rush: all points double' }];
 export const HOLES = [
   { name: 'Daisy Meadow', par: 2, basket: [0, 46], trees: [], pond: null, wind: 0, hint: 'Flick it at the basket' },
-  { name: 'The Old Oak', par: 2, basket: [2, 58], trees: [[1.2, 30, 3]], pond: null, wind: 0.3, hint: 'Tilt to go round the oak' },
-  { name: 'Duck Pond', par: 3, basket: [-6, 80], trees: [[9, 66, 1.8]], pond: [-1, 40, 13, 10], wind: 1, hint: 'A good flick clears the pond' },
-  { name: 'Two Pines', par: 3, basket: [7, 64], trees: [[2, 28, 1.9], [13, 45, 1.9]], pond: null, wind: 1.2, hint: 'Mind the wind' },
+  { name: 'The Old Oak', par: 2, basket: [2, 58], trees: [[1.2, 30, 3]], pond: null, wind: 0.3, hint: 'Tilt to go around the oak' },
+  { name: 'Duck Pond', par: 3, basket: [-6, 80], trees: [[9, 66, 1.8]], pond: [-1, 40, 13, 10], wind: 1, hint: 'Flick hard to get over the pond' },
+  { name: 'Two Pines', par: 3, basket: [7, 64], trees: [[2, 28, 1.9], [13, 45, 1.9]], pond: null, wind: 1.2, hint: 'Watch the wind' },
 ];
 export const MOST = 5, CATCH = 1.2; // throws on one hole; metres from the pole that the chains reach
 const ROUND = 30, HURRY = 16, AGAIN = 0.45, REACH = 0.1;
@@ -102,7 +102,7 @@ export function createFrisbee(options) {
       return;
     }
     const h = hole(), [bx, bz] = h.basket;
-    for (const [tx, tz, r] of h.trees) if (Math.hypot(now.x - tx, now.z - tz) < r && now.y < 7) { const a = Math.atan2(bx - tx, bz - tz), side = (before.x - tx) * Math.cos(a) - (before.z - tz) * Math.sin(a) < 0 ? -1 : 1; return rest(p, tx + Math.cos(a) * side * (r + 2), tz - Math.sin(a) * side * (r + 2), 'tree', 'Tock! A tree. Tilt to go round it'); } // on from beside it
+    for (const [tx, tz, r] of h.trees) if (Math.hypot(now.x - tx, now.z - tz) < r && now.y < 7) { const a = Math.atan2(bx - tx, bz - tz), side = (before.x - tx) * Math.cos(a) - (before.z - tz) * Math.sin(a) < 0 ? -1 : 1; return rest(p, tx + Math.cos(a) * side * (r + 2), tz - Math.sin(a) * side * (r + 2), 'tree', 'You hit a tree. Tilt to go around it'); } // on from beside it
     if (d.s > 0.8 && Math.hypot(now.x - bx, now.z - bz) < CATCH) { p.on = 3; d.rest = 0; d.at = { x: bx, z: bz, y: 1 }; return holedOut(p); }
     if (d.s < 1) return;
     const slip = d.s - 1; now.y = Math.max(0.06, 1 - (slip * d.line.range / 1.6) ** 2); // the last bit: down and along the grass

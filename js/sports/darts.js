@@ -32,7 +32,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const mine = p === g.current, status = down ? `${p.score} left` : `${p.score} points`;
       if (!mine) return { prompt: `${g.current.name} is throwing`, status };
       const ready = g.phase === 'ready';
-      return { yourTurn: ready, detect: 'dart', status, prompt: ready ? `Dart ${Math.min(g.each, g.stuck.length + 1)} of ${g.each}: hold, aim, flick` : g.phase === 'intro' ? 'You are up' : g.phase === 'collect' ? `This turn ${g.taken}` : g.note || 'Flying' };
+      return { yourTurn: ready, detect: 'dart', status, prompt: ready ? `Dart ${Math.min(g.each, g.stuck.length + 1)} of ${g.each}: hold, aim, flick` : g.phase === 'intro' ? 'You’re up' : g.phase === 'collect' ? `This turn ${g.taken}` : g.note || 'Flying' };
     },
   });
   // Against the planks left of the board: clear of the board, the blackboard and the player.

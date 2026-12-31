@@ -74,7 +74,7 @@ test('nobody is told a place before it is certain', () => {
     const c = createCup({ players: people(n), random: random(n) });
     while (c.phase !== 'done') {
       upTo(c, 'start'); const [a, b] = c.pair(), name = c.match().name; c.finish(0, [5, 1]);
-      if (c.phase !== 'done') { assert.doesNotMatch(c.words(b).status, /You are/); assert.match(c.words(b).status, new RegExp(`Out in the ${name}`, 'i')); assert.doesNotMatch(c.words(a).status, /Out/); }
+      if (c.phase !== 'done') { assert.doesNotMatch(c.words(b).status, /You’re/); assert.match(c.words(b).status, new RegExp(`Out in the ${name}`, 'i')); assert.doesNotMatch(c.words(a).status, /Out/); }
     }
   }
 });

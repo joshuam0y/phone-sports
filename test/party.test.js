@@ -32,7 +32,7 @@ test('pin the tail: look, spin, blindfold, lights on, three rounds, then results
   assert.deepEqual(seen, ['intro1', 'look1', 'spin1', 'blind1', 'reveal1', 'look2', 'spin2', 'blind2', 'reveal2', 'look3', 'spin3', 'blind3', 'reveal3']);
   assert.equal(g.round, ROUNDS);
   const r = g.result();
-  assert.equal(r.title, 'A tie!');
+  assert.equal(r.title, 'It’s a tie!');
   for (const row of r.rows) assert.equal(row.text, '300 points');
 });
 

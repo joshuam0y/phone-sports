@@ -28,8 +28,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     }),
     phoneState(p) {
       const i = g.players.indexOf(p), side = g.sideOf(i), on = g.onTable(i), status = `You ${g.score[side]} : ${g.score[1 - side]} Them`;
-      if (!on) { const w = g.waitOf(i); return { prompt: w === 1 ? 'You are next!' : 'Cheer for your team', status }; }
-      const big = g.phase === 'goal' ? (g.lastGoal === side ? 'Goal!' : 'They scored') : g.phase === 'intro' ? g.players.length > 2 ? `You are ${SIDES[side].name.toLowerCase()}` : `Your side: ${side ? 'right' : 'left'}` : g.phase === 'face' ? 'Ready…' : g.sudden ? 'Next goal wins!' : on.held ? '' : 'Slide your thumb';
+      if (!on) { const w = g.waitOf(i); return { prompt: w === 1 ? 'You’re next!' : 'Cheer for your team', status }; }
+      const big = g.phase === 'goal' ? (g.lastGoal === side ? 'Goal!' : 'They scored') : g.phase === 'intro' ? g.players.length > 2 ? `You’re ${SIDES[side].name.toLowerCase()}` : `Your side: ${side ? 'right' : 'left'}` : g.phase === 'face' ? 'Ready…' : g.sudden ? 'Next goal wins!' : on.held ? '' : 'Slide your thumb';
       return { yourTurn: true, detect: 'slide', status, prompt: 'Slide your thumb to move your paddle', rink: { side, color: p.color, big, status } };
     },
   });

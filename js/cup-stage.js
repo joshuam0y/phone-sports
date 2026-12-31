@@ -78,7 +78,7 @@ export function withCup(sport, { cup, players, canvas, root, size, land, from, d
       if (cup.phase === 'play' && cup.playing(s)) return sport.phoneState(pid);
       const out = { yourTurn: false, detect: null, prompt: 'Watch the big screen', status: '', buttons: [] };
       if (s < 0) return out;
-      if (cup.phase === 'done') { const row = cup.result().rows.find((_, i) => cup.result().groups.flat()[i] === s); return { ...out, prompt: row.winner ? 'You won the cup!' : `You are ${row.text.split(' · ')[0]}`, status: row.text }; }
+      if (cup.phase === 'done') { const row = cup.result().rows.find((_, i) => cup.result().groups.flat()[i] === s); return { ...out, prompt: row.winner ? 'You won the cup!' : `You’re ${row.text.split(' · ')[0]}`, status: row.text }; }
       return { ...out, ...cup.words(s), detect: cup.playing(s) ? detect : null, buttons: cup.buttons(s) };
     },
     result() {

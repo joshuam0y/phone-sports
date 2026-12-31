@@ -244,7 +244,7 @@ export function createFight(options) {
     const s = (v, one) => `${v} ${one}${v === 1 ? '' : 's'} won`;
     if (alone) {
       const won = g.beaten === FIGHTERS.length, row = { name: players[0].name, text: `${g.beaten} of ${FIGHTERS.length} beaten`, winner: won }, foe = FIGHTERS[g.level].name;
-      return { title: won ? 'Champion! You beat them all!' : `${foe} is still standing. ${g.beaten} of ${FIGHTERS.length} beaten`, rows: won ? [row] : [{ name: foe, text: 'Ready for another try?', winner: true }, row] };
+      return { title: won ? 'Champion! You beat them all!' : `${foe} is still standing. ${g.beaten} of ${FIGHTERS.length} beaten`, rows: won ? [row] : [{ name: foe, text: 'Try again?', winner: true }, row] };
     }
     const best = g.men[g.winner].who, r = g.table((p) => (players[best] === p ? 1e6 : 0) + p.wins * 100 + p.rounds, (p) => (n === 2 ? s(p.rounds, 'round') : s(p.wins, 'fight')), () => '');
     return r;

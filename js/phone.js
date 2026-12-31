@@ -263,37 +263,37 @@ function handleSample(sample) {
 
 const PROBLEMS = {
   tap: ['You’re in! One last tap', 'Turn on motion so the game can feel your swings. Choose Allow if your phone asks.', []],
-  denied: ['Motion is switched off', 'The game can’t feel your swing without it. Your iPhone remembers “Don’t Allow” until Safari is fully closed.', [
+  denied: ['Motion is turned off', 'The game can’t feel your swing without it. Your iPhone remembers “Don’t Allow” until Safari is fully closed.', [
     'Swipe up from the bottom and pause, then flick Safari off the top of the screen.',
     'Scan the code again, tap to join, and choose Allow.',
-    'Still no question? Open Settings, find Safari, then Advanced, Website Data. Delete this site and try again.']],
+    'Still not asked? Open Settings, find Safari, then Advanced, Website Data. Delete this site and try again.']],
   missing: ['Open this in Safari', 'This app’s built-in browser can’t feel your swing.', [
     'Look for a share, menu or compass button and choose Open in Safari.',
     'Or point the Camera app at the code on the big screen.',
     'If you are in Safari, check the address starts with https.']],
-  silent: ['No motion coming through', 'Motion is allowed, but nothing is arriving.', [
+  silent: ['Can’t feel your phone move', 'Motion is on, but nothing is coming through.', [
     'If this page opened inside another app, open it in Safari instead.',
     'Lock and unlock your iPhone, then try again.',
-    'If it stays quiet, close Safari fully and scan the code again.']],
-  nogyro: ['No turning measured', 'The swing needs your iPhone’s gyroscope, and it isn’t reporting.', [
-    'Try again in case it was slow to start.',
-    'If this stays, restart your iPhone.']],
+    'If that doesn’t help, close Safari fully and scan the code again.']],
+  nogyro: ['Can’t feel your phone turn', 'The swing needs your iPhone’s gyroscope, and it isn’t working right now.', [
+    'Try again. It may just be slow to start.',
+    'If that doesn’t help, restart your iPhone.']],
 };
 if (ANDROID) Object.assign(PROBLEMS, {
-  denied: ['Motion is switched off', 'The game can’t feel your swing without it.', [
+  denied: ['Motion is turned off', 'The game can’t feel your swing without it.', [
     'Tap Try again, and choose Allow if your browser asks about motion.',
-    'No question? Tap the icon left of the address, then Permissions, then Reset permissions.',
+    'Not asked? Tap the icon left of the address, then Permissions, then Reset permissions.',
     'Reload this page and join again.']],
   missing: ['Open this in Chrome', 'This app’s built-in browser can’t feel your swing.', [
     'Open the menu and choose Open in Chrome or Open in browser.',
     'Check that the address starts with https.']],
-  silent: ['No motion coming through', 'Your browser is not passing on the motion sensors.', [
+  silent: ['Can’t feel your phone move', 'Your browser is blocking the motion sensors.', [
     'In Chrome, open the menu, Settings, Site settings, Motion sensors, and allow them.',
     'If this page opened inside another app, open it in Chrome instead.',
     'Then tap Try again.']],
-  nogyro: ['No turning measured', 'The swing needs a gyroscope. Some cheaper phones don’t have one.', [
-    'Try again in case it was slow to start.',
-    'If this stays, this phone can’t be a club. Try another phone.']],
+  nogyro: ['Can’t feel your phone turn', 'The swing needs a gyroscope. Some cheaper phones don’t have one.', [
+    'Try again. It may just be slow to start.',
+    'If that doesn’t help, this phone can’t be a controller. Try another phone.']],
 });
 let problemKind = null;
 let other = ANDROID ? otherBrowser(navigator.userAgent) : null;
@@ -666,7 +666,7 @@ function grip() {
   }
   if (detecting()) {
     const note = practice ? 'Practice: this won’t count' : '';
-    if (detector.state === 'armed') return ['ready', 'READY', note || 'Swing when you like'];
+    if (detector.state === 'armed') return ['ready', 'READY', note || 'Swing any time'];
     if (detector.state !== 'waiting') return ['swing', 'Swing!', note];
     return ['idle', 'Hold still', tip || `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
   }
@@ -674,8 +674,8 @@ function grip() {
   if (state.phase === 'lobby' && state.drill) return ['idle', state.drill.soon ? 'Coming soon' : `Practicing ${state.drill.name.toLowerCase()}`, practiceWords(state.drill)];
   if (state.phase === 'lobby') return ['idle', 'You’re in', state.tour ? 'Walk around until the next sport starts.' : arcade.hint() ?? 'Turn on Practice to hit a ball before the game starts.'];
   if (state.phase === 'flight') return ['idle', 'Watch it fly', 'Look at the big screen.'];
-  if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging. Walk around while you wait!`];
-  return ['idle', 'Nice golf', 'Look at the big screen.'];
+  if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand back', `${text(state.turnName) || 'Another player'} is swinging. Walk around while you wait!`];
+  return ['idle', 'Good game', 'Look at the big screen.'];
 }
 function paintGrip() {
   const [look, status, hint] = grip();

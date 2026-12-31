@@ -312,7 +312,7 @@ export function finishShot(game, ball) {
   if (!p.done && p.strokes >= limit) {
     p.strokes = limit;
     p.done = true;
-    game.message = `Picked up at ${limit}. On to the next!`;
+    game.message = `${limit} shots is the limit. On to the next!`;
   }
   game.phase = 'result';
   pickTurn(game);

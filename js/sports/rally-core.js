@@ -26,7 +26,7 @@ export const SPORT = {
 };
 export const RALLY_MODES = [
   { id: 'easy', name: 'Computer: easy' }, { id: 'normal', name: 'Computer: normal' }, { id: 'hard', name: 'Computer: hard' },
-  { id: 'versus', name: '1 against 1' }, { id: 'doubles', name: 'Doubles' },
+  { id: 'versus', name: '1 on 1' }, { id: 'doubles', name: 'Doubles' },
 ];
 // window: seconds either side of the ideal moment. err: chance of a mistake on an easy ball. pace: 0 soft .. 1 hard.
 export const LEVEL = {

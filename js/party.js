@@ -28,7 +28,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     if (!draft || !cleanTour([id])?.length) return;
     if (draft.includes(id)) draft = draft.filter((s) => s !== id);
     else if (draft.length < MAX_SPORTS) draft = [...draft, id];
-    else return toast(`${MAX_SPORTS} sports at most`, 1400);
+    else return toast(`${MAX_SPORTS} games at most`, 1400);
     sound.event('pick');
     changed();
   }
@@ -44,7 +44,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     joinTour(tour, players());
     const id = tour.sports[tour.index], sport = sportById(id), wish = tour.modes?.[tour.index], here = players().length;
     const chosen = wish && modesFor(sport, here, here > 1).some((m) => m.id === wish) ? wish : null; // chosen long ago: somebody may have come or gone since
-    if (!play(id, chosen ?? tourMode(sport, players().length, liked(id)), Boolean(chosen), tour.options?.[tour.index])) toast('Somebody has to join first', 1800);
+    if (!play(id, chosen ?? tourMode(sport, players().length, liked(id)), Boolean(chosen), tour.options?.[tour.index])) toast('Someone has to join first', 1800);
   }
 
   /** The leader's big button. False when there is no tournament to act on. */
@@ -136,14 +136,14 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     const last = v.stage === 'trophy', first = v.list.filter((p) => p.place === 1);
     if (last && before !== 'trophy') onTrophy();
     const words = v.stage === 'play' ? `Game ${v.index + 1} of ${v.total}`
-      : v.solo ? (last ? 'Tour complete!' : `${v.index + 1} of ${v.total} done`)
+      : v.solo ? (last ? 'Tournament over!' : `${v.index + 1} of ${v.total} done`)
         : last ? `${first.map((p) => p.name).join(' and ')} ${first.length > 1 ? 'share the trophy!' : 'wins the trophy!'}` : `Standings after ${v.index + 1} of ${v.total}`;
     const table = el('table');
     if (v.solo) {
       v.sports.forEach((id, i) => {
         const row = el('tr', i > v.index ? 'later' : ''), icon = el('td', 'icon'), line = v.lines[i];
         icon.innerHTML = iconOf(sportById(id)); // our own drawing
-        row.append(icon, el('td', 'name', sportById(id).name), el('td', '', line?.text || (i < v.lines.length ? 'No score' : '')), el('td', line?.isNew ? 'new' : '', line?.isNew ? 'Session best!' : line?.best ? `Best ${line.best.text}` : ''));
+        row.append(icon, el('td', 'name', sportById(id).name), el('td', '', line?.text || (i < v.lines.length ? 'No score' : '')), el('td', line?.isNew ? 'new' : '', line?.isNew ? 'New best!' : line?.best ? `Best ${line.best.text}` : ''));
         table.append(row);
       });
     } else {
@@ -156,13 +156,13 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
         return row;
       }));
     }
-    panel.replaceChildren(el('h2', '', words), table, ...(v.help ? [el('p', 'tour-help', `${v.help}: a little help. 1 extra point in ${v.stage === 'play' ? 'this' : 'the next'} game!`)] : []));
+    panel.replaceChildren(el('h2', '', words), table, ...(v.help ? [el('p', 'tour-help', `${v.help} gets 1 extra point to catch up in ${v.stage === 'play' ? 'this' : 'the next'} game!`)] : []));
   }
 
   function paintHint(leaderName) {
     const planning = view()?.stage === 'plan';
     $('tourHint').hidden = !planning;
-    $('tourHint').textContent = `${leaderName ?? 'The host'} is picking ${MIN_SPORTS} to ${MAX_SPORTS} games for the tournament. Points for every finish: ${prizesFor(players().length).join(', ')}.`;
+    $('tourHint').textContent = `${leaderName ?? 'The host'} is picking ${MIN_SPORTS} to ${MAX_SPORTS} games for the tournament. Points for 1st place on down: ${prizesFor(players().length).join(', ')}.`;
   }
 
   return {

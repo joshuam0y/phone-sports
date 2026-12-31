@@ -214,8 +214,8 @@ const number = (n) => `<svg viewBox="0 0 64 64" aria-hidden="true"><text x="32" 
 /** {name, small, color, icon (our own drawing), picture (a file, or '')} of one card. */
 export function cardOf(v, i, find = sportById) {
   const c = v.cards[i];
-  if (v.step === 'what') return c === 'one' ? { name: 'One game', small: 'Quick and easy', color: '#0f8f96', icon: PICTURE.one, picture: '' } : { name: 'Tournament', small: '3 to 5 games and a trophy', color: '#b3246b', icon: PICTURE.tour, picture: '' };
-  if (v.step === 'length') return { name: `${c} games`, small: { 3: 'Short', 4: 'Just right', 5: 'The big one' }[c], color: { 3: '#0f8f96', 4: '#6a4fc4', 5: '#d92f78' }[c], icon: number(Number(c)), picture: '' };
+  if (v.step === 'what') return c === 'one' ? { name: 'One game', small: 'Pick one and play', color: '#0f8f96', icon: PICTURE.one, picture: '' } : { name: 'Tournament', small: '3 to 5 games, one winner', color: '#b3246b', icon: PICTURE.tour, picture: '' };
+  if (v.step === 'length') return { name: `${c} games`, small: { 3: 'Short', 4: 'Medium', 5: 'Long' }[c], color: { 3: '#0f8f96', 4: '#6a4fc4', 5: '#d92f78' }[c], icon: number(Number(c)), picture: '' };
   if (v.step === 'game') { const s = sportById(c); return { name: s.name, small: '', color: s.color, icon: iconOf(s), picture: '' }; }
   const s = find(v.sport), mode = (v.step === 'option' ? s.options.find((o) => o.id === v.option).choices : s.modes).find((m) => m.id === c), any = !mode || isSurprise(mode);
   return { name: any ? 'Surprise me' : mode.name, small: '', color: s.color, icon: any ? PICTURE[SURPRISE] : iconOf(s), picture: any ? '' : mode.picture ?? (v.step === 'mode' && s.id === 'karts' ? `assets/tracks/${mode.id}.jpg` : '') };
@@ -225,6 +225,6 @@ export function wordsOf(v) {
   if (v.lining) return 'First line up: point your phone at the big X and hold still';
   if (v.phase === 'vote') return 'Point your phone at a card and hold still, or tap it on your phone';
   const name = v.lit >= 0 ? cardOf(v, v.lit).name : '';
-  if (v.phase === 'tie') return v.nobody ? 'No votes, so luck decides' : 'It is a tie! Eeny, meeny, miny, moe';
-  return name === 'Surprise me' ? 'A surprise it is!' : `${name} it is!`;
+  if (v.phase === 'tie') return v.nobody ? 'No votes, so we’ll pick one' : 'It’s a tie! Picking one…';
+  return name === 'Surprise me' ? 'Surprise!' : `${name} it is!`;
 }

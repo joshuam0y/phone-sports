@@ -28,13 +28,13 @@ export function contestPlaces(kind, players) {
 
 /** What to say about the shot that p just hit. before: p's tries without it. */
 export function contestWords(kind, { p, before, others, metres, went, mode }) {
-  if (metres == null) return mode === 'water' ? 'In the water. That one does not count' : 'Out of bounds. That one does not count';
+  if (metres == null) return mode === 'water' ? 'In the water. That one doesn’t count' : 'Out of bounds. That one doesn’t count';
   if (kind === 'pin' && metres === 0) return 'Hole in one!';
   const mine = bestOf(kind, before), rest = others.map((o) => bestOf(kind, o.tries)).filter((m) => m != null);
   const words = kind === 'drive' ? `${yards(metres)} yards` : shotParts(went, metres).join(', ');
   const own = mine == null || better(kind, metres, mine);
   if (own && rest.every((m) => better(kind, metres, m)) && (mine != null || rest.length)) return `The ${kind === 'drive' ? 'longest' : 'nearest'} so far! ${words}`;
-  return `${own && mine != null ? `${p.name} gets better!` : kind === 'drive' ? 'Nice drive!' : 'Good shot!'} ${words}`;
+  return `${own && mine != null ? `${p.name} beats their best!` : kind === 'drive' ? 'Nice drive!' : 'Good shot!'} ${words}`;
 }
 
 export function contestResult(kind, players) {

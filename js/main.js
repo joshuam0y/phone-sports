@@ -711,7 +711,7 @@ function swing(id, power, faceDeg) {
   sound.hit(club, power);
   const face = Math.abs(faceDeg);
   const off = need === null || (need === 1 && power > 1) ? 0 : power - need, close = 0.1;
-  const quality = face >= 16 ? (faceDeg > 0 ? 'Pushed right' : 'Pulled left') : off > close ? 'Too strong' : off < -close ? 'Too soft' : face < 6 ? 'Pure!' : 'Good contact';
+  const quality = face >= 16 ? (faceDeg > 0 ? 'Pushed right' : 'Pulled left') : off > close ? 'Too strong' : off < -close ? 'Too soft' : face < 6 ? 'Perfect!' : 'Good hit';
   const shape = shapeOf(faceDeg, handed), tip = tipFor({ power, need, faceDeg, club, handed });
   toast(quality, 1100);
   swung = { power, note: `${Math.round(power * 100)}% power · ${shape}. ${tip}` };
@@ -937,7 +937,7 @@ function paint() {
 
   $('lobby').hidden = !inLobby || arcade.active || Boolean(practice || onRange(range));
   $('rangeNote').hidden = !inLobby || arcade.active || !$('lobby').hidden;
-  $('rangeNote').textContent = `${game.players.find((p) => p.id === range)?.name ?? 'Somebody'} is on the driving range · Room ${code || watchCode} · ends by itself when the game starts`;
+  $('rangeNote').textContent = `${game.players.find((p) => p.id === range)?.name ?? 'Someone'} is on the driving range · Room ${code || watchCode} · ends by itself when the game starts`;
   $('hud').hidden = inLobby;
   $('end').hidden = watching || phones.size > 0; // the leader's phone runs the game; without any phone there has to be a way out
   $('how').hidden = !watching && game.players.length > 0;
@@ -1029,7 +1029,7 @@ function paintCard() {
   }));
   paintStats($('cardStats'), final ? cleanStats(rules.golfStats(game.players.filter((p) => p.golfOut !== 'start')), game.players.map((p) => p.id)) : null, (id) => game.players.find((p) => p.id === id));
   const boss = game.players.find((p) => p.id === leader)?.name ?? 'The host';
-  $('cardWait').textContent = final ? `${boss} chooses what is next on the phone` : `${boss} starts the next hole on the phone`;
+  $('cardWait').textContent = final ? `${boss} picks what’s next on their phone` : `${boss} starts the next hole on their phone`;
 }
 
 // ---------- main loop ----------
@@ -1495,7 +1495,7 @@ function openRoom(wanted, onReady) {
       w.onClose(() => { const names = game.players.filter((p) => inRoom(p.id, w)).map((p) => p.name); watchers.delete(w); if (!moving) comings.screenLeft(names); voiceScreenLeft(w); paintScreens(); });
       sendSnapshot();
     },
-    onError() { if (!$('qr').querySelector('svg')) $('qr').textContent = 'Can’t reach the pairing service. Check your internet; retrying…'; },
+    onError() { if (!$('qr').querySelector('svg')) $('qr').textContent = 'Can’t connect. Check your internet. Trying again…'; },
   });
 }
 

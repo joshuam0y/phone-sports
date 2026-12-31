@@ -21,7 +21,7 @@ export function createCheers(canvas, players, forWhom = () => '') {
       const p = players[slot], name = forWhom(slot), key = String(slot);
       cheers.querySelector(`[data-by="${key}"]`)?.remove();
       while (cheers.children.length >= 3) cheers.firstChild.remove();
-      const one = el('p', '', `${p.name}: ${name ? `Go ${name}!` : 'Hooray!'}`);
+      const one = el('p', '', `${p.name}: ${name ? `Go ${name}!` : 'Yes!'}`);
       one.dataset.by = key; one.style.setProperty('--c', p.color);
       one.onanimationend = () => one.remove();
       cheers.append(one);

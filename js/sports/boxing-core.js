@@ -5,7 +5,7 @@ import { clamp, createMatch, num, round } from './match.js';
 import { add, tallies } from '../tally.js';
 import { createCup } from '../bracket.js';
 
-export const MODES = [{ id: 'computer', name: 'Vs computer' }, { id: 'versus', name: 'Vs each other' }];
+export const MODES = [{ id: 'computer', name: 'Against the computer' }, { id: 'versus', name: 'Against each other' }];
 export const PUNCH = { // seconds until it lands, until the glove is back, points of health
   jab: { hit: 0.13, end: 0.36, hurt: 5, tire: 0.07 },
   hook: { hit: 0.2, end: 0.5, hurt: 8, tire: 0.12 },
@@ -88,7 +88,7 @@ export function createBoxing(options) {
       foe.up = foe.who >= 0 ? 0 : random() < (rival(foe).rises[foe.falls - 1] ?? 0) ? 5 + Math.floor(random() * 4) : 99; // at which count a computer gets up
       foe.guard = false; foe.plan = ''; foe.tell = 0; f.points += FLOOR; f.punch = '';
       if (f.who >= 0) { players[f.who].score += FLOOR; players[f.who].downs++; }
-      g.event('down', 'Knock-down!', slot); f.stun = 0; f.guard = false; f.plan = ''; f.tell = f.open = f.cover = 0; f.wait = 1.4;
+      g.event('down', 'Knockdown!', slot); f.stun = 0; f.guard = false; f.plan = ''; f.tell = f.open = f.cover = 0; f.wait = 1.4;
       if (foe.who >= 0) g.event('feel', 'bad|Shake to get up!', players[foe.who].id);
     }
   }
@@ -117,7 +117,7 @@ export function createBoxing(options) {
     if (n > f.said) { f.said = n; g.event('count', '', n); }
     if (f.falls > 2 && f.down > TIMES.FALL || f.down >= OUT) { knockout(f, foe); return; }
     if (f.who < 0 && f.up < 99) f.rise = clamp((f.down - TIMES.FALL) / (TIMES.COUNT * (f.up - 1)), 0, 1);
-    if (f.rise >= 1) { f.rising = TIMES.RISE; if (f.who >= 0) g.event('feel', 'good|You are up!', players[f.who].id); }
+    if (f.rise >= 1) { f.rising = TIMES.RISE; if (f.who >= 0) g.event('feel', 'good|You’re up!', players[f.who].id); }
   }
   function knockout(f, foe) {
     f.rise = 0; foe.points = Math.max(foe.points, f.points) + KNOCKOUT; g.ko = g.box.indexOf(f) + 1;
@@ -212,7 +212,7 @@ export function createBoxing(options) {
   const rank = (p) => p.card * 1e5 + p.score; // with the same points the one who landed more
   g.result = () => (g.phase !== 'over' ? null : versus
     ? g.table(rank, (p) => `${p.card} points, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, () => '')
-    : g.table(rank, (p) => `${p.card} points, ${p.downs} knock-down${p.downs === 1 ? '' : 's'}, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, () => `${players[0].card} of ${players[0].fought * 10} points`));
+    : g.table(rank, (p) => `${p.card} points, ${p.downs} knockdown${p.downs === 1 ? '' : 's'}, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, () => `${players[0].card} of ${players[0].fought * 10} points`));
   g.frame = () => ({
     ...g.common(), bout: g.bout, left: round(g.left), note: g.note, ko: g.ko, score: players.map((p) => p.card),
     // who (-1 is the computer), level, health, breath, guard, shield, punch, seconds into it, plan, seconds until it comes, stunned, seconds on the floor, points, how far up again, seconds left of getting up

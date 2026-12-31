@@ -7,10 +7,10 @@ import { drawCard } from './vote-board.js';
 export function createPhoneVote({ make, setText, send, sound, refresh, centre }) {
   const $ = (id) => document.getElementById(id);
   // Below the big Play, only for the host in the park.
-  const row = make('<div id="partyRow" hidden><button type="button" id="tourGo"><b>Tournament</b><small>Great with 4 people</small></button><button type="button" id="voteGo"><b>Group vote</b><small>Everybody picks</small></button></div>');
+  const row = make('<div id="partyRow" hidden><button type="button" id="tourGo"><b>Tournament</b><small>Best with 4 people</small></button><button type="button" id="voteGo"><b>Group vote</b><small>Everyone picks</small></button></div>');
   $('start').after(row);
   const how = make(`<section id="tourHow" class="sheet page" role="dialog" aria-modal="true" aria-labelledby="tourHowTitle" hidden><div><h2 id="tourHowTitle"></h2>
-    <div id="tourWays"><button type="button" data-way="random"><b>Random</b><small>We pick the games for you</small></button><button type="button" data-way="vote"><b>Group vote</b><small>Everybody votes on all the games first</small></button><button type="button" data-way="host"><b>Host picks</b><small>You choose the games now</small></button></div>
+    <div id="tourWays"><button type="button" data-way="random"><b>Random</b><small>The game picks for you</small></button><button type="button" data-way="vote"><b>Group vote</b><small>Everyone votes on all the games first</small></button><button type="button" data-way="host"><b>Host picks</b><small>You pick the games now</small></button></div>
     <div id="tourMany" hidden><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button></div>
     <button type="button" id="tourHowBack" class="quiet">Back</button></div></section>`);
   $('settings').before(how);
@@ -46,10 +46,10 @@ export function createPhoneVote({ make, setText, send, sound, refresh, centre })
   function felt() { navigator.vibrate?.(30); sound.tone(660, 990, 0.1, 0.22); }
 
   function words() {
-    if (v.phase === 'tie') return v.nobody ? 'No votes, so luck decides. Look up!' : 'It is a tie! Look at the big screen.';
-    if (v.phase === 'won') return v.cards[v.lit] === SURPRISE ? 'A surprise it is!' : v.lit >= 0 ? `${cardOf(v, v.lit).name} it is!` : '';
+    if (v.phase === 'tie') return v.nobody ? 'No votes, so we’ll pick one. Look at the big screen.' : 'It’s a tie! Look at the big screen.';
+    if (v.phase === 'won') return v.cards[v.lit] === SURPRISE ? 'Surprise!' : v.lit >= 0 ? `${cardOf(v, v.lit).name} it is!` : '';
     if (mine < 0) return 'Tap a card, or point at the big screen and hold still.';
-    return waiting.length ? `You voted! Waiting for ${waiting.slice(0, 3).join(' and ')}${waiting.length > 3 ? ' and more' : ''}` : 'Everybody has voted!';
+    return waiting.length ? `You voted! Waiting for ${waiting.slice(0, 3).join(' and ')}${waiting.length > 3 ? ' and more' : ''}` : 'Everyone has voted!';
   }
   function paint() {
     box.hidden = !v;

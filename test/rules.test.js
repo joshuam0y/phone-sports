@@ -119,7 +119,7 @@ test('pick up at par + 5, penalties included', () => {
   shot(g, 'water');
   assert.equal(g.phase, 'holeOver');
   assert.equal(g.players[0].scores[0], 8);
-  assert.match(g.message, /picked up/i);
+  assert.match(g.message, /shots is the limit/);
 });
 
 test('through the last hole to game over and a new game', () => {

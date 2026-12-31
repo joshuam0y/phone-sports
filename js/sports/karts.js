@@ -8,7 +8,7 @@ import { createPoints, prixTracks, LEGS } from './kart-prix.js';
 import { musicMood } from '../kart-music.js';
 
 /** One line on the big screen while everybody waits for Go. */
-const NOTE = { teams: 'Flamingos against Dolphins. Every place counts!', trial: 'Race the ghost of the best lap!', battle: 'Hit the others with items. Keep your hearts!' };
+const NOTE = { teams: 'Flamingos against Dolphins. Every place counts!', trial: 'Race the ghost of the best lap!', battle: 'Hit the others with items. Don’t lose your hearts!' };
 
 export const SPORTS = [{ id: 'karts', name: 'Karts', controller: 'steer', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
@@ -81,14 +81,14 @@ function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, 
       const k = g.karts[g.slotOf(p0.id)], ready = g.charged(k), big = ready && k.charge > DRIFT.lots, hand = !g.players[g.slotOf(p0.id)].driftAuto, jump = k.air && !k.hop && !k.twist, drift = { id: 'drift', label: big && hand ? 'Big boost!' : ready ? 'Boost!' : jump ? 'Trick!' : 'Drift' };
       if (battle && g.phase === 'race') return { yourTurn: true, detect: 'steer', status: k.out ? 'Tiny kart' : many(k.hearts, 'heart'),
         prompt: k.gum > 0 ? 'Stuck in gum…' : k.item ? 'Tap Use to throw it!' : k.out ? 'You can still throw things!' : 'Drive into a box', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name, pic: k.item }] : [])] };
-      if (k.done && g.way === 'trial') return { detect: 'steer', prompt: 'Well driven!', status: 'All laps done' };
+      if (k.done && g.way === 'trial') return { detect: 'steer', prompt: 'Nice driving!', status: 'All laps done' };
       if (k.done) return { detect: 'steer', prompt: `You came ${nth(k.place)}!`, status: k.team ? `Team ${TEAMS[k.team].name}` : nth(k.place) };
       if (g.phase === 'garage') {
         const p = g.players[g.slotOf(p0.id)], left = Math.max(0, Math.ceil(GARAGE - g.time)), waiting = g.players.filter((q) => !q.ready && q.connected !== false).length;
         return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, driftAuto: p.driftAuto, ready: p.ready, left, taken: g.taken(p0.id), level: g.level }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
       }
       if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', stroke: 'lineup', prompt: 'Hold it how you like. Ready…', status: battle ? many(k.hearts, 'heart') : k.team ? `Team ${TEAMS[k.team].name}` : `${track.laps} laps`, buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : [])] };
-      return { yourTurn: true, detect: 'steer', status: g.way === 'trial' ? `Lap ${k.lap} of ${track.laps}` : `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: k.ride > 0 ? 'The flamingo drives. Enjoy!' : k.gum > 0 ? 'Stuck in gum…' : k.air && !k.hop && !k.flip ? 'Flick it toward you: flip!' : k.air && !k.hop && !k.twist ? 'Tap Trick: double!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : []), ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name, pic: k.item }] : [])] };
+      return { yourTurn: true, detect: 'steer', status: g.way === 'trial' ? `Lap ${k.lap} of ${track.laps}` : `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: k.ride > 0 ? 'The flamingo is driving!' : k.gum > 0 ? 'Stuck in gum…' : k.air && !k.hop && !k.flip ? 'Flick it toward you: flip!' : k.air && !k.hop && !k.twist ? 'Tap Trick: double!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next turn: tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : []), ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name, pic: k.item }] : [])] };
     },
   });
   const dispose = shell.dispose;
@@ -136,7 +136,7 @@ function createPrix(args) {
     phoneState(pid) {
       if (final || !showing()) return race.phoneState(pid);
       const i = race.debug.slotOf(pid); if (i < 0) return race.phoneState(pid);
-      return { yourTurn: true, detect: null, prompt: `You have ${points.of(i)} points. You are ${nth(points.place(i))}.`, status: `Next: ${name(leg + 1)}`, handed: people()[i].left ? 'left' : 'right', buttons: left < SHOW - LEAST ? [{ id: 'next', label: 'Next race' }] : [] };
+      return { yourTurn: true, detect: null, prompt: `You have ${points.of(i)} points. You’re ${nth(points.place(i))}.`, status: `Next: ${name(leg + 1)}`, handed: people()[i].left ? 'left' : 'right', buttons: left < SHOW - LEAST ? [{ id: 'next', label: 'Next race' }] : [] };
     },
     result: () => (watching ? race.result() : final), stats: () => race.stats(),
     snapshot: () => ({ ...race.snapshot(), res: final, prix: { leg, table } }),

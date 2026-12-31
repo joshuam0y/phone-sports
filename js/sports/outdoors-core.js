@@ -159,7 +159,7 @@ export function createOutdoors(options) {
         if (p.fish !== BOOT) { if (!book.has(p.id)) book.set(p.id, new Set()); const mine = book.get(p.id); if (!mine.has(p.fish)) { mine.add(p.fish); p.fresh = 1; } }
         if (p.fish === BOOT) {
           say(p, 'Stinky Old Boot!', 'junk');
-          g.event('junk', p.name + ' caught a Stinky Old Boot! ' + inches(p.lastCm) + ' of pure smell', p.id);
+          g.event('junk', p.name + ' caught a Stinky Old Boot! ' + inches(p.lastCm) + ' long', p.id);
         } else {
           say(p, fight.fun + '! ' + inches(p.lastCm), 'win');
           g.event(fight.rare ? 'giant' : 'catch', p.name + ' caught ' + fight.fun + '! ' + inches(p.lastCm) + ', ' + pounds(kg), p.id);
