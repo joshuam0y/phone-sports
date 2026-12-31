@@ -46,11 +46,11 @@ function fine(pos, nor, edge) {
   }
   return out;
 }
-/** Bends [geometry, colour] pairs. shape: a name in SHAPES; w: how wide this body is; l: half the length of an arm bone. */
-export function soften(parts, shape, w = 1, l = 0) {
+/** Bends [geometry, colour] pairs. shape: a name in SHAPES; w: how wide this body is; l: half the length of an arm bone; edge: the longest side a triangle may have. */
+export function soften(parts, shape, w = 1, l = 0, edge = 0.17) {
   const bend = SHAPES[shape];
   return parts.map(([geo, color]) => {
-    const g = geo.index ? geo.toNonIndexed() : geo, [pos, nor] = fine(g.attributes.position.array, g.attributes.normal.array, 0.17);
+    const g = geo.index ? geo.toNonIndexed() : geo, [pos, nor] = fine(g.attributes.position.array, g.attributes.normal.array, edge);
     for (let i = 0; i < pos.length; i += 3) {
       A.fromArray(pos, i); N.fromArray(nor, i).normalize(); T.set(Math.abs(N.x) < 0.7 ? 1 : 0, Math.abs(N.x) < 0.7 ? 0 : 1, 0).cross(N).normalize(); U.crossVectors(N, T);
       const e = 0.002; B.copy(A); bend(B, w, l); T.multiplyScalar(e).add(A); bend(T, w, l); T.sub(B); U.multiplyScalar(e).add(A); bend(U, w, l); U.sub(B); Q.crossVectors(T, U).normalize(); if (Q.lengthSq() < 0.5) Q.copy(N);

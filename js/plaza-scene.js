@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { CATALOG } from './catalog.js';
 import { PARK, WINGS } from './plaza-size.js';
 import { HOODS, HOOD_GATES, BENCHES, LAMPS, cameraGroup } from './plaza.js';
+import { CLAPS, isPair } from './moves.js';
 import { groundAt } from './playground.js';
 import { buildYard, paintYard } from './playground-scene.js';
 import { pieceFor, buildBowlingPins } from './plaza-pieces.js';
@@ -203,12 +204,14 @@ export function createPlazaScene(view, plazaSpots) {
     const c = person(p), g = c.group, jumped = Math.hypot(g.position.x - p.x, g.position.z - p.z) > 3;
     g.position.set(p.x, p.h, p.z); c.ring.position.y = 0.05 + groundAt(p.x, p.z, p.h) - p.h;
     // Heading 0 is away from the camera; nobody to look at means looking at the camera.
-    const to = p.emote ? 0 : Number.isFinite(p.face) ? Math.PI - p.face : Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+    const to = p.emote && !isPair(p.emote) ? 0 : Number.isFinite(p.face) ? Math.PI - p.face : Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
     if (p.emote === 'dance') c.spin += dt; else c.spin = 0;
     const turn = c.spin % 3.4 > 2.6 ? (c.spin % 3.4 - 2.6) / 0.8 * Math.PI * 2 : 0; // a pirouette now and then
     c.heading = (c.heading ?? to) + wrapAngle(to - (c.heading ?? to)) * (jumped ? 1 : damp(11, dt));
     g.rotation.y = c.heading + turn;
     c.animate(p.emote ?? 'idle', time, dt);
+    // The hands of a high five meet: a few sparks between the two.
+    if (p.emote === 'highfive-a') { const u = c.emoteFor ?? 0; for (const at of CLAPS) if (u >= at && (c.clapped ?? 0) < at) fx.emit(14, { x: p.x + 0.56, y: p.h + 1.75, z: p.z + 0.1 }, { colors: ['#ffd9a8', '#5fd3cf', '#b79ae8', '#ffffff'], speed: 2.2, up: 1.6, size: 0.09, life: 0.7, gravity: 3, drag: 2 }); c.clapped = u; } else c.clapped = 0;
     if (p.speed > 0.05 && !p.emote) c.stride(time * 1.15, p.speed);
     if (p.air) for (const [i, l] of c.m.legs.entries()) l.rotation.x = i ? 0.5 : -0.5;
   }

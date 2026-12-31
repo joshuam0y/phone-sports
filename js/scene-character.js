@@ -3,9 +3,10 @@ import * as THREE from '../vendor/three.module.js';
 import { cleanAvatar, dressed } from './avatar.js';
 import { armOf, armPose } from './arm-live.js';
 import { clamp, lerp, smooth, damp, roundedBox, mergeColored } from './scene-util.js';
-import { armParts, at, headParts, legParts, torsoParts } from './scene-outfit.js';
+import { armParts, at, headParts, leaner, legParts, torsoParts } from './scene-outfit.js';
 import { plush, soften } from './scene-round.js';
 import { keep } from './look.js';
+import { POSES } from './moves.js';
 
 const ARM = 0.56;            // chest pivot to hands
 const SEG = 0.36;            // upper arm and forearm length
@@ -58,26 +59,7 @@ const X = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 const D = new THREE.Vector3(), basis = new THREE.Matrix4(), hands = new THREE.Vector3(), grip = new THREE.Vector3();
 
-// Emotes: t -> pose. Arms and legs are listed as [left on screen (-x), right]; hands are in body space.
-const EMOTE = {
-  dance(t) {
-    const b = t * 7.4, s = Math.sin(b), hop = Math.abs(Math.sin(b)), long = Math.sin(b / 4) > 0;
-    const hand = (side) => (long ? [side * 0.52, 1.35 + side * s * 0.45, 0.2] : [side * 0.3 + s * 0.28, 1.12 + 0.12 * hop, 0.38]);
-    return { y: hop * 0.12, up: [0.06, s * 0.32, s * 0.16], head: [0, -s * 0.2, -s * 0.12], legs: [[Math.max(0, s) * -0.75, -0.12], [Math.max(0, -s) * -0.75, 0.12]], hands: [hand(-1), hand(1)] };
-  },
-  laugh(t) {
-    const s = Math.sin(t * 19), sway = Math.sin(t * 2.6);
-    return { y: Math.abs(s) * 0.035, up: [-0.16 + 0.34 * Math.max(0, sway) + s * 0.03, 0, s * 0.02], head: [-0.32 + 0.2 * Math.max(0, sway) + s * 0.05, 0, 0.08 * sway], legs: [[0, -0.08], [0, 0.08]], hands: [[-0.15, 1.02 + s * 0.02, 0.32], [0.15, 0.98 - s * 0.02, 0.34]] };
-  },
-  flex(t) {
-    const p = Math.sin(t * 5) * 0.5 + 0.5, one = Math.sin(t * 1.25) > 0;
-    return { y: 0, up: [-0.05, one ? 0.35 : -0.35, 0], head: [0.05, one ? 0.35 : -0.35, 0], legs: [[0, -0.14], [0, 0.14]], hands: [[-0.5, 1.56 + p * 0.07, 0.1], [0.5, 1.56 + p * 0.07, 0.1]], bend: [1, -0.75, 0.1] };
-  },
-  sit(t) {
-    const b = Math.sin(t * 1.7) * 0.02;
-    return { y: -0.6, up: [-0.12 + b, 0, 0], head: [0.05, Math.sin(t * 0.6) * 0.35, 0], legs: [[-1.5, -0.16], [-1.5, 0.16]], hands: [[-0.5, 0.74, -0.22], [0.5, 0.74, -0.22]], bend: [0.4, 0, -1] };
-  },
-};
+const MOST = 12500; // triangles
 
 export class Character {
   constructor(avatar, color = '#ff5a36') {
@@ -111,13 +93,20 @@ export class Character {
     const w = this.wide;
     this.body.scale.setScalar(this.size); this.head.scale.setScalar(this.headSize);
     const set = (m, parts) => { m.geometry?.dispose(); m.geometry = mergeColored(parts, false); };
-    set(this.m.head, soften(headParts(look, c), 'head'));
-    set(this.m.torso, soften(torsoParts(look, c, w), 'torso', w));
-    this.m.legs.forEach((l) => set(l, soften(legParts(look, c, w), 'leg', w)));
-    for (const a of this.arms) { const [up, low, hand] = armParts(look, c, a.s, SEG); set(a.up, soften(up, 'up', w, SEG / 2)); set(a.low, soften(low, 'low', w, SEG / 2)); set(a.hand, soften(hand, 'hand')); }
+    const wear = (edge) => {
+      set(this.m.head, soften(headParts(look, c), 'head', 1, 0, edge));
+      set(this.m.torso, soften(torsoParts(look, c, w), 'torso', w, 0, edge));
+      this.m.legs.forEach((l) => set(l, soften(legParts(look, c, w), 'leg', w, 0, edge)));
+      for (const a of this.arms) { const [up, low, hand] = armParts(look, c, a.s, SEG); set(a.up, soften(up, 'up', w, SEG / 2, edge)); set(a.low, soften(low, 'low', w, SEG / 2, edge)); set(a.hand, soften(hand, 'hand', 1, 0, edge)); }
+    };
+    wear();
+    if (this.triangles > MOST) { leaner(true); try { wear(0.3); } finally { leaner(false); } } // the heaviest of everything at once
     this.ring.material.color.set(c);
     this.solve();
   }
+
+  /** How many triangles this person is made of. */
+  get triangles() { return [this.m.head, this.m.torso, ...this.m.legs, ...this.arms.flatMap((a) => [a.up, a.low, a.hand])].reduce((n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, 0); }
 
   setClub(id) {
     if (!CLUBS[id]) id = 'iron';
@@ -188,7 +177,7 @@ export class Character {
   }
 
   golfPose() {
-    this.mood = 0;
+    this.mood = 0; this.body.rotation.y = 0; this.body.position.x = 0;
     this.club.visible = true; this.body.position.y = 0;
     const putt = this.clubId === 'putter';
     const deg = clamp(this.angle, -200, 200), th = deg * Math.PI / 180;
@@ -216,17 +205,18 @@ export class Character {
     for (const a of this.arms) { a.pos.copy(hands).addScaledVector(grip, a.s); this.limb(a, a.s * 0.5, -1, -0.25); }
   }
 
-  /** mode: 'golf' | 'idle' | 'wave' | 'cheer' | 'dance' | 'laugh' | 'flex' | 'sit' */
+  /** mode: 'golf' | 'idle' | 'wave' | 'cheer' or any pose in moves.js */
   animate(mode, time, dt) {
     this.cheerFor = mode === 'cheer' ? this.cheerFor + dt : 0;
     if (this.cheerFor > 2.6) mode = 'dance'; // whoever has won for a while starts to dance
-    const acting = Object.hasOwn(EMOTE, mode);
-    if (acting) this.emoteName = mode;
+    const acting = Object.hasOwn(POSES, mode);
+    if (acting && (mode !== this.emoteName || this.mood < 0.02)) { this.emoteName = mode; this.emoteFor = 0; } // from its first step, so two people keep time
+    this.emoteFor = (this.emoteFor ?? 0) + dt;
     this.mood += ((acting ? 1 : 0) - this.mood) * damp(10, dt);
     this.cheer += ((mode === 'cheer' ? 1 : 0) - this.cheer) * damp(9, dt);
     if (mode === 'golf') return this.golfPose();
     const t = time + this.phase, k = this.cheer, breathe = Math.sin(t * 1.9) * 0.014;
-    this.club.visible = false;
+    this.club.visible = false; this.body.rotation.y = 0; this.body.position.x = 0;
     this.body.position.y = Math.abs(Math.sin(t * 6.5)) * 0.32 * k;
     this.upper.position.set(0, HIP, 0);
     this.upper.rotation.set(breathe, Math.sin(t * 0.7) * 0.06, Math.sin(t * 0.9) * 0.02);
@@ -240,7 +230,7 @@ export class Character {
       this.limb(a, a.s, wave ? -1 : 0, -0.4);
     }
     if (mode === 'idle') this.reach(dt);
-    if (this.mood > 0.01 && this.emoteName) this.act(EMOTE[this.emoteName](t), this.mood);
+    if (this.mood > 0.01 && this.emoteName) this.act(POSES[this.emoteName](this.emoteFor), this.mood);
   }
 
   /** The hand goes where the player's phone points (arm-live.js). `who` is set by the scene; without news from a phone nothing changes. */
@@ -255,8 +245,8 @@ export class Character {
   }
 
   /** Blend from the idle pose into an emote. */
-  act({ y = 0, up = [0, 0, 0], head = [0, 0, 0], legs = [[0, 0], [0, 0]], hands: to, bend = [1, 0, -0.4] }, k) {
-    this.body.position.y = lerp(this.body.position.y, y * this.size, k);
+  act({ x = 0, y = 0, turn: round = 0, up = [0, 0, 0], head = [0, 0, 0], legs = [[0, 0], [0, 0]], hands: to, bend = [1, 0, -0.4] }, k) {
+    this.body.position.y = lerp(this.body.position.y, y * this.size, k); this.body.position.x = x * this.size * k; this.body.rotation.y = round * k;
     const turn = (o, [x, yy, z]) => o.rotation.set(lerp(o.rotation.x, x, k), lerp(o.rotation.y, yy, k), lerp(o.rotation.z, z, k));
     turn(this.upper, up); turn(this.head, head);
     this.m.legs.forEach((l, i) => turn(l, [legs[i][0], 0, legs[i][1]]));
@@ -312,13 +302,31 @@ export function createAvatarPreview(canvas) {
     who.animate(wave > 0 ? 'wave' : 'idle', time, dt);
     renderer.render(scene, camera);
   };
+  // Small pictures of choices: drawn in a corner of this canvas, copied, and painted over at once, because phones allow only a few 3D canvases.
+  let extra = null, face = null;
+  const HEAD = ['hair', 'hat', 'face', 'glasses', 'beard'], VIEW = { hat: [0.3, 1.5], hair: [0.22, 1.32], face: [0.22, 0.92], glasses: [0.24, 0.92], beard: [0.12, 1.1], top: [1.02, 1.3], extra: [1.08, 1.5], bottom: [0.45, 1.1], shoes: [0.2, 0.72], costume: [1.02, 2.3], build: [1.12, 2.6] };
+  function picture(avatar, part, target, color) {
+    const [y, tall] = VIEW[part] ?? VIEW.costume, head = HEAD.includes(part), side = Math.min(target.width, canvas.width, canvas.height), ratio = renderer.getPixelRatio(), small = side / ratio;
+    if (head) {
+      face ??= new THREE.Mesh(new THREE.BufferGeometry(), paint); face.geometry.dispose(); face.geometry = mergeColored(soften(headParts(cleanAvatar(avatar), color ?? who.color), 'head'), false); scene.add(face);
+    } else { extra ??= new Character(undefined); if (color) extra.setColor(color); extra.setAvatar(avatar); extra.animate('idle', 0, 0); scene.add(extra.group); }
+    const it = head ? face : extra.group; it.rotation.y = part === 'shoes' ? 0.7 : part === 'extra' ? 2.5 : -0.35;
+    who.group.visible = shade.visible = false;
+    const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 30), d = tall / 2 / Math.tan(10 * Math.PI / 180); cam.position.set(0, y + tall * 0.08, d); cam.lookAt(0, y, 0);
+    renderer.setScissorTest(true); renderer.setViewport(0, 0, small, small); renderer.setScissor(0, 0, small, small); renderer.render(scene, cam);
+    const g = target.getContext('2d'); g.clearRect(0, 0, target.width, target.height); g.drawImage(canvas, 0, canvas.height - side, side, side, 0, 0, target.width, target.height);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio);
+    scene.remove(it); who.group.visible = shade.visible = true; renderer.render(scene, camera);
+  }
   resize(); raf = requestAnimationFrame(loop);
   return {
+    picture,
     setAvatar(avatar, color) { who.setColor(color); who.setAvatar(avatar); },
     resize,
     dispose() {
       if (dead) return;
       dead = true; cancelAnimationFrame(raf);
+      extra?.dispose(); face?.geometry.dispose();
       who.dispose(); shade.geometry.dispose(); shade.material.dispose();
       renderer.dispose(); renderer.forceContextLoss(); // phones allow few contexts; use a new canvas for the next preview
     },

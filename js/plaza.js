@@ -2,16 +2,13 @@
 // Pure: no DOM, no Three.js. Metres; x = right, z = toward the camera, the fountain is at 0,0.
 import { stepPeople } from './crowd.js';
 import { createPlayground, groundAt, keepInside, YARD } from './playground.js';
+import { CLAPS, EMOTES, KNOWN, isPair } from './moves.js';
 import { PARK } from './plaza-size.js';
 import { PITCH } from './playground.js';
 
 export { PARK };
 
-export const EMOTES = [
-  { id: 'wave', name: 'Wave', seconds: 2.6 }, { id: 'dance', name: 'Dance', seconds: 6 },
-  { id: 'cheer', name: 'Cheer', seconds: 2.4 }, { id: 'laugh', name: 'Laugh', seconds: 2.8 },
-  { id: 'flex', name: 'Flex', seconds: 3.2 }, { id: 'sit', name: 'Sit', seconds: Infinity },
-];
+export { EMOTES };
 export const FOUNTAIN = 2.5;                 // radius nobody can enter
 const RADIUS = 0.42;
 const SPEED = 5.4;
@@ -19,6 +16,7 @@ export const REACH = 1.75;      // this close to the middle of a spot counts as 
 const SETTLE = 0.3;      // seconds on a spot before it counts, so walking past picks nothing
 const PROP = 0.75;       // size of the obstacle at the back of every spot
 const STICK = 0.15;
+const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; this close is an answer by itself
 
 /** The four neighbourhoods. Sports not named here (new ones) join the back neighbourhood, or the right one when it is full. */
 export const HOODS = [
@@ -189,7 +187,7 @@ export function createPlaza(sportIds, options) {
   let joined = 0;
 
   function setMembers(ids) {
-    for (const id of people.keys()) if (!ids.includes(id)) people.delete(id);
+    for (const id of people.keys()) if (!ids.includes(id)) { part(people.get(id)); people.delete(id); }
     for (const id of ids) {
       if (people.has(id)) continue;
       const place = [-1.5, 1.5, -4.2, 4.2, -2.9, 2.9, -5.6, 5.6][joined++ % 8]; // in front of the fountain, dropping in
@@ -203,18 +201,70 @@ export function createPlaza(sportIds, options) {
     const k = 1 / Math.max(1, Math.hypot(x, y));
     p.stick = [Math.max(-1, Math.min(1, x)) * k, Math.max(-1, Math.min(1, y)) * k];
     p.stickAt = now;
+    if (p.goal && Math.hypot(...p.stick) > STICK) p.goal = null; // they walk somewhere else after all
   }
   function jump(id) {
     const p = people.get(id);
-    if (p?.on) { p.vh = 5.4; p.emote = null; }
+    if (p?.on && !p.pair) { p.vh = 5.4; p.emote = p.goal = null; }
   }
-  /** False when there is no such emote or person. */
+  /** False when there is no such emote or person. 'join' answers whoever nearby is waiting for somebody. */
   function emote(id, name, now) {
     const p = people.get(id), e = EMOTES.find((q) => q.id === name);
-    if (!p || !e) return false;
+    if (!p || (!e && name !== 'join')) return false;
+    if (p.pair) { if (now - p.pair.since < 600) return true; part(p); }
+    p.goal = null;
+    // Two who want the same thing find each other.
+    const other = !e || e.pair ? waiting(p, e?.id) : null;
+    if (other) { p.emote = null; p.goal = { who: other, until: now + 4500 }; return true; }
+    if (!e) return false;
     p.emote = name === 'sit' && p.emote === 'sit' ? null : name;
-    p.emoteEnd = now + e.seconds * 1000;
+    p.emoteEnd = now + e.seconds * 1000; p.asked = now;
     return true;
+  }
+
+  const apart = (a, b) => Math.hypot(a.r - b.r, a.f - b.f), pairOf = (p) => (p.emote && !p.pair ? EMOTES.find((e) => e.id === p.emote && e.pair) : null);
+  /** The nearest person who waits for somebody, for one move or for any. */
+  function waiting(p, name = null, reach = HEAR) {
+    let best = null;
+    for (const q of people.values()) if (q !== p && q.on && pairOf(q) && (!name || q.emote === name) && apart(p, q) < (best ? apart(p, best) : reach)) best = q;
+    return best;
+  }
+  /** Ends a move for two, for both. */
+  function part(p) { if (!p?.pair) return; const q = p.pair.with; for (const o of [p, q]) { o.pair = null; o.emote = null; o.still = 0; } }
+  /** They stand side by side as the camera sees them, so both faces show. */
+  function together(asker, p, now) {
+    const e = pairOf(asker), mid = [(asker.r + p.r) / 2, (asker.f + p.f) / 2], left = asker.r <= p.r ? asker : p;
+    for (const [o, with_] of [[asker, p], [p, asker]]) {
+      const s = o === left ? -1 : 1;
+      Object.assign(o, { goal: null, vr: 0, vf: 0, face: -s * Math.PI / 2, emote: `${e.id}-${s < 0 ? 'a' : 'b'}`, emoteEnd: now + e.pair * 1000 });
+      o.pair = { with: with_, since: now, from: [o.r, o.f], to: [mid[0] + s * e.gap / 2, mid[1]], held: now - o.stickAt < 600 && Math.hypot(...o.stick) > STICK };
+    }
+  }
+  /** Before people step: whoever answered walks over by themselves. */
+  function lead(now) {
+    for (const p of people.values()) {
+      if (!p.goal) continue;
+      const q = p.goal.who;
+      if (now > p.goal.until || !pairOf(q) || ![...people.values()].includes(q)) { p.goal = null; p.stick = [0, 0]; continue; }
+      const d = apart(p, q) || 1; p.stick = [(q.r - p.r) / d, (q.f - p.f) / d]; p.stickAt = now;
+    }
+  }
+  /** After people stepped: who is close enough begins, and who has begun stays in place. */
+  function meet(now, events) {
+    for (const p of people.values()) {
+      if (p.pair || !p.on || (p.emote && !pairOf(p))) continue;
+      const q = p.goal ? (apart(p, p.goal.who) < TOUCH ? p.goal.who : null) : waiting(p, p.emote, TOUCH);
+      if (q && pairOf(q) && now - q.asked > 400) { together(q, p, now); }
+    }
+    for (const p of people.values()) {
+      if (!p.pair) continue;
+      const u = Math.min(1, (now - p.pair.since) / 350), k = u * u * (3 - 2 * u), { from, to } = p.pair;
+      p.r = from[0] + (to[0] - from[0]) * k; p.f = from[1] + (to[1] - from[1]) * k; p.vr = p.vf = 0; p.still = 0;
+      const pushing = Math.hypot(...p.stick) > STICK && now - p.stickAt < 600;
+      if (!pushing) p.pair.held = false;
+      if (p.emote === 'highfive-a' && now - p.pair.since >= (CLAPS[p.pair.claps ?? 0] ?? Infinity) * 1000) { p.pair.claps = (p.pair.claps ?? 0) + 1; events.push({ t: 'clap', pair: [p, p.pair.with].map((o) => [...people].find(([, q]) => q === o)?.[0]) }); }
+      if (now >= p.emoteEnd || (pushing && !p.pair.held)) part(p);
+    }
   }
 
   function push(p, x, z, radius) {
@@ -228,13 +278,15 @@ export function createPlaza(sportIds, options) {
   /** Returns the pairs that just bumped into each other. What happens in the playground is added to `events`. */
   function update(dt, now, events = []) {
     dt = Math.max(0, Math.min(0.05, dt));
+    lead(now);
     const bumps = stepPeople([...people], dt, now, SPEED, (p) => groundAt(p.r, -p.f, p.h));
+    meet(now, events);
     yard.update(people, dt, events);
     for (const p of people.values()) {
       push(p, 0, 0, FOUNTAIN + RADIUS);
       for (const o of solids) bump(p, o);
       keepInside(p);
-      if (p.emote && (now >= p.emoteEnd || Math.hypot(...p.stick) > STICK && now - p.stickAt < 600)) p.emote = null;
+      if (p.emote && !p.pair && (now >= p.emoteEnd || Math.hypot(...p.stick) > STICK && now - p.stickAt < 600)) p.emote = null;
       const spot = spots.find((s) => Math.hypot(s.x - p.r, s.z + p.f) < REACH)?.id ?? null;
       p.nearFor = spot === p.near ? p.nearFor + dt : 0;
       p.near = spot;
@@ -246,12 +298,14 @@ export function createPlaza(sportIds, options) {
   /** What a screen needs to draw a person: face is their heading, 0 = away from the camera, or null to look at the camera. */
   function person(id) {
     const p = people.get(id);
-    return p ? { x: round(p.r), z: round(-p.f), h: round(p.h), air: !p.on, face: p.face === null || p.still > 6 ? null : round(p.face), speed: round(Math.min(1, Math.hypot(p.vr, p.vf) / SPEED)), emote: p.emote } : null;
+    return p ? { x: round(p.r), z: round(-p.f), h: round(p.h), air: !p.on, face: p.pair ? round(p.face) : p.face === null || p.still > 6 ? null : round(p.face), speed: round(Math.min(1, Math.hypot(p.vr, p.vf) / SPEED)), emote: p.emote } : null;
   }
   return {
     spots, yard, setMembers, move, jump, emote, update, person,
     /** The sport somebody has walked up to, or null. */
     near(id) { const p = people.get(id); return p?.near && p.nearFor >= SETTLE ? p.near : null; },
+    /** Who nearby waits for this person: {id, move}, or null. For a big button on their phone. */
+    asks(id) { const p = people.get(id), q = p && !p.pair && !p.goal && !pairOf(p) ? waiting(p) : null; return q ? { id: [...people].find(([, o]) => o === q)[0], move: q.emote } : null; },
     /** Everyone at once, for watching screens. */
     snapshot(aliasOf) { return Object.fromEntries([...people.keys()].map((id) => [aliasOf(id), person(id)])); },
     get calm() { return yard.calm && ![...people.values()].some((p) => p.still < 4 || p.emote || !p.on); },
@@ -280,7 +334,7 @@ export function cleanPeople(raw) {
   const out = {}, num = (v, low, high) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : 0);
   for (const [id, p] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(0, 8)) {
     if (!/^p[0-7]$/.test(id) || !p || typeof p !== 'object') continue;
-    out[id] = { x: num(p.x, -PARK.rx, PARK.rx), z: num(p.z, -PARK.rz, YARD.z1), h: num(p.h, 0, 12), air: Boolean(p.air), face: Number.isFinite(p.face) ? num(p.face, -10, 10) : null, speed: num(p.speed, 0, 1), emote: EMOTES.some((e) => e.id === p.emote) ? p.emote : null };
+    out[id] = { x: num(p.x, -PARK.rx, PARK.rx), z: num(p.z, -PARK.rz, YARD.z1), h: num(p.h, 0, 12), air: Boolean(p.air), face: Number.isFinite(p.face) ? num(p.face, -10, 10) : null, speed: num(p.speed, 0, 1), emote: KNOWN.has(p.emote) ? p.emote : null };
   }
   return out;
 }
