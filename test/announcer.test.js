@@ -35,7 +35,7 @@ test('announcer: only big moments have a line, and every line exists', () => {
   assert.equal(lineFor('boxing', 'ko'), 'ko'); assert.equal(lineFor('track', 'marks'), 'marks'); assert.equal(lineFor('track', 'feel'), null); assert.equal(lineFor('nothing', 'toString'), null);
   assert.equal(golfLine('Hole in one!'), 'ace'); assert.equal(golfLine('Par'), null);
   const row = (winner) => ({ name: 'A', winner });
-  assert.equal(endLine({ title: 'A wins!', rows: [row(true), row(false)] }, true, 2), 'winner'); assert.equal(endLine({ title: 'A tie!', rows: [row(true), row(true)] }, true, 2), 'tie');
+  assert.equal(endLine({ title: 'A wins!', rows: [row(true), row(false)] }, true, 2), 'winner'); assert.equal(endLine({ title: 'It’s a tie!', rows: [row(true), row(true)] }, true, 2), 'tie');
   assert.equal(endLine({ title: 'A wins!', rows: [row(true)] }, false, 2), 'well'); assert.equal(endLine({ title: 'New best: 40', rows: [row(true)] }, true, 1), 'best');
   for (const [id, [words]] of Object.entries(LINES)) assert.ok(words.length < 30 && !words.includes('—'), id); for (const id of CLIPS) assert.ok(LINES[id], id);
 });

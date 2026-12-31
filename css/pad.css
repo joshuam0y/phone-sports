@@ -97,7 +97,7 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 #garageLevel button[aria-pressed=true] { color:#fff !important; background:linear-gradient(#5aa4f2,#2878e0 45%) !important; }
 @media (prefers-reduced-motion:reduce) { #arcade[data-turn=true] #acIcon { animation:none; } }
 #seats li { background:linear-gradient(#6b57a8,#54418d); box-shadow:0 3px 0 #c4c0b6; } #group { padding:8px; background:var(--glass); }
-#closeSettings::before { background:#eeece6; } #tabs [aria-selected=true] { background:linear-gradient(#5aa4f2,#2878e0 45%); color:#fff; } #tabs button { background:none; box-shadow:none; }
+#closeSettings::before { background:var(--paper); } #tabs [aria-selected=true] { background:linear-gradient(#5aa4f2,#2878e0 45%); color:#fff; } #tabs button { background:none; box-shadow:none; }
 #tryBar, #meter { box-shadow:inset 0 2px 4px #0004; }
 #kartPad:is([data-side=left],[data-side=right]) #kartMid { flex:0 0 196px; min-height:0; height:196px; } #kartPlace { font-size:19px; white-space:nowrap; }
 
@@ -139,3 +139,20 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 #watchCheer button:disabled { opacity:.45; }
 /* Lining up: a phone that points at the X. */
 #lineUp > i { transition:scale .2s; } #lineUp[data-aim=true] > i { scale:1.08; } #lineUp[data-aim=true] h2 { color:#8ff8f0; }
+#kartPad:is([data-side=left],[data-side=right]) .kartPic { width:min(24vw,15vh,150px); }
+/* Stick and JUMP (js/phone-run.js): beside each other sideways, further down and closer to the thumbs upright. */
+#runPad { position:fixed; inset:0; z-index:3; box-sizing:border-box; display:grid; grid-template:auto auto 1fr / 1fr 1fr; gap:8px 12px; padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); color:var(--ink); background:var(--shell); touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+#runPad[hidden] { display:none; }
+#runPad header { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#rpPlace { padding:4px 22px; color:#ffdca8; background:var(--glass); border:6px solid var(--deep); border-radius:22px; font:700 clamp(26px,7svmin,42px)/1.1 var(--digits); }
+#rpLeave { min-height:48px; padding:4px 18px; font-size:17px; color:#fff; background:linear-gradient(#6d57a8,#523f8c); border-radius:99px; box-shadow:0 4px 0 #33265f,inset 0 2px 0 #ffffff40; }
+#rpWord { grid-column:1/-1; min-height:1.3em; margin:0; text-align:center; font-weight:800; font-size:clamp(20px,5.6svmin,30px); line-height:1.2; }
+#rpStick, #rpJump { position:relative; display:grid; place-items:center; align-content:center; gap:10px; min-width:0; }
+#rpStick > b { font-size:20px; letter-spacing:.08em; }
+#rpRing { --s:min(44vw,34svh,190px); width:var(--s); height:var(--s); display:grid; place-items:center; border-radius:50%; background:radial-gradient(circle,#35265f 0 58%,#1f1542 60%); border:8px solid var(--deep); box-sizing:border-box; box-shadow:0 3px 0 #fff; pointer-events:none; }
+#rpKnob { width:46%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 38% 30%,#fff 0 6%,var(--pad) 40%,color-mix(in srgb,var(--pad) 60%,#1f1542)); box-shadow:0 6px 12px #0008; }
+#rpJump b { width:min(44vw,40svh,210px); aspect-ratio:1; display:grid; place-items:center; border-radius:50%; color:#33205c; background:radial-gradient(circle at 40% 28%,#c8fff6,#46d3cd 46%,#1ea3a8); border:8px solid var(--deep); box-sizing:border-box; box-shadow:0 10px 0 #14686f,0 14px 20px #0005; font-size:clamp(28px,8.4svmin,44px); letter-spacing:.02em; }
+#rpJump[data-down] b { transform:translateY(8px); box-shadow:0 2px 0 #14686f; }
+#runPad[data-done] :is(#rpStick,#rpJump) { opacity:.35; }
+@media (orientation:portrait) { #rpStick, #rpJump { align-content:end; padding-bottom:9svh; } }
+@media (orientation:landscape) { #rpWord { position:absolute; left:26%; right:26%; top:max(14px,env(safe-area-inset-top)); } #rpRing { --s:min(34vw,54svh,220px); } #rpJump b { width:min(34vw,58svh,230px); } }

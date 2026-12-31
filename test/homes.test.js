@@ -13,6 +13,16 @@ test('the scanned code says which computer somebody sits at; a typed code goes b
   assert.deepEqual(homes, { josh: ['aaa'], dad: ['ccc'], dennis: ['bbb'], old: [] });
 });
 
+test('a code that was sent on to a friend in another house does not put them at this computer', () => {
+  const screens = [{ key: 'aaa', net: net('1.1.1.1') }, { key: 'bbb', net: net('2.2.2.2') }], josh = { id: 'josh', at: 'aaa', net: net('1.1.1.1') };
+  const at = (ethan) => homesFor([josh, { id: 'ethan', at: 'aaa', ...ethan }], screens).ethan;
+  assert.deepEqual(at({ net: net('2.2.2.2') }), ['bbb'], 'on the Wi-Fi of the other computer');
+  assert.deepEqual(at({ net: net('9.9.9.9') }), ['aaa'], 'mobile data in the same room: what was scanned counts');
+  assert.deepEqual(at({ net: net() }), ['aaa']);
+  assert.deepEqual(at({ at: '', net: net('9.9.9.9') }), ['bbb'], 'mobile data and a typed code: the computer without anybody');
+  assert.deepEqual(homesFor([{ id: 'josh', at: '', net: net() }], screens).josh, [], 'nobody is known: nothing to go by');
+});
+
 test('one picture per computer only when some people sit elsewhere', () => {
   const homes = { a: ['x'], b: ['y'], c: ['x'] };
   assert.deepEqual([...peopleHere(homes, 'x', ['a', 'b', 'c'])], ['a', 'c']);

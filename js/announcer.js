@@ -3,7 +3,7 @@
 
 /** id: [what is said, how much it matters, seconds before the same line may come again]. */
 export const LINES = {
-  marks: ['On your marks', 5, 0], set: ['Set', 5, 0], false: ['False start. We start again', 5, 0],
+  marks: ['On your marks', 5, 0], set: ['Set', 5, 0], false: ['False start. Starting again', 5, 0],
   strike: ['Strike!', 2, 4], turkey: ['Three in a row!', 3, 4], spare: ['Spare!', 1, 8],
   homer: ['Home run!', 3, 3], strikeout: ['Strike three!', 1, 15],
   ace: ['Hole in one!', 4, 3], eagle: ['Eagle!', 3, 3], birdie: ['Birdie!', 2, 6],
@@ -12,7 +12,7 @@ export const LINES = {
   bull: ['Bullseye!', 2, 10], turn: ['What a turn!', 3, 10],
   dunk: ['What a dunk!', 2, 30], rack: ['Perfect rack!', 3, 10],
   goal: ['Goal!', 1, 12], last: ['Next goal wins!', 4, 10],
-  best: ['New personal best!', 4, 5], winner: ['We have a winner!', 6, 3], tie: ["It's a tie!", 6, 3], well: ['Well played!', 6, 3],
+  best: ['New personal best!', 4, 5], winner: ['We have a winner!', 6, 3], tie: ["It's a tie!", 6, 3], well: ['Good game!', 6, 3],
 };
 /** Which lines are recorded. Empty: the computer's own voice says all of them. */
 export const CLIPS = new Set();

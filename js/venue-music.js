@@ -12,7 +12,7 @@ export const TRACK_OF = {
   golf: 'golf', tennis: 'tennis', pickleball: 'pickleball', badminton: 'badminton', tabletennis: 'tabletennis',
   baseball: 'baseball', bowling: 'bowling', basketball: 'basketball', darts: 'darts', boxing: 'boxing',
   archery: 'archery', sword: 'sword', karts: null,
-  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
+  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', race: 'race', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
 };
 export function registerTrack(sport, track) { TRACK_OF[sport] = track ?? null; }
 /** The track for a sport, 'lobby' for the plaza, or null. */
@@ -166,6 +166,7 @@ export function intensityOf(sport, s, mode) {
       if (over || s.sudden || Math.max(0, ...nums(s.score)) >= 6 || s.late) return 2;
       return closeRace(s.score, 1) && nums(s.score).some((x) => x > 1) ? 1 : 0;
     }
+    case 'race': { const left = Number(s.left); return over || ph === 'over' || left >= 0 ? 2 : Number(s.t) > 25 && ph === 'race' ? 1 : 0; }
     case 'karts': {
       if (over || ph === 'over') return 2;
       const laps = Array.isArray(s.k) ? s.k.map((k) => Number(k?.[14]) || 0) : [];
@@ -317,6 +318,11 @@ export const TRACKS = {
     chords: [ch(42, 57, 61, 66), ch(42, 57, 61, 66), ch(38, 57, 62, 66), ch(40, 56, 59, 64), ch(47, 59, 62, 66), ch(42, 57, 61, 66), ch(38, 57, 62, 66), ch(37, 56, 61, 65)],
     melody: tune([73, 74, 76, 78, 80, 81, 83, 85, 86, 88], '3 3 . 5 . 3 0 . 3 . 5 6 - 5 . . 1 1 . 3 . 5 7 . 6 - 4 . 2 - . . 6 . 5 . 3 1 . 3 5 - 3 . 0 - . . 1 . 3 5 . 8 7 - 7 . 4 . 0 - . .'),
     band: { drums: 'electro', bass: 'pulse', lead: 'chip', chord: 'stab' } },
+  race: { // running down the pier with the sun going under
+    bpm: 144, bars: 8, mood: 'on your toes',
+    chords: [ch(43, 59, 62, 67), ch(43, 59, 62, 67), ch(40, 55, 59, 64), ch(48, 60, 64, 67), ch(45, 57, 60, 64), ch(50, 57, 62, 66), ch(47, 59, 62, 66), ch(50, 60, 62, 66)],
+    melody: tune([67, 69, 71, 74, 76, 79, 81, 83, 86, 88], '2 . 4 2 . 4 5 - 4 . 2 - 1 2 . . 0 . 2 4 . 5 6 - 5 . 4 - 2 . . . 3 . 1 3 . 5 6 - 5 . 3 - 5 . 4 . 4 . 5 7 . 5 4 - 3 . 5 - 3 1 . .'),
+    band: { drums: 'pop', bass: 'octave', lead: 'marimba', chord: 'stab' } },
   frisbee: { // drifting over the lawn
     bpm: 118, bars: 8, mood: 'floating and easy',
     chords: [ch(38, 57, 62, 66), ch(47, 59, 62, 66), ch(43, 59, 62, 67), ch(45, 57, 61, 64), ch(42, 57, 61, 66), ch(47, 59, 62, 66), ch(40, 55, 59, 64), ch(45, 57, 62, 64)],

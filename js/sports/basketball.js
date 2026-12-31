@@ -9,7 +9,7 @@ import { createJumps } from './court-near.js';
 export const SPORTS = [{ id: 'basketball', name: 'Basketball', controller: 'shoot', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 /** A word about the last shot, or ''. aim: [flick, wanted, number of the tip] */
-const coach = ([power, , tip]) => (power < 0 ? '' : TIPS[Math.round(tip)] || 'Lovely shot');
+const coach = ([power, , tip]) => (power < 0 ? '' : TIPS[Math.round(tip)] || 'Nice shot');
 const RACKS = [1, 2, 3, 4, 5].map((n) => ({ id: `rack${n}`, label: `Rack ${n}` }));
 
 /** The contest: words on the screen, and what a phone shows. */
@@ -30,7 +30,7 @@ function contest(g) {
         return { yourTurn: true, detect: 'shoot', leap: p.state === 'ready' && !up, prompt: up ? 'Now flick forward!' : 'Flick up to jump', status, hoops: { icon: up ? 'flick' : 'up', now: up, hint: what } };
       }
       if (g.phase === 'intro' && p.heat === g.heat) return { detect: 'shoot', prompt: 'Get ready to shoot', status, hoops: { icon: 'ball', hint: 'Phone in front of your chest' } };
-      return { prompt: 'Well done! Watch the others', status, hoops: { icon: 'wait' } };
+      return { prompt: 'Nice! Watch the others', status, hoops: { icon: 'wait' } };
     },
   };
 }
@@ -67,7 +67,7 @@ function hoops(g) {
     }),
     phone(p) {
       const status = `${g.score[p.team]} : ${g.score[1 - p.team]}`, base = { detect: 'hoops', status };
-      if (!g.isOn(p.k)) return { ...base, prompt: 'You are next!', hoops: { icon: 'wait', hint: 'You come on after the next basket' } };
+      if (!g.isOn(p.k)) return { ...base, prompt: 'You’re next!', hoops: { icon: 'wait', hint: 'You come on after the next basket' } };
       if (g.phase === 'intro' || g.phase === 'set') return { ...base, ...(g.poss !== p.team ? say('guard', 'Get ready to defend') : g.ball.by === p.k ? say('ball', 'Your ball!') : say('open', 'Your team has the ball')) };
       if (g.phase === 'score') return { ...base, ...say('ball', g.last && g.bodies[g.last.by].team === p.team ? 'Yes! What a basket' : 'Your ball next') };
       const it = move(p); return { ...base, ...it, yourTurn: true, leap: true, buttons: it.hoops.pass ? [{ id: 'pass', label: it.hoops.pass }] : [] };

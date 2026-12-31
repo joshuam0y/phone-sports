@@ -126,7 +126,7 @@ export function createCup({ players, random = Math.random }) {
     const next = br.matches.findIndex((m, i) => i > c.index && mayPlay(br, i, s));
     // The place itself is only certain at the end: others still have to play, and guesses count.
     const lost = br.matches.findLast((m, i) => m.winner >= 0 && pairOf(br, i).includes(s));
-    const place = me || next >= 0 ? '' : lost?.name === 'For 3rd place' ? `You are ${lost.winner === s ? '3rd' : '4th'}` : n === 3 ? 'You are 3rd' : `Out in the ${lost?.name.toLowerCase()}${n > 4 ? '. Good guesses lift you up!' : ''}`;
+    const place = me || next >= 0 ? '' : lost?.name === 'For 3rd place' ? `You’re ${lost.winner === s ? '3rd' : '4th'}` : n === 3 ? 'You’re 3rd' : `Out in the ${lost?.name.toLowerCase()}${n > 4 ? '. Right guesses move you up!' : ''}`;
     return {
       prompt: me ? `You play ${players[a === s ? b : a].name} next. Get ready!` : c.guessing() && g < 0 ? 'Who will win?' : g >= 0 ? `Go ${players[g].name}!` : `${players[a].name} v ${players[b].name}`,
       status: me ? c.match().name : [place || (next === c.index + 1 ? 'You may be next' : 'You play later'), bonus ? guesses(bonus) : ''].filter(Boolean).join(' · '),

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from '../js/avatar.js';
 import { dressed } from '../js/avatar.js';
 import { headParts, torsoParts, legParts, armParts } from '../js/scene-outfit.js';
+import { Character } from '../js/scene-character.js';
 
 // Exactly what version 2.0 could save on a phone.
 const OLD = {
@@ -70,4 +71,11 @@ test('nobody picked a shirt: everybody wears the colour of their own name; a pic
   const plain = cleanAvatar({ skin: '#f0c08d' });
   assert.deepEqual([dressed(plain, '#2878e0').shirt, dressed(plain, '#28a078').shirt], ['#2878e0', '#28a078']);
   assert.equal(dressed(cleanAvatar({ shirt: '#e8432e' }), '#2878e0').shirt, '#e8432e');
+});
+
+test('even somebody who wears the heaviest of everything stays light enough for a slow computer', () => {
+  const who = new Character({ ...cleanAvatar(), hair: 'braids', hat: 'flowers', face: 'shy', glasses: 'stripes', beard: 'long beard', top: 'holiday', bottom: 'track', shoes: 'bunny', extra: 'guitar' });
+  assert.ok(who.triangles < 13000, String(who.triangles));
+  const plain = new Character(cleanAvatar());
+  assert.ok(plain.triangles > 4000 && plain.triangles < 7000, String(plain.triangles)); // everybody else keeps every curve
 });

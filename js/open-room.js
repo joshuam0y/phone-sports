@@ -61,7 +61,7 @@ export function createOpening({ say, pass = () => Array.from(crypto.getRandomVal
       const g = put(`p:${id}`, 'phone'); if (!g.in && link.pass === s.pass && !s.used) { s.used = true; g.in = true; g.asks = false; }
       return come(g, link, now);
     },
-    question() { const g = [...guests.values()].find((q) => q.asks); return g ? { kind: 'guest', n: g.n, words: g.kind === 'screen' ? 'Somebody wants to play with you.' : 'One more person wants to play.', yes: 'Let in', no: 'Not now' } : null; },
+    question() { const g = [...guests.values()].find((q) => q.asks); return g ? { kind: 'guest', n: g.n, words: g.kind === 'screen' ? 'Someone wants to play with you.' : 'One more person wants to play.', yes: 'Let in', no: 'Not now' } : null; },
     answer(n, yes, now) {
       const g = [...guests.values()].find((q) => q.n === n && q.asks); if (!g) return null;
       g.asks = false; if (!yes) { g.quiet = now + REST; const { link } = g; g.link = null; return { kind: g.kind, yes: false, link }; }

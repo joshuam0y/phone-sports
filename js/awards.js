@@ -10,25 +10,25 @@ const row = (v) => `${v} in a row`;
 // What a column of a statistics table is worth: [title, words, how special, true when the lowest wins].
 // Only things to be proud of. A column that is not here gives no award, so a new one can never hurt anybody.
 const PRIDE = {
-  'Holes in one': ['Best hole in one', (v, n) => s(n, 'hole in one', 'holes in one'), 10], 'Under par': ['Best under par', (v, n) => `${s(n, 'hole')} under par`, 8], Pars: ['Most pars', (v, n) => s(n, 'par'), 5],
-  'Fairways hit': ['Best off the tee', (v) => `${v} of the tee shots on the fairway`, 5], 'Longest shot': ['Longest drive', (v) => `A shot of ${v}`, 7],
-  Aces: ['Most aces', (v, n) => s(n, 'ace'), 8], Winners: ['Most winners', (v, n) => s(n, 'winning shot'), 6], Smashes: ['Best smasher', (v, n) => s(n, 'smash', 'smashes'), 7], 'Jump smashes': ['Highest flyer', (v, n) => s(n, 'jump smash', 'jump smashes'), 8],
-  'Balls hit back': ['Best at getting it back', (v, n) => s(n, 'ball')+' hit back', 5], 'Longest rally': ['Longest rally', (v, n) => s(n, 'hit'), 6],
-  'Points won': ['Biggest point scorer', (v, n) => s(n, 'point'), 6], Dives: ['Best diver', (v, n) => s(n, 'dive'), 7], Sets: ['Best teammate', (v, n) => s(n, 'set'), 6], Blocks: ['Best wall', (v, n) => s(n, 'block'), 6],
-  Hits: ['Most hits', (v, n) => (/of/.test(v) ? `${v} on target` : s(n, 'hit')), 6], 'Home runs': ['Home run hero', (v, n) => s(n, 'home run'), 9], 'Longest hit': ['Longest hit', (v) => `A hit of ${v}`, 7], 'Runs batted in': ['Best at bringing them home', (v, n) => `${s(n, 'run')} batted in`, 6], 'Strikeouts pitched': ['Best pitcher', (v, n) => s(n, 'strikeout'), 7],
-  Strikes: ['Most strikes', (v, n) => s(n, 'strike'), 8], Spares: ['Best clean-up', (v, n) => s(n, 'spare'), 6], 'Pins down': ['Most pins down', (v, n) => s(n, 'pin'), 5],
-  'Shots in': ['Best shooter', (v) => `${v} shots went in`, 6], Swishes: ['Best swish', (v, n) => s(n, 'swish', 'swishes'), 7], 'Jump shots': ['Best jump shot', (v, n) => s(n, 'jump shot'), 6], 'Best streak': ['Hottest streak', row, 8, false, 2], 'Money balls': ['Money ball master', (v, n) => s(n, 'money ball'), 7], 'Perfect racks': ['Perfect rack', (v, n) => s(n, 'perfect rack'), 9],
+  'Holes in one': ['Most holes in one', (v, n) => s(n, 'hole in one', 'holes in one'), 10], 'Under par': ['Most holes under par', (v, n) => `${s(n, 'hole')} under par`, 8], Pars: ['Most pars', (v, n) => s(n, 'par'), 5],
+  'Fairways hit': ['Best off the tee', (v) => `${v} tee shots on the fairway`, 5], 'Longest shot': ['Longest drive', (v) => `A shot of ${v}`, 7],
+  Aces: ['Most aces', (v, n) => s(n, 'ace'), 8], Winners: ['Most winners', (v, n) => s(n, 'winning shot'), 6], Smashes: ['Most smashes', (v, n) => s(n, 'smash', 'smashes'), 7], 'Jump smashes': ['Most jump smashes', (v, n) => s(n, 'jump smash', 'jump smashes'), 8],
+  'Balls hit back': ['Most balls hit back', (v, n) => s(n, 'ball')+' hit back', 5], 'Longest rally': ['Longest rally', (v, n) => s(n, 'hit'), 6],
+  'Points won': ['Most points', (v, n) => s(n, 'point'), 6], Dives: ['Most dives', (v, n) => s(n, 'dive'), 7], Sets: ['Most sets', (v, n) => s(n, 'set'), 6], Blocks: ['Most blocks', (v, n) => s(n, 'block'), 6],
+  Hits: ['Most hits', (v, n) => (/of/.test(v) ? `${v} on target` : s(n, 'hit')), 6], 'Home runs': ['Home run hero', (v, n) => s(n, 'home run'), 9], 'Longest hit': ['Longest hit', (v) => `A hit of ${v}`, 7], 'Runs batted in': ['Most runs batted in', (v, n) => `${s(n, 'run')} batted in`, 6], 'Strikeouts pitched': ['Best pitcher', (v, n) => s(n, 'strikeout'), 7],
+  Strikes: ['Most strikes', (v, n) => s(n, 'strike'), 8], Spares: ['Most spares', (v, n) => s(n, 'spare'), 6], 'Pins down': ['Most pins down', (v, n) => s(n, 'pin'), 5],
+  'Shots in': ['Best shooter', (v) => `${v} shots went in`, 6], Swishes: ['Most swishes', (v, n) => s(n, 'swish', 'swishes'), 7], 'Jump shots': ['Most jump shots', (v, n) => s(n, 'jump shot'), 6], 'Best streak': ['Hottest streak', row, 8, false, 2], 'Money balls': ['Most money balls', (v, n) => s(n, 'money ball'), 7], 'Perfect racks': ['Perfect rack', (v, n) => s(n, 'perfect rack'), 9],
   Bullseyes: ['Most bullseyes', (v, n) => s(n, 'bullseye'), 9], Triples: ['Best triple', (v, n) => s(n, 'triple'), 7], 'Best turn': ['Best turn', (v) => `${v} in one turn`, 6], 'Ducks and gold': ['Lucky duck', (v, n) => s(n, 'special target'), 7], 'All hit in a turn': ['Perfect turn', (v, n) => `${s(n, 'turn')} with every dart in`, 8],
   Landed: ['Best puncher', (v, n) => `${s(n, 'punch', 'punches')} landed`, 6], Counters: ['Best counter', (v, n) => s(n, 'counter'), 8], Uppercuts: ['Best uppercut', (v, n) => s(n, 'uppercut'), 7],
   Combos: ['Best combo', (v, n) => s(n, 'combo'), 9], Sliced: ['Best slicer', (v) => `${v} sliced`, 7], 'Best run': ['Best run', row, 8, false, 2],
   'On target': ['Sharpest eye', (v) => `${v} arrows on target`, 6], 'Almost bullseyes': ['So close to the middle', (v, n) => s(n, 'arrow') + ' just beside the bullseye', 5], 'Best arrow': ['Best arrow', (v) => `An arrow worth ${v}`, 5],
-  'Best lap': ['Fastest lap', (v) => `A lap in ${v}`, 8, true], Boosts: ['Biggest speed fan', (v, n) => s(n, 'boost'), 6], Flips: ['Best flips', (v, n) => s(n, 'flip'), 8], 'Items used': ['Best surprise maker', (v, n) => `${s(n, 'item')} used`, 5],
+  'Best lap': ['Fastest lap', (v) => `A lap in ${v}`, 8, true], Boosts: ['Most boosts', (v, n) => s(n, 'boost'), 6], Flips: ['Most flips', (v, n) => s(n, 'flip'), 8], 'Items used': ['Most items used', (v, n) => `${s(n, 'item')} used`, 5],
   'So close': ['Closest calls', (v, n) => s(n, 'close pin'), 5], 'Best pin': ['Best pin', (v) => `${v} points for one pin`, 6],
-  Fish: ['Best fisher', (v, n) => `${n} fish`, 7], 'Biggest fish': ['Biggest fish', (v) => `A fish of ${v}`, 9], 'Old boots': ['Best boot collection', (v, n) => s(n, 'old boot'), 6], 'Shots hit': ['Sharpest shooter', (v) => `${v} shots hit`, 6], 'Golden geese': ['Golden goose', (v, n) => s(n, 'golden goose', 'golden geese'), 9],
-  'Events won': ['Best athlete', (v, n) => `${s(n, 'event')} won`, 8], 'Top speed': ['Fastest legs', (v) => `Top speed ${v}`, 8], 'Clean hurdles': ['Best over the hurdles', (v, n) => s(n, 'clean hurdle'), 7],
+  Fish: ['Best fisher', (v, n) => `${n} fish`, 7], 'Biggest fish': ['Biggest fish', (v) => `A fish of ${v}`, 9], 'Old boots': ['Most old boots', (v, n) => s(n, 'old boot'), 6], 'Shots hit': ['Sharpest shooter', (v) => `${v} shots hit`, 6], 'Golden geese': ['Golden goose', (v, n) => s(n, 'golden goose', 'golden geese'), 9],
+  'Events won': ['Best athlete', (v, n) => `${s(n, 'event')} won`, 8], 'Top speed': ['Fastest runner', (v) => `Top speed ${v}`, 8], 'Clean hurdles': ['Best hurdler', (v, n) => s(n, 'clean hurdle'), 7],
 };
 // For somebody without a number of their own on top. All of them are true for anybody who came to play.
-const KIND = ['Best team spirit', 'Best company', 'Biggest heart', 'Best good sport', 'Best fun maker', 'Best park friend', 'Most welcome guest', 'Best at joining in'];
+const KIND = ['Team player', 'Good company', 'Big heart', 'Good sport', 'Up for anything', 'Friend of the park', 'Glad you came', 'Happy to join in'];
 
 /** "7 of 9" -> 7, "0:42" -> 42, "410 ft" -> 410; not a number -> null. */
 export function valueOf(text) {
@@ -75,7 +75,7 @@ export function claims(log, players) {
   const order = [...players].sort((a, b) => b.points - a.points);
   if (order.length > 1 && order[0].points - order[1].points === 1 && order[1].points !== order[2]?.points) give(order[1].id, 'Closest to the trophy', 'Only 1 point away', 7);
   for (const { p, list } of been) {
-    if (list.length === games.length && games.length > 2 && new Set(list.map(([v]) => v)).size === 1 && list[0][0] < Math.max(2, count)) give(p.id, 'Steadiest player', `${ORDINAL[list[0][0]]} in every single game`, 6);
+    if (list.length === games.length && games.length > 2 && new Set(list.map(([v]) => v)).size === 1 && list[0][0] < Math.max(2, count)) give(p.id, 'Most consistent', `${ORDINAL[list[0][0]]} in every game`, 6);
     const best = [...list].sort((a, b) => a[0] - b[0])[0];
     if (best && best[0] <= Math.ceil(count / 2) && best[0] < count) give(p.id, `Star of ${name(best[1])}`, `${ORDINAL[best[0]]} place in ${name(best[1])}`, 4, best[1]);
   }
@@ -95,7 +95,7 @@ export function awardsFor(log, players) {
     let best = of(p.id).filter((c) => !used.has(c.title)).sort((a, b) => worth(b) - worth(a))[0];
     if (!best) {
       const played = games.filter((g) => g.places[p.id]).length;
-      best = { title: KIND.find((t) => !used.has(t)), words: !played ? 'Here for the party' : `Played ${played === games.length && played > 1 ? `all ${played} games` : s(played, 'game')}${p.points > 0 ? ` and won ${s(p.points, 'point')}` : ''}`, sport: null };
+      best = { title: KIND.find((t) => !used.has(t)), words: !played ? 'Here to hang out' : `Played ${played === games.length && played > 1 ? `all ${played} games` : s(played, 'game')}${p.points > 0 ? ` and won ${s(p.points, 'point')}` : ''}`, sport: null };
     }
     used.add(best.title);
     if (best.sport) sports.set(best.sport, (sports.get(best.sport) ?? 0) + 1);
@@ -105,4 +105,4 @@ export function awardsFor(log, players) {
 }
 
 /** Alone there is nobody to compare with: one award for the tour. bests: how many session bests. */
-export const soloAward = (log, p, bests) => [{ id: p.id, name: p.name, color: p.color, avatar: p.avatar, title: 'Best solo tour', words: `${s(log.filter(Boolean).length, 'game')} played${bests ? `, ${s(bests, 'session best')}` : ''}`, sport: null }];
+export const soloAward = (log, p, bests) => [{ id: p.id, name: p.name, color: p.color, avatar: p.avatar, title: 'Solo tournament', words: `${s(log.filter(Boolean).length, 'game')} played${bests ? `, ${s(bests, 'new best')}` : ''}`, sport: null }];

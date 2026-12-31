@@ -239,7 +239,7 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
     k.hearts--; k.safe = 4;
     if (by && by !== k) { by.pts++; feel(by, 'good', 'Hit! +1 point'); }
     if (k.hearts > 0) { feel(k, 'bad', k.hearts === 1 ? 'Ouch! 1 heart left' : `Ouch! ${k.hearts} hearts left`); return; }
-    k.out = g.clock; k.big = k.shield = k.ducks = 0; g.event('out', '', k.i); feel(k, 'bad', 'You are a tiny kart now!');
+    k.out = g.clock; k.big = k.shield = k.ducks = 0; g.event('out', '', k.i); feel(k, 'bad', 'You’re a tiny kart now!');
   }
   function moveThings(dt) {
     for (const t of g.things) {

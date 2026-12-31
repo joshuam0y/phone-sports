@@ -44,6 +44,7 @@ import { sameHome } from './voice.js';
 import { createBubbles } from './bubbles.js';
 import { intensityOf } from './venue-music.js';
 import { endLine, golfLine } from './announcer.js';
+import { moveOf } from './try-moves.js';
 import QR from '../vendor/qrcode.js';
 
 const $ = (id) => document.getElementById(id);
@@ -118,6 +119,7 @@ const lobby = createLobby({
   view, watching, players: () => game.players,
   jumped: () => sound.event('jump'),
   happened(e) {
+    if (e.t === 'clap') { sound.event('bump'); for (const id of e.pair) phones.get(id)?.link.send({ t: 'bump' }); return; } // a high five
     const name = { goal: 'goal', bell: 'bell', bounce: 'boing', kick: 'kick', step: 'step' }[e.t];
     if (name) sound.event(name);
     if (['goal', 'bell'].includes(e.t)) phones.get(e.who ?? e.by)?.link.send({ t: 'bump' });
@@ -159,6 +161,7 @@ const taught = new Map(); // player id -> Set of lessons seen in this room
 let standKey = ''; // how many people stood at each game the last time it was looked at
 const practicing = createPractice(lobby.plaza.spots); // solo practice: player id -> the sport they stand at
 let practiceKey = '';
+let asksKey = '';
 const presentPlayers = new Set();
 /** Winners dance their way back into the park. */
 function backInPark(winners = []) { arcade.choose(null); practicing.resetExtra(); lobby.sync(); lobby.celebrate(winners); }
@@ -337,7 +340,8 @@ function handleInput(id, msg, link) {
     // The leader still moves the game on, even while sitting out.
     if (!(msg.t === 'next' && id === leader)) return;
   }
-  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); brief.ready.add(id); changed(); } return; }
+  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); if (!brief.ready.size) brief.until = Math.min(brief.until, Date.now() + BRIEF_WAIT); brief.ready.add(id); changed(); } return; }
+  if (msg.t === 'try') { if (brief && msg.n === brief.n && moveOf(msg.move) && !sender?.sitOut) { brief.trying.set(id, msg.move); changed(); } return; }
   if (msg.t === 'line' && typeof msg.on === 'boolean') { if (msg.on) liningUp.set(id, performance.now() + 3000); else liningUp.delete(id); paintX(); sendSnapshot(); return; }
   if (votes.input(id, msg, id === leader)) return;
   if (msg.t === 'line') { if (brief && !sender?.sitOut) readyCard.dot(sender, msg.x, msg.y); return; }
@@ -560,8 +564,8 @@ function settleBrief() {
   if (game.phase !== 'lobby' || arcade.active || !students().length || next?.sport !== brief.sport || keysFor(next).join() !== brief.keys.join()) brief = null;
   else if (students().every((p) => brief.ready.has(p.id))) { brief = null; play(); }
 }
-const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)),
-  list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id) })) };
+const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: brief.ready.size || brief.quick ? Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)) : null, // nobody waits yet
+  list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id), move: brief.ready.has(p.id) ? null : brief.trying.get(p.id) ?? null })) };
 function countBrief() {
   clearInterval(briefTimer);
   briefTimer = setInterval(() => {
@@ -589,8 +593,10 @@ function start() {
     if (keys.length && students().length) {
       endPractice();
       range = null;
-      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys, tip: tipOf(next.sport, briefs++), until: Date.now() + BRIEF_WAIT, ready: new Set() };
+      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys, tip: tipOf(next.sport, briefs++), ready: new Set(), trying: new Map() };
       brief.known = new Set(students().filter((p) => knows(p.id)).map((p) => p.id));
+      brief.quick = students().every((p) => brief.known.has(p.id)); // the first time takes a while: the clock runs from the first one who is ready
+      brief.until = Date.now() + BRIEF_WAIT * (brief.quick ? 1 : 3);
       countBrief();
       changed();
       return;
@@ -720,7 +726,7 @@ function swing(id, power, faceDeg) {
   sound.hit(club, power);
   const face = Math.abs(faceDeg);
   const off = need === null || (need === 1 && power > 1) ? 0 : power - need, close = 0.1;
-  const quality = face >= 16 ? (faceDeg > 0 ? 'Pushed right' : 'Pulled left') : off > close ? 'Too strong' : off < -close ? 'Too soft' : face < 6 ? 'Pure!' : 'Good contact';
+  const quality = face >= 16 ? (faceDeg > 0 ? 'Pushed right' : 'Pulled left') : off > close ? 'Too strong' : off < -close ? 'Too soft' : face < 6 ? 'Perfect!' : 'Good hit';
   const shape = shapeOf(faceDeg, handed), tip = tipFor({ power, need, faceDeg, club, handed });
   toast(quality, 1100);
   swung = { power, note: `${Math.round(power * 100)}% power · ${shape}. ${tip}` };
@@ -772,10 +778,11 @@ function changed() {
       rangeTaken: Boolean(range) && range !== id,
       leading: id === leader,
       drill: game.phase === 'lobby' && !arcade.active ? practicing.view(id) : null,
+      invite: inviteFor(id),
       leader: game.players.find((p) => p.id === leader)?.name ?? '',
-      seats: game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected, host: p.id === leader, out: Boolean(p.sitOut) })),
+      seats: game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected, host: p.id === leader, out: Boolean(p.sitOut), ...(id === leader && phones.get(p.id)?.link.stranger && { guest: true }) })),
       message: game.message ?? '',
-      ...(id === leader && opening.known && { openRoom: { on: opening.on, can: opening.on || canOpen() } }),
+      ...(id === leader && opening.known && { openRoom: { on: opening.on, can: opening.on || canOpen(), here: opening.masked } }),
       ...(id === leader && { ask: askHost(), removed: door.list().map(({ n, name }) => ({ n, name })) }),
       tour: tourForPhones,
       action: blocked && (game.phase === 'lobby' || game.phase === 'gameOver') && tour?.stage !== 'trophy' ? { ...myAction, ready: false } : myAction,
@@ -794,6 +801,12 @@ function changed() {
   sendSnapshot();
 }
 
+/** Somebody near this player waits for a high five, a dance or a hug: {name, move}. */
+function inviteFor(id) {
+  const a = game.phase === 'lobby' && !arcade.active ? lobby.plaza.asks(id) : null, who = a && game.players.find((p) => p.id === a.id);
+  return who ? { name: who.name, move: a.move } : null;
+}
+
 // A player's id lets their phone take its seat back, so watching screens never see the real ones.
 function withoutIds() {
   const alias = new Map(game.players.map((p, i) => [p.id, `p${i}`]));
@@ -809,7 +822,7 @@ function keepSending(dt) {
 function sendSnapshot(must = true) {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, swung: game.phase === 'ready' ? null : swung, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), announcer: sound.announcerOn(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, swung: game.phase === 'ready' ? null : swung, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: brief && { ...briefView(), list: briefView().list.map((p) => ({ ...p, id: party.alias(p.id) })) }, lines: [...liningUp.keys()].map(party.alias), announcer: sound.announcerOn(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   const plain = opening.masked ? forStrangers(snap) : snap;
   for (const w of watchers) w.frames.push(w.stranger ? plain : snap, performance.now(), must);
@@ -904,14 +917,15 @@ function paintX() {
   bigX.hidden = !who.some((id) => !mine || mine.has(id) || !known(id));
 }
 setInterval(paintX, 500);
-const readyCard = createReadyCard($('briefing'), { player: () => game.players.find((p) => p.id === leader) ?? game.players[0] });
+const readyCard = createReadyCard($('briefing'), { player: () => game.players.find((p) => p.id === leader) ?? game.players[0], people: (id) => game.players.find((p) => p.id === id) });
 function paintBrief(b) {
   const sport = b && sportById(b.sport);
   paintSitOutNotice();
   $('lobby').toggleAttribute('data-brief', Boolean(sport));
   $('briefing').hidden = !sport;
   if (!sport) { readyCard.hide(); return; }
-  readyCard.show(sport, b);
+  const mine = playersHere();
+  readyCard.show(sport, b, (id) => !mine || mine.has(id) || !homes[id]?.length);
 }
 
 let cardTimer;
@@ -941,7 +955,7 @@ function paint() {
 
   $('lobby').hidden = !inLobby || arcade.active || Boolean(practice || onRange(range));
   $('rangeNote').hidden = !inLobby || arcade.active || !$('lobby').hidden;
-  $('rangeNote').textContent = `${game.players.find((p) => p.id === range)?.name ?? 'Somebody'} is on the driving range${openId ? '' : ` · Room ${code || watchCode}`} · ends by itself when the game starts`;
+  $('rangeNote').textContent = `${game.players.find((p) => p.id === range)?.name ?? 'Someone'} is on the driving range${openId ? '' : ` · Room ${code || watchCode}`} · ends by itself when the game starts`;
   $('hud').hidden = inLobby;
   $('end').hidden = watching || phones.size > 0; // the leader's phone runs the game; without any phone there has to be a way out
   $('how').hidden = !watching && game.players.length > 0;
@@ -1033,7 +1047,7 @@ function paintCard() {
   }));
   paintStats($('cardStats'), final ? cleanStats(rules.golfStats(game.players.filter((p) => p.golfOut !== 'start')), game.players.map((p) => p.id)) : null, (id) => game.players.find((p) => p.id === id));
   const boss = game.players.find((p) => p.id === leader)?.name ?? 'The host';
-  $('cardWait').textContent = final ? `${boss} chooses what is next on the phone` : `${boss} starts the next hole on the phone`;
+  $('cardWait').textContent = final ? `${boss} picks what’s next on their phone` : `${boss} starts the next hole on their phone`;
 }
 
 // ---------- main loop ----------
@@ -1078,6 +1092,8 @@ function frame(now) {
         for (const p of game.players) presentPlayers.add(p.id);
         if (practicing.update(dt, presentPlayers)) moved = true;
       }
+      const asks = game.players.map((p) => { const a = lobby.plaza.asks(p.id); return a ? a.id + a.move : ''; }).join();
+      if (asks !== asksKey) { asksKey = asks; moved = true; }
       const key = game.players.map((p) => JSON.stringify(practicing.view(p.id))).join('|');
       if (moved || key !== practiceKey) { practiceKey = key; if (moved) changed(); }
     }
@@ -1370,7 +1386,7 @@ async function showRoom(roomCode) {
 
 /** How many friends' computers are in this room. */
 function paintScreens() {
-  const n = watchers.size;
+  const n = friends().length;
   $('screens').hidden = !n; $('screens').textContent = n === 1 ? 'A friend’s computer is connected' : `${n} friends’ computers are connected`;
 }
 const PASS_KEY = 'pocket-open-' + openId; let inOpen = false, self = ''; // in somebody's open room, and what our own phone calls this computer
@@ -1507,14 +1523,14 @@ function openRoom(wanted, onReady) {
     onPhone,
     onCall: answerVoice,
     onWatcher(w) { if (w.stranger) strangeScreen(w); else addScreen(w); },
-    onError() { if (!$('qr').querySelector('svg')) $('qr').textContent = 'Can’t reach the pairing service. Check your internet; retrying…'; },
+    onError() { if (!$('qr').querySelector('svg')) $('qr').textContent = 'Can’t connect. Check your internet. Trying again…'; },
   });
   return mine;
 }
 function addScreen(w) {
       watchers.add(w);
       const again = moving ? null : comings.screenBack();
-      if (!again && game.phase === 'lobby' && !arcade.active) { toast(w.stranger ? 'Somebody new is here!' : 'A friend’s computer is connected!', 2400); sound.event('join'); }
+      if (!again && game.phase === 'lobby' && !arcade.active) { toast(w.stranger ? 'Someone new is here!' : 'A friend’s computer is connected!', 2400); sound.event('join'); }
       paintScreens();
       const hear = () => voiceScreen(w, (stream, options) => room.call(w.peerId, stream, options)); // friends' computers hear everybody too
       if (!w.stranger) { w.onPeer = hear; hear(); }

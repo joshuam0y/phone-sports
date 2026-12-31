@@ -3,11 +3,12 @@
 import * as THREE from '../vendor/three.module.js';
 import { CATALOG } from './catalog.js';
 import { PARK, WINGS } from './plaza-size.js';
-import { HOODS, HOOD_GATES, BENCHES, LAMPS, cameraGroup } from './plaza.js';
+import { HOODS, HOOD_GATES, BENCHES, LAMPS, areasNear, cameraGroup } from './plaza.js';
+import { CLAPS, isPair } from './moves.js';
 import { groundAt } from './playground.js';
 import { buildYard, paintYard } from './playground-scene.js';
 import { pieceFor, buildBowlingPins } from './plaza-pieces.js';
-import { buildSigns, buildHoodSigns } from './plaza-signs.js';
+import { AREA_COLOR, buildSigns, buildHoodSigns } from './plaza-signs.js';
 import { createDrillScene } from './plaza-drills-scene.js';
 import { Character } from './scene-character.js';
 import { buildSky, HORIZON, roundGeometry } from './scene-world.js';
@@ -35,33 +36,30 @@ function paintGround(spots) {
   for (let i = 0; i < 1500; i++) { c.fillStyle = r() < 0.5 ? '#5fb14740' : '#9be07a50'; c.beginPath(); c.ellipse(MAP.x + r() * MAP.w, MAP.z + r() * MAP.d, 0.1 + r() * 0.3, 0.05 + r() * 0.12, 0, 0, 7); c.fill(); }
   // paving: four wide paths from the fountain, a promenade, and a short path to every sport
   const edge = '#c9ab7c', stone = '#f0dcb4';
-  const inner = 0.76;
   const roads = (width, color) => {
     c.strokeStyle = color; c.fillStyle = color; c.lineCap = 'round'; c.lineJoin = 'round';
     c.lineWidth = width;
-    for (const sp of spots) { c.beginPath(); c.moveTo(sp.x * inner, sp.z * inner); c.lineTo(sp.x, sp.z); c.stroke(); }
-    c.lineWidth = width + 0.6;
-    c.beginPath();
-    c.ellipse(0, 0, 33 * inner, 25 * inner, 0, (-112 - 90) * Math.PI / 180, (112 - 90) * Math.PI / 180);
-    c.stroke();
-    c.lineWidth = width + 1.4;
-    for (const h of HOODS) {
-      const group = spots.filter((sp) => sp.hood === h.id);
-      if (!group.length) continue;
-      let x = 0, z = 0;
-      for (const sp of group) { x += sp.x / 35; z += sp.z / 31; }
-      const a = Math.atan2(x, -z);
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(35 * inner * Math.sin(a), -31 * inner * Math.cos(a)); c.stroke();
+    for (const h of HOODS) { // one wide way to every area, a round floor there, and a short path to each game
+      const [x, z] = h.at;
+      c.lineWidth = width + 1.8; c.beginPath(); c.moveTo(0, 0); c.lineTo(x, z); c.stroke();
+      c.lineWidth = width - 0.4; for (const sp of spots) if (sp.hood === h.id) { c.beginPath(); c.moveTo(x, z); c.lineTo(sp.x, sp.z); c.stroke(); }
+      c.beginPath(); c.arc(x, z, 3.6 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
     }
+    c.lineWidth = width + 1.4;
     c.beginPath(); c.moveTo(0, 3); c.lineTo(0, 30); c.stroke();
     c.beginPath(); c.arc(0, 0, 4.5 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
   };
+  for (const h of HOODS) { // sand under the beach, the area's own colour under the others
+    const [x, z] = h.at, sand = h.id === 'beach', wash = sand ? '#f3dcae' : AREA_COLOR[h.id], g = c.createRadialGradient(x, z, 6, x, z, 13.5);
+    g.addColorStop(0, wash + (sand ? 'ff' : '80')); g.addColorStop(0.8, wash + (sand ? 'f0' : '60')); g.addColorStop(1, `${wash}00`);
+    c.fillStyle = g; c.beginPath(); c.arc(x, z, 13.5, 0, Math.PI * 2); c.fill();
+  }
   roads(3.3, edge); roads(3, stone);
-  // a soft patch of the neighbourhood colour under each sport
-  const tint = { rackets: '#c4501f26', games: '#e08a1e26', track: '#c2410c26', racing: '#b3246b26' };
-  for (const s of spots) {
-    c.fillStyle = tint[s.hood] ?? '#ffffff22';
-    c.beginPath(); c.arc(s.x, s.z, 3.3, 0, Math.PI * 2); c.fill();
+  for (const h of HOODS) { // each area has its own colour in the middle, and round every game
+    const [x, z] = h.at, color = AREA_COLOR[h.id];
+    c.fillStyle = `${color}66`; c.beginPath(); c.arc(x, z, 3.2, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#ffffffb0'; c.lineWidth = 0.16; c.beginPath(); c.arc(x, z, 2.7, 0, Math.PI * 2); c.stroke();
+    for (const s of spots) if (s.hood === h.id) { c.fillStyle = `${color}40`; c.beginPath(); c.arc(s.x, s.z, 3.3, 0, Math.PI * 2); c.fill(); }
   }
   for (const s of spots) { c.save(); c.translate(s.x, s.z); c.rotate(-s.turn); pieceFor(s.id).paint(c, s.color); c.restore(); }
   paintYard(c);
@@ -147,7 +145,7 @@ export function createPlazaScene(view, plazaSpots) {
 
   // ---- signs
   const signs = buildSigns(spots); scene.add(signs.mesh); solid(signs.posts);
-  const hoodSigns = buildHoodSigns(); scene.add(hoodSigns.group);
+  const hoodSigns = buildHoodSigns(spots); scene.add(hoodSigns.group);
 
   // ---- trees, bushes and flowers: instanced
   const o = new THREE.Object3D(), color = new THREE.Color();
@@ -203,12 +201,14 @@ export function createPlazaScene(view, plazaSpots) {
     const c = person(p), g = c.group, jumped = Math.hypot(g.position.x - p.x, g.position.z - p.z) > 3;
     g.position.set(p.x, p.h, p.z); c.ring.position.y = 0.05 + groundAt(p.x, p.z, p.h) - p.h;
     // Heading 0 is away from the camera; nobody to look at means looking at the camera.
-    const to = p.emote ? 0 : Number.isFinite(p.face) ? Math.PI - p.face : Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+    const to = p.emote && !isPair(p.emote) ? 0 : Number.isFinite(p.face) ? Math.PI - p.face : Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
     if (p.emote === 'dance') c.spin += dt; else c.spin = 0;
     const turn = c.spin % 3.4 > 2.6 ? (c.spin % 3.4 - 2.6) / 0.8 * Math.PI * 2 : 0; // a pirouette now and then
     c.heading = (c.heading ?? to) + wrapAngle(to - (c.heading ?? to)) * (jumped ? 1 : damp(11, dt));
     g.rotation.y = c.heading + turn;
     c.animate(p.emote ?? 'idle', time, dt);
+    // The hands of a high five meet: a few sparks between the two.
+    if (p.emote === 'highfive-a') { const u = c.emoteFor ?? 0; for (const at of CLAPS) if (u >= at && (c.clapped ?? 0) < at) fx.emit(14, { x: p.x + 0.56, y: p.h + 1.75, z: p.z + 0.1 }, { colors: ['#ffd9a8', '#5fd3cf', '#b79ae8', '#ffffff'], speed: 2.2, up: 1.6, size: 0.09, life: 0.7, gravity: 3, drag: 2 }); c.clapped = u; } else c.clapped = 0;
     if (p.speed > 0.05 && !p.emote) c.stride(time * 1.15, p.speed);
     if (p.air) for (const [i, l] of c.m.legs.entries()) l.rotation.x = i ? 0.5 : -0.5;
   }
@@ -263,7 +263,7 @@ export function createPlazaScene(view, plazaSpots) {
     for (const s of [-1, 1]) fx.emit(Math.round(60 * n), { x: s * 3.4, y: 0.2, z: 4.4 }, { colors: CONFETTI, speed: 2.6, up: 9, size: 0.13, life: 3, gravity: 4.6, drag: 1.1, flat: 0.25, delay: 0.3 });
   }
 
-  const wind = { x: 0.7, y: 0.2 };
+  const wind = { x: 0.7, y: 0.2 }, tossed = new Set();
   /** people: [{id, name, color, avatar, x, z, h, face, speed, emote}]; ceremony: null or [{id, place}] from first to last. */
   function update({ people: list, selected, insets = { left: 0, right: 0, top: 0, bottom: 0 }, ceremony = null, dt, relaxed = false, look = null, practice = [] }) {
     if (dead) return;
@@ -290,13 +290,18 @@ export function createPlazaScene(view, plazaSpots) {
     drops.instanceMatrix.needsUpdate = true;
     yard.update(look, list, time, dt);
     drills.update(practice, dt || 0, Boolean(ceremony));
+    for (const p of list) { // the Confetti move
+      if (p.emote === 'cheer' && !tossed.has(p.id)) { tossed.add(p.id); if (!ceremony) fx.emit(70, { x: p.x, y: (p.h || 0) + 2, z: p.z }, { colors: CONFETTI, speed: 2.2, up: 6, size: 0.12, life: 2.6, gravity: 4.6, drag: 1.1, flat: 0.25, delay: 0.25 }); }
+      else if (p.emote !== 'cheer') tossed.delete(p.id);
+    }
     for (const b of balloons) b.position.y = b.userData.y + Math.sin(time * 0.35 + b.position.x) * 1.2;
     if (time >= nextLook) { nextLook = time + 5; daylight(); }
     const wet = ceremony ? 0 : rainAt(time, luck); rain(time, wet, cam.x, cam.z); ground.specular.setScalar(wet * 0.5); shore.update(dt);
     sky.userData.update(dt, wind); fx.update(dt, wind);
 
     frameView(list, insets, ceremony, dt);
-    signs.update(camera.position); hoodSigns.update(camera.position);
+    const near = areasNear(list), chosen = spots.find((q) => q.id === selected)?.hood;
+    signs.update(camera.position, chosen ? [...near, chosen] : near, dt); hoodSigns.update(camera.position, near, dt);
     sky.position.set(camera.position.x, 0, camera.position.z);
     view.draw(scene, camera, relaxed);
   }

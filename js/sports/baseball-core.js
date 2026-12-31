@@ -16,7 +16,7 @@ const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const lerp = (a, b, t) => a + (b - a) * t;
 const RAD = Math.PI / 180;
 
-export const MODES = [{ id: 'derby', name: 'Home Run Derby' }, { id: 'inning', name: 'One inning' }, { id: 'game', name: 'Quick Game' }, { id: 'long', name: 'Five innings' }];
+export const MODES = [{ id: 'derby', name: 'Home Run Derby' }, { id: 'inning', name: 'One inning' }, { id: 'game', name: 'Quick game' }, { id: 'long', name: 'Five innings' }];
 export const FEET = 3.2808;
 const D = 27.4, S = D * Math.SQRT1_2;
 export const BASES = [[0, 0], [S, -S], [0, -2 * S], [-S, -S], [0, 0]];
@@ -574,12 +574,12 @@ export function createBaseball({ mode = 'derby', players, random = Math.random, 
     if (derby) {
       const rank = (a, b) => b.homers - a.homers || b.total - a.total, s = g.players.slice().sort(rank), top = s.filter((p) => !rank(p, s[0])).length;
       return {
-        title: s.length === 1 ? `${s[0].homers} home run${s[0].homers === 1 ? '' : 's'}` : top > 1 ? 'A tie!' : `${s[0].name} wins!`,
+        title: s.length === 1 ? `${s[0].homers} home run${s[0].homers === 1 ? '' : 's'}` : top > 1 ? 'It’s a tie!' : `${s[0].name} wins!`,
         rows: s.map((p) => ({ name: p.name, text: `${p.homers} home run${p.homers === 1 ? '' : 's'}${p.best ? `, longest ${p.best} ft` : ''}`, winner: !rank(p, s[0]) })),
       };
     }
     const [a, b] = g.teams, best = Math.max(a.runs, b.runs);
-    return { title: a.runs === b.runs ? 'A tie!' : `${(a.runs > b.runs ? a : b).short} win${(a.runs > b.runs ? a : b).members.length === 2 ? '' : 's'}!`,
+    return { title: a.runs === b.runs ? 'It’s a tie!' : `${(a.runs > b.runs ? a : b).short} win${(a.runs > b.runs ? a : b).members.length === 2 ? '' : 's'}!`,
       rows: g.teams.map((t) => ({ name: t.name, text: `${t.runs} run${t.runs === 1 ? '' : 's'}, ${t.hits} hit${t.hits === 1 ? '' : 's'}`, winner: t.runs === best })) };
   };
   return g;

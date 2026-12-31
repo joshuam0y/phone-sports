@@ -76,7 +76,7 @@ export function createHunt(options) {
   /** Last one standing: a friend hit, or a pinecone that gets through, costs a heart. */
   function hurt(p, word) {
     if (mode !== 'hearts' || p.out || g.phase !== 'play') return;
-    p.hearts = Math.max(0, p.hearts - 1); say(p, p.hearts ? word : 'You are out! Watch the big screen', 'no');
+    p.hearts = Math.max(0, p.hearts - 1); say(p, p.hearts ? word : 'You’re out! Watch the big screen', 'no');
     if (p.hearts) return;
     p.out = g.clock; g.event('out', `${p.name} is out!`, p.id);
     if (n > 1 && standing().length <= 1) g.go('over');
@@ -114,7 +114,7 @@ export function createHunt(options) {
   const tied = () => { const top = Math.max(...players.map((p) => p.wins)); return players.length > 1 && players.filter((p) => p.wins === top).length > 1 && (g.duel?.round ?? 0) < ROUNDS + 4; };
   function drawShot(p, best, when) {
     const d = g.duel; if (!d || d.over || p.early) { if (best) best[9] = 0; return; }
-    if (!best) { if (d.id < 0) { p.early = 1; p.oops++; say(p, 'You are back in the next round', 'no'); g.event('early', `${p.name} was too quick!`, p.id); if (players.every((q) => q.early || !g.here(q))) d.over = g.clock; } else say(p, 'Missed! Again!', 'no'); return; }
+    if (!best) { if (d.id < 0) { p.early = 1; p.oops++; say(p, 'You’re back in the next round', 'no'); g.event('early', `${p.name} was too quick!`, p.id); if (players.every((q) => q.early || !g.here(q))) d.over = g.clock; } else say(p, 'Missed! Again!', 'no'); return; }
     const took = Math.max(0.05, when - d.at); d.over = g.clock; p.wins++; p.hits++; p.pts = p.wins; p.best = Math.min(p.best, took);
     say(p, `${took.toFixed(2)} seconds!`, 'win'); g.puffs.at(-1)[5] = 1; g.event('goose', `${p.name} wins the round: ${took.toFixed(2)} seconds!`, p.id);
   }
@@ -172,7 +172,7 @@ export function createHunt(options) {
     if (g.phase !== 'over') return null;
     if (mode === 'draw') return g.table((p) => p.wins, (p) => `${p.wins} ${p.wins === 1 ? 'round' : 'rounds'}${p.best < 9 ? `, fastest ${p.best.toFixed(2)} s` : ''}`, (v) => `${v} of ${ROUNDS} rounds`);
     if (mode === 'hearts' && n > 1) return g.table((p) => (p.out || 1e5 + p.pts), (p) => (p.out ? `${p.pts} points, out` : `${p.pts} points, still standing`), () => '');
-    if (mode === 'sides' && n > 1) { const a = sideSum(0), b = sideSum(1), top = a === b ? -1 : a > b ? 0 : 1, t2 = g.table((p) => p.pts, (p) => `${SIDES[p.side]}, ${p.pts} points`, () => ''); return { ...t2, title: top < 0 ? 'A tie!' : `${SIDES[top]} wins!`, headline: true, rows: [...[0, 1].sort((x, y) => sideSum(y) - sideSum(x)).map((k) => ({ name: SIDES[k], text: `${sideSum(k)} points`, winner: k === top })), ...t2.rows.map((q) => ({ ...q, winner: false }))] }; }
+    if (mode === 'sides' && n > 1) { const a = sideSum(0), b = sideSum(1), top = a === b ? -1 : a > b ? 0 : 1, t2 = g.table((p) => p.pts, (p) => `${SIDES[p.side]}, ${p.pts} points`, () => ''); return { ...t2, title: top < 0 ? 'It’s a tie!' : `${SIDES[top]} wins!`, headline: true, rows: [...[0, 1].sort((x, y) => sideSum(y) - sideSum(x)).map((k) => ({ name: SIDES[k], text: `${sideSum(k)} points`, winner: k === top })), ...t2.rows.map((q) => ({ ...q, winner: false }))] }; }
     const r = g.table((p) => p.pts, (p) => `${p.pts} points, ${p.hits} hit`, (s) => `${s} points`);
     return mode === 'team' ? { ...r, title: g.won ? 'You beat the Goose King!' : 'The Goose King got away!', headline: true, rows: [...r.rows, { name: 'Together', text: `${team()} points`, winner: false }] } : r;
   };

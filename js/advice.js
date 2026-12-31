@@ -79,8 +79,8 @@ export function shapeOf(right, handed = 'right') {
 export function tipFor({ power, need, faceDeg, club, handed = 'right' }) {
   const off = need == null ? 0 : power - need, putt = club === 'putter', close = 0.05;
   const turned = Math.max(0, Math.abs(faceDeg) - 5) / 12, wrong = need === 1 && off > 0 ? 0 : Math.max(0, Math.abs(off) - close) / 0.15;
-  if (turned < 0.35 && wrong < 0.35) return putt ? 'Lovely putt. Do that again!' : 'Great swing. Do that again!';
+  if (turned < 0.35 && wrong < 0.35) return putt ? 'Nice putt. Do that again!' : 'Great swing. Do that again!';
   if (wrong >= turned) return off > 0 ? `A little softer. You needed about ${Math.round(need * 100)}%.` : `Swing harder. You needed about ${Math.round(need * 100)}%.`;
   const slice = (faceDeg > 0) === (handed !== 'left');
-  return putt ? 'Keep your wrists still through the ball.' : slice ? 'Roll your wrists over a bit sooner to stop the slice.' : 'Keep your wrists quieter to stop the hook.';
+  return putt ? 'Keep your wrists still through the ball.' : slice ? 'Turn your wrists over a bit sooner to stop the slice.' : 'Use less wrist to stop the hook.';
 }

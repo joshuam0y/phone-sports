@@ -2,30 +2,29 @@
 // Pure: no DOM, no Three.js. Metres; x = right, z = toward the camera, the fountain is at 0,0.
 import { stepPeople } from './crowd.js';
 import { createPlayground, groundAt, keepInside, YARD } from './playground.js';
+import { CLAPS, EMOTES, KNOWN, isPair } from './moves.js';
 import { PARK } from './plaza-size.js';
 import { PITCH } from './playground.js';
 
 export { PARK };
 
-export const EMOTES = [
-  { id: 'wave', name: 'Wave', seconds: 2.6 }, { id: 'dance', name: 'Dance', seconds: 6 },
-  { id: 'cheer', name: 'Cheer', seconds: 2.4 }, { id: 'laugh', name: 'Laugh', seconds: 2.8 },
-  { id: 'flex', name: 'Flex', seconds: 3.2 }, { id: 'sit', name: 'Sit', seconds: Infinity },
-];
+export { EMOTES };
 export const FOUNTAIN = 2.5;                 // radius nobody can enter
 const RADIUS = 0.42;
-const SPEED = 5.4;
+const SPEED = 7;
 export const REACH = 1.75;      // this close to the middle of a spot counts as standing on it
 const SETTLE = 0.3;      // seconds on a spot before it counts, so walking past picks nothing
 const PROP = 0.75;       // size of the obstacle at the back of every spot
 const STICK = 0.15;
+const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; this close is an answer by itself
 
-/** The four neighbourhoods. Sports not named here (new ones) join the back neighbourhood, or the right one when it is full. */
+/** The four areas, each a horseshoe of about five games round its own middle, open toward the fountain, so the way in is clear.
+ * at: the middle. back: the direction of the game in the middle of the horseshoe, in degrees from straight back. Games not named here (new ones) join the area with the most room. */
 export const HOODS = [
-  { id: 'rackets', name: 'Racket sports', sports: ['tennis', 'pickleball', 'badminton', 'tabletennis', 'volleyball'] },
-  { id: 'games', name: 'Balls & targets', sports: ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'frisbee', 'golf'] },
-  { id: 'track', name: 'Track & party games', sports: ['track', 'donkey', 'airhockey', 'fishing', 'hunting'] },
-  { id: 'racing', name: 'Racing', sports: ['karts'] },
+  { id: 'beach', name: 'Beach & courts', at: [-25.8, 1.2], back: -53, sports: ['badminton', 'tabletennis', 'volleyball', 'tennis', 'pickleball'] },
+  { id: 'aim', name: 'Aim & fight', at: [-14.5, -21.2], back: -32, sports: ['boxing', 'archery', 'hunting', 'darts', 'sword'] },
+  { id: 'party', name: 'Party corner', at: [14.5, -21.2], back: 25, sports: ['track', 'fishing', 'karts', 'race', 'airhockey', 'donkey'] },
+  { id: 'ball', name: 'Ball park', at: [25.8, 1.2], back: 53, sports: ['basketball', 'golf', 'baseball', 'frisbee', 'bowling'] },
 ];
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
 export const SOON = [
@@ -37,61 +36,28 @@ export const SOON = [
 export const BENCHES = [[-10, 9.5], [12, 9.5]];
 export const hoodOf = (id) => HOODS.find((h) => h.sports.includes(id))?.id ?? null;
 
-// Room for new sports in each neighbourhood.
-const PLACES = { rackets: 5, games: 10, track: 6, racing: 5 };
+const RING = 9, STEP = 42.5 * Math.PI / 180; // metres from the middle of an area to a game, and how far round from one to the next
+const r2 = (v) => Math.round(v * 100) / 100;
 
-/** Every sport stands on one wide arc, so no sport is behind another and each has a straight walk from the fountain. */
-function arcPlaces(count) {
-  const samples = [];
-  let length = 0, prev = null;
-  for (let i = 0; i <= 2400; i++) {
-    const a = (-110.5 + 221 * i / 2400) * Math.PI / 180;
-    const x = 34.9 * Math.sin(a), z = -(Math.abs(a) < Math.PI / 2 ? 31.6 : 28.2) * Math.cos(a);
-    if (prev) length += Math.hypot(x - prev[0], z - prev[1]);
-    const p = [x, z];
-    samples.push({ length, p }); prev = p;
-  }
-  return Array.from({ length: count }, (_, i) => samples.find((v) => v.length >= (count === 1 ? length / 2 : length * i / (count - 1)) - 1e-9).p.map((v) => Math.round(v * 100) / 100));
-}
-
-/** Every spot of the park for these sports: [{id, hood, x, z, turn, soon}], plus the ready-made spots for sports not out yet.
- * turn: rotation about y that faces the fountain. */
+/** Every spot of the park for these sports: [{id, hood, x, z, turn, out, soon}], plus the ready-made spots for sports not out yet.
+ * turn: rotation about y that faces the middle of its area. out: the direction away from there, for what stands behind the spot. */
 export function planPark(sportIds) {
   const ids = [...sportIds];
   for (const s of SOON) if (!ids.includes(s.id)) ids.push(s.id);
-  const groups = Object.fromEntries(HOODS.map((h) => [h.id, []]));
-  for (const id of ids) {
-    let hood = hoodOf(id) ?? 'track';
-    if (groups[hood].length >= PLACES[hood]) hood = groups.games.length < PLACES.games ? 'games' : 'track';
-    groups[hood].push(id);
-  }
-  const ordered = Object.fromEntries(HOODS.map((h) => [h.id, [...h.sports.filter((id) => groups[h.id].includes(id)), ...groups[h.id].filter((id) => !h.sports.includes(id))]]));
-  // Around the park from the front left, across the back, to the front right.
-  const ring = [...ordered.racing, ...ordered.rackets.slice().reverse(), ...ordered.track, ...ordered.games.slice().reverse()];
-  const positions = arcPlaces(ring.length), places = Object.fromEntries(ring.map((id, i) => [id, positions[i]]));
-  const spots = [];
-  for (const h of HOODS) {
-    ordered[h.id].forEach((id) => {
-      const [x, z] = places[id];
-      const soon = !sportIds.includes(id), info = SOON.find((s) => s.id === id);
-      spots.push({ id, hood: h.id, x, z, turn: Math.atan2(-x, -z), soon, ...(soon && info ? { name: info.name, color: info.color } : {}) });
-    });
-  }
-  return spots;
+  const groups = Object.fromEntries(HOODS.map((h) => [h.id, h.sports.filter((id) => ids.includes(id))]));
+  for (const id of ids) if (!hoodOf(id)) HOODS.map((h) => groups[h.id]).reduce((a, g) => (g.length < a.length ? g : a)).push(id);
+  return HOODS.flatMap((h) => groups[h.id].map((id, i, list) => {
+    const a = h.back * Math.PI / 180 + STEP * (i - (list.length - 1) / 2), out = [Math.sin(a), -Math.cos(a)];
+    const soon = !sportIds.includes(id), info = SOON.find((s) => s.id === id);
+    return { id, hood: h.id, x: r2(h.at[0] + out[0] * RING), z: r2(h.at[1] + out[1] * RING), out, turn: Math.atan2(-out[0], -out[1]), soon, ...(soon && info ? { name: info.name, color: info.color } : {}) };
+  }));
 }
 
-// The big signs and the lamps at the back stand between two sports, wherever those are, so they never block the way to one.
-const degreesOf = (s) => Math.atan2(s.x, -s.z) * 180 / Math.PI;
-const GAPS = (() => { const r = planPark(HOODS.flatMap((h) => h.sports)).map((s) => ({ at: degreesOf(s), hood: s.hood })).sort((a, b) => a.at - b.at); return r.slice(1).map((s, i) => ({ at: (r[i].at + s.at) / 2, hood: r[i].hood, inside: r[i].hood === s.hood })); })();
-const spotAt = (degrees, distance) => { const a = degrees * Math.PI / 180; return [Math.round(Math.sin(a) * distance * 100) / 100, Math.round(-Math.cos(a) * distance * 100) / 100]; };
-const gate = (id, distance) => {
-  const own = GAPS.filter((g) => g.hood === id), inner = own.filter((g) => g.inside), list = inner.length ? inner : own, g = list[(list.length - 1) >> 1], [x, z] = spotAt(g.at, distance); g.used = true;
-  return [id, x, z, Math.atan2(-x, -z)];
-};
-const lamp = (degrees, distance) => { const g = GAPS.filter((q) => !q.used).reduce((a, q) => (Math.abs(q.at - degrees) < Math.abs(a.at - degrees) ? q : a)); g.used = true; return spotAt(g.at, distance); };
-/** Wide entrances to the four neighbourhoods: [hood, x, z, turn]. */
-export const HOOD_GATES = [gate('rackets', 17), gate('games', 17), gate('track', 16), gate('racing', 18)];
-export const LAMPS = [lamp(-37, 15), lamp(8, 15), [-7.5, 6.5], [7.5, 6.5]];
+/** The big sign of each area stands beside the way there, close to the fountain: [hood, x, z, turn]. */
+export const HOOD_GATES = [['beach', -14.4, -7], ['aim', -9, -16.6], ['party', 13, -13.8], ['ball', 14.4, -7]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
+export const LAMPS = [[-16, 2.6], [16, 2.6], [-7.5, 6.5], [7.5, 6.5]];
+/** Which areas somebody is in or close to: only there do the signs of the single games stand up. */
+export const areasNear = (people) => HOODS.filter((h) => people.some((p) => Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RING + 5)).map((h) => h.id);
 
 /** Where each sport's set piece stands (kept for callers that only know how many sports there are). */
 export function layout(count) {
@@ -181,15 +147,14 @@ export function cameraGroup(list) {
 export function createPlaza(sportIds, options) {
   const yard = createPlayground(options);
   const spots = planPark(sportIds).map((s) => {
-    const d = Math.hypot(s.x, s.z) || 1;
-    return { ...s, prop: { x: s.x + s.x / d * 1.9, z: s.z + s.z / d * 1.9 }, board: { x: s.x + s.x / d * 3.6, z: s.z + s.z / d * 3.6, w: 2.8 } };
+    return { ...s, prop: { x: s.x + s.out[0] * 1.9, z: s.z + s.out[1] * 1.9 }, board: { x: s.x + s.out[0] * 3.6, z: s.z + s.out[1] * 3.6, w: 2.8 } };
   });
   const solids = solidsOf(spots);
   const people = new Map(); // id -> see stepPeople, plus {emote, emoteEnd, near, nearFor}
   let joined = 0;
 
   function setMembers(ids) {
-    for (const id of people.keys()) if (!ids.includes(id)) people.delete(id);
+    for (const id of people.keys()) if (!ids.includes(id)) { part(people.get(id)); people.delete(id); }
     for (const id of ids) {
       if (people.has(id)) continue;
       const place = [-1.5, 1.5, -4.2, 4.2, -2.9, 2.9, -5.6, 5.6][joined++ % 8]; // in front of the fountain, dropping in
@@ -203,18 +168,70 @@ export function createPlaza(sportIds, options) {
     const k = 1 / Math.max(1, Math.hypot(x, y));
     p.stick = [Math.max(-1, Math.min(1, x)) * k, Math.max(-1, Math.min(1, y)) * k];
     p.stickAt = now;
+    if (p.goal && Math.hypot(...p.stick) > STICK) p.goal = null; // they walk somewhere else after all
   }
   function jump(id) {
     const p = people.get(id);
-    if (p?.on) { p.vh = 5.4; p.emote = null; }
+    if (p?.on && !p.pair) { p.vh = 5.4; p.emote = p.goal = null; }
   }
-  /** False when there is no such emote or person. */
+  /** False when there is no such emote or person. 'join' answers whoever nearby is waiting for somebody. */
   function emote(id, name, now) {
     const p = people.get(id), e = EMOTES.find((q) => q.id === name);
-    if (!p || !e) return false;
+    if (!p || (!e && name !== 'join')) return false;
+    if (p.pair) { if (now - p.pair.since < 600) return true; part(p); }
+    p.goal = null;
+    // Two who want the same thing find each other.
+    const other = !e || e.pair ? waiting(p, e?.id) : null;
+    if (other) { p.emote = null; p.goal = { who: other, until: now + 4500 }; return true; }
+    if (!e) return false;
     p.emote = name === 'sit' && p.emote === 'sit' ? null : name;
-    p.emoteEnd = now + e.seconds * 1000;
+    p.emoteEnd = now + e.seconds * 1000; p.asked = now;
     return true;
+  }
+
+  const apart = (a, b) => Math.hypot(a.r - b.r, a.f - b.f), pairOf = (p) => (p.emote && !p.pair ? EMOTES.find((e) => e.id === p.emote && e.pair) : null);
+  /** The nearest person who waits for somebody, for one move or for any. */
+  function waiting(p, name = null, reach = HEAR) {
+    let best = null;
+    for (const q of people.values()) if (q !== p && q.on && pairOf(q) && (!name || q.emote === name) && apart(p, q) < (best ? apart(p, best) : reach)) best = q;
+    return best;
+  }
+  /** Ends a move for two, for both. */
+  function part(p) { if (!p?.pair) return; const q = p.pair.with; for (const o of [p, q]) { o.pair = null; o.emote = null; o.still = 0; } }
+  /** They stand side by side as the camera sees them, so both faces show. */
+  function together(asker, p, now) {
+    const e = pairOf(asker), mid = [(asker.r + p.r) / 2, (asker.f + p.f) / 2], left = asker.r <= p.r ? asker : p;
+    for (const [o, with_] of [[asker, p], [p, asker]]) {
+      const s = o === left ? -1 : 1;
+      Object.assign(o, { goal: null, vr: 0, vf: 0, face: -s * Math.PI / 2, emote: `${e.id}-${s < 0 ? 'a' : 'b'}`, emoteEnd: now + e.pair * 1000 });
+      o.pair = { with: with_, since: now, from: [o.r, o.f], to: [mid[0] + s * e.gap / 2, mid[1]], held: now - o.stickAt < 600 && Math.hypot(...o.stick) > STICK };
+    }
+  }
+  /** Before people step: whoever answered walks over by themselves. */
+  function lead(now) {
+    for (const p of people.values()) {
+      if (!p.goal) continue;
+      const q = p.goal.who;
+      if (now > p.goal.until || !pairOf(q) || ![...people.values()].includes(q)) { p.goal = null; p.stick = [0, 0]; continue; }
+      const d = apart(p, q) || 1; p.stick = [(q.r - p.r) / d, (q.f - p.f) / d]; p.stickAt = now;
+    }
+  }
+  /** After people stepped: who is close enough begins, and who has begun stays in place. */
+  function meet(now, events) {
+    for (const p of people.values()) {
+      if (p.pair || !p.on || (p.emote && !pairOf(p))) continue;
+      const q = p.goal ? (apart(p, p.goal.who) < TOUCH ? p.goal.who : null) : waiting(p, p.emote, TOUCH);
+      if (q && pairOf(q) && now - q.asked > 400) { together(q, p, now); }
+    }
+    for (const p of people.values()) {
+      if (!p.pair) continue;
+      const u = Math.min(1, (now - p.pair.since) / 350), k = u * u * (3 - 2 * u), { from, to } = p.pair;
+      p.r = from[0] + (to[0] - from[0]) * k; p.f = from[1] + (to[1] - from[1]) * k; p.vr = p.vf = 0; p.still = 0;
+      const pushing = Math.hypot(...p.stick) > STICK && now - p.stickAt < 600;
+      if (!pushing) p.pair.held = false;
+      if (p.emote === 'highfive-a' && now - p.pair.since >= (CLAPS[p.pair.claps ?? 0] ?? Infinity) * 1000) { p.pair.claps = (p.pair.claps ?? 0) + 1; events.push({ t: 'clap', pair: [p, p.pair.with].map((o) => [...people].find(([, q]) => q === o)?.[0]) }); }
+      if (now >= p.emoteEnd || (pushing && !p.pair.held)) part(p);
+    }
   }
 
   function push(p, x, z, radius) {
@@ -228,13 +245,15 @@ export function createPlaza(sportIds, options) {
   /** Returns the pairs that just bumped into each other. What happens in the playground is added to `events`. */
   function update(dt, now, events = []) {
     dt = Math.max(0, Math.min(0.05, dt));
+    lead(now);
     const bumps = stepPeople([...people], dt, now, SPEED, (p) => groundAt(p.r, -p.f, p.h));
+    meet(now, events);
     yard.update(people, dt, events);
     for (const p of people.values()) {
       push(p, 0, 0, FOUNTAIN + RADIUS);
       for (const o of solids) bump(p, o);
       keepInside(p);
-      if (p.emote && (now >= p.emoteEnd || Math.hypot(...p.stick) > STICK && now - p.stickAt < 600)) p.emote = null;
+      if (p.emote && !p.pair && (now >= p.emoteEnd || Math.hypot(...p.stick) > STICK && now - p.stickAt < 600)) p.emote = null;
       const spot = spots.find((s) => Math.hypot(s.x - p.r, s.z + p.f) < REACH)?.id ?? null;
       p.nearFor = spot === p.near ? p.nearFor + dt : 0;
       p.near = spot;
@@ -246,12 +265,14 @@ export function createPlaza(sportIds, options) {
   /** What a screen needs to draw a person: face is their heading, 0 = away from the camera, or null to look at the camera. */
   function person(id) {
     const p = people.get(id);
-    return p ? { x: round(p.r), z: round(-p.f), h: round(p.h), air: !p.on, face: p.face === null || p.still > 6 ? null : round(p.face), speed: round(Math.min(1, Math.hypot(p.vr, p.vf) / SPEED)), emote: p.emote } : null;
+    return p ? { x: round(p.r), z: round(-p.f), h: round(p.h), air: !p.on, face: p.pair ? round(p.face) : p.face === null || p.still > 6 ? null : round(p.face), speed: round(Math.min(1, Math.hypot(p.vr, p.vf) / SPEED)), emote: p.emote } : null;
   }
   return {
     spots, yard, setMembers, move, jump, emote, update, person,
     /** The sport somebody has walked up to, or null. */
     near(id) { const p = people.get(id); return p?.near && p.nearFor >= SETTLE ? p.near : null; },
+    /** Who nearby waits for this person: {id, move}, or null. For a big button on their phone. */
+    asks(id) { const p = people.get(id), q = p && !p.pair && !p.goal && !pairOf(p) ? waiting(p) : null; return q ? { id: [...people].find(([, o]) => o === q)[0], move: q.emote } : null; },
     /** Everyone at once, for watching screens. */
     snapshot(aliasOf) { return Object.fromEntries([...people.keys()].map((id) => [aliasOf(id), person(id)])); },
     get calm() { return yard.calm && ![...people.values()].some((p) => p.still < 4 || p.emote || !p.on); },
@@ -280,7 +301,7 @@ export function cleanPeople(raw) {
   const out = {}, num = (v, low, high) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : 0);
   for (const [id, p] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(0, 8)) {
     if (!/^p[0-7]$/.test(id) || !p || typeof p !== 'object') continue;
-    out[id] = { x: num(p.x, -PARK.rx, PARK.rx), z: num(p.z, -PARK.rz, YARD.z1), h: num(p.h, 0, 12), air: Boolean(p.air), face: Number.isFinite(p.face) ? num(p.face, -10, 10) : null, speed: num(p.speed, 0, 1), emote: EMOTES.some((e) => e.id === p.emote) ? p.emote : null };
+    out[id] = { x: num(p.x, -PARK.rx, PARK.rx), z: num(p.z, -PARK.rz, YARD.z1), h: num(p.h, 0, 12), air: Boolean(p.air), face: Number.isFinite(p.face) ? num(p.face, -10, 10) : null, speed: num(p.speed, 0, 1), emote: KNOWN.has(p.emote) ? p.emote : null };
   }
   return out;
 }

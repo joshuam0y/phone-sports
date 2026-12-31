@@ -21,7 +21,7 @@ test('after a shot: how far it went and how far from the flag, in plain words', 
   R.finishShot(g, { mode: 'rest', x: cup.x, y: 0, z: cup.z + 3 });
   assert.equal(g.message, 'On the green! 139 yards, 10 feet from the flag');
   assert.deepEqual(readShot(g.message), { head: 'On the green!', far: '139 yards', rest: '10 feet from the flag' });
-  for (const other of ['Birdie!', 'In the water, +1', 'Picked up at 8. On to the next!', '', undefined]) assert.equal(readShot(other), null);
+  for (const other of ['Birdie!', 'In the water, +1', '8 shots is the limit. On to the next!', '', undefined]) assert.equal(readShot(other), null);
 });
 
 test('what a club can do and where the shot ends are worded apart, so 230 and 259 do not clash', () => {

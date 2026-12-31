@@ -333,7 +333,7 @@ export function createHoopsGame(options) {
   g.result = () => {
     if (g.phase !== 'over') return null;
     const [a, b] = g.score, top = Math.max(a, b), order = b > a ? [1, 0] : [0, 1], ids = (k) => g.teams[k].members.map(body).filter((q) => !q.cpu).map((q) => q.id), who = (k) => (g.teams[k].people.length ? g.teams[k].people.join(' & ') : 'Computer');
-    return { title: a === b ? 'A tie!' : g.teams[order[0]].people.length > 1 ? `${g.teams[order[0]].name} wins!` : `${who(order[0])} wins!`, places: (a === b ? [[...ids(0), ...ids(1)]] : order.map(ids)).filter((l) => l.length),
+    return { title: a === b ? 'It’s a tie!' : g.teams[order[0]].people.length > 1 ? `${g.teams[order[0]].name} wins!` : `${who(order[0])} wins!`, places: (a === b ? [[...ids(0), ...ids(1)]] : order.map(ids)).filter((l) => l.length),
       rows: order.map((k) => ({ name: who(k), text: `${g.score[k]} points`, winner: g.score[k] === top, cpu: !g.teams[k].people.length, color: g.teams[k].color })) };
   };
   g.frame = () => ({

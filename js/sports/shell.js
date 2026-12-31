@@ -53,7 +53,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
   const result = () => {
     const r = g.result();
     if (!r || !solo) return r;
-    return { ...r, title: record?.fresh ? `New best: ${r.title}` : r.title, rows: [...r.rows, { name: 'Best this session', text: g.show(best.get(key) ?? g.soloScore()), winner: false }] };
+    return { ...r, title: record?.fresh ? `New best: ${r.title}` : r.title, rows: [...r.rows, { name: 'Best so far today', text: g.show(best.get(key) ?? g.soloScore()), winner: false }] };
   };
   const words = (list) => list.map((b) => ({ ...b }));
   return {

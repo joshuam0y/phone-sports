@@ -1,5 +1,5 @@
 // Sand volleyball. See docs/SPORTS.md.
-import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, paceOf, pack, unpack, wordsFor, teamName, reading, LEAP } from './volley-core.js';
+import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, tossing, paceOf, pack, unpack, wordsFor, teamName, reading, LEAP } from './volley-core.js';
 import { ofHere } from '../whose.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
@@ -38,6 +38,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   const jumps = createJumps({ air: LEAP.air, back: 0.1 }), swings = createSwings();
   function near(pid, msg) {
     const p = me(pid), late = lead(pid), now = m.time, k = m.contact; if (!late || !p || p.bot) return;
+    if (msg.t === 'leap' && msg.soft) return; // only the host knows whether a gentle lift counts
     if (msg.t === 'leap' && !(m.phase === 'rally' && k?.seat === p.seat && k.kind !== 'spike')) { if ((m.phase === 'rally' || (m.phase === 'serve' && m.server === p.seat && now - m.phaseAt >= 0.5)) && !jumps.busy(pid, now)) jumps.tell(pid, now, late); return; }
     if ((msg.t !== 'racket' && msg.t !== 'leap') || swings.busy(pid, now)) return;
     const what = reading(m, p, msg, now); if (what !== 'hit' && what !== 'serve') return;
@@ -53,11 +54,11 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   }
   return {
     update(dt) {
-      dt = Math.min(Math.max(dt || 0, 0), 0.1); if (watching) follow(dt); else step(m, dt);
+      dt = Math.min(Math.max(dt || 0, 0), 0.1); if (watching) follow(dt); else { step(m, dt); m.tossed = tossing(m, armOf(m.players[m.server].id)); }
       for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
       scene.render(dt);
     },
-    input(id, msg, lagSec = 0) { if (watching) return; if (msg?.t === 'racket') swing(m, id, { ...msg, aim: armOf(id)?.turn }, lagSec); else if (msg?.t === 'leap') leap(m, id, lagSec, armOf(id)?.turn); },
+    input(id, msg, lagSec = 0) { if (watching) return; if (msg?.t === 'racket') swing(m, id, { ...msg, aim: armOf(id)?.turn }, lagSec + (msg.ago ?? 0) / 1000); else if (msg?.t === 'leap') leap(m, id, lagSec, armOf(id)?.turn, msg.soft); },
     ...(watching && { near }),
     setConnected(id, on) { setConnected(m, id, on); },
     setLate(id, s) { const p = me(id); if (p) p.late = Math.min(0.5, Math.max(0, s)); }, // the ball waits that much longer for them
@@ -78,7 +79,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
       if (m.phase === 'over') { out.prompt = m.winner === p.team ? 'You won!' : 'You lost this one'; return out; }
       const k = m.contact?.seat === p.seat && m.contact.reach ? m.contact : null;
       out.detect = 'racket'; const serves = m.phase === 'serve' && m.server === p.seat; out.leap = m.phase === 'rally' || serves; out.yourTurn = Boolean(k) || serves;
-      out.stroke = k ? (k.kind === 'spike' ? 'over' : 'under') : serves ? 'serve' : null; out.prompt = wordsFor(m, p); return out;
+      out.stroke = k ? (k.kind === 'spike' ? 'over' : 'under') : serves ? 'serve' : m.phase === 'rally' && m.blocker === p.seat ? 'over' : null; out.prompt = wordsFor(m, p); return out;
     },
     stats: () => (watching ? null : statsOf(m)),
     result: () => (m.phase !== 'over' ? null : { title: ending(), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: `${m.score[t]} points`, winner: m.winner === t })) }),

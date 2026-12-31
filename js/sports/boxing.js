@@ -42,17 +42,17 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
         title: cup ? cup.match().name : g.players.length > 4 ? 'One round each' : `Round ${(g.bouts[f.bout]?.[2] ?? 0) + 1} of 3`, info: 'Winning a round is 10 points', clock: f.ph === 'fight' ? f.left : null,
         scores: cup ? f.box.map((q) => ({ name: g.players[q[0]].name, color: g.players[q[0]].color, text: '', active: false, off: !f.on[q[0]] })) : g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: a[0] === i || b[0] === i, off: !f.on[i] })),
         to: f.ph !== 'fight' ? null : low && low[0] >= 0 && !low[14] ? low[0] : foe && !low ? a[0] : null, away: low ? `${who} is down` : '',
-        prompt: f.ph === 'intro' ? `${foe ? (RIVALS[b[1]] ?? RIVALS[0]).name : 'Fists up'}: still is your guard` : f.ph === 'fight' && low ? (low[14] ? `${who} is up!` : low[0] >= 0 ? `${g.players.length > 1 ? `${who}: s` : 'S'}hake to get up!` : `${who} is down`) : f.ph === 'fight' && foe && b[8] && b[9] < 0.55 ? 'Guard, or hit first!' : f.ph === 'fight' && foe && b[4] ? 'An uppercut opens a guard' : f.ph === 'break' ? f.note : '',
+        prompt: f.ph === 'intro' ? `${foe ? (RIVALS[b[1]] ?? RIVALS[0]).name : 'Fists up'}: hold still to guard` : f.ph === 'fight' && low ? (low[14] ? `${who} is up!` : low[0] >= 0 ? `${g.players.length > 1 ? `${who}: s` : 'S'}hake to get up!` : `${who} is down`) : f.ph === 'fight' && foe && b[8] && b[9] < 0.55 ? 'Guard, or hit first!' : f.ph === 'fight' && foe && b[4] ? 'An uppercut opens a guard' : f.ph === 'break' ? f.note : '',
       };
     },
     phoneState(p) {
       const slot = g.slotOf(p.id), status = cup ? '' : `${p.card} points`;
       if (slot < 0) return { prompt: `${g.name(0)} v ${g.name(1)}`, status };
       const me = g.box[slot];
-      if (g.phase === 'intro') return { detect: 'box', prompt: 'Hold tight, clear some space', status };
-      if (g.phase !== 'fight') return { prompt: g.ko ? (g.ko === slot + 1 ? 'Knocked out!' : 'Knockout! You win') : 'Breathe. Next round soon', status };
-      const foe = g.box[1 - slot], count = (f) => (countAt(f.down) ? `Count: ${countAt(f.down)}` : 'Knock-down!');
-      if (me.down) return { yourTurn: true, detect: 'box', stroke: 'shake', status: count(me), prompt: me.rising ? 'You are up!' : 'Shake to get up!' };
+      if (g.phase === 'intro') return { detect: 'box', prompt: 'Hold tight and make some room', status };
+      if (g.phase !== 'fight') return { prompt: g.ko ? (g.ko === slot + 1 ? 'Knocked out!' : 'Knockout! You win') : 'Next round soon', status };
+      const foe = g.box[1 - slot], count = (f) => (countAt(f.down) ? `Count: ${countAt(f.down)}` : 'Knockdown!');
+      if (me.down) return { yourTurn: true, detect: 'box', stroke: 'shake', status: count(me), prompt: me.rising ? 'You’re up!' : 'Shake to get up!' };
       if (foe.down) return { yourTurn: true, detect: 'box', status: count(foe), prompt: `${g.name(1 - slot)} is ${foe.rising ? 'up!' : 'down'}` };
       return { yourTurn: true, detect: 'box', status, prompt: me.guard ? 'Guard up' : 'Punch! Keep still to guard' };
     },

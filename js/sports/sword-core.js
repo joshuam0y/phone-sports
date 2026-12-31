@@ -38,7 +38,7 @@ export const STAGES = [
   { name: 'The shield wall', sky: 1, foes: (n) => mix(lots(2, 6 + 2 * n), lots(1, 4 + n), lots(3, 1 + n / 2)) },
   { name: 'Night watch', sky: 2, foes: (n) => mix(lots(5, 6 + 2 * n), lots(1, 5 + n), lots(2, 2 + n / 2)) },
   { name: 'Two captains', sky: 2, boss: 'Two captains at once!', foes: (n) => [6, 1, 1, 6, ...lots(1, 4 + 2 * n), ...lots(5, 2)] },
-  { name: 'Everybody', sky: 3, foes: (n) => mix(lots(1, 8 + 2 * n), lots(2, 3 + n), lots(5, 4 + n), lots(3, 2 + n / 2)) },
+  { name: 'Everyone', sky: 3, foes: (n) => mix(lots(1, 8 + 2 * n), lots(2, 3 + n), lots(5, 4 + n), lots(3, 2 + n / 2)) },
   { name: 'The king', sky: 3, short: true, boss: 'Here comes the king!', foes: (n) => [4, ...lots(1, 5 + 2 * n)] },
 ];
 export const TIMES = { INTRO: 3, BETWEEN: 2.6, DUEL: 40, SLICE: 60, MELEE: 70, CROWD: 120, EXTRA: 30, SHORT: 28 }; // CROWD: for each stage, EXTRA: more of it for one chance; SHORT: a duel when four or more wait
@@ -294,7 +294,7 @@ export function createSword(options) {
   }
   function fell(m) {
     const other = duel && g.men[1 - m.slot];
-    if (other && other.fall >= 0 && Math.abs(other.fall - m.fall) < 0.12) { g.both = true; g.event('fall', 'Both in the water! Again!'); pause('Nobody gets that one'); return; }
+    if (other && other.fall >= 0 && Math.abs(other.fall - m.fall) < 0.12) { g.both = true; g.event('fall', 'Both in the water! Again!'); pause('No point for that one'); return; }
     const by = m.by ?? (duel ? g.men[1 - m.slot] : null);
     if (by) { earn(by, 5); if (by.who >= 0) players[by.who].falls++; }
     if (duel) drop(1 - m.slot, `${m.name} is in the water!`); else g.event('big', by ? `${by.name} splashes ${m.name}!` : '', m.slot);
@@ -364,7 +364,7 @@ export function createSword(options) {
       } else { // a rest on the way: health comes back, and a whole chance after a captain
         const more = Boolean(stage().boss) && g.lives < 2; if (more) g.lives++;
         for (const m of people) { m.hp = stage().boss ? 1 : Math.min(1, m.hp + 0.4); if (m.down) m.down = 0.001; }
-        g.wave++; g.dist += STEP; pause(more ? 'Onward! You get an extra chance' : `Onward! Next: ${stage().name}`); g.onward = true;
+        g.wave++; g.dist += STEP; pause(more ? 'More are coming! You get an extra chance' : `More are coming! Next: ${stage().name}`); g.onward = true;
       }
     }
   }
@@ -478,7 +478,7 @@ export function createSword(options) {
     if (duel && !alone) return g.table((p) => p.wins * 10000 + p.score, (p) => `${s(p.wins, 'duel')} won, ${s(p.falls, 'splash')}`, () => '');
     if (duel) {
       const [p] = players, won = p.wins === RIVALS.length, row = { name: p.name, text: `${p.wins} of ${RIVALS.length} rivals beaten`, winner: won };
-      return { title: won ? 'Champion of the lake!' : `${RIVALS[g.heat].name} is still standing. ${p.wins} of ${RIVALS.length} beaten`, rows: won ? [row] : [{ name: RIVALS[g.heat].name, text: 'Ready for another try?', winner: true }, row] };
+      return { title: won ? 'Champion of the lake!' : `${RIVALS[g.heat].name} is still standing. ${p.wins} of ${RIVALS.length} beaten`, rows: won ? [row] : [{ name: RIVALS[g.heat].name, text: 'Try again?', winner: true }, row] };
     }
     const r = g.table((p) => p.score, { crowd: (p) => s(p.score, 'point'), slice: (p) => `${s(p.score, 'point')}, best run ${p.longest}`, melee: (p) => `${s(p.score, 'point')}, ${s(p.falls, 'splash')}` }[mode], (v) => s(v, 'point'));
     if (crowd && g.heats.length < 2) r.title = g.cleared ? 'You beat them all!' : `You reached stage ${g.wave} of ${g.stages.length}`;
@@ -486,7 +486,7 @@ export function createSword(options) {
     if (extra.length) {
       const top = Math.max(...g.men.map((m) => m.points));
       r.rows = [...g.men].sort((a, b) => b.points - a.points || b.who - a.who).map((m) => ({ name: m.name, text: m.who < 0 ? s(m.points, 'point') : `${s(m.points, 'point')}, ${s(players[m.who].falls, 'splash')}`, winner: m.points === top }));
-      const first = r.rows.filter((row) => row.winner); if (!alone || extra.some((m) => m.points === top)) r.title = first.length > 1 ? 'A tie!' : `${first[0].name} wins!`;
+      const first = r.rows.filter((row) => row.winner); if (!alone || extra.some((m) => m.points === top)) r.title = first.length > 1 ? 'It’s a tie!' : `${first[0].name} wins!`;
     }
     return r;
   };

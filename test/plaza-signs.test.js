@@ -96,3 +96,10 @@ test('park signs are larger and stay at their spots without adding obstacles to 
     assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > (a.w + b.w) / 2, a.id + ' and ' + b.id + ' signs do not overlap');
   }
 });
+
+test('the signs of single games stand up only where somebody is, and the big sign there folds away', () => {
+  const { sports, hoods } = build(), cam = { x: 0, y: 20, z: 38 };
+  sports.update(cam, ['beach'], 1); hoods.update(cam, ['beach'], 1);
+  for (const b of sports.boards) assert.equal(b.up, b.hood === 'beach' ? 1 : 0, b.id);
+  for (const b of hoods.boards) assert.equal(b.visible, b.userData.id !== 'beach', b.name);
+});

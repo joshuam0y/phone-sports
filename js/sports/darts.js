@@ -26,13 +26,13 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       title: `${down ? `${g.from} · ` : ''}Round ${f.round} of ${g.rounds}`, info: [party ? PARTY[f.stage]?.name ?? '' : f.lucky ? `Lucky ${f.lucky}: double` : down && !f.stuck.length ? 'First to zero wins' : '', f.stuck.length ? `${party || f.lucky ? 't' : 'T'}his turn ${f.taken}` : ''].filter(Boolean).join(' · '),
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i], done: f.round >= g.rounds && i <= f.turn })),
       to: f.turn, away: f.ph === 'ready' ? `${g.players[f.turn]?.name} is throwing` : '',
-      prompt: f.ph === 'ready' ? (f.aim ? (under(f) ? `On ${under(f)}. Flick and let go!` : party ? 'Tilt the ring onto a target' : 'Tilt the ring onto the board') : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
+      prompt: f.ph === 'ready' ? (f.aim ? (under(f) ? `On ${under(f)}. Flick and let go!` : party ? 'Point the ring at a target' : 'Point the ring at the board') : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
     }),
     phoneState(p) {
       const mine = p === g.current, status = down ? `${p.score} left` : `${p.score} points`;
       if (!mine) return { prompt: `${g.current.name} is throwing`, status };
       const ready = g.phase === 'ready';
-      return { yourTurn: ready, detect: 'dart', status, prompt: ready ? `Dart ${Math.min(g.each, g.stuck.length + 1)} of ${g.each}: hold, aim, flick` : g.phase === 'intro' ? 'You are up' : g.phase === 'collect' ? `This turn ${g.taken}` : g.note || 'Flying' };
+      return { yourTurn: ready, detect: 'dart', status, prompt: ready ? `Dart ${Math.min(g.each, g.stuck.length + 1)} of ${g.each}: hold, aim, flick` : g.phase === 'intro' ? 'You’re up' : g.phase === 'collect' ? `This turn ${g.taken}` : g.note || 'Flying' };
     },
   });
   // Against the planks left of the board: clear of the board, the blackboard and the player.

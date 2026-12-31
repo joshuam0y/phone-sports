@@ -30,7 +30,7 @@ test('the numbers are the ones of the games, and only the one alone on top gets 
   ];
   const all = claims(log, people(3, [3, 5, 4])), of = (title) => all.filter((c) => c.title === title);
   assert.deepEqual(of('Best combo').map((c) => [c.id, c.words]), [['id1', '5 combos in Swordplay']]);
-  assert.equal(of('Best wall').length, 0, 'a tie has no best');
+  assert.equal(of('Most blocks').length, 0, 'a tie has no best');
   assert.deepEqual(of('Fastest lap').map((c) => [c.id, c.words]), [['id2', 'A lap in 0:44 in Karts']]);
   assert.ok(!all.some((c) => /taken|9/.test(c.words)), 'nobody hears about a bad number');
   assert.deepEqual(of('Most improved').map((c) => [c.id, c.words]), [['id2', 'From 3rd in Swordplay to 1st in Karts']]);
@@ -49,7 +49,7 @@ test('last in everything still gets something true and kind', () => {
   const ps = people(3, [9, 6, 0]), order = [['id0'], ['id1'], ['id2']];
   const [last] = awardsFor([gameLog('golf', order, null), gameLog('darts', order, null), gameLog('bowling', order, null)], ps);
   assert.equal(last.id, 'id2'); assert.equal(last.words, 'Played all 3 games'); assert.doesNotMatch(last.title + last.words, /last|worst|3rd/i);
-  assert.equal(soloAward([{}, {}, {}], ps[0], 2)[0].words, '3 games played, 2 session bests');
+  assert.equal(soloAward([{}, {}, {}], ps[0], 2)[0].words, '3 games played, 2 new bests');
 });
 
 test('a tournament that is voted on game by game, and its awards on another computer', () => {

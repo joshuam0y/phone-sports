@@ -8,7 +8,8 @@ import { swingWords } from './advice.js';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
 import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
-import { EMOTES } from './plaza.js';
+import { createMoves } from './phone-moves.js';
+import { createPictures } from './maker-pictures.js';
 import { ALL_COLORS as COLORS, COLOR_NAMES } from './rules.js';
 import { drawIcons } from './icons.js';
 import { drawAvatar } from './avatar-flat.js';
@@ -266,37 +267,37 @@ function handleSample(sample) {
 
 const PROBLEMS = {
   tap: ['You’re in! One last tap', 'Turn on motion so the game can feel your swings. Choose Allow if your phone asks.', []],
-  denied: ['Motion is switched off', 'The game can’t feel your swing without it. Your iPhone remembers “Don’t Allow” until Safari is fully closed.', [
+  denied: ['Motion is turned off', 'The game can’t feel your swing without it. Your iPhone remembers “Don’t Allow” until Safari is fully closed.', [
     'Swipe up from the bottom and pause, then flick Safari off the top of the screen.',
     'Scan the code again, tap to join, and choose Allow.',
-    'Still no question? Open Settings, find Safari, then Advanced, Website Data. Delete this site and try again.']],
+    'Still not asked? Open Settings, find Safari, then Advanced, Website Data. Delete this site and try again.']],
   missing: ['Open this in Safari', 'This app’s built-in browser can’t feel your swing.', [
     'Look for a share, menu or compass button and choose Open in Safari.',
     'Or point the Camera app at the code on the big screen.',
     'If you are in Safari, check the address starts with https.']],
-  silent: ['No motion coming through', 'Motion is allowed, but nothing is arriving.', [
+  silent: ['Can’t feel your phone move', 'Motion is on, but nothing is coming through.', [
     'If this page opened inside another app, open it in Safari instead.',
     'Lock and unlock your iPhone, then try again.',
-    'If it stays quiet, close Safari fully and scan the code again.']],
-  nogyro: ['No turning measured', 'The swing needs your iPhone’s gyroscope, and it isn’t reporting.', [
-    'Try again in case it was slow to start.',
-    'If this stays, restart your iPhone.']],
+    'If that doesn’t help, close Safari fully and scan the code again.']],
+  nogyro: ['Can’t feel your phone turn', 'The swing needs your iPhone’s gyroscope, and it isn’t working right now.', [
+    'Try again. It may just be slow to start.',
+    'If that doesn’t help, restart your iPhone.']],
 };
 if (ANDROID) Object.assign(PROBLEMS, {
-  denied: ['Motion is switched off', 'The game can’t feel your swing without it.', [
+  denied: ['Motion is turned off', 'The game can’t feel your swing without it.', [
     'Tap Try again, and choose Allow if your browser asks about motion.',
-    'No question? Tap the icon left of the address, then Permissions, then Reset permissions.',
+    'Not asked? Tap the icon left of the address, then Permissions, then Reset permissions.',
     'Reload this page and join again.']],
   missing: ['Open this in Chrome', 'This app’s built-in browser can’t feel your swing.', [
     'Open the menu and choose Open in Chrome or Open in browser.',
     'Check that the address starts with https.']],
-  silent: ['No motion coming through', 'Your browser is not passing on the motion sensors.', [
+  silent: ['Can’t feel your phone move', 'Your browser is blocking the motion sensors.', [
     'In Chrome, open the menu, Settings, Site settings, Motion sensors, and allow them.',
     'If this page opened inside another app, open it in Chrome instead.',
     'Then tap Try again.']],
-  nogyro: ['No turning measured', 'The swing needs a gyroscope. Some cheaper phones don’t have one.', [
-    'Try again in case it was slow to start.',
-    'If this stays, this phone can’t be a club. Try another phone.']],
+  nogyro: ['Can’t feel your phone turn', 'The swing needs a gyroscope. Some cheaper phones don’t have one.', [
+    'Try again. It may just be slow to start.',
+    'If that doesn’t help, this phone can’t be a controller. Try another phone.']],
 });
 let problemKind = null;
 let other = ANDROID ? otherBrowser(navigator.userAgent) : null;
@@ -669,7 +670,7 @@ function grip() {
   }
   if (detecting()) {
     const note = practice ? 'Practice: this won’t count' : '';
-    if (detector.state === 'armed') return ['ready', 'READY', note || 'Swing when you like'];
+    if (detector.state === 'armed') return ['ready', 'READY', note || 'Swing any time'];
     if (detector.state !== 'waiting') return ['swing', 'Swing!', note];
     return ['idle', 'Hold still', tip || `Grip here and point the top of the phone at the ball.${practice ? ' Practice is on, so swings don’t count.' : ''}`];
   }
@@ -677,8 +678,8 @@ function grip() {
   if (state.phase === 'lobby' && state.drill) return ['idle', state.drill.soon ? 'Coming soon' : `Practicing ${state.drill.name.toLowerCase()}`, practiceWords(state.drill)];
   if (state.phase === 'lobby') return ['idle', 'You’re in', state.tour ? 'Walk around until the next sport starts.' : arcade.hint() ?? 'Turn on Practice to hit a ball before the game starts.'];
   if (state.phase === 'flight') return ['idle', 'Watch it fly', 'Look at the big screen.'];
-  if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand clear', `${text(state.turnName) || 'Another player'} is swinging. Walk around while you wait!`];
-  return ['idle', 'Nice golf', 'Look at the big screen.'];
+  if (state.phase === 'ready' && !state.yourTurn) return ['idle', 'Stand back', `${text(state.turnName) || 'Another player'} is swinging. Walk around while you wait!`];
+  return ['idle', 'Good game', 'Look at the big screen.'];
 }
 function paintGrip() {
   const [look, status, hint] = grip();
@@ -703,7 +704,7 @@ function paintSeats() {
     who.append(Object.assign(document.createElement('b'), { textContent: text(s.name) }), Object.assign(document.createElement('small'), { textContent: [s.host ? 'Host' : 'Player', s.me ? 'you' : '', s.here ? '' : 'phone away', s.out ? 'sitting out' : ''].filter(Boolean).join(' · ') }));
     li.append(who);
     for (const [action, label] of leading && !s.me ? [['promote', 'Make host'], ['kick', 'Remove']] : []) {
-      if (action === 'promote' && !s.here) continue;
+      if (action === 'promote' && (!s.here || s.guest)) continue; // someone nobody knows cannot be the host
       const which = `${action}/${id}`;
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: confirming === which ? 'Tap to confirm' : label });
       b.onclick = () => {
@@ -757,7 +758,7 @@ function refresh() {
   const mine = myTurn();
   paintLast();
   const quick = !lobby && state?.contest ? state.contest : null; // closest to the pin or long drive
-  $('holeLine').textContent = quick ? `${text(quick.title)}\n${text(quick.line)}` : state && !lobby ? `Hole ${text(state.hole)} · Par ${text(state.par)}\n${text(state.strokes)} ${state.strokes === 1 ? 'stroke' : 'strokes'}` : `Room ${room}`;
+  $('holeLine').textContent = quick ? `${text(quick.title)}\n${text(quick.line)}` : state && !lobby ? `Hole ${text(state.hole)} · Par ${text(state.par)}\n${text(state.strokes)} ${state.strokes === 1 ? 'stroke' : 'strokes'}` : (openId ? 'An open room' : `Room ${room}`);
   $('turnLine').textContent = !state ? 'Joining…'
     : lobby ? 'Ready when you are'
       : mine ? 'Your shot'
@@ -772,6 +773,7 @@ function refresh() {
   const strolling = lobby && !practice; // walking around the plaza
   $('play').toggleAttribute('data-lobby', strolling);
   $('emotes').hidden = !strolling;
+  moves.invite(strolling ? state?.invite : null);
   if (strolling !== menuFrom) { menuFrom = strolling; $('menu').hidden = true; showEmotes(false); } // the park and a game have different menus
   $('howTo').hidden = !strolling;
   $('start').hidden = !lobby || !state?.leading;
@@ -787,9 +789,9 @@ function refresh() {
   setText($('roomNote'), state && !state.leading ? `${text(state.leader) || 'The host'} is the host.` : '');
   $('openRoom').hidden = $('openRoomNote').hidden = !state?.leading || !state.openRoom;
   if (state?.openRoom) {
-    const { on, can } = state.openRoom; $('openRoom').disabled = !can; $('openRoom').setAttribute('aria-pressed', String(on));
+    const { on, can, here } = state.openRoom; $('openRoom').disabled = !can; $('openRoom').setAttribute('aria-pressed', String(on));
     $('openRoom').textContent = `Open to anyone: ${on ? 'On' : 'Off'}`;
-    setText($('openRoomNote'), on ? 'You say who comes in. Your names are hidden.' : can ? 'People you don’t know can ask to play.' : 'You can open the room when no game is running.');
+    setText($('openRoomNote'), on ? 'You say who comes in. Your names are hidden.' : here ? 'Nobody new can come in. Tap the people button to remove someone.' : can ? 'People you don’t know can ask to play.' : 'You can open the room when no game is running.');
   }
   $('settingsInvite').textContent = `Invite friends · Room ${room}`;
   $('phoneSound').textContent = `This phone: sound ${quiet ? 'off' : 'on'}`;
@@ -831,6 +833,7 @@ let makerFrom = 'home';
 let preview = null;
 let previewTicket = 0;
 let avatarToSend = false;
+const pictures = createPictures({ avatar: () => avatar, preview: () => preview, color: () => getComputedStyle(document.documentElement).getPropertyValue('--me').trim() || undefined });
 
 function paintThumbs() {
   for (const el of document.querySelectorAll('.thumb')) el.replaceChildren(drawAvatar(avatar));
@@ -838,6 +841,7 @@ function paintThumbs() {
 
 const myShirt = () => getComputedStyle(document.documentElement).getPropertyValue('--me').trim();
 function paintAvatar() {
+  pictures.refresh();
   if (preview) {
     try { preview.setAvatar(avatar, myShirt()); return; } catch { closePreview(); }
   }
@@ -858,7 +862,7 @@ async function openPreview() {
     made.resize?.();
     canvas.style.visibility = '';
     $('stage').replaceChildren(canvas);
-    preview = made;
+    preview = made; $('maker').toggleAttribute('data-pictures', true); pictures.refresh();
   } catch {
     try { made?.dispose(); } catch { /* half built */ }
     if (ticket === previewTicket) $('stage').replaceChildren(drawAvatar(avatar)); // the flat drawing does the job
@@ -867,7 +871,7 @@ async function openPreview() {
 function closePreview() {
   previewTicket++;
   const old = preview;
-  preview = null;
+  preview = null; pictures.forget();
   try { old?.dispose(); } catch { /* already gone */ }
   $('stage').replaceChildren();
 }
@@ -893,19 +897,19 @@ function paintMaker() {
   if (category === ME) return paintColors();
   $('choices').replaceChildren(...category.parts.map((part) => {
     const colors = COLOR_PARTS.includes(part);
-    const box = Object.assign(document.createElement('div'), { className: colors ? 'swatches' : 'words' });
+    const box = Object.assign(document.createElement('div'), { className: colors ? 'swatches' : 'words pictures' });
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', PARTS[part]);
-    if (category.parts.length > 1) box.append(Object.assign(document.createElement('h3'), { textContent: PARTS[part] }));
+    const head = category.parts.length > 1 ? Object.assign(document.createElement('h3'), { textContent: PARTS[part] }) : null;
+    if (!colors) { pictures.fill(box, part, AVATAR_OPTIONS[part], { head }); return box; }
+    if (head) box.append(head);
     box.append(...AVATAR_OPTIONS[part].map((option, i) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.part = part;
       b.dataset.option = option;
-      if (colors) {
-        b.style.setProperty('--c', option === 'mine' ? 'var(--me)' : option);
-        b.setAttribute('aria-label', option === 'mine' ? 'Your color' : `${PARTS[part]} ${i + 1}`);
-      } else b.textContent = option[0].toUpperCase() + option.slice(1);
+      b.style.setProperty('--c', option === 'mine' ? 'var(--me)' : option);
+      b.setAttribute('aria-label', option === 'mine' ? 'Your color' : `${PARTS[part]} ${i + 1}`);
       b.setAttribute('aria-pressed', String(avatar[part] === option));
       return b;
     }));
@@ -924,7 +928,7 @@ function paintColors() {
   $('choices').replaceChildren(box);
 }
 function paintWorn() {
-  for (const b of $('choices').querySelectorAll('button')) b.setAttribute('aria-pressed', String(avatar[b.dataset.part] === b.dataset.option));
+  for (const b of $('choices').querySelectorAll('button[data-part]')) b.setAttribute('aria-pressed', String(avatar[b.dataset.part] === b.dataset.option));
 }
 
 function sendAvatar() {
@@ -946,7 +950,7 @@ $('tabs').addEventListener('click', (e) => {
 const UNDER_COSTUME = ['hair', 'hairColor', 'hat', 'top', 'shirt', 'bottom', 'pants', 'shoes', 'extra'];
 $('choices').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b || b.className === 'more') return;
   if (b.dataset.color) {
     myColor = b.dataset.color; store.set('color', myColor);
     document.documentElement.style.setProperty('--me', myColor);
@@ -1186,13 +1190,8 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('stic
 addEventListener('blur', dropStick);
 $('jump').addEventListener('pointerdown', () => send({ t: 'jump' }));
 
-function showEmotes(on) { $('emotes').toggleAttribute('data-open', on); $('emoteOpen').setAttribute('aria-expanded', String(on)); $('emoteOpen').textContent = on ? 'Close' : 'Moves'; }
-$('emoteOpen').onclick = () => showEmotes(!$('emotes').hasAttribute('data-open'));
-$('emotes').append(...EMOTES.map((m) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.name, onclick: () => { showEmotes(false); send({ t: 'emote', name: m.id }); tone(620, 760, 0.06, 0.12); } });
-  b.dataset.emote = m.id; b.setAttribute('aria-label', m.name);
-  return b;
-}));
+const moves = createMoves({ box: $('emotes'), open: $('emoteOpen'), host: $('play'), send: (name) => send({ t: 'emote', name }), tone });
+function showEmotes(on) { moves.show(on); }
 
 // ---------- chat ----------
 function hear({ t, name, color, text: raw }) {

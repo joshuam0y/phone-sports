@@ -32,7 +32,7 @@ export function createMatch({ mode, players, random = Math.random }, extra) {
     const wins = all.filter((a) => a.s === top).length;
     return {
       ...(g.lowIsBest && { lowWins: true }),
-      title: all.length === 1 ? unit(all[0].s) : wins > 1 ? 'A tie!' : `${all.find((a) => a.s === top).p.name} wins!`,
+      title: all.length === 1 ? unit(all[0].s) : wins > 1 ? 'It’s a tie!' : `${all.find((a) => a.s === top).p.name} wins!`,
       rows: all.sort((a, b) => (g.lowIsBest ? a.s - b.s : b.s - a.s)).map((a) => ({ name: a.p.name, text: text(a.p), winner: a.s === top })),
     };
   };

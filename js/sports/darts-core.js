@@ -14,7 +14,7 @@ export const TIMES = { FLY, STICK, COLLECT };
 
 // ---------- party targets ----------
 // A target is [id, look, x, y, radius, points]. Looks: 0 to 3 balloons worth 10, 20, 30 and 50, 4 a duck, 5 the big round target.
-export const PARTY = [{ name: 'Pop the balloons' }, { name: 'The target slides' }, { name: 'Duck parade' }, { name: 'Balloons away! They rise' }];
+export const PARTY = [{ name: 'Pop the balloons' }, { name: 'The target moves' }, { name: 'Duck parade' }, { name: 'The balloons float up' }];
 export const HAT = 30, WORTH = [10, 20, 30, 50], NEAR = 0.05; // three hits in one turn; a dart this close to the edge still counts
 const wrap = (v, m) => ((v % m) + m) % m;
 /** The targets of a stage at a moment. mix: a number that shuffles them, the same for everybody in a round. fast: later laps are quicker. */

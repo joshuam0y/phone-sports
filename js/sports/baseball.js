@@ -5,7 +5,7 @@ import { createBaseballScene } from './baseball-scene.js';
 import { Mirror } from './baseball-kit.js';
 import { createBat } from './court-near.js';
 
-export const SPORTS = [{ id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', controller: 'bat', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'baseball', name: 'Baseball', blurb: 'Pitch and bat, or just swing for home runs.', controller: 'bat', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 const count = (n, word, more = `${word}s`) => `${n} ${n === 1 ? word : more}`;
 
@@ -124,14 +124,14 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
       out.status = derby ? `${count(p.homers, 'home run')}, ${count(g.each - p.pitches, 'pitch', 'pitches')} left` : g.teams.map((t) => `${t.short} ${t.runs}`).join(' : ');
       if (g.phase === 'over') { out.prompt = 'Game over'; return out; }
       if (g.seat.bat === i) {
-        Object.assign(out, { yourTurn: true, detect: 'bat', prompt: g.phase === 'change' || g.phase === 'intro' ? 'You are up! Hold the phone like a bat' : 'Swing when the ring closes' });
+        Object.assign(out, { yourTurn: true, detect: 'bat', prompt: g.phase === 'change' || g.phase === 'intro' ? 'You’re up! Hold the phone like a bat' : 'Swing when the ring closes' });
         if (!derby) out.status = `${count(g.balls, 'ball')}, ${count(g.strikes, 'strike')}, ${g.outs} out`;
         out.buttons = [{ id: 'side', label: p.side > 0 ? 'Bat left-handed' : 'Bat right-handed' }];
       } else if (g.seat.pitch === i) {
         Object.assign(out, { yourTurn: g.phase === 'ready', detect: 'throw', stroke: 'centre', prompt: g.phase === 'ready' ? 'Point at your spot, then throw' : 'Get ready to pitch' });
         out.status = `${count(g.balls, 'ball')}, ${count(g.strikes, 'strike')}, ${g.outs} out`;
         out.buttons = Object.entries(PITCHES).map(([k, v]) => ({ id: k, label: v.name, how: v.how, on: p.choice === k }));
-      } else if (!derby) out.prompt = g.teams[g.half].members.includes(i) ? 'Your team bats: you are next' : 'Your team is in the field';
+      } else if (!derby) out.prompt = g.teams[g.half].members.includes(i) ? 'Your team bats: you’re next' : 'Your team is in the field';
       return out;
     },
     result: () => (watching ? final : g.result()),

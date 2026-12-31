@@ -159,7 +159,7 @@ export function createOutdoors(options) {
         if (p.fish !== BOOT) { if (!book.has(p.id)) book.set(p.id, new Set()); const mine = book.get(p.id); if (!mine.has(p.fish)) { mine.add(p.fish); p.fresh = 1; } }
         if (p.fish === BOOT) {
           say(p, 'Stinky Old Boot!', 'junk');
-          g.event('junk', p.name + ' caught a Stinky Old Boot! ' + inches(p.lastCm) + ' of pure smell', p.id);
+          g.event('junk', p.name + ' caught a Stinky Old Boot! ' + inches(p.lastCm) + ' long', p.id);
         } else {
           say(p, fight.fun + '! ' + inches(p.lastCm), 'win');
           g.event(fight.rare ? 'giant' : 'catch', p.name + ' caught ' + fight.fun + '! ' + inches(p.lastCm) + ', ' + pounds(kg), p.id);
@@ -232,7 +232,7 @@ export function createOutdoors(options) {
     kg: players.map((p) => round(p.kg)), huntPts: players.map((p) => p.huntPts),
     fish: players.map((p) => [STATES.indexOf(p.fs), round(p.ft), p.fish, round(p.prog), round(p.tension), round(p.power), round(p.lastKg)]),
     sights: players.map((p) => [round(p.sx), round(p.sy)]),
-    fight: players.map((p) => [p.pull, round(p.fishDrift), p.pull && p.tilt * -p.pull >= 0.35 ? 1 : 0, p.lastCm, round(p.leap)]), water, book: players.map((p) => kinds(p)), fresh: players.map((p) => p.fresh),
+    fight: players.map((p) => [p.pull, round(p.fishDrift), p.pull && p.tilt * -p.pull >= 0.35 ? 1 : 0, p.lastCm, round(p.leap), g.clock - p.reelAt < 1.2 ? round(p.tilt) : 0]), water, book: players.map((p) => kinds(p)), fresh: players.map((p) => p.fresh),
     prey: g.prey.map((a) => a.map((v, i) => (i >= 4 ? round(v) : v))),
     puffs: g.puffs.map((q) => [q[0], q[1], q[2], q[3], round(q[4])]),
   });

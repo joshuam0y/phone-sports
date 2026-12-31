@@ -6,11 +6,15 @@ import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
 import { colorOf, createGameMenu, createGrid, pageBefore } from './phone-menu.js';
+import { createTrySheet } from './try-sheet.js';
+import { movesFor } from './try-moves.js';
 import { createLineUp } from './line-up.js';
+import { HOLD_PICTURES, pictureFor } from './hold-picture.js';
 import { createKartPad } from './phone-kart.js';
 import { createPartyPad } from './phone-party.js';
 import { createPhoneVote } from './phone-vote.js';
 import { createSlidePad } from './phone-slide.js';
+import { createRunPad } from './phone-run.js';
 import { createHoopsPad } from './phone-hoops.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
@@ -21,15 +25,15 @@ const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
 
 const AIM_MS = 50, POINT_MS = 32; // pointing has to feel attached to the hand
 // Shots that wait for the player; everything else is over by the time a repeat would arrive.
-const AIMS = ['hunt', 'throw']; // these point with the compass too, when the phone has one
+const AIMS = ['hunt', 'throw', 'dart', 'bow']; // these point with the compass too, when the phone has one, from the middle that was lined up
 const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast', 'disc'];
 const PARTY = { disc: 'Fly!', cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
 const PUNCHES = { jab: 'Jab!', hook: 'Hook!', upper: 'Uppercut!' };
 // The big button: before, while it is held, and after a hold that was not a shot.
 const HOLDING = {
   bowl: { idle: ['Hold', 'swing, then let go'], held: ['Swing!', 'let go at the bottom'], again: 'let go as your arm swings forward' },
-  dart: { idle: ['Hold to aim', 'tilt to move the ring'], held: ['Aim, then flick', 'let go as you flick'], again: 'flick forward, then lift your thumb' },
-  bow: { idle: ['Hold to draw', 'tilt to aim'], held: ['Aim…', 'let go to shoot'], again: 'hold a little longer' },
+  dart: { idle: ['Hold to aim', 'the ring goes where you point'], held: ['Aim, then flick', 'let go as you flick'], again: 'flick forward, then lift your thumb' },
+  bow: { idle: ['Hold to draw', 'the ring goes where you point'], held: ['Aim…', 'let go to shoot'], again: 'hold a little longer' },
 };
 
 const FEEL = {
@@ -70,7 +74,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <div id="acButtons" role="group" aria-label="Choices"></div>
     <button type="button" id="acSkip" class="quiet" hidden>Skip replay</button>
     <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p><dl id="acStats" hidden></dl></div>
-    <button type="button" id="acHold" hidden><b>Hold</b><small>swing, then let go</small></button>
+    <button type="button" id="acHold" hidden><b>Hold</b><i aria-hidden="true"></i><small>swing, then let go</small></button>
     <div id="acGrip"><div><i id="acIcon" aria-hidden="true"></i><p id="acLast"></p><p id="acHow"></p></div></div></section>`);
   $('board').after(panel);
   let wayAsked = false; // karts: what to play was answered in the menu, so it is not asked again before the race
@@ -83,8 +87,19 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <h2 id="tourTitle">Tournament</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Games"></div>
     <button type="button" id="tourSurprise">Surprise me</button><footer><button type="button" id="tourCancel" class="quiet">Back</button><button type="button" id="tourStart" class="big"></button></footer></div></section>`);
   $('settings').before(tourSheet);
-  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => send({ t: 'ready', n }), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h) });
+  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => tryIt(n), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h) });
   const vote = createPhoneVote({ make, setText, send, sound, refresh, centre: () => { if (!voteLiner) return; lined = null; voteLiner.lined = null; voteLiner.expect(`centre${++lines}`); navigator.vibrate?.(30); sound.tone(660, 990, 0.12, 0.25); } });
+  // After the card they do it once, and only then they are ready.
+  const trying = createTrySheet({ make, setText, look, sound,
+    onMove: (move) => send({ t: 'try', n: trying.n, move }), onDone: (n) => { send({ t: 'ready', n }); refresh(); },
+    prepare(detector) { if (detector?.kind !== 'hunt') return; detector.lined = lined; detector.expect(`centre${++lines}`); },
+    onPoint(x, y) { if (performance.now() - lineAt < POINT_MS) return; lineAt = performance.now(); stream({ t: 'line', x: round(x), y: round(y) }); } });
+  function tryIt(n) {
+    const b = state?.brief;
+    if (lineUp.open || (trying.open && trying.n === n)) return; // one thing at a time
+    if (b?.n !== n || !movesFor(b.sport, b.mode).length) { send({ t: 'ready', n }); return; }
+    lesson.rest(); trying.start({ n, sport: b.sport, mode: b.mode, short: Boolean(b.short), handed: hand, strength: fullRate() / NORMAL_RATE });
+  }
   /** The lesson of what is on now, whenever somebody asks for it. */
   const review = () => lesson.review(sport ? { sport: sport.id, mode: menu.mode } : state?.phase === 'lobby' ? menu : { sport: 'golf' }, hand);
   const tourBox = make('<div id="tourBox" hidden><b></b><ol></ol></div>');
@@ -125,8 +140,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       $('tourStart').disabled = !action?.ready;
     }
     if (!tourBox.hidden) {
-      setText(tourBox.firstElementChild, tour.award ? `${tour.award.name}: ${tour.award.title}!` : tour.stage === 'trophy' ? (tour.solo ? 'Tour complete!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.total} done`);
-      tourBox.dataset.help = tour.help ? `${tour.help}: a little help, 1 extra point` : '';
+      setText(tourBox.firstElementChild, tour.award ? `${tour.award.name}: ${tour.award.title}!` : tour.stage === 'trophy' ? (tour.solo ? 'Tournament over!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.total} done`);
+      tourBox.dataset.help = tour.help ? `${tour.help} gets 1 extra point to catch up` : '';
       tourBox.lastElementChild.replaceChildren(...(tour.solo ? [] : tour.list.slice(0, 8)).map((p) => {
         const li = document.createElement('li');
         li.style.setProperty('--c', p.color);
@@ -184,7 +199,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('setModes').hidden = !free || !alone || s.id === 'karts';
     $('setSport').hidden = !free || s.id === 'karts';
     $('pickModes').hidden = !alone;
-    setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the sports.' : `${text(state?.leader) || 'The host'} picks the sport.`);
+    setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the games.' : `${text(state?.leader) || 'The host'} picks the sport.`);
     $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
     $('practice').hidden = !lobby ? $('practice').getAttribute('aria-pressed') !== 'true' : s.id !== 'golf' || Boolean(tour); // the driving range is golf's
   }
@@ -216,6 +231,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       detectorKey = key;
       guard(false);
       detector = kind ? createDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
+      wandered = 0;
       if (AIMS.includes(kind)) detector.lined = lined;
       dropHold();
     }
@@ -235,11 +251,11 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   }
 
   // Lining up, once a visit (line-up.js): what is remembered is the middle for everything that points.
-  let liner = null, voteLiner = null, lineAt = 0, lines = 0, lined = null, asked = false, linedFor = 0, wandered = 0;
+  let liner = null, voteLiner = null, lineAt = 0, lines = 0, lined = null, asked = false, linedFor = 0, linedGame = 0, fresh = false, wandered = 0;
   const newLiner = () => { liner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); };
   const lineUp = createLineUp({
     make, tell: (on) => send({ t: 'line', on }),
-    onDone() { voteLiner = null; liner.expect(`centre${++lines}`); lined = liner.pointer.lined ?? lined; aligned(); if (detector?.kind === 'hunt') { detector.lined = lined; detectorKey = ''; } },
+    onDone() { voteLiner = null; liner.expect(`centre${++lines}`); lined = liner.pointer.lined ?? lined; aligned(); if (AIMS.includes(detector?.kind)) detectorKey = ''; },
     onClose() { liner = null; wandered = 0; refresh(); },
     buzz() { navigator.vibrate?.(60); sound.tone(660, 990, 0.12, 0.25); },
   });
@@ -249,13 +265,14 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   // Only on the phone of the one it is about.
   const lineHint = make('<button type="button" id="lineHint" hidden>Pointing is off. Tap here to line up</button>');
   document.body.append(lineHint); lineHint.onclick = startLine;
-  function drifted() { // twice in a game somebody had to hold still at the edge before the middle came to them
-    if (detector?.kind !== 'hunt') { wandered = 0; lineHint.hidden = true; return; }
-    if (detector.pointer.recentred >= wandered + 2) { wandered = detector.pointer.recentred; lineHint.hidden = false; }
+  function drifted() { // twice in a game somebody held still beside the screen
+    const p = detector?.pointer; if (!p) { wandered = 0; lineHint.hidden = true; return; }
+    if (p.recentred + p.lost >= wandered + 2) { wandered = p.recentred + p.lost; lineHint.hidden = false; }
   }
   /** True while the phone is being lined up: nothing else listens then. */
   function lining(s) {
     if (!lineUp.open) {
+      if (trying.open) { trying.push(orientation ? { ...s, orientation } : s); return true; }
       if (!vote.voting) { voteLiner = null; return lesson.waitingFor !== null; }
       // Voting by pointing: the middle is where it was lined up, or where the phone points when the vote opens.
       if (!voteLiner) { voteLiner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); voteLiner.lined = lined; voteLiner.expect(`centre${++lines}`); }
@@ -273,7 +290,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     const active = ready();
     const event = active?.push(AIMS.includes(active?.kind) && orientation ? { ...s, orientation } : s);
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
-    if (active?.leapt?.() && play?.leap) { send({ t: 'leap' }); say(play.stroke === 'under' ? 'Up!' : 'Jump!'); navigator.vibrate?.(20); }
+    const up = active?.leapt?.();
+    if (up === 'soft' && play?.leap) send({ t: 'leap', soft: true }); // a jump only if the ball is near, which the big screen knows
+    else if (up && play?.leap) { send({ t: 'leap' }); say(play.stroke === 'under' ? 'Up!' : 'Jump!'); navigator.vibrate?.(20); }
     if (event) swung(event);
     drifted();
     if (detector?.kind === 'steer') pad.moved(detector, performance.now());
@@ -321,7 +340,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   function swung(event) {
     if (event.t !== 'racket' && event.t !== 'bat' && !play?.yourTurn) { aiming(null); return; } // warming up
     aimed = false; // the shot ends the aim
-    const msg = { ...Object.fromEntries(Object.entries(event).map(([k, v]) => [k, round(v)])), seq: nextSeq() };
+    const msg = { ...Object.fromEntries(Object.entries(event).map(([k, v]) => [k, round(v)])), ...(event.t === 'racket' && detector?.ago > 0 && { ago: Math.round(detector.ago) }), seq: nextSeq() };
     send(msg);
     if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;
@@ -401,6 +420,11 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('acButtons').after(make('<button type="button" id="acTable" class="big" hidden>Back to the table</button>'));
   $('acTable').onclick = () => { table.back(); paint(); };
 
+  // ---------- obstacle race: a stick and JUMP ----------
+  const runner = createRunPad({ make, sound, leave: () => paint(), menu: endMenu, run: (x, y, j, k) => stream({ t: 'run', x: round(x), y: round(y), j, k }) });
+  $('acButtons').after(make('<button type="button" id="acRun" class="big" hidden>Back to the race</button>'));
+  $('acRun').onclick = () => { runner.back(); paint(); };
+
   // ---------- basketball: the money rack, the move of the moment ----------
   const hoops = createHoopsPad({ make, sound, press: (id) => send({ t: 'button', id, seq: nextSeq() }) });
   $('acGrip').before(hoops.node);
@@ -408,6 +432,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   // ---------- hold to bowl, or to aim ----------
   function paintHold(words, more) {
     const kind = HOLDING[play?.detect] ?? HOLDING.bowl;
+    const how = pictureFor(play?.detect) ?? '', drawn = $('acHold').children[1];
+    if (drawn.dataset.how !== how) { drawn.dataset.how = how; drawn.innerHTML = HOLD_PICTURES[how] ?? ''; }
     $('acHold').dataset.kind = play?.detect ?? '';
     $('acHold').dataset.on = String(holding !== null);
     setText($('acHold').firstElementChild, holding !== null ? kind.held[0] : words ?? kind.idle[0]);
@@ -475,10 +501,13 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     paintOptions();
     paintPicker();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
+    if (trying.open && (state?.phase !== 'lobby' || state.brief?.n !== trying.n || state.brief.done || state.sitting)) trying.close(); // the game starts, or somebody went back
     if (state?.phase === 'lobby') { // before every game, and before the first vote of a visit
-      const b = state.brief, soon = b?.x && !b.done && linedFor !== b.n && !['steer', 'slide'].includes(sportById(b.sport)?.inputs[0]); // a kart finds its middle in the countdown, a paddle has none
-      if (soon) { linedFor = b.n; startLine(); } else if (!asked && vote.pointing) startLine();
+      const b = state.brief, soon = b?.x && !b.done && linedFor !== b.n && !['steer', 'slide', 'run'].includes(sportById(b.sport)?.inputs[0]); // a kart finds its middle in the countdown, a paddle has none
+      if (soon) { linedFor = b.n; fresh = true; startLine(); } else if (!asked && vote.pointing) startLine();
     }
+    // Started again, or came in while it runs: there was no screen before it, so now.
+    if (sport && !sport.over && !sport.choosing && play && !state?.sitting && linedGame !== sport.n) { linedGame = sport.n; const kind = sportById(sport.id)?.inputs[0]; if (!fresh && !['steer', 'slide', 'run'].includes(kind)) startLine(); fresh = false; }
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
     const choosing = Boolean(sport?.choosing);
@@ -500,14 +529,18 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     const sliding = Boolean(sport && !sport.over && play?.rink && open());
     table.paint(sliding ? play.rink : null, Boolean(sport && !sport.over));
     $('acTable').hidden = !sliding || table.open;
+    const running = Boolean(sport && !sport.over && play?.run && open());
+    runner.paint(running ? play.run : null, Boolean(sport && !sport.over));
+    $('acRun').hidden = !running || runner.open;
     panel.hidden = !sport;
     $('play').toggleAttribute('data-sport', Boolean(sport));
     $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
     if (!sport) { ready(); return; }
     const def = sportById(sport.id);
-    if (def && $('acIcon').dataset.sport !== def.id) {
-      $('acIcon').dataset.sport = def.id;
-      $('acIcon').innerHTML = iconOf(def); // our own drawing
+    const hold = !sport.over && pictureFor(play?.detect), drawn = def && `${def.id}/${hold || ''}`; // how to hold it, where the angle counts
+    if (def && $('acIcon').dataset.sport !== drawn) {
+      $('acIcon').dataset.sport = drawn;
+      $('acIcon').innerHTML = hold ? HOLD_PICTURES[hold] : iconOf(def); // our own drawings
       panel.style.setProperty('--c', def.color);
     }
     $('holeLine').textContent = def?.name ?? '';
@@ -525,14 +558,14 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('acMenu').hidden = !state?.leading;
     $('acAgain').hidden = !state?.leading || Boolean(state.tour);
     setText($('acMenu'), state?.tour ? 'Standings' : 'Back to the park');
-    $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The host'} picks what is next.`;
-    const hold = !sport.over && Object.hasOwn(HOLDING, play?.detect ?? '');
-    if (hold && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
-    $('acHold').hidden = !hold;
+    $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The host'} picks what’s next.`;
+    const button = !sport.over && Object.hasOwn(HOLDING, play?.detect ?? '');
+    if (button && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
+    $('acHold').hidden = !button;
     if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
     const waits = !sport.over && Boolean(play?.buttons?.[0]?.group);
     panel.toggleAttribute('data-waits', waits);
-    setText($('acHow'), waits ? 'Your turn will come. Watch the big screen!' : sport.over ? 'The results are on the big screen.' : brief(HOLD[play?.detect] ?? holdFor(def)));
+    setText($('acHow'), waits ? 'You’re up soon. Watch the big screen!' : sport.over ? 'The results are on the big screen.' : brief(HOLD[play?.detect] ?? holdFor(def)));
     ready();
   }
 
@@ -567,7 +600,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     lining,
     get on() { return Boolean(sport); },
     get driving() { return play?.detect === 'steer'; },
-    get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open || vote.open || lineUp.open; },
+    get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open || trying.open || vote.open || lineUp.open; },
     get handed() { return hand; },
     /** Before golf reads a state message. */
     state(msg) {
@@ -601,12 +634,12 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     sample, paint,
     /** Should this touch on the play screen be ignored? */
     blocks(e) {
-      if (play?.detect === 'steer' || play?.pad || play?.rink) return false; // steering is not swinging
+      if (play?.detect === 'steer' || play?.pad || play?.rink || play?.run) return false; // steering is not swinging
       if ($('acHold').contains(e.target) || hoops.has(e.target)) return false; // its press and release are the shot
       return holding !== null || performance.now() < busyUntil;
     },
     hint: () => (menu.sport === 'golf' ? null : holdFor(sportById(menu.sport))),
-    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; lesson.close(); vote.close(); lineUp.close(); lineHint.hidden = true; paint(); },
+    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; lesson.close(); trying.close(); vote.close(); lineUp.close(); lineHint.hidden = true; paint(); },
     review,
   };
 }

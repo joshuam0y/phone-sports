@@ -76,7 +76,7 @@ test('emotes: only known ones, they end, walking and jumping stop them', () => {
   p.emote('a', 'sit', 5000); run(p, 60, undefined, 5000); assert.equal(p.person('a').emote, 'sit');
   run(p, 0.1, (now) => p.move('a', 1, 0, now), 66000); assert.equal(p.person('a').emote, null);
   p.emote('a', 'dance', 70000); p.jump('a'); assert.equal(p.person('a').emote, null);
-  assert.equal(EMOTES.length, 6);
+  assert.equal(new Set(EMOTES.map((e) => e.id)).size, EMOTES.length);
 });
 
 test('bad input changes nothing; places are kept between games', () => {

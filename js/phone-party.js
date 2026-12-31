@@ -1,6 +1,8 @@
+import { HOLD_PICTURES } from './hold-picture.js';
 // The phone during a party game: one picture, one very big word, one colour. Nothing else to look at.
 const S = (inner) => `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 const ICONS = {
+  ...HOLD_PICTURES,
   eye: S('<path d="M8 50q42-54 84 0q-42 54-84 0z"/><circle cx="50" cy="50" r="13" fill="currentColor"/>'),
   blind: S('<circle cx="50" cy="52" r="36"/><path d="M14 44h72v16H14z" fill="currentColor"/><path d="M86 46l10-10M86 58l10 6"/>'),
   pin: S('<circle cx="50" cy="28" r="17" fill="currentColor"/><path d="M50 46v44"/>'),

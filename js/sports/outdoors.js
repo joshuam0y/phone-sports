@@ -15,7 +15,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     id: 'fishing', g, view, watching, send, sound,
     // Each player's own card already says what they hooked or caught.
     toast: (words, ms) => { if (!/ (hooked a fish!|caught )/.test(words)) toast(words, ms); }, plain: ['t', 'clock', 'left'], lists: ['prey'],
-    rows: { fish: 7, fight: 5, book: 0, sights: 2, prey: 9, puffs: 5 },
+    rows: { fish: 7, fight: 6, book: 0, sights: 2, prey: 9, puffs: 5 },
     react(kind) {
       if (kind === 'cast') noise(0.25, 1200, 0.18);
       if (kind === 'bite') tone(700, 0.1, { type: 'triangle', to: 1200, gain: 0.3 });
@@ -33,7 +33,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     hud: (f) => {
       const hunt = f.part === 'hunt';
       return {
-        title: `${hunt ? 'Hunting' : WATERS[f.water]?.name ?? 'Fishing'}${g.mode === 'both' ? ' · Both' : ''}`, clock: f.left, info: hunt ? 'Leave the ones with a ribbon alone' : 'Heaviest catch wins',
+        title: `${hunt ? 'Hunting' : WATERS[f.water]?.name ?? 'Fishing'}${g.mode === 'both' ? ' · Both' : ''}`, clock: f.left, info: hunt ? 'Don’t shoot the ones with a ribbon' : 'Heaviest catch wins',
         scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: g.mode === 'fish' ? pounds(f.kg[i]) : g.mode === 'hunt' ? `${f.huntPts[i]}` : `${pounds(f.kg[i])} + ${f.huntPts[i]}`, active: false, off: !f.on[i] })),
         prompt: f.ph !== 'play' ? '' : hunt ? HUNT_HELP : f.t < 9 && f.fish.some((q) => q[0] === 0) ? 'Flick your phone forward to cast' : '',
       };
@@ -43,8 +43,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const kg = pounds(p.kg);
       const status = g.mode === 'fish' ? kg : g.mode === 'hunt' ? `${p.huntPts} points` : `${kg} + ${p.huntPts}`;
       if (g.phase === 'over') return { prompt: 'Game over', status };
-      if (g.phase === 'intro') return { detect: hunt ? 'hunt' : 'rod', ...(hunt && { stroke: 'centre-intro' }), status, prompt: 'Get ready', pad: { icon: hunt ? 'sight' : 'cast', big: 'Get ready', small: hunt ? HUNT_HELP : 'Flick to cast', color } };
-      if (hunt) return { yourTurn: true, detect: 'hunt', stroke: 'centre-hunt', status, prompt: HUNT_HELP, pad: { icon: 'sight', big: 'Aim!', small: HUNT_HELP, color } };
+      if (g.phase === 'intro') return { detect: hunt ? 'hunt' : 'rod', ...(hunt && { stroke: 'centre' }), status, prompt: 'Get ready', pad: { icon: hunt ? 'remote' : 'upright', big: 'Get ready', small: hunt ? HUNT_HELP : 'Hold it upright, like a fishing rod', color } };
+      if (hunt) return { yourTurn: true, detect: 'hunt', stroke: 'centre', status, prompt: HUNT_HELP, pad: { icon: 'sight', big: 'Aim!', small: HUNT_HELP, color } };
       const st = p.fs;
       const holding = p.pull !== 0 && p.tilt * -p.pull >= 0.35;
       const flip = p.pull < 0 ? 'right' : 'left';

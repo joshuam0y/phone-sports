@@ -99,7 +99,7 @@ export function extraInput(p, msg) {
       e.phase = good ? 'hit' : 'miss';
       e.time = 0;
       const metres = Math.round(45 + power * 65);
-      return result(p, good, good ? (power >= 0.75 ? `Home run! About ${metres} m.` : `Nice hit! About ${metres} m.`) : 'Too early!');
+      return result(p, good, good ? (power >= 0.75 ? `Home run! About ${Math.round(metres * 3.28)} feet.` : `Nice hit! About ${Math.round(metres * 3.28)} feet.`) : 'Too early!');
     }
     case 'bowling': {
       if (e.phase !== 'ready') return null;

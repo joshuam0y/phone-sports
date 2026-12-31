@@ -58,7 +58,7 @@ export function createFightHud(canvas, players) {
     low((f.ph === 'intro' && f.t < 2.3) || (f.ph === 'between' && f.t >= (f.how === 1 ? 3 : 1.4)));
     if (f.ph === 'intro') return f.t < 2.3 ? shout('', alone ? FIGHTERS[b[12] - LADDER]?.tip : f.final && players.length > 2 ? 'The final!' : f.need > 1 ? 'Best of three rounds' : 'One round', { b: [nameOf(a), colorOf(a), nameOf(b), colorOf(b)] }) : shout(round);
     if (f.ph === 'ready') return shout(round);
-    if (f.ph === 'fight') return f.t < 0.9 ? shout('Fight!', '', { color: '#ffd23f' }) : f.extra && f.left > SPAN.EXTRA - 1.8 ? shout('A tie!', 'Ten more seconds') : shout('');
+    if (f.ph === 'fight') return f.t < 0.9 ? shout('Fight!', '', { color: '#ffd23f' }) : f.extra && f.left > SPAN.EXTRA - 1.8 ? shout('It’s a tie!', 'Ten more seconds') : shout('');
     if (f.ph === 'between' && w) {
       const won = f.bars[f.winner][2] >= f.need;
       if (f.how === 2 && f.t < 1.4) return shout('Time!', `${nameOf(w)} has more health left`);

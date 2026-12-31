@@ -20,6 +20,8 @@ const RESULT_WAIT = 2.6;     // seconds of celebration before the results cover 
 // ---------- pure helpers (tested in test/arcade.test.js) ----------
 const between = (v, low, high, otherwise = 0) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : otherwise);
 
+const LINE_WAIT = 16000; // ms after the start
+
 /** A phone's message with only the fields its kind has, all in range; null when it makes no sense. */
 export function cleanInput(msg, inputs, buttons = []) {
   if (msg?.t === 'button') {
@@ -29,10 +31,11 @@ export function cleanInput(msg, inputs, buttons = []) {
   if (msg?.t === 'aim') return inputs.some((k) => ['dart', 'bow', 'point', 'hunt', 'throw', 'disc'].includes(k)) ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
   if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }) } : null;
   if (msg?.t === 'slide') return inputs.includes('slide') ? { t: 'slide', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null; // the thumb on an air hockey paddle
+  if (msg?.t === 'run') return inputs.includes('run') ? { t: 'run', x: between(msg.x, -1, 1), y: between(msg.y, -1, 1), j: msg.j === true, ...(Number.isInteger(msg.k) && msg.k >= 0 && msg.k < 1e6 && { k: msg.k }) } : null; // the stick and JUMP
   if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1), ...(Number.isFinite(msg.tilt) && { tilt: between(msg.tilt, -1, 1) }) } : null;
   if (msg?.t === 'hunt') return inputs.includes('hunt') ? { t: 'hunt', x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null;
   if (msg?.t === 'cast' || msg?.t === 'jerk') return inputs.includes('rod') && Number.isFinite(msg.power) ? { t: msg.t, power: between(msg.power, 0, 1.1) } : null;
-  if (msg?.t === 'leap') return inputs.includes('racket') || inputs.includes('shoot') ? { t: 'leap' } : null;
+  if (msg?.t === 'leap') return inputs.includes('racket') || inputs.includes('shoot') ? { t: 'leap', ...(msg.soft === true && { soft: true }) } : null;
   if (msg?.t === 'guard') return inputs.includes('box') ? { t: 'guard', on: msg.on === true } : null;
   if (msg?.t === 'blade') return inputs.includes('sword') ? { t: 'blade', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1), f: between(msg.f, -1, 1) } : null;
   if (msg?.t === 'bow' && inputs.includes('bow')) return { t: 'bow', ...pointing(msg) };
@@ -40,7 +43,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   if (!inputs.includes(msg?.t) || !Number.isFinite(msg.power)) return null;
   const power = between(msg.power, 0, 1.1), spin = between(msg.spin, -1, 1), lift = between(msg.lift, -1, 1);
   switch (msg.t) {
-    case 'racket': return ['fore', 'back', 'over'].includes(msg.side) ? { t: 'racket', power, side: msg.side, lift, spin } : null;
+    case 'racket': return ['fore', 'back', 'over'].includes(msg.side) ? { t: 'racket', power, side: msg.side, lift, spin, ...(Number.isFinite(msg.ago) && { ago: between(msg.ago, 0, 80) }), ...(['low', 'on', 'down', 'up'].includes(msg.go) && { go: msg.go }) } : null;
     case 'bat': return { t: 'bat', power, lift };
     case 'throw': return { t: 'throw', power, spin, ...(Number.isFinite(msg.x) && Number.isFinite(msg.y) && { x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) }) };
     case 'bowl': return { t: 'bowl', power, spin, angle: between(msg.angle, -1, 1) };
@@ -217,7 +220,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!hud.scores) return;
     showClock(time, match.over ? null : clock, true);
     const paused = !watching && !match.seats.some((s) => here(s)), at = seatsHere(match), ours = wordsHere(hud, at);
-    const words = paused ? 'Waiting for the players’ phones' : match.over ? '' : ours.prompt;
+    const words = paused ? 'Waiting for everyone’s phone' : match.over ? '' : ours.prompt;
     const key = JSON.stringify([hud, words, ours.call, match.over]);
     paintHere(at);
     if (key === shownHud) return;
@@ -255,7 +258,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     paintStats(statsTable, stats, (id) => match.seats.find((s) => s.pid === id)?.info);
     const rival = beatenBy(result);
     cardTitle.textContent = rival && !watching && !result.headline ? `You lost to ${rival}` : result.title;
-    cardWait.textContent = `${leaderName() ?? 'The host'} chooses what is next on the phone`;
+    cardWait.textContent = `${leaderName() ?? 'The host'} picks what’s next on their phone`;
     table.replaceChildren(...result.rows.map((r) => {
       const row = el('tr', r.winner ? 'win' : '');
       if (r.cpu === true) row.classList.add('cpu');
@@ -519,9 +522,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   const playOf = (seat) => {
-    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, hoops, pad, leap } = match.sport.phoneState(seat.pid);
+    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, run, hoops, pad, leap } = match.sport.phoneState(seat.pid);
     const replay = Boolean(match.replays?.active); // it plays to the end, unless somebody skips it
-    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
+    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(run && !replay && { run }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
   };
 
   /** True when the message was for the menu or a sport, and golf must not see it. */
@@ -552,7 +555,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       if (msg.t === 'name') return false;
       return true;
     }
-    if (msg.t === 'aim' || msg.t === 'guard' || msg.t === 'blade' || msg.t === 'steer' || msg.t === 'slide' || msg.t === 'reel' || msg.t === 'leap') { // no answer needed: the next one is on its way
+    if (msg.t === 'aim' || msg.t === 'guard' || msg.t === 'blade' || msg.t === 'steer' || msg.t === 'slide' || msg.t === 'run' || msg.t === 'reel' || msg.t === 'leap') { // no answer needed: the next one is on its way
       const seat = match.over ? null : match.seats.find((s) => s.id === id), clean = seat && match.sport && cleanInput(msg, match.def.inputs);
       if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, lateBy(id));
       return true;
@@ -581,7 +584,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       const anyone = watching || mine.seats.some(here);
       const replaying = Boolean(mine.replays?.tick(dt));
       ui.toggleAttribute('data-replay', replaying);
-      if (!replaying) mine.sport.update(anyone ? dt : 0);
+      // At the very start the game waits until everybody's phone is lined up. Whoever comes in later does that on their own.
+      const early = Date.now() - mine.n < LINE_WAIT && mine.seats.some((s) => s.id && !s.out && lining(s.id));
+      if (!replaying) mine.sport.update(anyone && !early ? dt : 0);
       if (!watching) letIn(mine);
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {

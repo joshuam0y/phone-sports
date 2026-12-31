@@ -30,7 +30,7 @@ test('private until the host opens it; the relay hears only the game and how man
 test('a computer: the host is asked, and it only comes back with the word it was given', () => {
   const { o } = room(), w = line({ screen: 'abc' });
   assert.equal(o.screen(w, now), 'closed', 'not open'); o.set(true);
-  assert.equal(o.screen(w, now), 'asked'); const q = o.question(); assert.equal(q.kind, 'guest'); assert.equal(q.words, 'Somebody wants to play with you.');
+  assert.equal(o.screen(w, now), 'asked'); const q = o.question(); assert.equal(q.kind, 'guest'); assert.equal(q.words, 'Someone wants to play with you.');
   assert.equal(o.answer(q.n, true, now).pass, 'word1'); assert.equal(o.question(), null);
   assert.equal(o.screen(line({ screen: 'abc', pass: 'word1' }), now), 'in'); assert.equal(o.screen(line({ screen: 'abc', pass: 'guess' }), now), 'closed');
   o.set(false); assert.equal(o.screen(line({ screen: 'abc', pass: 'word1' }), now), 'in', 'who was let in finds back'); assert.equal(o.screen(line({ screen: 'xyz' }), now), 'closed');
