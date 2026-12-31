@@ -58,10 +58,10 @@ export function hopPlan(tied, winner) {
 }
 
 /**
- * start: 'what' (one game or a tournament?), 'length', 'mode' (the host picked the sport and some options, the group the track), or 'game' for one round of a tournament (contest).
+ * start: 'what' (one game or a tournament?), 'length', 'mode' (the host picked the sport and maybe a court, the group says how to play it), or 'game' for one round of a tournament (contest).
  * first: how many questions there were before, so that no two have the same number. played: games of this tournament so far. setVoters() has to be told who is here.
  */
-export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG, sport: fixed = null, options: known = {} }) {
+export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG, sport: fixed = null, options: known = null }) {
   const contest = start === 'game';
   let n = first, open = false, step, cards, ways = null, sport = fixed, mode = null, option = null, options = { ...known }, votes, dots, left, settle, phase, clock, plan, tied, won, result = null, voters = [], lining = false, waited = 0;
 
@@ -70,7 +70,7 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
   }
   const count = () => Math.max(2, voters.length);
   const askGame = () => ask('game', pickGames(CARDS, { players: count(), played, contest, random, catalog }));
-  function begin() { if (start === 'mode') ask('mode', modeCards(catalog.find((s) => s.id === sport), { players: count(), random })); else if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
+  function begin() { if (start === 'mode') askWay(catalog.find((s) => s.id === sport)); else if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
 
   function put(id, card, how) {
     const old = votes.get(id);
@@ -85,16 +85,20 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
     dots.clear(); clock = 0;
     if (tied.length > 1) { phase = 'tie'; plan = hopPlan(tied, won); } else phase = 'won';
   }
+  /** Together or against each other, where there are teams; then which of the ways to play. */
+  function askWay(def) {
+    const sides = contest ? null : sidesOf(def, count());
+    ways = null;
+    if (sides) { ask('side', ['together', 'against']); return; }
+    const list = modeCards(def, { players: count(), contest, random });
+    if (list.length > 1) ask('mode', list); else { mode = list[0]; askOption(); }
+  }
   function finish() {
     const card = cards[won];
     if (step === 'what') { if (card === 'tour') ask('length', LENGTHS.map(String)); else askGame(); return; }
     if (step === 'length') { result = { type: 'tour', total: Number(card) }; return; }
     if (step === 'game') {
-      const def = catalog.find((s) => s.id === card), sides = contest ? null : sidesOf(def, count());
-      sport = card; ways = null;
-      if (sides) { ask('side', ['together', 'against']); return; }
-      const list = modeCards(def, { players: count(), contest, random });
-      if (list.length > 1) ask('mode', list); else { mode = list[0]; askOption(); }
+      sport = card; askWay(catalog.find((s) => s.id === card));
       return;
     }
     if (step === 'side') {
@@ -117,7 +121,7 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
   }
   /** The next list of the sport; where there is only one choice there is nothing to ask. */
   function askOption() {
-    for (const o of lists()) {
+    if (!known) for (const o of lists()) { // the host picks a game: only how to play it is asked, so that it starts soon
       if (Object.hasOwn(options, o.id)) continue;
       const list = cardsFrom(o.choices, random);
       if (list.length > 1) { option = o.id; ask('option', list); return; }

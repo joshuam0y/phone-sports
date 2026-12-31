@@ -18,7 +18,7 @@ import { paintStats } from './stats-table.js';
 import { NOBODY_PLAYING, activePlayers, nobodyPlaying, golfStep, startGolfRound, golfConnect, golfSitOut, golfAdd, endGolfRound, golfAdvance } from './sitout.js';
 import { createScene } from './scene.js';
 import { createArcade } from './arcade.js';
-import { sportById } from './catalog.js';
+import { groupVotes, sportById } from './catalog.js';
 import { createLobby } from './lobby.js';
 import { popular } from './plaza.js';
 import { createPractice } from './plaza-practice.js';
@@ -153,7 +153,7 @@ const votes = createVoteRoom({
   voters: () => activePlayers(game.players).filter((p) => phones.has(p.id)).map((p) => p.id),
   lining: () => [...liningUp.keys()],
   canOpen: () => game.phase === 'lobby' && !arcade.active && !brief && (!party.view() || party.needsVote),
-  onGame(sport, mode, options) { arcade.choose(sport, mode, options); start(); },
+  onGame(sport, mode, options) { arcade.choose(sport, mode, options); start(true); },
   onTour: (total) => party.voted(total),
   // All the games are chosen before the first one starts.
   onRound(sport, mode, options) { party.chosen(sport, mode, options); if (!party.needsVote) toast(party.programme, 5000); start(); },
@@ -606,14 +606,15 @@ function cannotStart() {
   return true;
 }
 
-function start() {
+/** decided: the group has just voted. */
+function start(decided = false) {
   if (game.phase !== 'lobby' || !game.players.length || arcade.active || votes.on) return;
   if (cannotStart()) return;
   if (party.needsVote) { const t = party.view(); votes.round(t.sports, t.total); return; }
   if (brief && !mayStart()) return; // everybody tries it first
-  if (!brief && arcade.menu?.sport === 'karts' && !party.view() && !arcade.voted) { // friends vote on the track; a battle has a place of its own
+  if (!brief && !decided && !party.view() && arcade.menu && groupVotes(sportById(arcade.menu.sport), students().length)) { // friends vote on how to play, or on the track; a battle has a place of its own
     const { sport, options } = arcade.plan();
-    if (options?.way !== 'battle' && votes.track(sport, options)) return;
+    if (options?.way !== 'battle' && votes.ways(sport, options)) return;
   }
   if (!brief) {
     const next = comingUp(), keys = keysFor(next);

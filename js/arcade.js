@@ -5,7 +5,7 @@ import { cleanArm, setArm } from './arm-live.js';
 import { wordsHere } from './whose.js';
 import { warm } from './scene-util.js';
 import { showClock } from './clock.js';
-import { CATALOG, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, fitting, groupMode, friendsPick, iconOf, modeOf, sidesOf, sportById, usualMode } from './catalog.js';
+import { CATALOG, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, fitting, groupVotes, groupMode, friendsPick, iconOf, modeOf, sidesOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
 import { MAX_PLAYERS } from './rules.js';
@@ -200,7 +200,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       now.dataset.key = key;
       now.style.setProperty('--c', sport.color);
       now.innerHTML = iconOf(sport); // our own drawing
-      const mode = sport.modes.length > 1 && (menu.mode !== 'normal' || people > 1) ? modeOf(sport, menu.mode, people) : '', words = el('span', '', `Next: ${sport.name}`);
+      const mode = groupVotes(sport, people) ? 'Everybody votes how to play' : sport.modes.length > 1 && (menu.mode !== 'normal' || people > 1) ? modeOf(sport, menu.mode, people) : '', words = el('span', '', `Next: ${sport.name}`);
       words.append(el('small', '', mode ? `${mode} · walk to a game to pick it` : 'Walk to a game to pick it'));
       now.append(words);
     }
@@ -727,7 +727,6 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     /** Starts one particular sport, for a tournament. */
     play(id, mode, chosen = false, options = null) { const next = cleanChoice(id, mode); if (!next || match) return false; menu = next; voted = chosen ? { ...next, options } : null; return sportById(id).file ? begin() : true; },
     lastMode: (id) => lastMode[id] ?? null,
-    get voted() { return Boolean(voted); },
     /** What would be played now, with the lists of the sport. */
     plan: () => ({ ...menu, options: cleanOptions(sportById(menu.sport), menu.mode, voted?.sport === menu.sport ? voted.options : extras[menu.sport]) }),
     /** What the group has voted for, or null: the usual rules again. */

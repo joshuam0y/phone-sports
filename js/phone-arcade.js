@@ -2,7 +2,7 @@
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
 import { createLevels, showLevel } from './levels.js';
 import { createShout, SHOUTS } from './phone-shout.js';
-import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, nameOf, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
+import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, groupVotes, nameOf, optionsFor, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
@@ -181,7 +181,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     card.disabled = !state?.leading;
     card.lastElementChild.hidden = !state?.leading;
     setText(card.querySelector('b'), s.name);
-    setText(card.querySelector('small'), nameOf(mode, state?.players) ?? s.blurb);
+    setText(card.querySelector('small'), groupVotes(s, state?.players) ? 'Everybody votes how to play' : nameOf(mode, state?.players) ?? s.blurb);
     if ($('pickModes').dataset.sport !== s.id) {
       $('pickModes').dataset.sport = s.id;
       $('pickModes').replaceChildren(...s.modes.map((m) => {
@@ -193,11 +193,11 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     for (const b of $('pickModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
     // The same choice in the settings, so that changing the level never needs the sport list.
     const free = Boolean(state?.leading) && state.phase === 'lobby' && !state.tour;
-    setText($('setGame'), `${s.name}: ${nameOf(mode, state?.players) ?? ''}`);
+    setText($('setGame'), groupVotes(s, state?.players) ? s.name : `${s.name}: ${nameOf(mode, state?.players) ?? ''}`);
     if ($('setModes').dataset.sport !== s.id) { $('setModes').dataset.sport = s.id; $('setModes').replaceChildren(...[...$('pickModes').children].map((b) => b.cloneNode(true))); }
     for (const b of $('setModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
-    // With friends most sports start in their standard mode. Golf, Hunting and Track & Field can be picked. Karts pick a track before the race.
-    const alone = !(state?.players >= 2) || s.id === 'karts' || friendsPick(s.id);
+    // With friends everybody votes on how to play.
+    const alone = !(state?.players >= 2) || s.id === 'karts';
     $('setModes').hidden = !free || !alone || s.id === 'karts';
     $('setSport').hidden = !free || s.id === 'karts';
     $('pickModes').hidden = !alone;

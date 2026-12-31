@@ -155,6 +155,8 @@ export function sidesOf(sport, players) {
   const together = fit.filter((id) => ours.includes(id)), against = fit.filter((id) => !ours.includes(id));
   return together.length && against.length ? { together, against } : null;
 }
+/** With friends the group votes on how to play, wherever there is more than one way. */
+export const groupVotes = (sport, players) => players > 1 && modesFor(sport, players).length > 1;
 /** The mode somebody chose before, if it is still good for this many friends. */
 export const fitting = (sportId, mode, players) => (mode && (players < 2 || modesFor(sportById(sportId), players).some((m) => m.id === mode)) ? mode : null);
 

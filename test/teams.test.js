@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CATALOG, fitting, groupMode, modesFor, nameOf, sidesOf, sportById } from '../js/catalog.js';
+import { CATALOG, fitting, groupMode, groupVotes, modesFor, nameOf, sidesOf, sportById } from '../js/catalog.js';
 import { hasTeams, inOrder, swapped, teamsOf } from '../js/teams.js';
 import { createAwake } from '../js/awake.js';
 import { WON_TIME, SETTLE, cardOf, cleanVote, createVote, questionOf } from '../js/vote.js';
@@ -55,6 +55,14 @@ test('the host picks karts, everybody votes on the track', () => {
   const v = createVote({ start: 'mode', sport: 'karts', options: { way: 'teams' }, random: () => 0.3 }); v.setVoters(['a', 'b']);
   const f = v.frame(); assert.equal(f.step, 'mode'); assert.equal(questionOf(f), 'Karts: which track?'); settle(v, 1);
   assert.deepEqual(v.result, { type: 'one', sport: 'karts', mode: f.cards[1], options: { way: 'teams' } });
+});
+test('the host picks a game, everybody votes on how to play it; the court is not asked as well', () => {
+  const v = createVote({ start: 'mode', sport: 'basketball', options: {}, random: () => 0.3 }); v.setVoters(['a', 'b']);
+  assert.equal(v.frame().step, 'side'); settle(v, 1); const f = v.frame(); assert.equal(f.step, 'mode'); assert.deepEqual(f.cards, ['racks', 'one', 'two', '?']);
+  settle(v, 2); assert.equal(v.result.mode, 'two'); assert.equal(v.result.options, undefined);
+  const h = createVote({ start: 'mode', sport: 'hunting', options: {}, random: () => 0.3 }); h.setVoters(['a', 'b']); settle(h, 0); assert.equal(h.result.mode, 'team');
+  const g = createVote({ start: 'mode', sport: 'golf', options: {}, random: () => 0.3 }); g.setVoters(['a', 'b']); assert.equal(g.frame().step, 'mode');
+  assert.ok(groupVotes(sportById('hunting'), 2)); assert.ok(!groupVotes(sportById('hunting'), 1)); assert.ok(!groupVotes(sportById('donkey'), 4), 'one way only');
 });
 test('two times ready: the demo has no Skip, and the game waits for everybody to try', () => {
   const read = (f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
