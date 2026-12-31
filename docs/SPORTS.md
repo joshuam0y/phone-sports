@@ -49,6 +49,7 @@ aim:    {t:'aim', on, x, y, draw, steady}            20 times a second while the
 sword:  {t:'sword', seq, power, dir}                 dir in radians: where the tip travels, 0 = right, PI/2 = up
 blade:  {t:'blade', x, y, f, on}                     where the sword points (right, up, ahead), 20 times a second while it moves; on = a block. Not answered
 disc:   {t:'disc', seq, power, x}                    a flick round the upright axis; x -1..1: how far the phone was tipped to a side before it, right positive. aim carries the same x while it is held
+run:    {t:'run', x, y, j, k}                        obstacle race: the stick (right, ahead), is JUMP down, how often it was pressed so far; many times a second (n is the number stream() gives every message). No seq
 slide:  {t:'slide', on, x, y}                        air hockey: the thumb on the drawing of your half, -1..1, right and away; many times a second, on:false when it lifts. No seq
 steer:  {t:'steer', x}                               karts: the phone as a wheel, -1..1, right positive; when it changes, no seq
 guard:  {t:'guard', on}                              boxing, when it changes. aim and guard carry no seq and are not answered
@@ -91,6 +92,8 @@ Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
 Rings: three rounds of 30 seconds, each further ring of one throw counts once more. Disc golf: four holes (three from six people on), `lineFrom` faces a little beside the basket or past a tree in the way, so the tilt matters; `tiltFor` is the right tilt. Any normal flick goes the right distance; after 16 seconds a disc flies by itself, so nobody holds the others up.
 
 ## Air hockey
+`runner-core.js` (how a person runs and jumps, for every game with the stick and JUMP), `runner-brain.js` (a computer that finds its own way on any course), `race-courses.js` (courses as data), `race-core.js`, `race-near.js`, `race-scene.js`, `race.js`, and on the phone `phone-run.js`: `phoneState().run = {color, big, status, done}` opens the stick and JUMP.
+
 `airhockey-core.js` (table, pucks, paddles, computers, teams), `airhockey.js`, `airhockey-scene.js`, and on the phone `phone-slide.js`: `phoneState().rink = {side, color, big, status}` opens the thumb pad.
 One against one with two people, two a side from three on; with more than four the rest wait on the bench and change in every 15 seconds and after each goal. A paddle nobody holds guards its goal by itself. First to 7 or the lead after 3 minutes; the last 45 seconds have two pucks, and a tie is settled by the next goal.
 

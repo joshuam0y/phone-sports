@@ -194,6 +194,7 @@ export class BoxDetector extends MotionDetector {
 export function createDetector(options) {
   if (options.kind === 'steer') return new SteerDetector();
   if (options.kind === 'slide') return { kind: 'slide', push: () => null, expect() {} }; // a thumb on the screen; the hand does not matter
+  if (options.kind === 'run') return { kind: 'run', push: () => null, expect() {} };
   if (options.kind === 'dart' || options.kind === 'bow') return new AimDetector(options);
   if (options.kind === 'box') return new BoxDetector(options);
   if (options.kind === 'point') return new PointDetector(options);
@@ -206,5 +207,6 @@ export function createDetector(options) {
   if (options.kind === 'track') return new TrackDetector(options);
   return new MotionDetector(options);
 }
+TUNING.run ??= {}; // a stick and a button, nothing to measure
 TUNING.track ??= { fullRate: 900 };
 export { TUNING, TrackDetector };

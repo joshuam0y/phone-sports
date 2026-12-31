@@ -1,7 +1,7 @@
 // The short way for somebody who plays in a friend's room: their phone talks to the host's computer, far away, and what it did comes back as
 // a picture. So the phone also tells the computer it stands next to, over the Wi-Fi at home. That computer decides nothing: it only shows
 // its own people's steering and swings at once (see kart-near.js, fight-near.js and court-near.js). Without this link everything is as it always was.
-const TELLS = new Set(['steer', 'button', 'box', 'guard', 'sword', 'blade', 'arm', 'racket', 'leap', 'bat']);
+const TELLS = new Set(['steer', 'button', 'box', 'guard', 'sword', 'blade', 'arm', 'racket', 'leap', 'bat', 'run']);
 const AGAIN_MS = 5000, TRIES = 4, MOST = 8;
 const alias = (v) => typeof v === 'string' && /^p[0-7]$/.test(v);
 
