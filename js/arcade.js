@@ -626,12 +626,15 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (seat && play) seat.told = JSON.stringify(play);
     return {
       menu, phase: 'sport', yourTurn: false, ...(match.choosing && match.options && { options: match.options }),
-      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), wait: waitOf(id), over: match.over, canPause: Boolean(seat) && canPause(match), paused: pausedNow(match), title: match.over ? match.sport?.result()?.title : '', stats: seat ? mine(seat.pid) : null, play },
+      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), wait: waitOf(id), over: match.over, canPause: Boolean(seat) && canPause(match), paused: pausedNow(match), title: match.over ? match.sport?.result()?.title : '', stats: seat ? mine(seat.pid) : null, won: Boolean(match.over && seat && wins(seat)), play },
     };
   }
 
   /** One person's own numbers, for their phone: [[what, how many], ...] */
   function mine(pid) { const s = statsNow(), row = s?.rows.find((r) => r.id === pid); return row ? s.labels.map((l, i) => [l, row.values[i]]) : null; }
+
+  /** Did they win it, alone or with their team? */
+  function wins(seat) { const r = match.sport?.result(); return Boolean(r) && (r.places ? r.places.length > 1 && r.places[0].includes(seat.pid) : r.rows.length > 1 && r.rows.some((q) => q.winner && String(q.name).split(/\s*(?:&|,|\+| and )\s*/).includes(seat.info.name))); }
 
   const snapshot = () => ({
     menu,

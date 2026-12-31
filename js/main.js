@@ -170,6 +170,12 @@ function celebrate(won) {
 }
 const golfFinish = () => rules.quickPlaces(game, game.players.filter((p) => p.golfOut !== 'start')) ?? golfPlaces(game.players.filter((p) => p.golfOut !== 'start'), rules.courseOf(game).length);
 
+/** A finished round of one person, for the level on their phone (js/levels.js). */
+function roundOf(id) {
+  const played = game.players.filter((p) => p.golfOut !== 'start'), s = cleanStats(rules.golfStats(played), played.map((p) => p.id)), row = s?.rows.find((r) => r.id === id);
+  return { won: played.length > 1 && Boolean(golfFinish()[0]?.includes(id)), stats: row ? s.labels.map((l, i) => [l, row.values[i]]) : null };
+}
+
 // ---------- saving, so a refresh of the big screen does not end the round ----------
 function save() {
   if (watching || leaving || game.phase === 'flight') return;
@@ -773,6 +779,7 @@ function changed() {
       par: rules.holeOf(game).par,
       hole: game.holeIndex + 1,
       strokes: me.strokes,
+      ...(game.phase === 'gameOver' && !arcade.active && me.golfOut !== 'start' && { round: roundOf(id) }),
       contest: game.phase === 'lobby' || arcade.active ? null : contestBoard(game, me),
       players: game.players.filter((p) => p.connected && !p.sitOut).length,
       rangeTaken: Boolean(range) && range !== id,

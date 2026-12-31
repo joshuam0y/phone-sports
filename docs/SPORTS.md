@@ -135,6 +135,10 @@ It answers `true` (they are in: `g.players` has them now), `false` (not at this 
 Phone -> host: `{t:'move',x,y}` `{t:'jump'}` `{t:'emote',name}` (lobby); `{t:'tour',act:'plan'|'toggle'|'surprise'|'stop',sport}` and `{t:'start'}` = the lobby's big button (leader); `{t:'skip'}` (replay); `{t:'mute',on}` (leader).
 State for phones adds `tour`, `action {label, ready}`, `sound`, `replay`; snapshots for watching screens add `plaza` (people by public id, see `cleanPeople`), `tour` (see `cleanView`) and `replay`.
 
+## Levels (`js/levels.js`: every game)
+
+Each phone keeps a level for each game in localStorage. A finished game gives 10 points, a win 5 more, the way to the goal up to 5, and a reached goal 15. There is always one goal, made from a column of `stats()`; a reached goal comes back bigger, one missed three times makes way for the next. A new game adds a line to `GOALS`; without one its goal is to win.
+
 ## Help and streaks (`knack.js`: volleyball and badminton)
 
 Help: from the second missed ball in a row the moment to hit gets longer (up to 35%) and the ball that comes to that person flies slower (up to 22%). Every hit takes some of it away. Never in hard mode, and time never slows down. It travels as `contact.help`, so a friend's screen reads a swing the same way.

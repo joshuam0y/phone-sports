@@ -1,5 +1,6 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
+import { createLevels, showLevel } from './levels.js';
 import { createShout, SHOUTS } from './phone-shout.js';
 import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
@@ -62,6 +63,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   let state = null;       // the last full state message
   let sport = null;       // state.sport while a match runs
   let play = null;        // what the sport wants from this phone
+  const levels = createLevels(store);
   let hand = store.get('handed') === 'left' ? 'left' : 'right';
   let last = '';          // the outcome of the last swing, in words
   let lastAt = -Infinity;
@@ -73,7 +75,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p></div>
     <div id="acButtons" role="group" aria-label="Choices"></div>
     <button type="button" id="acSkip" class="quiet" hidden>Skip replay</button>
-    <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p><dl id="acStats" hidden></dl></div>
+    <div id="acOver" hidden><p id="acLevel" class="level" hidden></p><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p><dl id="acStats" hidden></dl></div>
     <button type="button" id="acHold" hidden><b>Hold</b><i aria-hidden="true"></i><small>swing, then let go</small></button>
     <div id="acGrip"><div><i id="acIcon" aria-hidden="true"></i><p id="acLast"></p><p id="acHow"></p></div></div></section>`);
   $('board').after(panel);
@@ -554,6 +556,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     hoops.paint(court); panel.toggleAttribute('data-hoops', Boolean(court));
     $('acOver').hidden = !sport.over;
     paintStats(sport.over ? sport.stats : null);
+    showLevel($('acLevel'), levels(sport.over && sport.playing ? { sport: sport.id, n: sport.n, won: sport.won === true, stats: Array.isArray(sport.stats) ? sport.stats : null } : null));
     $('acSkip').hidden = sport.over || !play?.replay;
     $('acMenu').hidden = !state?.leading;
     $('acAgain').hidden = !state?.leading || Boolean(state.tour);
