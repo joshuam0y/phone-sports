@@ -52,6 +52,8 @@ export class VolleyPlayer {
     if (since < 0.55 && p.act) {
       const hit = { bump: 'bump', set: 'set', spike: 'spike', serve: 'spike', block: 'block', dive: 'dive' }[p.act], out = smooth(0.32, 0.55, since), swung = p.act === 'spike' || p.act === 'serve';
       goal = blend(swung ? blend(POSES.spike(h), POSES.after(h), smooth(0.05, 0.22, since)) : POSES[hit](h), goal, out); sharp = p.act === 'dive' ? 16 : 48;
+    } else if (p.near) { // somebody here has swung, and the host's answer is on its way
+      const { kind, near } = p.near, to = kind === 'serve' ? 'spike' : kind; goal = blend(to === 'dive' ? goal : POSES[`${to}0`](h), POSES[to](h), near); sharp = 48;
     } else if (mood > 0) goal = POSES.joy(h, time); else if (mood < 0) goal = POSES.sad(h);
     this.cur = this.cur ? blend(this.cur, goal, damp(sharp, dt)) : blend(goal, goal, 0);
     const k = this.cur, joy = mood > 0 ? Math.abs(Math.sin(time * 6.2 + this.team)) * 0.3 : 0;

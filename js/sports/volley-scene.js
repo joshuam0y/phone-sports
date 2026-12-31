@@ -102,7 +102,7 @@ export function createVolleyScene(canvas, match, here = () => null) {
     grains.forEach((g, i) => { g.age += dt; g.v.y -= 9 * dt; g.p.addScaledVector(g.v, dt); o.position.copy(g.p); o.scale.setScalar(g.age < 0.7 && g.p.y > 0 ? 1 : 0.001); o.updateMatrix(); sandy.setMatrixAt(i, o.matrix); }); sandy.instanceMatrix.needsUpdate = true;
   }
   function drawCues() {
-    const k = match.contact, p = k && match.players[k.seat], on = Boolean(match.phase === 'rally' && k && p.human && !p.bot && k.reach && !k.hit);
+    const k = match.contact, p = k && match.players[k.seat], on = Boolean(match.phase === 'rally' && k && p.human && !p.bot && k.reach && !k.hit && !p.near);
     for (const m of rings) m.visible = on; verb.visible = on; mark.visible = match.phase === 'rally' && Boolean(k);
     if (mark.visible) { mark.position.set(k.x, 0.035, k.z); mark.material.color.set(on ? p.color : 0xffffff); mark.scale.setScalar(1 + 0.7 * clamp(k.t - match.time, 0, 1)); mark.material.opacity = on ? 0.95 : 0.45; }
     if (!on) return;

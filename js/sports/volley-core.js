@@ -202,7 +202,7 @@ function tryBlock(m, b, from) {
 }
 function resolveBlock(m) {
   const b = m.ball, p = m.players[m.blocker]; b.blockAt = null; if (!p) return;
-  const c = at(b, b.cross), up = p.bot ? b.blockBot : leapHeight(p, m.time) > 0.3;
+  const c = at(b, b.cross), up = p.bot ? b.blockBot : leapHeight({ leapAt: jumpOf(p) }, m.time) > 0.3;
   if (!up || Math.abs(p.x - c.x) > 1.15) return;
   // Turned the way the spike goes, a person nearly always gets it; the other way, never.
   const mine = p.bot ? b.aim : (p.leapAim ?? 0) * sideOf(p.team), same = !mine === !b.aim && mine * b.aim >= 0;
@@ -235,22 +235,32 @@ const personOf = (m, id) => m.players.find((p) => p.human && !p.bot && p.id === 
 const heard = (m, lagSec) => m.time - clamp(+lagSec || 0, 0, 0.5);
 export const windowOf = (m) => m.level.window * (m.contact?.dive ? 0.75 : 1); // a dive leaves less time
 
+/** What a swing at `ts` is, without doing anything: 'serve', 'setup' (the arm on its way), 'early', 'hit', or null. Also for a friend's screen. */
+export function reading(m, p, msg, ts) {
+  if (m.phase === 'serve' && m.server === p.seat) {
+    if (m.time - m.phaseAt < 0.5) return null;
+    // Taking the arm back over the shoulder is not the serve yet, nor is the flick up of a jump serve.
+    return Number(msg.lift) < -0.15 || m.time - p.leapAt < FLICK ? 'setup' : 'serve';
+  }
+  const k = m.contact; if (m.phase !== 'rally' || k?.seat !== p.seat || k.hit || !k.reach) return null;
+  if (ts - k.t < -windowOf(m)) return 'early';
+  return k.kind === 'spike' && ts < k.t && m.time - p.leapAt < FLICK ? 'setup' : 'hit'; // still the flick up of the jump
+}
+/** When a jump counts from: when they did it, not when it was heard. The jump itself is seen a little later, or it would begin in the air. */
+const jumpOf = (p) => (p.leapt?.at === p.leapAt ? p.leapt.when : p.leapAt);
+
 /** A swing of the phone. Too early never costs anything: the player may simply swing again. */
 export function swing(m, id, msg = {}, lagSec = 0) {
   const p = personOf(m, id); if (!p) return null;
   const power = clamp(Number(msg.power) || 0, 0.2, 1.1);
-  if (m.phase === 'serve' && m.server === p.seat) {
-    if (m.time - m.phaseAt < 0.5) return null;
-    // Taking the arm back over the shoulder is not the serve yet. If nothing follows, it was meant as one after all.
-    if (Number(msg.lift) < -0.15) { p.setup = { at: m.time, power }; return 'setup'; }
-    if (m.time - p.leapAt < FLICK) { p.setup = { at: m.time, power }; return 'setup'; } // still the flick up of a jump serve
+  const what = reading(m, p, msg, heard(m, lagSec)); if (!what || what === 'early') return what;
+  if (m.phase === 'serve') {
+    if (what === 'setup') { p.setup = { at: m.time, power }; return what; } // if nothing follows, it was meant as a serve after all
     serve(m, p, power, clamp((Number(msg.aim) || 0) * 1.4, -1, 1)); return 'serve';
   }
-  const k = m.contact; if (m.phase !== 'rally' || k?.seat !== p.seat || k.hit || !k.reach) return null;
-  const err = heard(m, lagSec) - k.t, W = windowOf(m);
-  if (err < -W) return 'early';
-  if (k.kind === 'spike' && err < 0 && m.time - p.leapAt < FLICK) return 'setup'; // still the flick up of the jump
-  const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && k.t - p.leapAt > LEAP.first - Math.max(0, err) && k.t - p.leapAt < LEAP.counts;
+  if (what === 'setup') return what;
+  const k = m.contact, err = heard(m, lagSec) - k.t, W = windowOf(m), jumped = k.t - jumpOf(p);
+  const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && jumped > LEAP.first - Math.max(0, err) && jumped < LEAP.counts;
   const q = clamp(1 - 0.6 * e * e, 0.2, 1), good = Math.abs(e) < 0.3;
   const step = leaping ? stepOf(power) : null, label = k.kind === 'spike' ? (leaping ? (good && step === 'normal' ? 'Perfect spike!' : SPIKES[step]) : 'Over!') : k.dive ? 'What a save!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
   k.hit = { at: m.time, q, power, e, leaping, label, step, aim: leaping ? p.leapAim ?? 0 : 0 }; // turned to at the jump: the swing itself twists the arm
@@ -268,7 +278,7 @@ export function leap(m, id, lagSec = 0, turn = 0) {
   if (k?.seat === p.seat && k.kind !== 'spike') return swing(m, id, { power: 0.6 }, lagSec);
   if (m.time - p.leapAt < LEAP.air) return null;
   if (k?.seat === p.seat && k.hit && m.time - k.hit.at < FLICK && m.time < k.t) k.hit = null; // that swing was this flick up: the real one follows
-  p.leapAt = heard(m, Math.min(lagSec, 0.1)); p.leapAim = aimOf(turn); return 'leap';
+  p.leapAt = heard(m, Math.min(lagSec, 0.1)); p.leapt = { at: p.leapAt, when: heard(m, lagSec) }; p.leapAim = aimOf(turn); return 'leap';
 }
 function play(m) {
   const k = m.contact, p = m.players[k.seat], h = k.hit;

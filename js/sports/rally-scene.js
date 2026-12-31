@@ -158,6 +158,7 @@ export function createRallyScene(canvas, match, { view = null, here = () => null
       if (serving) { const t = tossTime(match); prep = t === null ? 0 : smooth(0, TOSS.ideal, t); reach = b; }
       const mood = match.phase === 'point' && match.pointTo != null ? (match.pointTo === p.team ? 1 : match.winner !== null ? -1 : -0.6) : match.phase === 'over' ? (match.winner === p.team ? 1 : -1) : 0;
       const since = match.time - match.phaseAt;
+      if (p.swing?.near !== undefined && reach) { a.setHit(reach.x, reach.y, reach.z); a.hitFor = p.swing.at; } // waiting for the host: on its way to the ball
       a.update(p, { time: match.time, dt, ball: reach, prep, side: k?.side ?? 1, high: k?.high ?? false, serving, mood: mood && since > 0.35 && (since < 1.6 || match.winner !== null) ? mood : 0 });
     });
   }

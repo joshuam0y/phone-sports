@@ -2,8 +2,9 @@
 import { intensityOf } from '../venue-music.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
-import { statsOf, SPORT, RALLY_MODES, serveWords, createMatch, step, swing, leap, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
+import { statsOf, SPORT, RALLY_MODES, serveWords, createMatch, step, swing, leap, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold, reading, LEAP } from './rally-core.js';
 import { createRallyScene } from './rally-scene.js';
+import { createJumps, createSwings, over } from './court-near.js';
 import { createCup } from '../bracket.js';
 import { withCup } from '../cup-stage.js';
 
@@ -19,7 +20,7 @@ const DELAY = 0.12; // a watching screen runs this far behind the newest snapsho
 const wait = (s) => (s.at === null || playout.time === null ? DELAY : Math.max(-0.25, (s.at - playout.time) / 1000));
 
 /** Beyond the contract: `view` 0 | 1 | 'split' picks the end a screen looks from (default: where the people are). */
-export function createSport({ sportId, mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, view = null, here = () => null }) {
+export function createSport({ sportId, mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, view = null, here = () => null, lead = () => 0 }) {
   // More than two people, one against one: a cup, on the same court. A court holds four, so with more people it is always one.
   // pair: the slots of the two who are on it.
   if (players.length > 4) mode = 'versus';
@@ -70,10 +71,22 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     return m.players.filter((q) => q.human).length > 1 ? `${p.name}: ${words}` : words;
   }
 
+  // On a friend's computer: the people who stand at it swing and jump at once, see court-near.js.
+  const jumps = createJumps({ air: LEAP.air, back: 0.1 }), swings = createSwings();
+  function near(pid, msg) {
+    const p = me(pid), late = lead(pid), now = m.time; if (!late || !p || p.bot) return;
+    if (msg.t === 'leap') { if (sportId === 'badminton' && m.phase === 'rally' && !jumps.busy(pid, now)) jumps.tell(pid, now, late); return; }
+    const what = msg.t === 'racket' && !swings.busy(pid, now) ? reading(m, p, msg, now) : null; if (!what || what === 'setup') return;
+    const k = m.contact, hand = p.left ? -1 : 1, ball = what === 'hit' || what === 'miss', host = p.over?.swing?.host ?? p.swing;
+    swings.tell(pid, now, { miss: what === 'air' || what === 'miss', way: what === 'hit' ? Math.max(late, k.t - 0.07 - now) : late, host, more: {
+      side: what === 'serve' ? hand : ball ? k.side : msg.side === 'back' ? -hand : hand, high: what === 'serve' ? sportId === 'tennis' : ball ? k.high || (what === 'hit' && msg.side === 'over') : msg.side === 'over', under: what === 'serve' && (sportId === 'pickleball' || sportId === 'badminton') } });
+  }
+  function ahead() { for (const p of m.players) if (p.human && !p.bot && (p.over || lead(p.id))) { over(p, 'swing', (h) => swings.at(p.id, h, m.time)); over(p, 'leapAt', (h) => jumps.at(p.id, h, m.time)); } }
+
   /** The cup goes on: the next two walk on, or it is over. */
   function change(next = cup.pair()) {
     if (next.join() === pair.join() && m.phase !== 'over' && m.total[0] + m.total[1] === 0) return;
-    pair = next; restart(m, two()); scene.recast();
+    pair = next; restart(m, two()); swings.clear(); jumps.clear(); scene.recast();
   }
   function runCup(dt) {
     const was = cup.phase, what = cup.tick(dt);
@@ -101,6 +114,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       const far = Math.hypot(p.nx - p.x, p.nz - p.z) > 3, k = far ? 1 : 1 - Math.exp(-12 * dt);
       p.nx += p.vx * dt; p.nz += p.vz * dt; p.x += (p.nx - p.x) * k; p.z += (p.nz - p.z) * k;
     }
+    ahead();
   }
 
   const isPair = (v) => Array.isArray(v) && v.length === 2 && v[0] !== v[1] && v.every((s) => roster[s]);
@@ -113,6 +127,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       scene.render(dt);
     },
     input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, { ...msg, aim: armOf(playerId)?.turn }, lagSec); if (!watching && msg?.t === 'leap') leap(m, playerId, lagSec); },
+    ...(watching && { near }),
     setConnected(playerId, on) { setConnected(m, playerId, on); },
     setHanded(playerId, handed) { for (const q of roster) if (q.id === playerId) q.handed = handed; const p = me(playerId); if (p) p.left = handed === 'left'; },
     setLate(playerId, s) { const p = me(playerId); if (p && s > 0.12) p.lag = Math.min(0.5, s); }, // the ball waits that much longer for them
