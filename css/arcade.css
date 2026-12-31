@@ -351,3 +351,5 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 .level { display:grid; gap:7px; margin:0; font-size:19px; line-height:1.2; text-align:center; } .level[hidden] { display:none; } .level b { font-size:24px; }
 .level i { height:10px; border-radius:5px; background:#7f8c9940; overflow:hidden; } .level i::before { content:''; display:block; height:100%; border-radius:5px; background:linear-gradient(90deg, #ff8ac6, #12b5a6); width:calc(100% * var(--to)); animation:levelUp 1.2s ease-out .3s backwards; }
 @keyframes levelUp { from { width:calc(100% * var(--from)); } }
+/* A short phone has room for the level or the numbers, not both; the numbers are on the big screen too. */
+@media (orientation:portrait) and (max-height:640px) { #acOver:has(#acLevel:not([hidden])) #acStats { display:none; } }
