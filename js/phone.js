@@ -1207,7 +1207,7 @@ $('stick').addEventListener('pointerdown', (e) => {
   $('stick').setPointerCapture(e.pointerId);
   moveStick(e);
   sendStick();
-  stickTimer = setInterval(sendStick, 80);
+  stickTimer = setInterval(sendStick, 33);
 });
 $('stick').addEventListener('pointermove', (e) => { if (stick?.id === e.pointerId) moveStick(e); });
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('stick').addEventListener(type, (e) => { if (stick?.id === e.pointerId) dropStick(); });

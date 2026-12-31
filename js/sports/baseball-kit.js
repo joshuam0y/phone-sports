@@ -112,14 +112,15 @@ export function text(c, value, x, y, size, color, align = 'center', max) {
 /** Toy spectators on given seats [x, y, z, facing]. Eight groups hop at different moments, so it costs little. */
 export class Crowd {
   constructor(stage, seats, seed = 1, shirts = ['#ff7a59', '#ffd23f', '#4cc9b0', '#5b8def', '#f58fc0', '#fff6e3', '#9b6ae0', '#ff9f43']) {
-    const ball = (r, y, z = 0, a = 10, b = 8) => new THREE.SphereGeometry(r, a, b).translate(0, y, z), arm = (s, y, lean, long) => new THREE.CapsuleGeometry(0.075, long, 2, 7).rotateZ(-s * lean).translate(s * 0.34, y, 0.04);
+    const full = seats.length > 250, // a full stadium sits far away: rounder heads would cost a lot and nobody would see them
+      ball = (r, y, z = 0, a = 10, b = 8) => new THREE.SphereGeometry(r, a, b).translate(0, y, z), arm = (s, y, lean, long) => new THREE.CapsuleGeometry(0.075, long, full ? 1 : 2, full ? 4 : 7).rotateZ(-s * lean).translate(s * 0.34, y, 0.04);
     const r = rng(seed), G = 8, skins = ['#ffdfc4', '#f0c08d', '#d99e6a', '#b97a4b', '#8d5524', '#5c3a21'], hairs = ['#1d1a1a', '#4e2f1c', '#8a5a2b', '#d9b45b', '#b3402a', '#e8432e', '#2878e0', '#fff6e3'];
     const skin = keep(new THREE.MeshLambertMaterial({ vertexColors: true })); this.groups = []; this.level = 0; this.time = 0;
     const lists = Array.from({ length: G }, () => []); seats.forEach((s) => lists[Math.floor(r() * G)].push(s));
-    const body = mergeColored([[new THREE.CapsuleGeometry(0.25, 0.22, 4, 10).scale(1.05, 1, 0.82).translate(0, 0.5, 0), '#fff'], [arm(-1, 0.6, 0.22, 0.26), '#fff'], [arm(1, 0.6, 0.22, 0.26), '#fff']], false);
-    const up = mergeColored([[new THREE.CapsuleGeometry(0.25, 0.22, 4, 10).scale(1.05, 1, 0.82).translate(0, 0.5, 0), '#fff'], [arm(-1, 0.98, -0.35, 0.34), '#fff'], [arm(1, 0.98, -0.35, 0.34), '#fff']], false);
-    const head = mergeColored([[ball(0.25, 1.08, 0, 12, 9), '#fff'], ...[-0.085, 0.085].map((x) => [new THREE.SphereGeometry(0.034, 6, 5).scale(1, 1.4, 0.5).translate(x, 1.1, 0.238), '#222'])], false);
-    const hair = mergeColored([[new THREE.SphereGeometry(0.275, 12, 6, 0, Math.PI * 2, 0, 1.45).rotateX(-0.42).translate(0, 1.1, -0.012), '#fff']], false);
+    const body = mergeColored([[new THREE.CapsuleGeometry(0.25, 0.22, full ? 2 : 4, full ? 7 : 10).scale(1.05, 1, 0.82).translate(0, 0.5, 0), '#fff'], [arm(-1, 0.6, 0.22, 0.26), '#fff'], [arm(1, 0.6, 0.22, 0.26), '#fff']], false);
+    const up = mergeColored([[new THREE.CapsuleGeometry(0.25, 0.22, full ? 2 : 4, full ? 7 : 10).scale(1.05, 1, 0.82).translate(0, 0.5, 0), '#fff'], [arm(-1, 0.98, -0.35, 0.34), '#fff'], [arm(1, 0.98, -0.35, 0.34), '#fff']], false);
+    const head = mergeColored([[ball(0.25, 1.08, 0, full ? 8 : 12, full ? 6 : 9), '#fff'], ...[-0.085, 0.085].map((x) => [new THREE.SphereGeometry(0.034, full ? 4 : 6, full ? 2 : 5).scale(1, 1.4, 0.5).translate(x, 1.1, 0.238), '#222'])], false);
+    const hair = mergeColored([[new THREE.SphereGeometry(0.275, full ? 8 : 12, full ? 4 : 6, 0, Math.PI * 2, 0, 1.45).rotateX(-0.42).translate(0, 1.1, -0.012), '#fff']], false);
     const o = new THREE.Object3D(), c = new THREE.Color(), pick = (a) => a[Math.floor(r() * a.length)];
     lists.forEach((list, g) => {
       if (!list.length) return;

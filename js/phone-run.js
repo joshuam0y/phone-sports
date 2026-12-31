@@ -1,6 +1,6 @@
 // The phone in games that are played with a stick and JUMP: the stick under the left thumb, JUMP under the right one. Held sideways or
 // upright, the page turns with the phone and the two find their place (css/pad.css #runPad). Pressing slides over is fine, no aiming needed.
-const SEND_MS = 33, STILL_MS = 200, FULL = 52; // told while it moves, and now and then anyway; pixels to full speed
+const SEND_MS = 14, STILL_MS = 200, FULL = 52; // told while it moves, and now and then anyway; pixels to full speed
 
 /** run(x, y, down, presses, used): tell the big screen; right and ahead, -1..1. menu(): opens the leader's End game when there is one. leave(): back to the usual page. */
 export function createRunPad({ make, sound, run, menu, leave }) {

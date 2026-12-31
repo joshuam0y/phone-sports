@@ -1,5 +1,5 @@
 // The phone during air hockey: your half of the table, seen as on the big screen, and your paddle under your thumb.
-const SEND_MS = 30, STILL_MS = 250; // told while it moves, and now and then anyway, so that a lost message does no harm
+const SEND_MS = 14, STILL_MS = 250; // told while it moves, and now and then anyway, so that a lost message does no harm
 
 /** slide(on, x, y): tell the big screen, -1..1, right and away from you. menu(): opens the leader's End game when there is one. leave(): back to the usual page. */
 export function createSlidePad({ make, sound, slide, menu, leave }) {

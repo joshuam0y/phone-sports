@@ -26,7 +26,7 @@ const RESEND_MS = 700;
 const RESEND_TRIES = 5;
 const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
 
-const AIM_MS = 50, POINT_MS = 32; // pointing has to feel attached to the hand
+const AIM_MS = 30, POINT_MS = 14; // pointing has to feel attached to the hand
 // Shots that wait for the player; everything else is over by the time a repeat would arrive.
 const AIMS = ['hunt', 'throw', 'dart', 'bow']; // these point with the compass too, when the phone has one, from the middle that was lined up
 const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast', 'disc'];
