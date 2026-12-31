@@ -6,9 +6,10 @@ import { createWorld } from './runner-core.js';
 import { add, got, tallies } from '../tally.js';
 import { TILES } from './party-tiles.js';
 import { TAG } from './party-tag.js';
+import { POTATO } from './party-potato.js';
 import { COINS } from './party-coins.js';
 
-export const GAMES = [TILES, COINS, TAG];
+export const GAMES = [TILES, COINS, TAG, POTATO];
 export const MODES = [{ id: 'all', name: 'All in a row' }, ...GAMES.map(({ id, name }) => ({ id, name }))];
 export const TIMES = { CARD: 3.4, COUNT: 3, SHOW: 5.5, END: 1.6 }, WIDE = 8, DEEP = 6; // half of the roof, metres
 /** Of the computers; think: seconds between two thoughts. */
