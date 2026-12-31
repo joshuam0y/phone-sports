@@ -71,7 +71,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <div id="acButtons" role="group" aria-label="Choices"></div>
     <button type="button" id="acSkip" class="quiet" hidden>Skip replay</button>
     <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p><dl id="acStats" hidden></dl></div>
-    <button type="button" id="acHold" hidden><b>Hold</b><small>swing, then let go</small></button>
+    <button type="button" id="acHold" hidden><b>Hold</b><i aria-hidden="true"></i><small>swing, then let go</small></button>
     <div id="acGrip"><div><i id="acIcon" aria-hidden="true"></i><p id="acLast"></p><p id="acHow"></p></div></div></section>`);
   $('board').after(panel);
   let wayAsked = false; // karts: what to play was answered in the menu, so it is not asked again before the race
@@ -410,6 +410,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   // ---------- hold to bowl, or to aim ----------
   function paintHold(words, more) {
     const kind = HOLDING[play?.detect] ?? HOLDING.bowl;
+    const how = pictureFor(play?.detect) ?? '', drawn = $('acHold').children[1];
+    if (drawn.dataset.how !== how) { drawn.dataset.how = how; drawn.innerHTML = HOLD_PICTURES[how] ?? ''; }
     $('acHold').dataset.kind = play?.detect ?? '';
     $('acHold').dataset.on = String(holding !== null);
     setText($('acHold').firstElementChild, holding !== null ? kind.held[0] : words ?? kind.idle[0]);

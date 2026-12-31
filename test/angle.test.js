@@ -41,6 +41,17 @@ test('angle: darts and the bow: looking down at the button first does not move t
   }
 });
 
+test('angle: a pitcher lines up like a remote and holds it upright: the ring starts in the middle and follows the hand', () => {
+  const { d, at } = hold('throw'); d.expect('centre/1'); at(REMOTE, 300); at({ alpha: 40, beta: 80, gamma: 0 }, 700); at({ alpha: 40, beta: 80, gamma: 0 }, 1200);
+  assert.ok(Math.abs(d.point.x) < 0.05 && Math.abs(d.point.y) < 0.05, JSON.stringify(d.point));
+  at({ alpha: 30, beta: 86, gamma: 0 }, 400); at({ alpha: 30, beta: 86, gamma: 0 }, 1000); assert.ok(d.point.x > 0.3 && d.point.y > 0.15, JSON.stringify(d.point));
+});
+
 test('angle: every game that aims has a drawing of how to hold the phone', () => {
   for (const kind of ['dart', 'bow', 'hunt', 'throw', 'rod', 'disc']) assert.match(HOLD_PICTURES[pictureFor(kind)], /^<svg/); assert.equal(pictureFor('golf'), null);
+});
+
+test('the phone loads every style sheet it was given', async () => {
+  const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('../phone.html', import.meta.url), 'utf8');
+  for (const name of ['phone', 'arcade', 'pad', 'vote', 'menu', 'pictures', 'join']) assert.match(html, new RegExp(`href="css/${name}\\.css`), name);
 });
