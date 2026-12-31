@@ -3,6 +3,7 @@ import { lineFor } from '../announcer.js';
 import { createBaseball, MODES, PITCHES, PERFECT } from './baseball-core.js';
 import { createBaseballScene } from './baseball-scene.js';
 import { Mirror } from './baseball-kit.js';
+import { createBat } from './court-near.js';
 
 export const SPORTS = [{ id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', controller: 'bat', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
@@ -43,12 +44,15 @@ function createBoard(g) {
   };
 }
 
-export function createSport({ mode = 'derby', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started: first, here = () => null, game }) {
+export function createSport({ mode = 'derby', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started: first, here = () => null, lead = () => 0, game }) {
   const g = game ?? createBaseball({ mode, players, random, started: first }), derby = g.derby;
   const view = createBaseballScene(canvas, { derby, each: g.each, innings: g.innings, players: g.players, teams: g.teams });
   const mirror = watching ? new Mirror(['ball', 'clock', 't', 'swing', 'field', 'aim'], ['run']) : null;
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   const board = createBoard(g);
+  // On a friend's computer: whoever bats here swings at once, see court-near.js.
+  const bat = createBat();
+  function near(pid, msg) { const late = lead(pid), f = frame; if (late && msg.t === 'bat' && f.ph === 'pitch' && f.pitch && !f.swing && !bat.busy && g.players[f.bat]?.id === pid) bat.tell(Math.max(late + 0.07, f.pitch[3] - 0.05 - f.clock)); }
   let frame = g.frame(), ticks = 9, seen = g.joined ? g.eventId : 0, final = null, started = false;
 
   const cheer = (v) => { noise(1.6, 1400, 0.3 * v); noise(1.1, 2600, 0.2 * v); };
@@ -93,9 +97,10 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
       dt = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
       if (watching) { mirror.tick(dt); frame = mirror.now() || frame; settle(); } else { g.update(dt); frame = g.frame(); }
       for (const e of frame.ev) if (e[0] > seen) { seen = e[0]; onEvent(e); }
-      rhythm(frame); view.render(frame, dt); board.paint(frame);
+      g.shown = watching && bat.busy ? { ...frame, swing: bat.at(frame.swing, frame.ph === 'pitch', dt) } : frame; rhythm(frame); view.render(g.shown, dt); board.paint(frame);
     },
     input(id, msg, lag = 0) { if (!watching) g.input(id, msg, lag); },
+    ...(watching && { near }),
     setConnected(id, on) { g.setConnected(id, on); },
     setLate(id, s) { const p = g.players.find((q) => q.id === id); if (p) p.far = Math.min(0.5, Math.max(0, s)); }, // the catcher waits that much longer for them
     setHanded(id, handed) { g.setHanded(id, handed); },

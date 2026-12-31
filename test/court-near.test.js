@@ -1,7 +1,7 @@
 // Volleyball and the racket sports on a friend's computer: your own person swings and jumps at once, and the ball stays the host's (court-near.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createJumps, createSwings, over } from '../js/sports/court-near.js';
+import { createBat, createJumps, createSwings, over } from '../js/sports/court-near.js';
 import * as rally from '../js/sports/rally-core.js';
 import * as volley from '../js/sports/volley-core.js';
 import { rng } from '../js/scene-util.js';
@@ -28,6 +28,7 @@ test('a jump goes up at once and comes down with the host’s; no second jump', 
   j.tell('p1', 5, late); assert.ok(up(j.at('p1', -9, 5.05), 5.05) > 0.15);
   for (let t = 5; t < 7; t += 1 / 60) { const host = t > 5 + late ? 5 + late - 0.1 : -9, h = up(j.at('p1', host, t), t); if (Math.sign(h - last) === -dir && Math.abs(h - last) > 1e-9) { turns++; dir = -dir; } assert.ok(Math.abs(h - last) < 0.12); last = h; }
   assert.equal(turns, 1, 'up once and down once'); assert.equal(last, 0); assert.equal(j.at('p1', 6.5, 6.6), 6.5);
+  j.tell('p1', 9, late); const top = 9 + late - 0.1 + 0.4; assert.ok(Math.abs(top - j.at('p1', -9, top) - 0.4) < 1e-9, 'highest when the host says so: a ring closes then');
 });
 test('what is shown never hides what the host says next', () => {
   const p = { x: 1 }; over(p, 'x', () => 7); assert.equal(p.x, 7); over(p, 'x', (h) => h); assert.equal(p.x, 1); over(p, 'x', () => 7); p.x = 2; over(p, 'x', (h) => h); assert.equal(p.x, 2);
@@ -85,4 +86,10 @@ test('volleyball: the ball also hangs for a person after a computer has played i
     if (k?.seat === 0 && k.reach && k !== before) { before = k; n++; assert.ok(m.ball.slowAt !== null, `${k.kind} number ${n}`); } if (k?.seat === 0 && k.reach && !k.hit && m.time > k.t) volley.swing(m, 'p0', { power: 0.6 });
   }
   assert.equal(n, 12);
+});
+
+test('baseball: the bat goes round at once, never back, and follows the host from the moment it meets the ball', () => {
+  const b = createBat(), late = 0.27; let last = -1; b.tell(late + 0.07); assert.equal(createBat().at(null, true, 0.02), null);
+  for (let t = 1 / 60; t < 0.6; t += 1 / 60) { const since = t - late, host = since > 0 ? [since, 0.07, 1, 0, 90] : null, r = b.at(host, true, 1 / 60), w = r[0] >= r[1] ? 1 + (r[0] - r[1]) : r[0] / r[1]; assert.ok(w >= last - 0.03, `${t}: ${w} after ${last}`); last = w; if (t < 0.02) assert.ok(w > 0.05); }
+  assert.ok(last > 1); assert.equal(b.busy, false); b.tell(0.2); for (let i = 0; i < 40; i++) b.at(null, true, 1 / 60); assert.equal(b.busy, false, 'not taken: down again');
 });

@@ -1,9 +1,10 @@
 // Basketball: the three point contest, 1 on 1 and 2 on 2. What the screen says, what each phone is asked to do, and the sounds. See docs/SPORTS.md.
-import { JUMP, MODES, TIPS, createBasketball } from './basketball-core.js';
-import { DUNK, STEAL } from './basketball-game-core.js';
+import { BEAT, JUMP, MODES, TIPS, createBasketball, jumpHeight } from './basketball-core.js';
+import { ACTS, DUNK, STEAL } from './basketball-game-core.js';
 import { createBasketballScene } from './basketball-scene.js';
 import { createHoopsScene } from './basketball-game-scene.js';
 import { createShell } from './shell.js';
+import { createJumps } from './court-near.js';
 
 export const SPORTS = [{ id: 'basketball', name: 'Basketball', controller: 'shoot', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
@@ -75,12 +76,31 @@ function hoops(g) {
 }
 
 /** end, court: one id of each list in `options` of the catalog. Without them: the first end, any court. */
-export function createSport({ mode, canvas, players, end, court, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
+export function createSport({ mode, canvas, players, end, court, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, lead = () => 0, game }) {
   const g = game ?? createBasketball({ mode, players, random, end, court, jump: true, started }), real = g.mode !== 'racks', parts = real ? hoops(g) : contest(g);
   const view = real ? createHoopsScene(canvas, { bodies: g.bodies, teams: g.teams, ends: parts.ends, place: g.court }) : createBasketballScene(canvas, { players: g.players, heats: g.heats, place: g.court });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a); let steps = 0, beat = 0, slams = 0;
+  // On a friend's computer: whoever stands here jumps at once, see court-near.js. The ball leaves when the host says.
+  const jumps = createJumps({ air: JUMP.air, back: real ? 0.12 : 0.15 }); let shown = null, clock = 0;
+  const rowOf = (f, pid) => { const i = (real ? g.bodies : g.players).findIndex((p) => p.id === pid); return (real ? f.k : f.p)?.find((r) => r[0] === i); };
+  function near(pid, msg) {
+    const late = lead(pid), f = shown, q = late && msg.t === 'leap' && f?.ph === 'play' ? rowOf(f, pid) : null; if (!q || jumps.busy(pid, clock)) return;
+    if (real ? !q[7] || [ACTS.indexOf('dunk'), ACTS.indexOf('fall'), ACTS.indexOf('stumble')].includes(q[4]) || (f.ball[3] === 0 && f.ball[4] === q[0] && Math.hypot(q[1], q[2]) < DUNK.from) : q[3] !== 2 || q[8] > 0) return; // a dunk is the host's
+    jumps.tell(pid, clock, late);
+  }
+  function ahead(f, _list, dt) {
+    clock += dt; shown = f; if (f.ph !== 'play') return f;
+    const turn = (row) => {
+      const pid = (real ? g.bodies : g.players)[row[0]]?.id; if (!pid || !lead(pid) || !jumps.busy(pid, clock)) return row;
+      const air = clock - jumps.at(pid, 0, clock), out = [...row];
+      if (real) { if (['dunk', 'fall', 'stumble', 'follow'].includes(ACTS[row[4]])) return row; out[6] = jumpHeight(air); out[8] = air; out[4] = ACTS.indexOf(f.ball[3] === 0 && f.ball[4] === row[0] ? 'rise' : 'reach'); }
+      else { if (row[3] !== 2) return row; out[8] = jumpHeight(air); out[7] = (JUMP.up - air) * BEAT / JUMP.up; }
+      return out;
+    };
+    return real ? { ...f, k: f.k.map(turn) } : { ...f, p: f.p.map(turn) };
+  }
   return createShell({
-    id: 'basketball', g, view, watching, send, toast, sound, whole: true,
+    near, ahead, id: 'basketball', g, view, watching, send, toast, sound, whole: true,
     plain: ['t', 'left', 'shot', 'ball'], lists: ['p', 'balls', 'k'], rows: { p: 11, balls: 6, aim: 3, k: 9 },
     great: (kind) => real && (kind === 'winner' || (kind === 'dunk' && slams++ % 4 === 0)), // not after every dunk: people want to play
     react(kind) {
