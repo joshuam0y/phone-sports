@@ -1,15 +1,16 @@
 // Sand volleyball. See docs/SPORTS.md.
+import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, tossing, paceOf, pack, unpack, wordsFor, teamName, reading, LEAP } from './volley-core.js';
 import { ofHere } from '../whose.js';
-import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, tossing, paceOf, pack, unpack, wordsFor, teamName } from './volley-core.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
+import { createJumps, createSwings, over } from './court-near.js';
 import { createVolleyScene } from './volley-scene.js';
 
 export const SPORTS = [{ id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot of an older host; otherwise js/playout.js says how far
 const wait = (s) => (s.at === null || playout.time === null ? DELAY : Math.max(-0.25, (s.at - playout.time) / 1000));
 
-export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null }) {
+export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lead = () => 0 }) {
   const m = createMatch({ mode, players, random }), scene = createVolleyScene(canvas, m, here), tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   let seen = 0, last = null, queue = []; scene.resize();
   const me = (id) => m.players.find((p) => p.human && p.id === id), people = m.players.filter((p) => p.human);
@@ -33,11 +34,23 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
       if (!watching) for (const p of people) if (!p.bot) send(p.id, { t: 'feel', kind: p.team === e.team ? 'good' : 'bad' });
     }
   }
+  // On a friend's computer: the people who stand at it swing and jump at once, see court-near.js.
+  const jumps = createJumps({ air: LEAP.air, back: 0.1 }), swings = createSwings();
+  function near(pid, msg) {
+    const p = me(pid), late = lead(pid), now = m.time, k = m.contact; if (!late || !p || p.bot) return;
+    if (msg.t === 'leap' && msg.soft) return; // only the host knows whether a gentle lift counts
+    if (msg.t === 'leap' && !(m.phase === 'rally' && k?.seat === p.seat && k.kind !== 'spike')) { if ((m.phase === 'rally' || (m.phase === 'serve' && m.server === p.seat && now - m.phaseAt >= 0.5)) && !jumps.busy(pid, now)) jumps.tell(pid, now, late); return; }
+    if ((msg.t !== 'racket' && msg.t !== 'leap') || swings.busy(pid, now)) return;
+    const what = reading(m, p, msg, now); if (what !== 'hit' && what !== 'serve') return;
+    swings.tell(pid, now, { way: what === 'hit' ? Math.max(late, k.t - now) : late, host: { t: p.actAt }, more: { kind: what === 'serve' ? 'serve' : k.dive ? 'dive' : k.kind } });
+  }
+  function ahead() { for (const p of m.players) if (p.human && !p.bot && (p.over || lead(p.id))) { const a = swings.at(p.id, { t: p.actAt, at: p.actAt }, m.time); p.near = a.near === undefined ? null : a; over(p, 'leapAt', (h) => jumps.at(p.id, h, m.time)); } }
   function follow(dt) {
     if (!last) return;
     const pace = paceOf(m), gap = last.t - wait(last) * pace - m.time; m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt * pace + gap * Math.min(1, dt * 3));
     while (queue.length && queue[0].t <= m.time) unpack(m, queue.shift());
     for (const p of m.players) if (p.nx !== undefined) { const k = Math.hypot(p.nx - p.x, p.nz - p.z) > 3 ? 1 : 1 - Math.exp(-12 * dt); p.nx += p.vx * dt; p.nz += p.vz * dt; p.x += (p.nx - p.x) * k; p.z += (p.nz - p.z) * k; }
+    ahead();
   }
   return {
     update(dt) {
@@ -46,6 +59,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
       scene.render(dt);
     },
     input(id, msg, lagSec = 0) { if (watching) return; if (msg?.t === 'racket') swing(m, id, { ...msg, aim: armOf(id)?.turn }, lagSec + (msg.ago ?? 0) / 1000); else if (msg?.t === 'leap') leap(m, id, lagSec, armOf(id)?.turn, msg.soft); },
+    ...(watching && { near }),
     setConnected(id, on) { setConnected(m, id, on); },
     setLate(id, s) { const p = me(id); if (p) p.late = Math.min(0.5, Math.max(0, s)); }, // the ball waits that much longer for them
     setHanded(id, handed) { const p = me(id); if (p) p.left = handed === 'left'; },

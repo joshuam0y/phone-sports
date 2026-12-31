@@ -112,8 +112,9 @@ function move(m, dt) {
 const needs = (m, p, x, z) => Math.max(0, Math.hypot(p.x - x, p.z - (z + sideOf(p.team) * 0.32)) - 0.75) / legs(m, p) + 0.12;
 
 // ---------- the ball ----------
+const HANG = 0.3, FAR = 0.12; // how fast it falls on meanwhile; seconds from which somebody is far away
 /** Seconds along its flight; it hangs for a moment when a person's hit is due, so that a late one still counts. */
-const along = (b, t) => (b.slowAt !== null && t > b.slowAt ? b.slowAt - b.t0 + (t - b.slowAt) * (b.slowK ?? 0.3) : t - b.t0);
+const along = (b, t) => (b.slowAt !== null && t > b.slowAt ? b.slowAt - b.t0 + (t - b.slowAt) * (b.slowK ?? HANG) : t - b.t0);
 const at = (b, u) => ({ x: b.x + b.vx * u, y: b.y + b.vy * u - G * u * u / 2, z: b.z + b.vz * u });
 export function ballPos(m) {
   if (m.ball) { const p = at(m.ball, Math.min(along(m.ball, m.time), m.ball.end)); return { ...p, y: Math.max(COURT.r, p.y) }; }
@@ -143,7 +144,8 @@ function fly(m, from, to, T, { over = false } = {}) {
 const downAt = (b, y) => (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * G * (b.y - y)))) / G;
 
 /** How slowly it falls then: never on the sand before the last good swing. */
-const hang = (m, b, u, p, w = 1) => clamp((b.end - u - 0.015) / (waitOf(m, p, w) + 0.02), 0.03, 0.3);
+/** From u seconds on it hangs, long enough for a late swing. Somebody far away is heard later still, so a low ball waits longer for them. */
+function hang(m, b, u, p, w = 1) { const far = (p.late ?? 0) > FAR ? p.late + 0.07 : 0; b.slowAt = b.t0 + u; b.slowK = clamp((b.end - u - 0.015) / (Math.max(waitOf(m, p, w), far) + 0.02), 0.02, HANG); }
 /** How long after the right moment a person's swing is still waited for. */
 const waitOf = (m, p, w) => m.level.window * w * 0.7 + Math.max(0.12, (p.late ?? 0) + 0.03);
 /** Who plays the next ball, and when. Nobody close enough: it falls. */
@@ -153,13 +155,13 @@ function plan(m, side, kind, hard = 0) {
   const pick = order.find(({ p }) => needs(m, p, c.x, c.z) <= u) ?? null;
   if (!pick && kind === 'bump') {
     const d = downAt(b, DIVE.high), low = at(b, d), who = team(m, side).filter(active).map((q) => ({ q, need: needs(m, q, low.x, low.z) })).sort((a, z) => a.need - z.need)[0];
-    if (who && who.need <= d + (m.versus ? DIVE.versus : DIVE.more) * (1 - heat(m))) { b.slowAt = b.t0 + d; b.slowK = hang(m, b, d, who.q, 0.75); m.contact = { seat: who.q.seat, t: b.t0 + d, x: low.x, y: low.y, z: low.z, kind, reach: true, dive: true, hit: null, miss: false }; return; }
+    if (who && who.need <= d + (m.versus ? DIVE.versus : DIVE.more) * (1 - heat(m))) { hang(m, b, d, who.q, 0.75); m.contact = { seat: who.q.seat, t: b.t0 + d, x: low.x, y: low.y, z: low.z, kind, reach: true, dive: true, hit: null, miss: false }; return; }
   }
   const p = (pick ?? order[0])?.p;
   if (!p) return;
   const l = levelOf(m, p), k = { seat: p.seat, t: b.t0 + u, x: c.x, y: c.y, z: c.z, kind, reach: Boolean(pick), hit: null, miss: false };
   if (p.bot) { k.miss = m.random() < (kind === 'bump' ? lerp(l.err, l.dig, hard) : l.err * 0.6); if (kind === 'spike' && m.random() < l.jump) k.leap = k.t - 0.4; }
-  else if (k.reach) { b.slowAt = k.t; b.slowK = hang(m, b, u, p); }
+  else if (k.reach) hang(m, b, u, p);
   m.contact = k;
 }
 
@@ -215,7 +217,7 @@ function tryBlock(m, b, from) {
 }
 function resolveBlock(m) {
   const b = m.ball, p = m.players[m.blocker]; b.blockAt = null; if (!p) return;
-  const c = at(b, b.cross), up = p.bot ? b.blockBot : leapHeight(p, m.time) > 0.3;
+  const c = at(b, b.cross), up = p.bot ? b.blockBot : leapHeight({ leapAt: jumpOf(p) }, m.time) > 0.3;
   if (!up || Math.abs(p.x - c.x) > 1.15) return;
   // Turned the way the spike goes, a person nearly always gets it; the other way, never.
   const mine = p.bot ? b.aim : (p.leapAim ?? 0) * sideOf(p.team), same = !mine === !b.aim && mine * b.aim >= 0;
@@ -248,26 +250,37 @@ const personOf = (m, id) => m.players.find((p) => p.human && !p.bot && p.id === 
 const heard = (m, lagSec) => m.time - clamp(+lagSec || 0, 0, 0.5);
 export const windowOf = (m) => m.level.window * (m.contact?.dive ? 0.75 : 1); // a dive leaves less time
 
+/** What a swing at `ts` is, without doing anything: 'serve', 'setup' (the arm on its way), 'early', 'hit', or null. Also for a friend's screen. */
+export function reading(m, p, msg, ts) {
+  if (m.phase === 'serve' && m.server === p.seat) {
+    if (m.time - m.phaseAt < 0.5) return null;
+    // Taking the arm back over the shoulder is not the serve yet, nor is the flick up of a jump serve.
+    // A swing the other way after it (`go`), or a scoop from the hanging arm, is meant: no waiting.
+    if (msg.go === 'low' || msg.go === 'down') return 'serve';
+    return msg.go === 'up' || (Number(msg.lift) < -0.15 && msg.go !== 'on') || m.time - p.leapAt < FLICK ? 'setup' : 'serve';
+  }
+  const k = m.contact; if (m.phase !== 'rally' || k?.seat !== p.seat || !k.reach) return null;
+  if (ts - k.t < -windowOf(m)) return 'early';
+  return k.kind === 'spike' && ts < k.t && m.time - p.leapAt < FLICK ? 'setup' : 'hit'; // still the flick up of the jump
+}
+/** When a jump counts from: when they did it, not when it was heard. The jump itself is seen a little later, or it would begin in the air. */
+const jumpOf = (p) => (p.leapt?.at === p.leapAt ? p.leapt.when : p.leapAt);
+
 /** A swing of the phone. Too early never costs anything: the player may simply swing again. */
 export function swing(m, id, msg = {}, lagSec = 0) {
   const p = personOf(m, id); if (!p) return null;
   const power = clamp(Number(msg.power) || 0, 0.2, 1.1);
-  if (m.phase === 'serve' && m.server === p.seat) {
-    if (m.time - m.phaseAt < 0.5) return null;
-    // Taking the arm back over the shoulder is not the serve yet. If nothing follows, it was meant as one after all.
-    // A swing the other way after it (`go`), or a scoop from the hanging arm, is meant: no waiting. That scoop feels like a jump too, but is none.
-    if (msg.go === 'low' || msg.go === 'down') { if (m.time - p.leapAt < FLICK) p.leapAt = -9; }
-    else if (msg.go === 'up' || (Number(msg.lift) < -0.15 && msg.go !== 'on')) { p.setup = { at: m.time, power }; return 'setup'; }
-    else if (m.time - p.leapAt < FLICK) { p.setup = { at: m.time, power }; return 'setup'; } // still the flick up of a jump serve
+  if (m.phase === 'serve' && (msg.go === 'low' || msg.go === 'down') && m.time - p.leapAt < FLICK) p.leapAt = -9; // that scoop feels like a jump too, but is none
+  const what = reading(m, p, msg, heard(m, lagSec)); if (!what || what === 'early') return what;
+  if (m.phase === 'serve') {
+    if (what === 'setup') { p.setup = { at: m.time, power }; return what; } // if nothing follows, it was meant as a serve after all
     serve(m, p, power, clamp((Number(msg.aim) || 0) * 1.4, -1, 1)); return 'serve';
   }
-  const k = m.contact; if (m.phase !== 'rally' || k?.seat !== p.seat || !k.reach) return null;
-  const err = heard(m, lagSec) - k.t, W = windowOf(m);
-  if (err < -W) return 'early';
-  if (k.kind === 'spike' && err < 0 && m.time - p.leapAt < FLICK) return 'setup'; // still the flick up of the jump
+  if (what === 'setup') return what;
+  const k = m.contact, err = heard(m, lagSec) - k.t, W = windowOf(m), jumped = k.t - jumpOf(p);
   // Getting ready can feel like the hit. Whatever comes closer to the ball counts instead, as long as the ball is not here yet.
   if (k.hit && (Math.abs(err) >= Math.abs(k.hit.e) * W || (k.kind === 'spike' && power < k.hit.power * 0.8))) return null;
-  const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && k.t - p.leapAt > LEAP.first - Math.max(0, err) && k.t - p.leapAt < LEAP.counts;
+  const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && jumped > LEAP.first - Math.max(0, err) && jumped < LEAP.counts;
   const q = clamp(1 - 0.6 * e * e, 0.2, 1), good = Math.abs(e) < 0.3;
   const step = leaping ? stepOf(power) : null, label = k.kind === 'spike' ? (leaping ? (good && step === 'normal' ? 'Perfect spike!' : SPIKES[step]) : 'Over!') : k.dive ? 'What a save!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
   k.hit = { at: m.time, q, power, e, leaping, label, step, aim: leaping ? p.leapAim ?? 0 : 0 }; // turned to at the jump: the swing itself twists the arm
@@ -289,7 +302,7 @@ export function leap(m, id, lagSec = 0, turn = 0, soft = false) {
   if (k?.seat === p.seat && k.kind !== 'spike') return swing(m, id, { power: 0.6 }, lagSec);
   if (m.time - p.leapAt < LEAP.air) return null;
   if (k?.seat === p.seat && k.hit && m.time - k.hit.at < FLICK && m.time < k.t) k.hit = null; // that swing was this flick up: the real one follows
-  p.leapAt = heard(m, Math.min(lagSec, 0.1)); p.leapAim = aimOf(turn); return 'leap';
+  p.leapAt = heard(m, Math.min(lagSec, 0.1)); p.leapt = { at: p.leapAt, when: heard(m, lagSec) }; p.leapAim = aimOf(turn); return 'leap';
 }
 function play(m) {
   const k = m.contact, p = m.players[k.seat], h = k.hit;
@@ -332,7 +345,7 @@ function tick(m, dt) {
         m.ball.slowAt = null; // this ball, not the one it becomes: that one waits for the person it goes to
         if (k.reach && !k.miss) { const l = levelOf(m, p), q = clamp(0.62 + 0.3 * m.random(), 0, 1), e = m.random() < l.clever ? 0 : (m.random() - 0.5) * 1.2; touch(m, p, k.kind, { q, power: l.power * (0.8 + 0.3 * m.random()), leaping: Boolean(k.leap), e }); }
         else { act(m, p, k.kind === 'bump' ? 'dive' : k.kind); m.contact = null; }
-        return;
+        return; // the ball that is on its way now hangs for its own person
       }
     } else if (k.hit && m.time >= k.t) { play(m); return; }
     else if (k.reach && m.time > k.t + waitOf(m, p, k.dive ? 0.75 : 1)) {

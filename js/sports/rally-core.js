@@ -520,6 +520,20 @@ export function leap(m, id, lagSec = 0) {
   m.idle = 0; p.leapAt = m.time - Math.min(0.1, clamp(+lagSec || 0, 0, 0.35)); return true;
 }
 
+/** What a swing at `ts` is, without doing anything: 'serve', 'air' (not their ball), 'setup' (the arm on its way), 'miss', 'hit', or null. Also for a friend's screen. */
+export function reading(m, p, msg, ts) {
+  if (m.phase === 'serve') return p.seat !== m.server || m.time - m.phaseAt < 0.45 ? null : 'serve';
+  if (m.phase !== 'rally') return null;
+  const k = m.contact; if (!k || k.seat !== p.seat) return 'air';
+  if (m.pending) return null;
+  const err = ts - k.t;
+  // The other side than the ball asks for, before it is here: most likely the arm on its way over.
+  if (msg.side !== 'over' && !k.high && (msg.side === 'fore') !== k.fore && (msg.setup || err < 0)) return 'setup';
+  // The flick up of a jump can feel like a stroke of its own. It comes before the ball is here, so it is no miss.
+  if (err < -windowOf(m) && m.time - (p.leapAt ?? -9) < 0.45) return 'setup';
+  return Math.abs(err) > windowOf(m) ? 'miss' : 'hit';
+}
+
 /** A swing message from a phone. Returns what became of it. */
 export function swing(m, id, msg, lagSec = 0) {
   const p = m.players.find((q) => q.human && q.id === id);
@@ -529,8 +543,8 @@ export function swing(m, id, msg, lagSec = 0) {
   p.lag = clamp(lerp(p.lag, lag, 0.3), 0.04, 0.5);
   const show = (at, side, high) => { p.swing = { t: m.time, at, side, high }; };
   const hand = p.left ? -1 : 1, swungSide = msg.side === 'back' ? -hand : hand;
-  if (m.phase === 'serve') {
-    if (p.seat !== m.server || m.time - m.phaseAt < 0.45) return null;
+  const what = m.phase === 'rally' && m.time < p.lock ? null : reading(m, p, msg, ts); if (!what) return null;
+  if (what === 'serve') {
     let q = 0.75, aim = null;
     if (m.sportId === 'tennis') {
       const u = (ts - m.phaseAt - 0.8), e = u < 0 ? 9 : (u % TOSS.every) - TOSS.ideal;
@@ -543,20 +557,14 @@ export function swing(m, id, msg, lagSec = 0) {
     emit(m, 'feel', { id2: p.id, kind: q > 0.9 ? 'good' : 'hit' });
     return 'serve';
   }
-  if (m.phase !== 'rally' || m.time < p.lock) return null;
   const k = m.contact;
-  if (!k || k.seat !== p.seat) { show(m.time + 0.06, swungSide, msg.side === 'over'); p.lock = m.time + 0.25; return 'air'; }
-  if (m.pending) return null;
+  if (what === 'air') { show(m.time + 0.06, swungSide, msg.side === 'over'); p.lock = m.time + 0.25; return 'air'; }
   const err = ts - k.t;
-  // The other side than the ball asks for, before it is here: most likely the arm on its way over. It is kept, and
-  // only played when no better swing follows.
-  if (msg.side !== 'over' && !k.high && (msg.side === 'fore') !== k.fore && (msg.setup || err < 0)) {
-    if (err >= -windowOf(m)) m.maybe = { k, seat: p.seat, msg: { power: msg.power, side: msg.side, lift: msg.lift, spin: msg.spin }, err };
+  if (what === 'setup') { // one to the other side is kept, and only played when no better swing follows
+    if (msg.side !== 'over' && !k.high && (msg.side === 'fore') !== k.fore && err >= -windowOf(m)) m.maybe = { k, seat: p.seat, msg: { power: msg.power, side: msg.side, lift: msg.lift, spin: msg.spin }, err };
     return 'setup';
   }
-  // The flick up of a jump can feel like a stroke of its own. It comes before the ball is here, so it is no miss.
-  if (err < -windowOf(m) && m.time - (p.leapAt ?? -9) < 0.45) return 'setup';
-  if (Math.abs(err) > windowOf(m)) {
+  if (what === 'miss') {
     show(m.time + 0.06, k.side, k.high); p.lock = m.time + 0.3;
     emit(m, 'whiff', { seat: p.seat, label: err < 0 ? 'Too early' : 'Too late', x: k.x, y: k.y, z: k.z });
     emit(m, 'feel', { id2: p.id, kind: 'miss' });

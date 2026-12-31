@@ -1,6 +1,7 @@
 // Runs every sport except golf on the big screen: the menu, the match, its panels and its messages.
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
+import { cleanArm, setArm } from './arm-live.js';
 import { wordsHere } from './whose.js';
 import { showClock } from './clock.js';
 import { CATALOG, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
@@ -570,7 +571,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   /** On a friend's computer: what a phone beside it did. Only the picture here uses it. */
   function near(as, msg) {
     if (!watching || !match?.sport?.near || match.over || match.replays?.active) return;
-    const seat = match.seats.find((s) => aliasOf(s) === as), clean = seat && (msg.t === 'button' ? cleanInput(msg, match.def.inputs, [{ id: String(msg.id).slice(0, 20) }]) : cleanInput(msg, match.def.inputs));
+    const seat = match.seats.find((s) => aliasOf(s) === as); if (seat && msg.t === 'arm') { const arm = cleanArm(msg); if (arm) setArm(seat.pid, arm); return; }
+    const clean = seat && (msg.t === 'button' ? cleanInput(msg, match.def.inputs, [{ id: String(msg.id).slice(0, 20) }]) : cleanInput(msg, match.def.inputs));
     if (clean) try { match.sport.near(seat.pid, clean); } catch (err) { console.error(err); }
   }
 
