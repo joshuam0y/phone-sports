@@ -162,7 +162,7 @@ export const LESSONS = {
   },
   point: {
     title: 'Pin the Tail', view: 'back', tv: true,
-    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Tilt it to move your pin. Your phone says warmer or colder.', 'Hold it still to stick the pin. Nothing to press.'],
+    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Your pin goes where you point. Remember the spot, then the lights go off.', 'Point at the same spot in the dark and tap your phone.'],
     frames: [
       F(0, 0, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(2.4, 1, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
       F(3.2, 1, [-0.3, 1.18, 0.46], [-0.35, 0.1, 0.93], [0, 1, 0]), F(4.2, 1, [-0.14, 1.2, 0.46], [0.35, 0.1, 0.93], [0, 1, 0]),

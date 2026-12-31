@@ -77,7 +77,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (f.event === 'hurdles' && only < 0 && call?.[0] === 'RUN!') call[1] = 'Flick up when your ring turns green';
       if (f.ph === 'field' && f.event === 'high' && f.act <= 1) prompt = `The bar is at ${show('high', f.bar)}`;
       view.big?.({ title, time: race && f.clock > 0 ? `${f.clock.toFixed(f.ph === 'race' ? 1 : 2)}` : '', rows: scores.slice(0, 8).map(({ name, color, text }) => ({ name, color, text })) });
-      return { title, info, scores, prompt, call };
+      const turn = !race && f.ph === 'field' ? g.men[f.cur]?.person ?? -1 : null; // one at a time: the others only see whose turn it is
+      return { title, info, scores, prompt, call, to: turn, away: turn === null || turn < 0 ? prompt : `${g.cast[f.cur].name}'s turn`.replace("'", '\u2019') };
     },
     phoneState(p) {
       const slot = slotOf(p), f = g.frame(), e = EVENTS[f.event], race = !e.field;

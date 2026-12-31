@@ -1,6 +1,7 @@
 // Runs every sport except golf on the big screen: the menu, the match, its panels and its messages.
 // main.js owns the room, the seats and the leader; this file owns what happens between Start and the results.
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
+import { wordsHere } from './whose.js';
 import { showClock } from './clock.js';
 import { CATALOG, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
@@ -214,17 +215,17 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const { clock, ...hud } = match?.sport?.hud() ?? {}; // clock: the seconds left, for games against time
     if (!hud.scores) return;
     showClock(time, match.over ? null : clock, true);
-    const paused = !watching && !match.seats.some((s) => here(s));
-    const words = paused ? 'Waiting for the players’ phones' : match.over ? '' : hud.prompt;
-    const key = JSON.stringify([hud, words, match.over]);
-    paintHere(seatsHere(match));
+    const paused = !watching && !match.seats.some((s) => here(s)), at = seatsHere(match), ours = wordsHere(hud, at);
+    const words = paused ? 'Waiting for the players’ phones' : match.over ? '' : ours.prompt;
+    const key = JSON.stringify([hud, words, ours.call, match.over]);
+    paintHere(at);
     if (key === shownHud) return;
     shownHud = key;
     title.textContent = hud.title;
     info.textContent = hud.info;
     prompt.textContent = words;
     prompt.hidden = !words;
-    const [big = '', how = '', now = false, huge = false] = (!match.over && hud.call) || [], text = `${big}|${how}`; // one big word for right now
+    const [big = '', how = '', now = false, huge = false] = (!match.over && ours.call) || [], text = `${big}|${how}`; // one big word for right now
     call.hidden = !big; if (call.dataset.text !== text) { call.dataset.text = text; call.replaceChildren(el('b', '', big), el('span', '', how)); } call.toggleAttribute('data-now', Boolean(now)); call.toggleAttribute('data-huge', Boolean(huge));
     const next = match.over ? -1 : upNext(hud.scores);
     scores.toggleAttribute('data-many', hud.scores.length > 4);
@@ -505,7 +506,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
         seat.on = seat.info.connected = on;
         seat.told = '';
         match.sport?.setConnected(seat.pid, on);
-        if (players().some((p) => p.id === seat.id)) toast(seat.out ? seatedOutToast(seat) : on ? `${seat.info.name} is back` : `${seat.info.name} lost connection`, 1600);
+        if (seat.out && players().some((p) => p.id === seat.id)) toast(seatedOutToast(seat), 1600); // a lost phone: see comings.js
       }
       const player = players().find((p) => p.id === seat.id);
       const handed = player?.handed === 'left' ? 'left' : 'right';

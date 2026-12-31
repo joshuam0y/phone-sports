@@ -96,13 +96,14 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     hud(f) {
       const clock = f.ph === 'fight' ? f.left : null; // the shared clock at the top
       if (fight) return { title: 'Fight', info: '', clock, scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: f.men.some((m) => m[1] === i), off: !f.on[i] })), prompt: '' }; // the rest is in sword-fight-hud.js
-      const here = f.men.filter((m) => m[1] >= 0).map((m) => m[1]), many = f.waves > 1, first = f.wave === 1 && f.falls[0] + f.falls[1] === 0 && f.t < 9;
+      const men = f.men.filter((m) => m[1] >= 0).map((m) => m[1]), many = f.waves > 1, first = f.wave === 1 && f.falls[0] + f.falls[1] === 0 && f.t < 9;
       const tell = f.men.some((m) => m[7] === 7), title = duel ? (many ? `Splash duel ${f.heat + 1} of ${f.waves}` : 'Splash duel') : crowd ? `Stage ${f.wave} of ${f.waves}` : `${MODES.find((m) => m.id === g.mode).name}${many ? `, group ${f.heat + 1}` : ''}`;
       const falls = (i) => { const at = f.men.findIndex((m) => m[1] === i); return at === 0 || at === 1 ? f.falls[at] : 0; };
       return {
         title, clock, info: f.ph === 'fight' && crowd && f.lives < 2 ? (f.lives ? 'One chance left' : 'Last chance') : '',
-        scores: [...g.players.map((p, i) => ({ name: p.name, color: p.color, text: duel ? String(g.need > 1 && here.includes(i) ? falls(i) : f.score[i]) : String(f.score[i]), active: here.includes(i), off: !f.on[i] })),
+        scores: [...g.players.map((p, i) => ({ name: p.name, color: p.color, text: duel ? String(g.need > 1 && men.includes(i) ? falls(i) : f.score[i]) : String(f.score[i]), active: men.includes(i), off: !f.on[i] })),
           ...(duel && g.players.length === 1 ? [{ name: RIVALS[f.heat]?.name ?? 'Computer', color: '#5b6470', text: String(f.falls[1]), active: true, off: false }] : [])],
+        to: f.ph === 'intro' || f.ph === 'fight' ? men : null,
         prompt: f.ph === 'intro' ? 'Point your sword at the screen' : f.ph === 'between' ? f.note : f.ph !== 'fight' ? '' : slice ? (first ? 'Slash the way the arrow points' : '') : tell && first ? 'Block! Hold your blade across the slash' : first ? HOW : '',
       };
     },

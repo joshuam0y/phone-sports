@@ -75,7 +75,7 @@ input { display:block; width:100%; height:62px; margin-top:6px; padding:0 18px; 
 #grip[data-look=ready] { background-color:#fff; background-image:none; color:#0b6b2c; } #grip[data-look=ready] #status { font-size:clamp(60px,22vw,120px); }
 #grip[data-look=swing], #grip[data-look=hit] { background-color:#e0246f; color:#fff; }
 #last { display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center; font-size:17px; font-variant-numeric:tabular-nums; }
-#meter { position:relative; height:18px; border-radius:99px; overflow:hidden; background:#0004; } #meter i { display:block; height:100%; transform-origin:left; transform:scaleX(0); background:var(--sun); color:#2b1b4d; }
+#meter { position:relative; height:18px; border-radius:99px; overflow:hidden; background:#0004; } #meter i { display:block; height:100%; transform-origin:left; transform:scaleX(0); background:var(--sun); color:#2b1b4d; color:#2b1b4d; }
 #meter b { position:absolute; top:0; bottom:0; width:6px; margin-left:-3px; border-radius:3px; background:var(--paper); box-shadow:0 0 0 2px var(--ink); }
 #lastTip { grid-column:1/-1; font-size:17px; line-height:1.25; }
 #grip[data-look=ready] #meter i { background:var(--green); }
@@ -210,7 +210,7 @@ body[data-voice] { right:auto; width:calc(100% / var(--fit,1)); transform:scale(
 #lineUp { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:28px; padding:24px; text-align:center; color:var(--ink); background:var(--paper); } #lineUp[hidden], #lineHint[hidden] { display:none; }
 #lineUp h2 { margin:0; font-size:clamp(30px,9vw,44px); line-height:1.15; }
 #lineUp > i { width:min(46vw,34vh); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; background:conic-gradient(#13a3a6 calc(var(--p,0) * 360deg),#2b1b4d22 0); } #lineUp > i b { width:80%; height:80%; border-radius:50%; display:grid; place-items:center; background:var(--paper); font:900 min(26vw,19vh)/1 var(--display); } #lineUp > i b::before { content:"\00d7"; color:#d8372a; } #lineUp[data-done=true] > i b::before { content:"\2713"; color:#13a3a6; }
-#lineHint { position:fixed; z-index:39; left:16px; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); min-height:64px; border-radius:18px; border:3px solid var(--ink); color:var(--ink); background:#ffc36b; color:#2b1b4d; font-size:20px; font-weight:800; }
+#lineHint { position:fixed; z-index:39; left:16px; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); min-height:64px; border-radius:18px; border:3px solid var(--ink); color:var(--ink); background:#ffc36b; color:#2b1b4d; color:#2b1b4d; font-size:20px; font-weight:800; }
 
 /* Golf: how hard to swing, as a wide green zone on the bar. */
 #meter b { width:16%; margin-left:-8%; border-radius:9px; background:linear-gradient(90deg,transparent calc(50% - 3px),#2b1b4d calc(50% - 3px) calc(50% + 3px),transparent calc(50% + 3px)),#35e08f; box-shadow:0 0 0 3px #fff; } #last[data-next] #meter { height:26px; }

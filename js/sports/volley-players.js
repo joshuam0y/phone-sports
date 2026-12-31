@@ -44,8 +44,8 @@ export class VolleyPlayer {
     let goal = POSES.ready(h), sharp = 14;
     // Until just before the ball is there, the hitting hand is where the player's phone is.
     const live = p.human && !p.bot ? armOf(p.id) : null;
-    this.by = (this.by ?? 0) + ((live && !mood ? bodyTurn(live, -h) : 0) - (this.by ?? 0)) * damp(16, dt);
-    if (live) { goal.main = armPose(seenFrom(live, this.by * 0.65), -h).pos; goal.turn = -this.by * 0.35; goal.low += Math.max(0, -live.y - 0.2) * 0.3; sharp = 24; }
+    this.by = (this.by ?? 0) + ((live && !mood ? bodyTurn(live, -h) : 0) - (this.by ?? 0)) * damp(26, dt);
+    if (live) { goal.main = armPose(seenFrom(live, this.by * 0.65), -h).pos; goal.turn = -this.by * 0.35; goal.low += Math.max(0, -live.y - 0.2) * 0.3; sharp = 45; }
     if (blocking) goal = blend(goal, POSES.block(h), up > 0.05 ? 1 : live ? 0 : 0.55);
     if (serving) goal = live ? { ...goal, off: POSES.toss(h).off } : POSES.toss(h);
     if (contact) { const k = smooth(0.5, 0.15, contact.t - time); goal = blend(goal, contact.dive ? POSES.dive(h) : POSES[`${contact.kind}0`](h), live && contact.kind === 'spike' ? k * 0.5 : k); }
@@ -55,7 +55,7 @@ export class VolleyPlayer {
     } else if (mood > 0) goal = POSES.joy(h, time); else if (mood < 0) goal = POSES.sad(h);
     this.cur = this.cur ? blend(this.cur, goal, damp(sharp, dt)) : blend(goal, goal, 0);
     const k = this.cur, joy = mood > 0 ? Math.abs(Math.sin(time * 6.2 + this.team)) * 0.3 : 0;
-    const yaw = (s > 0 ? Math.PI : 0) - clamp(p.vx * s * 0.12, -0.6, 0.6) * run - this.by * 0.65; this.yaw += (yaw - this.yaw) * damp(live ? 18 : 10, dt);
+    const yaw = (s > 0 ? Math.PI : 0) - clamp(p.vx * s * 0.12, -0.6, 0.6) * run - this.by * 0.65; this.yaw += (yaw - this.yaw) * damp(live ? 28 : 10, dt);
     this.group.position.set(p.x, 0, p.z); this.group.rotation.y = this.yaw;
     c.body.position.y = up + joy + Math.abs(st) * 0.05 * run;
     const hip = 0.74 - k.low * 0.32;

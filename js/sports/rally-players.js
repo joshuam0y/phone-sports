@@ -83,10 +83,10 @@ export class RacketPlayer {
     // The racket is where the player's phone is, all the time; only the hit itself is the game's.
     // The body turns with the phone: the hips most of the way, the shoulders the rest.
     const live = p.human && !p.bot && Math.abs(mood) < 0.3 ? armOf(p.id) : null, by = live ? bodyTurn(live, this.hand) : 0;
-    this.by = (this.by ?? 0) + (by - (this.by ?? 0)) * damp(16, dt);
+    this.by = (this.by ?? 0) + (by - (this.by ?? 0)) * damp(26, dt);
     const held = live && armPose(seenFrom(live, this.by * 0.65), this.hand);
     const ready = held ? P(...held.pos, ...held.axis) : P(h3 * 0.2, 1.0, 0.46, h3 * -0.35, 0.85, 0.35);
-    let goal = ready, sharp = held ? 24 : 14;
+    let goal = ready, sharp = held ? 45 : 14;
     if (joy > 0.3) { goal = P(h3 * 0.5, 1.85, 0.05, h3 * 0.2 + Math.sin(time * 12) * 0.3, 1, 0); }
     else if (sad > 0.3) { goal = P(h3 * 0.42, 0.62, 0.1, 0, -1, 0.35); lean = 0.32; }
     const back = high ? P(h3 * 0.4, 1.62, -0.22, h3 * 0.1, -0.35, -0.9) : P(side3 * 0.55, 0.98, -0.2, side3 * 0.75, 0.55, -0.5);
@@ -111,7 +111,7 @@ export class RacketPlayer {
 
     // Turn into the run a little, but keep facing the net.
     const vx = p.vx * s, yaw = (s > 0 ? Math.PI : 0) - clamp(vx * 0.12, -0.6, 0.6) * run * (swinging ? 0.3 : 1) - this.by * 0.65;
-    this.yaw += (yaw - this.yaw) * damp(live ? 18 : 10, dt); this.group.rotation.y = this.yaw;
+    this.yaw += (yaw - this.yaw) * damp(live ? 28 : 10, dt); this.group.rotation.y = this.yaw;
     const hip = 0.74 - crouch * 0.4;
     this.body.position.y = jump;
     c.upper.position.set(0, hip, 0); c.upper.rotation.set(lean + crouch * 0.9, turn, held ? live.x * 0.12 : 0);

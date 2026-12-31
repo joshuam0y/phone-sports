@@ -44,7 +44,7 @@ const DUEL = { hit: 'Hit!', good: 'Blocked!', miss: 'Stopped!', bad: 'Ouch!' }; 
  */
 /** The first sentences only: the lesson before the game has already said the rest. */
 const brief = (words) => { let out = ''; for (const part of words.match(/[^.!]+[.!]+\s*/g) ?? [words]) { if (out && out.length + part.length > 84) break; out += part; } return out.trim(); };
-export function createPhoneArcade({ send, stream = send, store, sound, open, fullRate, refresh, stopPractice, look }) {
+export function createPhoneArcade({ send, stream = send, store, sound, open, fullRate, refresh, stopPractice, look, aligned = () => {} }) {
   const $ = (id) => document.getElementById(id);
   const make = (html) => {
     const t = document.createElement('template');
@@ -235,11 +235,11 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   }
 
   // Lining up, once a visit (line-up.js): what is remembered is the middle for everything that points.
-  let liner = null, voteLiner = null, lineAt = 0, lines = 0, lined = null, asked = false, wandered = 0;
+  let liner = null, voteLiner = null, lineAt = 0, lines = 0, lined = null, asked = false, linedFor = 0, wandered = 0;
   const newLiner = () => { liner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); };
   const lineUp = createLineUp({
     make, tell: (on) => send({ t: 'line', on }),
-    onDone() { voteLiner = null; liner.expect(`centre${++lines}`); lined = liner.pointer.lined ?? lined; if (detector?.kind === 'hunt') { detector.lined = lined; detectorKey = ''; } },
+    onDone() { voteLiner = null; liner.expect(`centre${++lines}`); lined = liner.pointer.lined ?? lined; aligned(); if (detector?.kind === 'hunt') { detector.lined = lined; detectorKey = ''; } },
     onClose() { liner = null; wandered = 0; refresh(); },
     buzz() { navigator.vibrate?.(60); sound.tone(660, 990, 0.12, 0.25); },
   });
@@ -475,7 +475,10 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     paintOptions();
     paintPicker();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
-    if (state?.phase === 'lobby' && !asked && ((state.brief?.x && !state.brief.done) || vote.pointing)) startLine(); // before the first game or the first vote of a visit
+    if (state?.phase === 'lobby') { // before every game, and before the first vote of a visit
+      const b = state.brief, soon = b?.x && !b.done && linedFor !== b.n && !['steer', 'slide'].includes(sportById(b.sport)?.inputs[0]); // a kart finds its middle in the countdown, a paddle has none
+      if (soon) { linedFor = b.n; startLine(); } else if (!asked && vote.pointing) startLine();
+    }
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
     const choosing = Boolean(sport?.choosing);

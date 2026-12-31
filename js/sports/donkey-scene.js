@@ -92,7 +92,7 @@ export function createDonkeyScene(canvas, { players }) {
     grp.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshLambertMaterial({ color })));
     return grp;
   };
-  const placed = [];
+  const placed = [], held = players.map((p) => { const m = pinFor(p.color); m.visible = false; m.children[1].material.emissive?.set(p.color).multiplyScalar(0.45); st.scene.add(m); return m; });
   const labels = players.map((p) => { const s = sign(st, 1.2, 0.3, 256, (c, w, h) => { c.fillStyle = p.color; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 20); c.fill(); text(c, p.name, w / 2, h / 2, 40, '#fff', 'center', w - 24); }); s.userData.set(p.name); s.material.transparent = true; s.visible = false; return s; });
 
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), new THREE.MeshBasicMaterial({ color: '#0b0820', transparent: true, opacity: 0 }));
@@ -119,7 +119,7 @@ export function createDonkeyScene(canvas, { players }) {
       c.animate(best !== null && f.score?.[i] === best ? 'cheer' : f.ph === 'reveal' && i % 3 === 0 ? 'laugh' : blind && i % 2 ? 'wave' : 'idle', st.time, dt); folds[i].visible = blind;
     });
 
-    // Tails: earlier rounds stay on; this round's appear one by one when the lights come on. Nobody sees a pin while blindfolded.
+    // Tails: earlier rounds stay on; this round's appear one by one when the lights come on. Before that every pin is where its phone points, in the dark too.
     const all = f.stuck ?? [];
     const reveal = f.ph === 'reveal' || f.ph === 'over';
     const now = all.filter((q) => q[1] === f.round);
@@ -130,7 +130,10 @@ export function createDonkeyScene(canvas, { players }) {
       const q = draw[i]; m.visible = Boolean(q);
       if (q) { const [x, y] = at(q[2], q[3]); m.position.set(x, y + 0.2, 0.1 + i * 0.002); }
     });
+    const aiming = blind || f.ph === 'look' || f.ph === 'intro';
+    held.forEach((m, i) => { const q = f.pins?.[i]; m.visible = aiming && Boolean(q) && f.on?.[i] !== false; if (m.visible) { const [x, y] = at(q[0], q[1]), k = m.userData.seen ? 1 - Math.exp(-dt * 22) : 1; m.position.x += (x - m.position.x) * k; m.position.y += (y + 0.2 - m.position.y) * k; m.position.z = q[2] ? 0.34 : 0.5; m.scale.setScalar(q[2] ? 0.8 : 1.15); } m.userData.seen = m.visible; });
     labels.forEach((s, i) => {
+      if (aiming) { s.visible = held[i].visible && players.length > 1; if (s.visible) s.position.set(held[i].position.x, held[i].position.y + 0.36, 0.6); return; }
       const q = reveal && !blind ? now.slice(0, shownNow).find((r) => r[0] === i) : null;
       s.visible = Boolean(q);
       if (q) { const [x, y] = at(q[2], q[3]); s.position.set(x, y + 0.62, 0.2); }

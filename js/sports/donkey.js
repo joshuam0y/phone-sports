@@ -3,13 +3,13 @@ import { createDonkey, MODES, ANIMALS, ROUNDS } from './donkey-core.js';
 import { createDonkeyScene } from './donkey-scene.js';
 import { createShell } from './shell.js';
 
-export const SPORTS = [{ id: 'donkey', name: 'Pin the Tail', controller: 'point', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'donkey', name: 'Pin the Tail', controller: 'hunt', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
 export function createSport({ canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
   const g = game ?? createDonkey({ players, random }), view = createDonkeyScene(canvas, { players: g.players });
   const tone = (...a) => sound?.tone?.(...a);
   return createShell({
-    id: 'donkey', g, view, watching, send, toast, sound, plain: ['t'], rows: { pins: 3, stuck: 5 },
+    id: 'donkey', g, view, watching, send, toast, sound, plain: ['t', 'left'], rows: { pins: 3, stuck: 5 },
     react(kind) {
       if (kind === 'blind') tone(400, 0.5, { type: 'triangle', to: 200, gain: 0.25 });
       if (kind === 'stick') tone(520, 0.08, { type: 'triangle', to: 300, gain: 0.3 });
@@ -20,18 +20,18 @@ export function createSport({ canvas, players, send = () => {}, toast = () => {}
     hud: (f) => ({
       title: `Pin the Tail · Round ${f.round} of ${ROUNDS}`, info: ANIMALS[f.animal].name.replace('the ', 'The '),
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i] + (f.ph === 'reveal' && i < f.shown ? f.pts[i] : 0)), active: f.ph === 'blind' && !f.pins[i]?.[2], off: !f.on[i] })),
-      prompt: f.ph === 'look' || f.ph === 'intro' ? 'Look! Remember where the tail goes' : f.ph === 'spin' ? 'Blindfolds on!' : f.ph === 'blind' ? 'Tilt your phone to move your pin. Hold still to stick it' : '',
+clock: f.ph === 'blind' ? f.left : null, prompt: f.ph === 'look' || f.ph === 'intro' ? 'Point your phone at the tail\u2019s ring. Remember that spot!' : f.ph === 'spin' ? 'Lights off!' : f.ph === 'blind' ? 'Point at that spot again, then tap your phone' : '',
     }),
     phoneState(p) {
       const i = g.players.indexOf(p), color = p.color, ph = g.phase;
-      const status = `${p.score} points`;
+      const status = `${p.score} points`; // one middle for the whole game: the one that was lined up
       let pad;
-      if (ph === 'intro' || ph === 'look') pad = { icon: 'eye', big: 'Look!', small: `Remember where the tail goes on ${g.animal().name}`, color };
-      else if (ph === 'spin') pad = { icon: 'blind', big: 'Spin!', small: 'Blindfolds on', color, spin: true };
-      else if (ph === 'blind') pad = p.stuck ? { icon: 'still', big: 'Stuck!', small: 'Wait for the lights', color } : { icon: 'pin', big: p.hint || 'Tilt to move', small: 'Hold still to stick it', color };
+      if (ph === 'intro' || ph === 'look') pad = { icon: 'eye', big: 'Look!', small: 'Your pin goes where your phone points. Remember the ring', color };
+      else if (ph === 'spin') pad = { icon: 'blind', big: 'Lights off!', small: 'Get ready to point', color };
+      else if (ph === 'blind') pad = p.stuck ? { icon: 'still', big: 'Pinned!', small: 'Wait for the lights', color } : { icon: 'pin', big: 'TAP TO PIN', small: 'Point where the tail goes', color, fire: 1 };
       else if (ph === 'reveal') { const mine = p.pins.find((q) => q[0] === g.round); pad = { icon: 'star', big: i < g.shown && mine ? `+${mine[3]}` : 'Lights on!', small: 'Look at the big screen', color }; }
-      if (pad && ph === 'blind' && !p.stuck) pad.beat = [p.beat, p.tune];
-      return { yourTurn: ph === 'blind' && !p.stuck, detect: 'point', stroke: `centre${g.round}`, status, prompt: pad?.big ?? 'Game over', ...(pad && { pad }) };
+      if (pad && !('fire' in pad)) pad.fire = 0; // a thumb pins it, never a flick
+      return { yourTurn: ph === 'blind' && !p.stuck, detect: 'hunt', stroke: 'centre', status, prompt: pad?.big ?? 'Game over', ...(pad && { pad }) };
     },
   });
 }
