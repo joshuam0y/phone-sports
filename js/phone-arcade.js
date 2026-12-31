@@ -18,6 +18,7 @@ import { createPhoneVote } from './phone-vote.js';
 import { createSlidePad } from './phone-slide.js';
 import { createRunPad } from './phone-run.js';
 import { createHoopsPad } from './phone-hoops.js';
+import { createPitchChart } from './phone-pitch.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
@@ -29,7 +30,7 @@ const AIM_MS = 50, POINT_MS = 32; // pointing has to feel attached to the hand
 // Shots that wait for the player; everything else is over by the time a repeat would arrive.
 const AIMS = ['hunt', 'throw', 'dart', 'bow']; // these point with the compass too, when the phone has one, from the middle that was lined up
 const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast', 'disc'];
-const PARTY = { disc: 'Fly!', cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
+const PARTY = { throw: 'Here it comes!', disc: 'Fly!', cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
 const PUNCHES = { jab: 'Jab!', hook: 'Hook!', upper: 'Uppercut!' };
 // The big button: before, while it is held, and after a hold that was not a shot.
 const HOLDING = {
@@ -306,7 +307,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     if (event) swung(event);
     drifted();
     if (detector?.kind === 'steer') pad.moved(detector, performance.now());
-    if (detector?.point && performance.now() - aimAt >= POINT_MS) { aimAt = performance.now(); const p = detector.point, key = p.x.toFixed(3) + p.y.toFixed(3); if (key !== pointed || aimAt - pointedAt > 500) { pointed = key; pointedAt = aimAt; stream({ t: 'aim', on: true, x: round(p.x), y: round(p.y) }); } }
+    if (detector?.point && !play?.pitches && performance.now() - aimAt >= POINT_MS) { aimAt = performance.now(); const p = detector.point, key = p.x.toFixed(3) + p.y.toFixed(3); if (key !== pointed || aimAt - pointedAt > 500) { pointed = key; pointedAt = aimAt; stream({ t: 'aim', on: true, x: round(p.x), y: round(p.y) }); } }
     if (detector?.kind === 'rod') reeling(detector.reel, detector.tilt);
     if (detector?.kind === 'box') guard(detector.guard);
     if (detector?.kind === 'sword') blade(detector.blade);
@@ -351,6 +352,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     if (event.t !== 'racket' && event.t !== 'bat' && !play?.yourTurn) { aiming(null); return; } // warming up
     aimed = false; // the shot ends the aim
     const msg = { ...Object.fromEntries(Object.entries(event).map(([k, v]) => [k, round(v)])), ...(event.t === 'racket' && detector?.ago > 0 && { ago: Math.round(detector.ago) }), seq: nextSeq() };
+    if (play?.pitches) { delete msg.x; delete msg.y; } // the square on the phone is the spot, not where the hand happened to point
     send(msg);
     if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;
@@ -493,7 +495,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('acAgain').onclick = () => send({ t: 'next' });
   $('acMenu').onclick = () => send({ t: 'end' });
 
+  const chart = createPitchChart(make); $('acButtons').after(chart.node);
   function paintButtons() {
+    chart.paint(sport.over ? null : play?.pitches, hand === 'left');
     const list = (Array.isArray(play?.buttons) && !sport.over && play.detect !== 'steer' && !play.hoops ? play.buttons : []).slice(0, 12);
     const box = $('acButtons'), key = JSON.stringify(list);
     if (box.dataset.key === key) return; // rebuilt only when they change, so a press is never lost
@@ -504,6 +508,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     box.replaceChildren(...list.map((item) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text(item?.label) });
       b.dataset.id = text(item?.id);
+      if (item?.zone === true) { b.dataset.zone = ''; b.setAttribute('aria-label', b.textContent); b.textContent = ''; }
       if (item?.how) { b.dataset.how = ''; b.append(Object.assign(document.createElement('small'), { textContent: text(item.how) })); }
       if (typeof item?.on === 'boolean') b.setAttribute('aria-pressed', String(item.on));
       if (item?.group) b.dataset.group = text(item.group); // js/waiting.js
@@ -552,7 +557,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('acRun').hidden = !running || runner.open;
     panel.hidden = !sport;
     $('play').toggleAttribute('data-sport', Boolean(sport));
-    $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
+    $('play').toggleAttribute('data-turn', Boolean(sport && (play?.yourTurn || play?.pitches) && !sport.over && !play?.replay)); // the reactions make room
     if (!sport) { ready(); return; }
     const def = sportById(sport.id);
     const hold = !sport.over && pictureFor(play?.detect), drawn = def && `${def.id}/${hold || ''}`; // how to hold it, where the angle counts

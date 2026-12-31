@@ -1,6 +1,6 @@
 // Baseball: Home Run Derby, and a game of one, three or five innings. See docs/SPORTS.md.
 import { lineFor } from '../announcer.js';
-import { createBaseball, MODES, PITCHES, PERFECT } from './baseball-core.js';
+import { createBaseball, MODES, PITCHES, PERFECT, THROWS } from './baseball-core.js';
 import { createBaseballScene } from './baseball-scene.js';
 import { Mirror } from './baseball-kit.js';
 import { createBat } from './court-near.js';
@@ -9,6 +9,7 @@ export const SPORTS = [{ id: 'baseball', name: 'Baseball', blurb: 'Pitch and bat
 
 const count = (n, word, more = `${word}s`) => `${n} ${n === 1 ? word : more}`;
 
+const SQUARES = ['High left', 'High', 'High right', 'Left', 'Middle', 'Right', 'Low left', 'Low', 'Low right'];
 const nth = (n) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
 
 /** Two small drawings over the game, made from the frame alone, so that every computer shows the same:
@@ -106,7 +107,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
     setHanded(id, handed) { g.setHanded(id, handed); },
     hud() {
       const f = frame, at = here(), ours = (i) => i >= 0 && (!at || at.has(i)), early = f.ph === 'ready' || f.ph === 'windup', result = f.ph === 'result' && !f.play;
-      const prompt = early ? (ours(f.pit) && f.aim ? `${g.players[f.pit].name}, point at your spot, then throw` : ours(f.bat) ? `${batName(f)}, watch the ring` : 'Here comes the pitch')
+      const prompt = early ? (ours(f.bat) ? `${batName(f)}, watch the ring` : ours(f.pit) && f.ph === 'ready' ? `${g.players[f.pit].name}, tap a square on your phone, then throw` : 'Here comes the pitch')
         : f.ph === 'pitch' ? (ours(f.bat) ? 'Swing when the ring closes!' : f.bat >= 0 ? '' : speed(f)) : !result ? '' : !watching && ours(f.bat) && f.swing && g.tip ? g.tip : derby ? '' : speed(f);
       if (derby) return {
         title: 'Home Run Derby', info: f.bat >= 0 && f.derby ? `Pitch ${Math.min(g.each, f.derby[f.bat][0] + (f.ph === 'result' ? 0 : 1))} of ${g.each}` : '',
@@ -128,9 +129,11 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
         if (!derby) out.status = `${count(g.balls, 'ball')}, ${count(g.strikes, 'strike')}, ${g.outs} out`;
         out.buttons = [{ id: 'side', label: p.side > 0 ? 'Bat left-handed' : 'Bat right-handed' }];
       } else if (g.seat.pitch === i) {
-        Object.assign(out, { yourTurn: g.phase === 'ready', detect: 'throw', stroke: 'centre', prompt: g.phase === 'ready' ? 'Point at your spot, then throw' : 'Get ready to pitch' });
+        Object.assign(out, { yourTurn: g.phase === 'ready', detect: 'throw', prompt: g.phase === 'ready' ? 'Tap a square, then throw' : ['windup', 'pitch'].includes(g.phase) && p.threw && g.pitch ? `${PITCHES[g.pitch.type].name}, ${g.pitch.mph} mph` : 'Get ready to pitch' });
         out.status = `${count(g.balls, 'ball')}, ${count(g.strikes, 'strike')}, ${g.outs} out`;
-        out.buttons = Object.entries(PITCHES).map(([k, v]) => ({ id: k, label: v.name, how: v.how, on: p.choice === k }));
+        // Only this phone knows the spot and the pitch: whoever bats looks at the same big screen.
+        out.buttons = SQUARES.map((label, n) => ({ id: `z${n}`, label, zone: true, on: !p.aim && p.spot[0] === n % 3 - 1 && p.spot[1] === 1 - Math.floor(n / 3) }));
+        out.pitches = Object.entries(THROWS).map(([way, w]) => ({ way, how: w.how, label: PITCHES[w.hard].name, ...(w.soft && { soft: `gently: ${PITCHES[w.soft].name}` }), on: p.way === way }));
       } else if (!derby) out.prompt = g.teams[g.half].members.includes(i) ? 'Your team bats: you’re next' : 'Your team is in the field';
       return out;
     },

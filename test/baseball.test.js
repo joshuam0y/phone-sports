@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createBaseball, applyCall, advanceRunners, flight, fenceAt, contact, humanSwing, gauss, rng, WINDOW, inZone, PITCHES, planPlay, BASES, INNINGS,
+  createBaseball, applyCall, advanceRunners, flight, fenceAt, contact, humanSwing, gauss, rng, WINDOW, inZone, PITCHES, planPlay, BASES, INNINGS, pitchAt,
 } from '../js/sports/baseball-core.js';
 import { tidy } from '../js/sports/shell.js';
 
@@ -293,4 +293,25 @@ test('a friend\'s screen gets the same kinds of values in every frame of every m
       if (s.ball) assert.ok(s.ball.length === 3 && s.ball.every(Number.isFinite)); if (s.aim) assert.ok(s.aim.length === 2 && s.aim.every(Number.isFinite));
     }
   }
+});
+
+// ---- the arm makes the pitch ---------------------------------------------------
+test('how the arm threw is the pitch: seven of them, and a tapped square is the spot', () => {
+  const throwIt = (style, power, n) => { const g = createBaseball({ mode: 'game', players: seated(2), random: rng(5) }); until(g, (q) => q.phase === 'ready'); const id = g.pitcher.id; if (n !== undefined) assert.equal(g.input(id, { t: 'button', id: `z${n}` }), true); g.input(id, { t: 'throw', power, spin: 0, style }); return g.pitch; };
+  const got = [['over', 0.9], ['over', 0.45], ['side', 0.7], ['under', 0.8], ['under', 0.4], ['out', 0.8], ['in', 0.8]].map((a) => throwIt(...a).type);
+  assert.deepEqual(got, ['fast', 'slow', 'slider', 'rise', 'knuckle', 'curve', 'screw']);
+  assert.equal(throwIt('constructor', 0.8).type, 'fast');
+  for (let n = 0; n < 9; n++) { const p = throwIt('over', 0.7, n), x = (n % 3 - 1) * 0.23, y = 0.85 + (1 - Math.floor(n / 3)) * 0.24; assert.ok(Math.hypot(p.x - x, p.y - y) < 0.25, `square ${n}`); }
+  assert.equal(createBaseball({ mode: 'game', players: seated(2), random: rng(5) }).input('nobody', { t: 'button', id: 'z4' }), false);
+});
+test('every pitch leaves the hand and arrives where it should, wobble or not', () => {
+  for (const [type, f] of Object.entries(PITCHES)) {
+    const p = { type, x: 0.2, y: 0.9, dx: f.dx, time: f.time, from: [-0.45, 1.85, -16.4] }, a = pitchAt(p, 0), b = pitchAt(p, f.time);
+    assert.ok(Math.hypot(a[0] - p.from[0], a[1] - p.from[1]) < 1e-9 && Math.hypot(b[0] - 0.2, b[1] - 0.9, b[2]) < 1e-9, type);
+    for (let i = 1; i < 40; i++) assert.ok(pitchAt(p, f.time * i / 40)[1] > 0.1, `${type} stays off the ground`);
+  }
+});
+test('the batter never sees the spot on the big screen; a computer that bats does not mind', () => {
+  const g = createBaseball({ mode: 'game', players: seated(2), random: rng(5) }); until(g, (q) => q.phase === 'ready'); assert.ok(g.pitcher && g.batter); assert.equal(g.frame().aim, null);
+  const h = createBaseball({ mode: 'game', players: seated(1), random: rng(5) }); until(h, (q) => q.phase === 'ready' && q.pitcher && !q.batter); assert.equal(h.frame().aim.length, 2);
 });

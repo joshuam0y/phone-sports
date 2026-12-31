@@ -174,3 +174,14 @@ test('the bow: a jolt when the thumb goes down leaves the aim in the middle', ()
     const shot = det.holdEnd(); assert.equal(shot.draw, 1); assert.ok(Math.hypot(shot.x, shot.y) < 0.2, `${shot.x} ${shot.y}`);
   }
 });
+
+test('pitching: over, from the side, from below and a twist are told apart, for both hands', () => {
+  const start = { elev: 30, elbow: 95, grip: 40, plane: 15, rot: 0, trunk: 0, lean: 5, pro: 0, flex: 0 }, back = [700, start];
+  const over = (pro) => ({ start, keys: [[480, { trunk: -15, plane: 45, elev: 95, rot: -45, elbow: 105, pro: -Math.sign(pro) * 25 }], [270, { trunk: 13, plane: 10, elev: [90, 0.2, 1], rot: 10, elbow: [32, 0.1, 0.9], pro: [pro, 0.2, 1], grip: [24, 0.2, 1] }], back] });
+  const WAYS = { over: over(0), out: over(75), in: over(-65), side: { start, keys: [[480, { trunk: -30, plane: 75, elev: 70, rot: -60, elbow: 80 }], [270, { trunk: 25, plane: 15, elev: 65, rot: 40, elbow: [30, 0.1, 0.9] }], back] }, under: { start, keys: [[450, { elev: -35, elbow: 15, grip: 40 }], [330, { elev: 60, elbow: 35, grip: [60, 0.3, 0.9] }], back] } };
+  for (const [way, motion] of Object.entries(WAYS)) for (const left of [false, true]) {
+    let right = 0;
+    for (let i = 0; i < 20; i++) { const d = createDetector({ kind: 'throw', handed: left ? 'left' : 'right' }), out = []; for (const s of act(motion, random(i + 1), { left, seed: i + 1 }).samples) { const e = d.push(s); if (e) out.push(e); } if (out.length === 1 && out[0].style === way) right++; }
+    assert.ok(right >= 16, `${way}, ${left ? 'left' : 'right'}: ${right} of 20`);
+  }
+});

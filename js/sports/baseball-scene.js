@@ -342,7 +342,7 @@ export function createBaseballScene(canvas, { derby, each = 10, innings = 3, pla
       ball.position.set(...f.ball); ball.rotation.x += dt * 14; ball.rotation.y += dt * 5;
       const big = f.ph === 'pitch' ? 1 : clamp(st.eye.distanceTo(ball.position) / 15, 1, 3.4); ball.scale.setScalar(big); // stays visible far away
       spot.position.set(f.ball[0], 0.05, f.ball[2]); spot.scale.setScalar(big * (1 + f.ball[1] * 0.03)); spot.material.opacity = 0.4 / (1 + f.ball[1] * 0.06);
-      if (enter && (f.ph === 'pitch' || f.ph === 'play')) { trail.clear(); trail.mesh.material.uniforms.c.value.set(f.ph === 'pitch' && f.pitch && !derby ? TRAILS[f.pitch[0]] ?? TRAILS.fast : TRAILS.fast); }
+      if (enter && (f.ph === 'pitch' || f.ph === 'play')) { trail.clear(); trail.mesh.material.uniforms.c.value.set(f.ph === 'pitch' && f.pitch && !derby && f.bat < 0 ? TRAILS[f.pitch[0]] ?? TRAILS.fast : TRAILS.fast); }
       if (!prevBall || prevBall.distanceToSquared(ball.position) > 1e-6) trail.push(ball.position, BALL * (f.ph === 'pitch' ? 1 : 0.8) * big);
       prevBall = ball.position.clone();
     } else { trail.clear(); prevBall = null; }

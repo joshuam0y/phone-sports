@@ -32,7 +32,17 @@ export const PITCHES = {
   curve: { name: 'Curveball', how: 'drops down', time: 1.32, dx: 0.3, dy: -1.0, arc: 0.4 },
   slider: { name: 'Slider', how: 'slides sideways', time: 1.14, dx: 0.95, dy: -0.12, arc: 0.16 },
   slow: { name: 'Slow ball', how: 'fools the batter', time: 1.55, dx: -0.12, dy: -0.3, arc: 0.42 },
+  screw: { name: 'Screwball', how: 'bends the other way', time: 1.26, dx: -0.8, dy: -0.5, arc: 0.3 },
+  rise: { name: 'Riser', how: 'climbs at the end', time: 1.08, dx: -0.1, dy: 0.62, arc: 0.04 },
+  knuckle: { name: 'Knuckleball', how: 'wobbles all the way', time: 1.6, dx: 0, dy: -0.2, arc: 0.34, wobble: 0.17 },
 };
+/** The arm makes the pitch: how it threw, and what comes out. soft: the same throw done gently. See PitchDetector in js/motion-party.js. */
+export const THROWS = {
+  over: { how: 'Over the top', hard: 'fast', soft: 'slow' }, side: { how: 'From the side', hard: 'slider' }, under: { how: 'Underhand', hard: 'rise', soft: 'knuckle' },
+  out: { how: 'Twist, palm up', hard: 'curve' }, in: { how: 'Twist, palm down', hard: 'screw' },
+};
+export const GENTLE = { over: 0.62, under: 0.55 }; // below this share of a full throw
+export const pitchFor = (style, power) => { const w = Object.hasOwn(THROWS, style ?? '') ? THROWS[style] : null; return w && (w.soft && power < GENTLE[style] ? w.soft : w.hard); };
 /** What the speed board says for a pitch that takes this many seconds. */
 export const mphOf = (time) => Math.round(42 + 49 / time);
 export const ZONE = { half: 0.32, low: 0.5, high: 1.2 };
@@ -45,7 +55,8 @@ export function pitchAt(p, t) {
   const u = t / p.time;
   if (u <= 1) {
     const k = u * u * u, f = PITCHES[p.type];
-    return [lerp(p.from[0], p.x - p.dx, u) + p.dx * k, lerp(p.from[1], p.y - f.dy, u) + f.dy * k + f.arc * 4 * u * (1 - u), lerp(p.from[2], 0, u)];
+    const w = (f.wobble ?? 0) * 4 * u * (1 - u); // gone again at the plate
+    return [lerp(p.from[0], p.x - p.dx, u) + p.dx * k + w * Math.sin(u * 15), lerp(p.from[1], p.y - f.dy, u) + f.dy * k + f.arc * 4 * u * (1 - u) + w * 0.6 * Math.sin(u * 22), lerp(p.from[2], 0, u)];
   }
   const v = clamp((t - p.time) / CATCH, 0, 1), e = 1 - (1 - v) ** 2;
   return [p.x * (1 + 0.1 * e), lerp(p.y, 0.8, e * 0.5), e * 1.25];
@@ -293,12 +304,12 @@ export function createBaseball({ mode = 'derby', players, random = Math.random, 
       const power = clamp(num(msg.power, 0.7), 0.1, 1.1), wild = 0.045 + Math.max(0, power - 0.8) * 0.55 + Math.max(0, 0.35 - power) * 0.3;
       if (Number.isFinite(msg.x) && Number.isFinite(msg.y)) p.aim = [clamp(msg.x, -1, 1), clamp(msg.y, -1, 1)];
       const [ax, ay] = target(p);
-      turn = clamp(num(msg.spin, 0), -1, 1) * 0.12; type = p.choice; x = ax + gauss(random) * wild; y = ay + gauss(random) * wild;
+      turn = clamp(num(msg.spin, 0), -1, 1) * 0.12; type = pitchFor(msg.style, power) ?? p.choice; p.threw = type; p.way = Object.hasOwn(THROWS, msg.style ?? '') ? msg.style : ''; x = ax + gauss(random) * wild; y = ay + gauss(random) * wild;
       g.pace = clamp(1.27 - power * 0.35, 0.87, 1.16);
     } else {
       // The computer mixes speeds, comes inside the zone when it is behind and tempts when it is ahead.
       const behind = g.balls > g.strikes, r = random();
-      type = g.balls === 3 ? (r < 0.75 ? 'fast' : 'slider') : g.strikes === 2 ? ['fast', 'curve', 'slider', 'slow'][Math.floor(r * 4)] : ['fast', 'fast', 'curve', 'slider', 'slow'][Math.floor(r * 5)];
+      type = g.balls === 3 ? (r < 0.75 ? 'fast' : 'slider') : g.strikes === 2 ? ['fast', 'curve', 'slider', 'slow', 'screw', 'rise', 'knuckle'][Math.floor(r * 7)] : ['fast', 'fast', 'fast', 'curve', 'slider', 'slow', 'screw', 'rise', 'knuckle'][Math.floor(r * 9)];
       const good = random() < (g.balls === 3 ? 0.82 : g.strikes === 2 ? 0.56 : behind ? 0.74 : 0.66), a = random() * 6.283, s = good ? Math.sqrt(random()) : 1.3 + random() * 0.65;
       x = Math.cos(a) * s * 0.3; y = 0.85 + Math.sin(a) * s * 0.3; g.pace = 0.95 + random() * 0.1;
     }
@@ -452,7 +463,8 @@ export function createBaseball({ mode = 'derby', players, random = Math.random, 
     if (msg.id === 'side') { if (p !== g.batter || g.phase === 'pitch' || g.phase === 'play') return false; p.side = -p.side; return true; }
     if (p !== g.pitcher) return false;
     p.idle = false;
-    if (PITCHES[msg.id]) { p.choice = msg.id; return true; }
+    if (/^z[0-8]$/.test(msg.id)) { const n = Number(msg.id[1]); p.aim = null; p.spot = [n % 3 - 1, 1 - Math.floor(n / 3)]; return true; } // a square on the phone, as the screen shows the plate
+    if (Object.hasOwn(PITCHES, msg.id ?? '')) { p.choice = msg.id; return true; }
     const m = { left: [-1, 0], right: [1, 0], high: [0, 1], low: [0, -1] }[msg.id];
     if (!m) return false;
     p.aim = null; p.spot = [clamp(p.spot[0] + m[0], -2, 2), clamp(p.spot[1] + m[1], -2, 2)];
@@ -555,7 +567,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random, 
       ph: g.phase, t: r2(g.time), ball: ball && ball.map((v) => Math.round(v * 1000) / 1000 || 0), half: g.half, inn: g.inning, outs: g.outs, b: g.balls, s: g.strikes,
       bat: g.seat.bat, pit: g.seat.pitch, order: g.derby ? g.turn : g.order[g.half], side: g.batter ? g.batter.side : g.derby ? 1 : g.botSide,
       on: g.players.map((q) => (q.connected ? 1 : 0)), bases: g.bases.map((b) => (b === null ? 0 : seatOf(b) + 2)), // 1 the computer, 2 and up: seat + 2
-      aim: g.phase === 'ready' && g.pitcher ? target(g.pitcher).map(r2) : null, off: g.walkOff ? 1 : 0,
+      aim: g.phase === 'ready' && g.pitcher && !g.batter ? target(g.pitcher).map(r2) : null, off: g.walkOff ? 1 : 0,
       pitch: p && g.phase !== 'windup' && g.phase !== 'ready' ? [p.type, r2(p.x), r2(p.y), r2(p.at), p.mph] : null, clock: Math.round(g.clock * 1000) / 1000,
       swing: s && g.phase !== 'ready' ? [Math.round((g.phase === 'pitch' ? g.clock - s.at : g.phase === 'play' ? s.meet - s.at + g.time : 9) * 1000) / 1000, r2(s.meet - s.at), s.hit ? 1 : 0, s.err, s.mph] : null,
       play: g.play && (g.phase === 'play' || g.phase === 'result') ? [g.play.kind, r2(g.play.f.carry), g.play.f.homer ? 1 : 0, r2(g.play.f.landed), r2(g.play.f.dir), g.play.close?.base ?? 0, r2(g.play.close?.t ?? 0)] : null,

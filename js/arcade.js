@@ -47,7 +47,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   switch (msg.t) {
     case 'racket': return ['fore', 'back', 'over'].includes(msg.side) ? { t: 'racket', power, side: msg.side, lift, spin, ...(Number.isFinite(msg.ago) && { ago: between(msg.ago, 0, 80) }), ...(['low', 'on', 'down', 'up'].includes(msg.go) && { go: msg.go }) } : null;
     case 'bat': return { t: 'bat', power, lift };
-    case 'throw': return { t: 'throw', power, spin, ...(Number.isFinite(msg.x) && Number.isFinite(msg.y) && { x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) }) };
+    case 'throw': return { t: 'throw', power, spin, ...(['over', 'side', 'under', 'out', 'in'].includes(msg.style) && { style: msg.style }), ...(Number.isFinite(msg.x) && Number.isFinite(msg.y) && { x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) }) };
     case 'bowl': return { t: 'bowl', power, spin, angle: between(msg.angle, -1, 1) };
     case 'shoot': return { t: 'shoot', power, aim: between(msg.aim, -1, 1) };
     case 'dart': return { t: 'dart', power, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) };
@@ -541,9 +541,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   const playOf = (seat) => {
-    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, run, hoops, slope, pad, leap } = match.sport.phoneState(seat.pid);
+    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, run, hoops, slope, pitches, pad, leap } = match.sport.phoneState(seat.pid);
     const replay = Boolean(match.replays?.active); // it plays to the end, unless somebody skips it
-    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(run && !replay && { run }), ...(slope && !replay && { slope }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
+    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, ...(pitches && !replay && { pitches }), replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(run && !replay && { run }), ...(slope && !replay && { slope }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
   };
 
   /** True when the message was for the menu or a sport, and golf must not see it. */

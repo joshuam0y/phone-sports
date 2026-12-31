@@ -6,6 +6,7 @@ import { LESSONS } from './lessons.js';
 import { sportById } from './catalog.js';
 
 const is = (t) => (e) => e?.t === t && !e.setup;
+const threw = (style) => (e) => e?.t === 'throw' && e.style === style;
 const kind = (t, k) => (e) => e?.t === t && e.kind === k;
 const HIT = ['racket', 2, 3, 4, 5, 6], SCOOP = ['volley', 0, 1, 2, 3], SMASH = ['volley', 10, 11, 12, 13, 14], LEAP = ['volley', 8, 9, 10, 11];
 
@@ -30,7 +31,10 @@ export const MOVES = {
   jumpBlock: { detect: 'racket', leap: true, say: 'Flick up: jump or block', to: 'the jump', soft: 'Flick up faster', wrong: 'Only up, no swing', clip: LEAP },
   spike: { detect: 'racket', stroke: 'over', event: is('racket'), say: 'In the air, swing down: spike', to: 'the spike', soft: 'Swing down faster', wrong: 'Start high, swing down', clip: SMASH },
   bat: { detect: 'bat', event: is('bat'), say: 'Swing the bat', to: 'the bat', soft: 'Swing faster, right across', wrong: 'Swing right across', clip: ['bat', 2, 3, 4, 5, 6] },
-  pitch: { detect: 'throw', event: is('throw'), say: 'Throw forward: pitch', to: 'the pitch', soft: 'Throw with a faster flick', wrong: 'Arm back, then flick forward', clip: ['throw', 3, 4, 5, 6, 7, 8] },
+  pitch: { detect: 'throw', event: is('throw'), say: 'Throw over the top: fastball', to: 'the fastball', soft: 'Throw with a faster flick', wrong: 'Arm back, then flick forward', clip: ['throw', 3, 4, 5, 6, 7, 8] },
+  pitchSide: { detect: 'throw', event: threw('side'), say: 'Throw from the side: slider', to: 'the slider', soft: 'Throw a bit faster', wrong: 'Arm out wide, then across', clip: ['bat', 2, 3, 4, 5, 6] },
+  pitchUnder: { detect: 'throw', event: threw('under'), say: 'Throw from below: riser', to: 'the riser', soft: 'Swing up faster', wrong: 'Arm down and back, then up', clip: SCOOP },
+  pitchTwist: { detect: 'throw', event: (e) => threw('out')(e) || threw('in')(e), say: 'Twist as you throw: curveball', to: 'the curveball', soft: 'Throw with a faster flick', wrong: 'Over the top, and twist more', clip: ['throw', 3, 4, 5, { after: 0.3, scr: [0.85, 0.3, -0.4] }, { after: 0.25, scr: [0.9, 0.2, 0.35] }, { after: 0.6, scr: [0.9, 0.2, 0.35] }] },
   bowl: { detect: 'bowl', pad: 'hold', event: is('bowl'), say: 'Hold, swing, let go', to: 'the roll', soft: 'Swing, then let go', wrong: 'Hold the button first', clip: ['bowl', 1, 2, 3, 4, 5, 6] },
   jumpShot: { detect: 'shoot', leap: true, say: 'Flick up: jump', to: 'the jump', soft: 'Flick up faster', wrong: 'Only up, not forward', clip: ['shoot', 1, 2, 3] },
   shoot: { detect: 'shoot', event: is('shoot'), say: 'Flick forward: shoot', to: 'the shot', soft: 'Flick forward faster', wrong: 'Flick forward at the top', clip: ['shoot', 3, 4, 5, 6] },
@@ -82,7 +86,7 @@ const BY_SPORT = {
   golf: (m) => (m === 'mini' ? ['putt'] : m === 'drive' ? ['golf'] : ['golf', 'putt']),
   tennis: () => ['serveOver', 'hit', 'backhand'], pickleball: () => ['serveUnder', 'hit', 'backhand', 'smash'], badminton: () => ['serveUnder', 'hit', 'backhand', 'smash', 'jump'], tabletennis: () => ['hit', 'backhand'],
   volleyball: () => ['serveVolley', 'bump', 'set', 'jumpBlock', 'spike'],
-  baseball: (m) => (m === 'derby' ? ['bat'] : ['bat', 'pitch']),
+  baseball: (m) => (m === 'derby' ? ['bat'] : ['bat', 'pitch', 'pitchSide', 'pitchUnder', 'pitchTwist']),
   bowling: () => ['bowl'], darts: () => ['dart'], archery: () => ['bow'],
   basketball: (m) => (m === 'one' ? ['pump', 'hoopsShoot', 'steal', 'rise'] : ['two', 'mates'].includes(m) ? ['pump', 'hoopsShoot', 'steal', 'rise', 'pass'] : ['jumpShot', 'shoot']),
   boxing: () => ['punch', 'hook', 'uppercut', 'guard', 'shake'], karate: () => ['punch', 'chop', 'kick', 'hold'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),

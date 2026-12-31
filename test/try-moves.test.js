@@ -11,12 +11,16 @@ const up = { start: chest, keys: [[210, { elev: 95, elbow: 100, y: 0.06 }], [500
 const upAndOver = { start: chest, keys: [[210, { elev: 95, elbow: 100, y: 0.06 }], [260, {}], [240, { elev: 122, elbow: [25, 0.1, 0.9], flex: [50, 0.45, 1] }], [600, { ...chest, flex: 0, y: 0 }]] };
 const pumps = (n, ms, deep) => Array.from({ length: n }, () => [[ms * 0.45, { elbow: chest.elbow - deep, y: -deep / 400 }], [ms * 0.55, { elbow: chest.elbow, y: 0 }]]).flat();
 const sword = { trunk: 0, lean: 5, plane: 5, elev: 25, rot: 15, elbow: 75, pro: 0, flex: 0, grip: 45 }, hold = { elev: 30, elbow: 80, grip: 40 };
+const arm = { elev: 30, elbow: 95, grip: 40, plane: 15, rot: 0, trunk: 0, lean: 5, pro: 0, flex: 0 };
 /** What a player does for each move: made with the jointed arm, not recorded. */
 const DO = {
   hit: STROKES.tennis.forehand, serveOver: STROKES.tennis['simple serve'], serveUnder: STROKES.pickleball['underhand serve'], serveVolley: STROKES.tennis['simple serve'], spike: STROKES.tennis['simple serve'],
   jump: up, jumpShot: up, shoot: SHOTS['set shot'], pass: SHOTS['set shot'], hoopsShoot: upAndOver, pump: { start: chest, keys: pumps(5, 460, 28) }, steal: { start: chest, keys: [[170, { rot: 60, trunk: 12, x: -0.12 }], [350, { ...chest, trunk: 0, x: 0 }]] },
   bat: { start: { elev: 60, elbow: 100, rot: 0 }, keys: [[450, { trunk: -50, plane: 60, elev: 70, elbow: 95 }], [300, { trunk: 55, plane: 0, elev: 80, rot: 45, elbow: 40, flex: [15, 0.25, 0.9] }], [500, { trunk: 0 }]] },
   pitch: STROKES.tennis['simple serve'], punch: PUNCHES.jab, chop: PUNCHES.hook, kick: PUNCHES.uppercut ?? PUNCHES.upper, guard: { start: PUNCHES.jab.start, keys: [[2500, {}]] },
+  pitchSide: { start: arm, keys: [[480, { trunk: -30, plane: 75, elev: 70, rot: -60, elbow: 80 }], [270, { trunk: 25, plane: 15, elev: 65, rot: 40, elbow: [30, 0.1, 0.9] }], [700, arm]] },
+  pitchUnder: { start: arm, keys: [[450, { elev: -35, elbow: 15, grip: 40 }], [330, { elev: 60, elbow: 35, grip: [60, 0.3, 0.9] }], [700, arm]] },
+  pitchTwist: { start: arm, keys: [[480, { trunk: -15, plane: 45, elev: 95, rot: -45, elbow: 105, pro: 30 }], [270, { trunk: 12, plane: 10, elev: [90, 0.2, 1], rot: 10, elbow: [35, 0.1, 0.9], pro: [-65, 0.2, 1], grip: [25, 0.2, 1] }], [700, arm]] },
   slash: { start: sword, keys: [[560, { elev: 85, elbow: 115, grip: 75 }], [300, { elev: 50, elbow: 20, grip: 20 }], [480, sword]] },
   disc: { start: flat, keys: [[380, { rot: 65, trunk: 12, flex: 25 }], [230, { rot: -15, trunk: -12, elbow: 60, flex: [-25, 0.3, 1] }], [600, flat]] },
   run: { start: hold, keys: pumps(7, 420, 45).map(([ms, to]) => [ms, { elbow: to.elbow - 12 }]) }, hop: { start: hold, keys: [[250, { elbow: 100 }], [160, { elev: 80, elbow: 40 }], [400, hold]] },

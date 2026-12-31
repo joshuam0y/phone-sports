@@ -2,7 +2,7 @@
 import { MotionDetector, maths } from './motion.js';
 import { OrientationPointer, validOrientation } from './pointer.js';
 
-const { clamp, cross, dot, plus, size } = maths, RAD = 180 / Math.PI;
+const { apply, clamp, cross, dot, plus, size } = maths, RAD = 180 / Math.PI;
 
 /**
  * Points all the time, without a button. `point` is {x, y}, -1..1, right and up of where it was centred.
@@ -193,16 +193,16 @@ export class RodDetector extends MotionDetector {
  */
 export class PitchDetector extends MotionDetector {
   reset() {
-    super.reset();
+    super.reset(); this.limits = { ...this.limits, min: 170, solo: 440, windRatio: 0.7, windLight: 0.6 }; // a gentle throw is a slow pitch, never nothing
     this.finger ??= new HuntDetector({ kind: 'hunt', handed: this.hand < 0 ? 'left' : 'right' }); this.finger.reset();
-    this.shown = { x: 0, y: 0 }; this.recent = []; this.away = false; this.calmFrom = null; this.thrown = false; this.round = 0;
+    this.shown = { x: 0, y: 0 }; this.recent = []; this.away = false; this.calmFrom = null; this.thrown = false; this.round = 0; this.arm = []; this.pend = null;
   }
   set lined(v) { this.finger.lined = v; }
   get pointer() { return this.finger.pointer; }
   expect(word) { if (typeof word === 'string' && word.startsWith('centre') && word !== this.middle) { this.middle = word; this.finger.expect(word); this.shown = { x: 0, y: 0 }; this.recent = []; } }
   push(sample) { this.finger.push(sample); return super.push(sample); }
   handle(now) {
-    const event = super.handle(now), { t, v } = now, p = this.finger.point, edge = Math.abs(p.x) > 0.97 || Math.abs(p.y) > 0.97;
+    const event = this.#thrown(now, super.handle(now)), { t, v } = now, p = this.finger.point, edge = Math.abs(p.x) > 0.97 || Math.abs(p.y) > 0.97;
     if (v > 95 || edge && v > 25) { // the arm goes back, or is back: the aim stays where it last rested
       if (!this.away) this.shown = this.#rest(t);
       this.away = true; this.calmFrom = null;
@@ -222,6 +222,29 @@ export class PitchDetector extends MotionDetector {
     if (!event) return null;
     this.thrown = true;
     return { ...event, x: clamp(this.shown.x, -1, 1), y: clamp(this.shown.y, -1, 1) };
+  }
+  // ---------- how the arm threw: that is what makes the pitch, see THROWS in js/sports/baseball-pitches.js ----------
+  /** Where the far end of the phone goes at its fastest: up, and round, each a share of the whole. */
+  #way(s) { const p = cross(s.pure, s.long); return { up: p[1] / Math.max(1, size(p)), round: s.swing[1] * this.hand / Math.max(1, s.v) }; }
+  /** The arm that drops and goes back before an underhand throw has not thrown yet. */
+  unlikely(rate, m, top) {
+    const { up, round } = this.#way(top), low = this.arm.some((s) => s.long[1] < -0.2);
+    if (top.long[1] < 0.3 && up < -0.8) return true;
+    if (round < -0.45 && rate < 900) return true; // out to the side: the arm goes back for a sidearm throw
+    return up > 0.6 && !low && rate < 700; // lifted, not thrown from below
+  }
+  /** over, side, under; or over with the wrist turned: out (the thumb goes back) or in. */
+  #style({ top }) {
+    const { up, round } = this.#way(top), roll = this.arm.filter((s) => s.t > top.t - 200).reduce((a, s) => a + s.loose * s.dt / 1000, 0) * this.hand; // deg round the phone's own length
+    if (up > 0.6 && this.arm.some((s) => s.long[1] < -0.2)) return 'under';
+    if (round > 0.35) return 'side';
+    return roll < 5 ? 'out' : roll > 96 ? 'in' : 'over';
+  }
+  #thrown(now, event) { // a moment later the wrist has finished its turn as well
+    (this.arm ??= []).push(now); while (this.arm[0].t < now.t - 700) this.arm.shift();
+    if (event) { this.pend = { event, top: this.arm.filter((s) => s.t > now.t - 200).reduce((a, b) => (b.v > a.v ? b : a)), at: now.t }; return null; }
+    if (!this.pend || now.t - this.pend.at < 100) return null;
+    const { pend } = this; this.pend = null; return { ...pend.event, style: this.#style(pend) };
   }
   // The last time the hand was still for a moment; without one, a little before now.
   #rest(t) {

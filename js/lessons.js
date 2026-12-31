@@ -51,7 +51,7 @@ export const LESSONS = {
   },
   throw: {
     title: 'Pitching', view: 'back', tv: true,
-    steps: ['Hold the bottom edge, top up. Point it at your spot.', 'Bring it back over your shoulder.', 'Flick it forward. Don’t let go of the phone!'],
+    steps: ['Hold the bottom edge, top up. Tap a square on your phone: your spot.', 'Bring your arm back.', 'Throw over, from the side, from below, or twist: all different pitches.'],
     frames: [
       F(0, 0, [-0.4, 1.12, 0.4], [0, 1, 0.1], [0, 0, -1]), F(0.8, 0, [-0.44, 1.12, 0.4], [-0.12, 1, 0.1], [0.3, 0, -1]), F(1.6, 0, [-0.34, 1.12, 0.4], [0.12, 1, 0.1], [-0.3, 0, -1]), F(2.6, 1, [-0.4, 1.12, 0.4], [0, 1, 0.1], [0, 0, -1]),
       F(3.4, 1, [-0.62, 1.55, -0.12], [0, 0.85, -0.5], [0, -0.5, -0.85], { turn: -0.5 }), F(4, 2, [-0.62, 1.55, -0.12], [0, 0.85, -0.5], [0, -0.5, -0.85], { turn: -0.5 }),
