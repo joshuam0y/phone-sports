@@ -28,7 +28,7 @@ test('the park has five neighbourhoods, the same as in the menu, each a short st
   assert.deepEqual(GROUPS.flatMap((g) => g.sports).sort(), [...ids].sort(), 'every game is in one group');
   for (const s of spots) {
     assert.ok(inside(s.x, s.z), `${s.id} inside`);
-    assert.ok(Math.hypot(s.x, s.z) > FOUNTAIN + 2 && Math.hypot(s.x, s.z) < (s.hood === 'run' ? 43 : 37), `${s.id} near`);
+    assert.ok(Math.hypot(s.x, s.z) > FOUNTAIN + 2 && Math.hypot(s.x, s.z) < (s.hood === 'run' ? 45 : 38), `${s.id} near`);
     for (const o of spots) if (o !== s) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 6.5, `${s.id} and ${o.id} apart`);
     // the straight line from the fountain to the spot stays in the park
     for (let t = 0.2; t <= 1; t += 0.05) assert.ok(inside(s.x * t, s.z * t), `${s.id} straight path`);

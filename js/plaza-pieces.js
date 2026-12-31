@@ -106,6 +106,42 @@ export const PIECES = {
     build(add) { add(roundedBox(2.4, 0.3, 1.44, 0.08).translate(0, 0.72, -1.8), '#24309c'); for (const s of [-1, 1]) { add(box(1.02, 0.02, 1.16, s * 0.51, 0.885, -1.8), s < 0 ? '#aeeaff' : '#ffc0de'); add(box(2.36, 0.09, 0.09, 0, 0.92, -1.8 + s * 0.64), s < 0 ? '#2fd4ff' : '#ff4fa8'); add(box(0.09, 0.09, 0.4, s * 1.12, 0.92, -1.36), WHITE); add(box(0.09, 0.09, 0.4, s * 1.12, 0.92, -2.24), WHITE); for (const z of [-0.45, 0.45]) add(box(0.2, 0.6, 0.2, s * 0.9, 0.3, -1.8 + z), '#1a1248'); }
       add(box(0.05, 0.022, 1.16, 0, 0.887, -1.8), '#6a35c9'); for (const [x, z, k] of [[-0.65, -1.7, '#2878e0'], [0.68, -1.95, '#e8432e']]) { add(at(new THREE.CylinderGeometry(0.16, 0.17, 0.06, 20), x, 0.93, z), k); add(at(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 14), x, 1.02, z), WHITE); } add(at(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 18), 0.1, 0.92, -1.6), '#ff5a1f'); },
   },
+  race: { // up a step, over the gap, to the flag
+    paint(c, color) { rect(c, 0, -0.3, 3.4, 4.2, color); rect(c, 0, -0.3, 3, 3.8, '#ffffff38'); for (let i = 0; i < 6; i++) rect(c, -1.25 + i * 0.5, 1.2, 0.25, 0.4, i % 2 ? WHITE : '#2b1b4d'); },
+    build(add) { add(box(0.95, 0.45, 0.9, -1.1, 0.22, -2), '#ff9fc4'); add(box(0.95, 0.1, 0.9, -1.1, 0.5, -2), WHITE); add(box(0.95, 1, 0.9, 1.1, 0.5, -2), '#18aeb4'); add(box(0.95, 0.1, 0.9, 1.1, 1.05, -2), WHITE);
+      add(rod(0.05, 1.7, 1.3, 1.95, -2.1), WHITE); add(box(0.75, 0.48, 0.05, 0.92, 2.5, -2.1), '#ff5c9e'); },
+  },
+  tower: { // a small pink hotel with floors sticking out, and the sea round its feet
+    paint(c) { circle(c, 0, -0.6, 2.3, '#18aeb4'); circle(c, 0, -0.6, 1.9, '#6ff0e6'); circle(c, 0, -0.6, 1.4, '#c9a2ff'); },
+    build(add) { add(roundedBox(1.3, 2.3, 0.8, 0.16, 2).translate(0, 1.15, -2.2), '#ff9fc4'); for (let i = 0; i < 3; i++) { add(box(1.05, 0.12, 0.7, i % 2 ? 0.5 : -0.5, 0.55 + i * 0.72, -1.75), i === 2 ? '#8f5ae0' : WHITE); add(box(0.3, 0.32, 0.04, i % 2 ? -0.35 : 0.35, 0.65 + i * 0.68, -1.79), '#fff1a8'); }
+      add(at(new THREE.ConeGeometry(0.2, 0.5, 4), 0, 2.55, -2.2), '#ffd23f'); },
+  },
+  dash: { // blocks and a row of coins above them
+    paint(c, color) { rect(c, 0, -0.3, 3.6, 3.8, '#f3dcae'); rect(c, 0, 0.9, 3.6, 1.4, color); },
+    build(add) { add(box(1, 0.7, 0.9, -1.1, 0.35, -2), '#39c8c4'); add(box(1, 1.15, 0.9, 1.1, 0.57, -2), '#ff8fb8'); for (const [x, h] of [[-1.1, 0.7], [1.1, 1.15]]) add(box(1.06, 0.12, 0.96, x, h, -2), WHITE);
+      for (let i = 0; i < 5; i++) add(disc(0.2, 0.07, -1.1 + i * 0.55, 1.5 + Math.sin(i / 4 * Math.PI) * 0.75 + i * 0.1, -2), '#ffd23f'); },
+  },
+  party: { // balloons over a present
+    paint(c) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) rect(c, -1.35 + i * 0.9, -1.75 + j * 0.9, 0.84, 0.84, ['#ff9fc4', '#6ff0e6', '#ffd9a0', '#c9a2ff'][(i + j * 3) % 4]); },
+    build(add) { add(box(0.95, 0.75, 0.95, 0, 0.38, -2), '#8f5ae0'); add(box(0.2, 0.78, 0.98, 0, 0.39, -2), '#ffd23f'); add(box(0.98, 0.78, 0.2, 0, 0.39, -2), '#ffd23f');
+      for (const [x, y, z, color] of [[-0.55, 2.2, -2, '#ff5c9e'], [0.55, 2.35, -2.1, '#39c8c4'], [0, 2.75, -2, '#ffd23f']]) { add(ball(0.42).scale(1, 1.18, 1).translate(x, y, z), color); add(rod(0.015, 1.3, x * 0.55, (y + 0.6) / 2 + 0.1, z, 0, x * 0.75), WHITE); } },
+  },
+  donkey: { // the poster, with a place for the tail
+    paint(c, color) { circle(c, 0, -0.4, 2.2, color); circle(c, 0, -0.4, 1.8, '#ffffff38'); circle(c, 0, 0, 0.5, '#ff5c9e'); },
+    build(add) { for (const x of [-1, 1]) add(rod(0.06, 2.5, x * 0.95, 1.25, -2.1), WHITE); add(box(2.1, 1.7, 0.1, 0, 1.55, -2.1), '#8fe9e0');
+      const gray = '#8b86a8', put = (w, h, x, y, color = gray, z = -2) => add(box(w, h, 0.12, x, y, z), color); put(0.95, 0.5, 0.05, 1.5); for (const x of [-0.32, -0.12, 0.28, 0.46]) put(0.12, 0.45, x, 1.1); put(0.2, 0.5, -0.42, 1.85); put(0.5, 0.28, -0.6, 2.05); put(0.08, 0.3, -0.45, 2.3); put(0.08, 0.3, -0.3, 2.28);
+      add(disc(0.13, 0.05, 0.62, 1.68, -1.95), '#ff3d8b'); },
+  },
+  fishing: { // a pier with a rod over a pond
+    paint(c) { c.save(); c.scale(1.2, 1); circle(c, 0, -0.9, 1.9, '#18aeb4'); circle(c, 0, -0.9, 1.6, '#59d5dc'); c.restore(); for (const r of [0.5, 0.85]) { c.strokeStyle = '#ffffff90'; c.lineWidth = 0.06; c.beginPath(); c.arc(0.9, -0.9, r, 0, 7); c.stroke(); } },
+    build(add) { for (let i = 0; i < 5; i++) add(box(0.3, 0.1, 1.1, -0.65 + i * 0.33, 0.35, -2.1), i % 2 ? '#e7b08a' : '#f2c7a4'); for (const x of [-0.7, 0.75]) for (const z of [-2.5, -1.7]) add(rod(0.06, 0.6, x, 0.3, z), '#a86f56');
+      add(rod(0.035, 2.4, 0.35, 1.35, -1.9, 0, -0.6), '#ff5c9e'); add(rod(0.01, 1.9, 1.02, 1.4, -1.9), WHITE); add(ball(0.12).translate(1.02, 0.42, -1.9), '#ff3d8b'); add(box(0.42, 0.34, 0.34, -0.45, 0.57, -2.1), '#39c8c4'); },
+  },
+  hunting: { // two clay pigeons over a hide
+    paint(c, color) { circle(c, 0, -0.4, 2.2, color); circle(c, 0, -0.4, 1.9, '#5fb58a'); },
+    build(add) { add(roundedBox(2, 0.9, 0.6, 0.2, 2).translate(0, 0.45, -2), '#3f9b7a'); for (const x of [-0.7, 0, 0.7]) add(at(new THREE.ConeGeometry(0.22, 0.7, 5), x, 1.1, -2.05), '#5fc59a');
+      for (const [x, y, t] of [[-0.55, 2, 0.4], [0.6, 2.35, -0.3]]) add(at(new THREE.CylinderGeometry(0.3, 0.36, 0.12, 20), x, y, -2, 0.5, 0, t), '#ff8a4d'); },
+  },
   archery: {
     paint(c) { c.save(); c.scale(1, 1.2); circle(c, 0, -0.3, 2.1, '#5cb548'); c.restore(); line(c, -1, 0.6, 1, 0.6, WHITE, 0.12); },
     build(add) { for (const s of [-1, 1]) add(rod(0.06, 2.3, s * 0.65, 1.1, -2.35, 0.15, s * -0.15), WOOD); add(rod(0.06, 2.1, 0, 1, -2.75, -0.3), WOOD); [[0.95, '#f2dc9b'], [0.88, WHITE], [0.7, '#23262f'], [0.53, '#38b6e8'], [0.35, '#e8432e'], [0.17, '#ffd23f']].forEach(([r, k], i) => add(disc(r, 0.2 + i * 0.015, 0, 1.45, -2.1), k)); add(rod(0.022, 0.8, 0.08, 1.52, -1.65, 1.5), WOOD); add(rod(0.022, 0.8, -0.28, 1.3, -1.65, 1.65), WOOD); },

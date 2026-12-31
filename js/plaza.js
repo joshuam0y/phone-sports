@@ -21,7 +21,7 @@ const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; 
 
 /** The five areas (js/groups.js), each a horseshoe of about five games round its own middle, open toward the fountain, so the way in is clear.
  * at: the middle. back: the direction of the game in the middle of the horseshoe, in degrees from straight back. Games not named here (new ones) join the area with the most room. */
-const PLACES = { nets: [[-25.8, 1.2], -53], aim: [[-18, -21.8], -38], run: [[0, -34], 0], party: [[18, -21.8], 38], ball: [[25.8, 1.2], 53] };
+const PLACES = { nets: [[-25.8, 1.2], -53], aim: [[-19, -21], -34], run: [[0, -35], 0], party: [[19, -21], 38], ball: [[25.8, 1.2], 53] };
 export const HOODS = GROUPS.map((g) => ({ ...g, at: PLACES[g.id][0], back: PLACES[g.id][1] }));
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
 export const SOON = [
@@ -51,7 +51,7 @@ export function planPark(sportIds) {
 }
 
 /** The big sign of each area stands beside the way there, close to the fountain: [hood, x, z, turn]. */
-export const HOOD_GATES = [['nets', -13.3, -6.6], ['aim', -10.2, -17.6], ['run', 2.3, -26], ['party', 10.2, -17.6], ['ball', 13.3, -6.6]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
+export const HOOD_GATES = [['nets', -14.8, -6.8], ['aim', -11.1, -16.4], ['run', 2.1, -28], ['party', 11.1, -17.4], ['ball', 13.3, -6.6]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
 export const LAMPS = [[-16, 2.6], [16, 2.6], [-7.5, 6.5], [7.5, 6.5]];
 /** Which areas somebody is in or close to: only there do the signs of the single games stand up. */
 export const areasNear = (people) => HOODS.filter((h) => people.some((p) => Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RING + 5)).map((h) => h.id);
@@ -93,6 +93,9 @@ export function solidsOf(spots) {
       case 'sword': post(0, -2.1, 0.6); break;
       case 'karts': post(-0.2, -1.95, 0.8); post(1.35, -2.3, 0.08); break;
       case 'frisbee': post(0.3, -2.1, 0.45); break;
+      case 'race': case 'dash': wall(-1.3, -2, 1.3, -2, 0.4); break;
+      case 'donkey': case 'hunting': wall(-0.9, -2.05, 0.9, -2.05, 0.2); break;
+      case 'fishing': wall(-0.6, -2.1, 0.6, -2.1, 0.4); break;
       case 'airhockey': out.push({ ...at(0, -1.8), box: [1.2, 0.72], c, n }); break;
       default: post(0, -2, 0.55);
     }

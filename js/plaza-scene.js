@@ -20,7 +20,7 @@ import { clamp, damp, disposeTree, mergeColored, rng, roundedBox, wrapAngle } fr
 const FOV = 38;
 const MAX_DIST = 150; // far enough to fit people at opposite ends of the park
 const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
-const MAP = { w: 96, d: 82, x: -48, z: -50, px: 28 }; // the painted part of the ground
+const MAP = { w: 96, d: 84, x: -48, z: -52, px: 28 }; // the painted part of the ground
 export const CONFETTI = ['#ff4b3e', '#ffd23c', '#3ea8ff', '#52d869', '#ff7ad1', '#ffffff'];
 // Podium places: [x, height, z]. Fourth place claps from the side.
 const PODIUM = [[0, 1.25, 4.6], [-1.75, 0.85, 4.75], [1.75, 0.5, 4.75], [3.9, 0, 5.4], [-3.9, 0, 5.4], [5.1, 0, 5], [-5.1, 0, 5], [6.3, 0, 4.6]];
