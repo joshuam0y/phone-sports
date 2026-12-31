@@ -500,10 +500,10 @@ function buildMarkers(hole, ground) {
 function buildProps(hole, ground, th) {
   const group = new THREE.Group(), parts = [], b = hole.bounds, far = hole.sea ? 60 : 34;
   if (hole.mini) return { group };
-  const x = hole.cup.x + (th.prop === 'club' ? -34 : th.prop === 'chalets' ? 16 : 0), z = b.minZ - far;
+  const x = hole.cup.x + (th.prop === 'club' ? -34 : th.prop === 'chalets' ? 16 : th.prop === 'stilts' ? 22 : 0), z = b.minZ - far;
   if (hole.sea && th.prop === 'club') return { group };
   PROPS[th.prop]((g, c) => parts.push([g, c]));
-  const mesh = new THREE.Mesh(mergeColored(parts), th.edge ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const mesh = new THREE.Mesh(mergeColored(parts), th.edge ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true, emissive: th.prop === 'hotels' ? 0x5a4a54 : 0x000000 }));
   const low = (w) => { let y = Infinity; for (let i = -2; i <= 2; i++) y = Math.min(y, ground(x + i * w, z)); return y; };
   mesh.position.set(x, low(th.prop === 'club' ? 6 : 14) - 0.4, z); group.add(mesh);
   if (th.prop !== 'city') return { group };

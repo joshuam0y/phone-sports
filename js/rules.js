@@ -19,7 +19,7 @@ const randoms = new WeakMap();
 /** The short game ('one'): a single par 3 from any course, another one every time. */
 const SHORT = Object.entries(COURSES).flatMap(([course, holes]) => holes.flatMap((h, hole) => (h.par === 3 && !h.mini ? [{ course, hole }] : [])));
 /** The courses a surprise is drawn from. */
-export const ROUNDS = ['lake', 'adventure', 'canyon', 'snow', 'night'];
+export const ROUNDS = ['lake', 'adventure', 'canyon', 'snow', 'night', 'keys', 'ocean'];
 const randomOf = (game) => randoms.get(game) ?? Math.random;
 function pickShort(game) {
   const list = SHORT.filter((s) => s.course !== game.short?.course);
