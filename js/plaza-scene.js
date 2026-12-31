@@ -144,7 +144,7 @@ export function createPlazaScene(view, plazaSpots) {
   const jets = Array.from({ length: DROPS }, (_, i) => ({ ring: i % 3, a: r() * 6.283, off: r(), k: 0.9 + r() * 0.2 }));
 
   // ---- signs
-  const signs = buildSigns(spots); scene.add(signs.mesh); solid(signs.posts);
+  const signs = buildSigns(spots); scene.add(signs.mesh);
   const hoodSigns = buildHoodSigns(spots); scene.add(hoodSigns.group);
 
   // ---- trees, bushes and flowers: instanced
@@ -227,7 +227,7 @@ export function createPlazaScene(view, plazaSpots) {
     if (ceremony) { const wide = Math.max(0, ceremony.length - 4) * 0.6; [x0, x1, z0, z1, pitch] = [-4.6 - wide, 4.9 + wide, 3.4, 5.6, 0.2]; }
     else if (!list.length) { const a = Math.sin(time * 0.12) * 2; [x0, x1, z0, z1, pitch] = [-13 + a, 13 + a, -8, 15, 0.56]; } else {
       const framed = cameraGroup(list).map((i) => list[i]);
-      const xs = framed.map((p) => p.x), zs = framed.map((p) => p.z), wide = free.w / free.h > 1.1 ? 9.5 : 7;
+      const xs = framed.map((p) => p.x), zs = framed.map((p) => p.z), wide = free.w / free.h > 1.1 ? 11.8 : 7;
       x0 = Math.min(...xs) - 4; x1 = Math.max(...xs) + 4; z0 = Math.min(...zs) - 4; z1 = Math.max(...zs) + 1.6;
       const mx = clamp((x0 + x1) / 2, -38, 38), mz = clamp((z0 + z1) / 2, -29, 21), tall = Math.max(0, ...list.map((p) => p.h));
       head = Math.max(2.6, tall + 2.2);

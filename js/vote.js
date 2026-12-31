@@ -222,7 +222,7 @@ export function cardOf(v, i, find = sportById) {
 }
 /** The line under the question. */
 export function wordsOf(v) {
-  if (v.lining) return 'First line up: point your phone at the big X and hold still';
+  if (v.lining) return 'First line up: point your phone at the big X on the screen and hold still';
   if (v.phase === 'vote') return 'Point your phone at a card and hold still, or tap it on your phone';
   const name = v.lit >= 0 ? cardOf(v, v.lit).name : '';
   if (v.phase === 'tie') return v.nobody ? 'No votes, so we’ll pick one' : 'It’s a tie! Picking one…';

@@ -751,6 +751,16 @@ function paintGolf(shown) {
 }
 
 let endFor = '', menuFrom = null;
+/** While the menu, the chat or the settings are open, a game against computers waits. The computer says what it believes, so a reloaded page puts it right. */
+let pauseAsked = -Infinity;
+function tellPause() {
+  const want = pausing && ['endConfirm', 'settings', 'chat'].some((id) => !$(id).hidden), now = performance.now();
+  if (!want) pausing = false;
+  if (state?.phase !== 'sport' || Boolean(state.sport?.paused) === want || (want && !state.sport?.canPause)) { pauseAsked = -Infinity; return; }
+  if (now - pauseAsked < 700) return;
+  pauseAsked = now; send({ t: 'pause', on: want }); setTimeout(tellPause, 750);
+}
+let pausing = false;
 function refresh() {
   const phase = state?.phase;
   const lobby = phase === 'lobby';
@@ -783,6 +793,10 @@ function refresh() {
   $('endGame').hidden = screen !== 'play' || !state?.leading || lobby || finished;
   $('openMenu').hidden = !$('endGame').hidden; // the host has End game in the same place
   $('kartEnd').hidden = $('endGame').hidden;
+  const alone = phase === 'sport' && Boolean(state.sport?.canPause); // against computers the menu stops the clock
+  for (const id of ['endGame', 'kartEnd', 'ppLeave', 'spLeave', 'rpLeave']) if ($(id)) setText($(id), alone && !$('endGame').hidden ? 'Pause' : 'Menu');
+  setText($('endConfirmTitle'), alone ? 'Paused' : 'Menu'); setText($('endNo'), alone ? 'Keep playing' : 'Back to game');
+  tellPause();
   $('kartLeave').hidden = !$('endGame').hidden;
   if ($('endGame').hidden || endFor !== endKey) $('endConfirm').hidden = true;
   $('newCode').hidden = !state?.leading || !lobby;
@@ -1301,14 +1315,15 @@ $('endGame').onclick = $('kartEnd').onclick = () => {
   $('endConfirm').dataset.side = pad && !pad.hidden ? (pad.dataset.side ?? 'flat') : 'flat';
   $('endMore').hidden = !$('kartPad') || $('kartPad').hidden; $('endPair').hidden = !$('endMore').hidden;
   $('restartGame').hidden = Boolean(state.tour) || Boolean(state.sport?.choosing);
-  $('endConfirm').hidden = false;
+  $('endConfirm').hidden = false; pausing = Boolean(state.sport?.canPause); pauseAsked = -Infinity;
   refresh();
   $('endNo').focus({ preventScroll: true });
 };
 $('endMore').onclick = () => { $('endConfirm').hidden = true; $('kartLeave').click(); refresh(); };
 $('endChat').onclick = () => { $('endConfirm').hidden = true; $('openChat').click(); };
 $('endSettings').onclick = () => { $('endConfirm').hidden = true; $('openSettings').click(); };
-$('endNo').onclick = () => { $('endConfirm').hidden = true; refresh(); };
+$('endNo').onclick = () => { $('endConfirm').hidden = true; pauseAsked = -Infinity; refresh(); };
+for (const id of ['settings', 'chat']) new MutationObserver(() => tellPause()).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
 $('restartGame').onclick = () => {
   if ($('endConfirm').hidden) return;
   $('endConfirm').hidden = true;

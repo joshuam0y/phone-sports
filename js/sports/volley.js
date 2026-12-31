@@ -1,5 +1,5 @@
 // Sand volleyball. See docs/SPORTS.md.
-import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, tossing, paceOf, pack, unpack, wordsFor, teamName, reading, LEAP } from './volley-core.js';
+import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, tossing, worthReplay, pack, unpack, wordsFor, teamName, reading, LEAP } from './volley-core.js';
 import { ofHere } from '../whose.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
@@ -7,11 +7,14 @@ import { createJumps, createSwings, over } from './court-near.js';
 import { createVolleyScene } from './volley-scene.js';
 
 export const SPORTS = [{ id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
+/** The spike once more, slowly: see js/replay.js. */
+export const replay = { state: true, on: (e) => Boolean(e.great), from: (e) => e.type === 'hit', lead: 0.6, tail: 0.6, speed: () => 0.45 };
 const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot of an older host; otherwise js/playout.js says how far
 const wait = (s) => (s.at === null || playout.time === null ? DELAY : Math.max(-0.25, (s.at - playout.time) / 1000));
 
 export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lead = () => 0 }) {
   const m = createMatch({ mode, players, random }), scene = createVolleyScene(canvas, m, here), tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
+  const view = { render: (dt) => scene.render(dt), event: (e) => scene.event(e) }; // js/replay.js listens in here
   let seen = 0, last = null, queue = []; scene.resize();
   const me = (id) => m.players.find((p) => p.human && p.id === id), people = m.players.filter((p) => p.human);
   const color = (t) => (m.players.find((p) => p.team === t && p.human) ?? m.players.find((p) => p.team === t)).color;
@@ -21,7 +24,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   };
   const ending = () => `${teamName(m, m.winner)} ${people.filter((p) => p.team === m.winner).length === 1 || !people.some((p) => p.team === m.winner) ? 'wins' : 'win'}!`;
   function onEvent(e) {
-    scene.event(e);
+    view.event(worthReplay(m, e) ? { ...e, great: true } : e);
     if (e.type === 'hit') { HIT[e.kind]?.(); if (e.step === 'hard') { noise(0.24, 420, 1); tone(120, 0.26, { to: 45, gain: 0.5 }); } }
     if (e.type === 'net') noise(0.14, 420, 0.5);
     if (e.type === 'sand') noise(0.2, 380, 0.55);
@@ -47,16 +50,17 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   function ahead() { for (const p of m.players) if (p.human && !p.bot && (p.over || lead(p.id))) { const a = swings.at(p.id, { t: p.actAt, at: p.actAt }, m.time); p.near = a.near === undefined ? null : a; over(p, 'leapAt', (h) => jumps.at(p.id, h, m.time)); } }
   function follow(dt) {
     if (!last) return;
-    const pace = paceOf(m), gap = last.t - wait(last) * pace - m.time; m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt * pace + gap * Math.min(1, dt * 3));
+    const gap = last.t - wait(last) - m.time; m.time += Math.abs(gap) > 0.6 ? gap : Math.max(0, dt + gap * Math.min(1, dt * 3));
     while (queue.length && queue[0].t <= m.time) unpack(m, queue.shift());
     for (const p of m.players) if (p.nx !== undefined) { const k = Math.hypot(p.nx - p.x, p.nz - p.z) > 3 ? 1 : 1 - Math.exp(-12 * dt); p.nx += p.vx * dt; p.nz += p.vz * dt; p.x += (p.nx - p.x) * k; p.z += (p.nz - p.z) * k; }
     ahead();
   }
   return {
+    view,
     update(dt) {
       dt = Math.min(Math.max(dt || 0, 0), 0.1); if (watching) follow(dt); else { step(m, dt); m.tossed = tossing(m, armOf(m.players[m.server].id)); }
       for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
-      scene.render(dt);
+      view.render(dt);
     },
     input(id, msg, lagSec = 0) { if (watching) return; if (msg?.t === 'racket') swing(m, id, { ...msg, aim: armOf(id)?.turn }, lagSec + (msg.ago ?? 0) / 1000); else if (msg?.t === 'leap') leap(m, id, lagSec, armOf(id)?.turn, msg.soft); },
     ...(watching && { near }),

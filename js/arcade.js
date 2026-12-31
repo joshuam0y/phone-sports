@@ -434,6 +434,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   /** The same game from the start, with everybody who is here now. Not in a tournament, and not while a kart track is being picked. */
+  /** One person against computers may stop the clock. With friends in the game nobody can. */
+  const canPause = (mine) => Boolean(mine?.sport) && !mine.over && !mine.choosing && mine.seats.filter((s) => s.id && !s.out).length === 1;
+  const pausedNow = (mine) => (watching ? Boolean(mine?.paused) : Boolean(mine?.paused) && canPause(mine));
   const canRestart = () => Boolean(match?.sport) && !watching && !match.over && !party().running;
   function restart() {
     if (!canRestart()) return false;
@@ -549,6 +552,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
     if (msg.t === 'restart') { if (leading) restart(); return true; }
     if (msg.t === 'next') { if (leading && match.over && !party().running) begin(); else if (leading && match.over) end(); return true; }
+    if (msg.t === 'pause') { if (match.seats.some((s) => s.id === id && !s.out) && Boolean(match.paused) !== (msg.on === true)) { match.paused = msg.on === true && canPause(match); changed(); } return true; }
     if (msg.t === 'skip') { if (match.seats.some((s) => s.id === id && !s.out)) match.replays?.stop(); return true; }
     if (match.seats.some((s) => s.id === id && s.out) || (!match.seats.some((s) => s.id === id) && players().some((p) => p.id === id && p.sitOut))) {
       if (Number.isFinite(msg.seq)) phones.get(id)?.link.send({ t: 'swingAck', seq: msg.seq });
@@ -557,7 +561,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     }
     if (msg.t === 'aim' || msg.t === 'guard' || msg.t === 'blade' || msg.t === 'steer' || msg.t === 'slide' || msg.t === 'run' || msg.t === 'reel' || msg.t === 'leap') { // no answer needed: the next one is on its way
       const seat = match.over ? null : match.seats.find((s) => s.id === id), clean = seat && match.sport && cleanInput(msg, match.def.inputs);
-      if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, lateBy(id));
+      if (clean && !match.replays?.active && !pausedNow(match)) match.sport.input(seat.pid, clean, lateBy(id));
       return true;
     }
     if (!Number.isFinite(msg.seq)) return true; // golf's own messages
@@ -565,7 +569,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const seat = match.seats.find((s) => s.id === id);
     if (!seat || !match.sport || match.over || !linkOf(id).seen(msg.seq)) return true;
     const clean = cleanInput(msg, match.def.inputs, msg.t === 'button' ? match.sport.phoneState(seat.pid).buttons : []);
-    if (clean && !match.replays?.active) match.sport.input(seat.pid, clean, lateBy(id));
+    if (clean && !match.replays?.active && !pausedNow(match)) match.sport.input(seat.pid, clean, lateBy(id));
     return true;
   }
 
@@ -582,11 +586,12 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     const mine = match;
     try {
       const anyone = watching || mine.seats.some(here);
-      const replaying = Boolean(mine.replays?.tick(dt));
+      const paused = pausedNow(mine), replaying = paused ? Boolean(mine.replays?.active) : Boolean(mine.replays?.tick(dt));
+      ui.toggleAttribute('data-paused', paused);
       ui.toggleAttribute('data-replay', replaying);
       // At the very start the game waits until everybody's phone is lined up. Whoever comes in later does that on their own.
       const early = Date.now() - mine.n < LINE_WAIT && mine.seats.some((s) => s.id && !s.out && lining(s.id));
-      if (!replaying) mine.sport.update(anyone && !early ? dt : 0);
+      if (!replaying) mine.sport.update(anyone && !early && !paused ? dt : 0);
       if (!watching) letIn(mine);
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
@@ -621,7 +626,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (seat && play) seat.told = JSON.stringify(play);
     return {
       menu, phase: 'sport', yourTurn: false, ...(match.choosing && match.options && { options: match.options }),
-      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), wait: waitOf(id), over: match.over, title: match.over ? match.sport?.result()?.title : '', stats: seat ? mine(seat.pid) : null, play },
+      sport: { id: match.def.id, n: match.n, loading: !match.sport, choosing: Boolean(match.choosing), playing: Boolean(seat), wait: waitOf(id), over: match.over, canPause: Boolean(seat) && canPause(match), paused: pausedNow(match), title: match.over ? match.sport?.result()?.title : '', stats: seat ? mine(seat.pid) : null, play },
     };
   }
 
@@ -630,7 +635,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
 
   const snapshot = () => ({
     menu,
-    arcade: match && { choosing: Boolean(match.choosing), n: match.n, id: match.def.id, mode: match.mode, ...(match.options && { options: match.options }), over: match.over, stats: statsNow(), started: match.started ?? match.seats.length, waits: waitingWords(), players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), snap: match.sport?.snapshot() ?? null },
+    arcade: match && { choosing: Boolean(match.choosing), n: match.n, id: match.def.id, mode: match.mode, ...(match.options && { options: match.options }), over: match.over, stats: statsNow(), started: match.started ?? match.seats.length, waits: waitingWords(), players: match.seats.map((s) => s.info), replay: Boolean(match.replays?.active), paused: pausedNow(match), snap: match.sport?.snapshot() ?? null },
   });
 
   /** On a watching screen. Everything comes from another computer, so nothing is taken on trust. */
@@ -656,7 +661,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       if (match.sport && s.snap) {
         try {
           if (!match.replays?.active) match.sport.applySnapshot(s.snap);
-          match.replays?.follow(s.replay === true);
+          match.replays?.follow(s.replay === true); match.paused = s.paused === true;
           s.players.forEach((p, i) => {
             const seat = match.seats[i];
             if (seat && p.handed !== seat.info.handed) { seat.info = p; match.sport.setHanded?.(p.id, p.handed); }

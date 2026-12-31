@@ -1,6 +1,6 @@
 // Draws beach volleyball: the beach, the players, the ball and the rings that show when and where to play it.
 import * as THREE from '../../vendor/three.module.js';
-import { COURT, ballPos, serveHold, paceOf, windowOf } from './volley-core.js';
+import { COURT, ballPos, serveHold, winning, windowOf } from './volley-core.js';
 import { VolleyPlayer } from './volley-players.js';
 import { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, light } from './rally-venues.js';
 import { randomAvatar } from '../avatar.js';
@@ -91,7 +91,7 @@ export function createVolleyScene(canvas, match, here = () => null) {
     const low = match.phase === 'serve' && match.players[match.server].team === v.team ? 1 : 0; v.low = v.first ? low : v.low + (low - v.low) * damp(2.5, dt);
     v.x += (x - v.x) * (v.first ? 1 : damp(2, dt)); v.first = false;
     const { z, up } = eyeOf(aspect);
-    // A winning spike: the camera leans in on the ball while time runs slowly. A power hit gives it a small knock.
+    // A winning spike: the camera leans in on the ball. A power hit gives it a small knock.
     const b = ballPos(match), jolt = Math.sin(time * 70) * shake * 0.14;
     v.cam.fov = 47 - 13 * close; v.cam.position.set(v.x, up + jolt, s * z); v.cam.lookAt(lerp(v.x * 0.5, b.x, close * 0.7), lerp(1.75 - v.low * 1.1, b.y, close * 0.4) + jolt, lerp(-s * 1.2, b.z, close * 0.6)); v.cam.near = Math.max(0.1, Math.min(z - COURT.L / 2 - 3.6, up * 1.3)); v.cam.aspect = aspect; v.cam.updateProjectionMatrix(); v.cam.updateMatrixWorld();
   }
@@ -144,7 +144,7 @@ export function createVolleyScene(canvas, match, here = () => null) {
     },
     render(dt) {
       if (dead) return;
-      time += dt; shake = Math.max(0, shake - dt * 4); close += ((paceOf(match) < 1 || (match.phase === 'point' && match.ball?.win && match.time - match.phaseAt < 0.35) ? 1 : 0) - close) * damp(7, dt); joy = Math.max(0, joy - dt * (match.phase === 'over' ? 0.12 : 0.5)); if (tuner.tick()) resize();
+      time += dt; shake = Math.max(0, shake - dt * 4); close += ((winning(match) || (match.phase === 'point' && match.ball?.win && match.time - match.phaseAt < 0.35) ? 1 : 0) - close) * damp(7, dt); joy = Math.max(0, joy - dt * (match.phase === 'over' ? 0.12 : 0.5)); if (tuner.tick()) resize();
       venue.crowd.update(time, Math.min(1, joy)); drawBall(dt); drawCues(); drawPeople(dt);
       if (puff.visible) { const a = (puff.userData.age += dt) / 0.45; puff.scale.setScalar(0.2 + 0.8 * a); puff.material.opacity = 0.8 * (1 - a); if (a >= 1) puff.visible = false; }
       for (let i = pops.length - 1; i >= 0; i--) { const m = pops[i], a = (m.userData.age += dt), k = smooth(0, 0.12, a) * (1 + 0.2 * smooth(0.2, 0, a)); m.position.y += dt * 0.5; m.scale.set(2.6 * k + 1e-4, 0.65 * k + 1e-4, 1); m.material.opacity = smooth(1.1, 0.7, a); if (a > 1.1) { m.material.dispose(); m.removeFromParent(); pops.splice(i, 1); } }

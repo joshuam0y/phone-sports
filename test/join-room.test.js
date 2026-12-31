@@ -141,3 +141,13 @@ test('plain words: one line and at most one button, also when it fails', () => {
   assert.equal(waitWords('next')[0], 'You’re in the next game'); assert.equal(waitWords('soon')[0], 'You’re in!');
   assert.equal(hostQuestion({ waiting: ['Dad', 'Mom'], canRestart: true }).words, 'Dad and Mom are waiting. Restart with them?');
 });
+
+test('pause: one person against computers can stop the clock, two people cannot, and a new friend starts it again', async () => {
+  const r = await room({ n: 1, letIn: false, sport: 'boxing', mode: 'versus' }), sport = globalThis.__sport, given = []; sport.update = (dt) => given.push(dt);
+  const frame = () => { r.arcade.frame(0.05); return given.at(-1); }, said = () => r.arcade.stateFor('u0').sport;
+  assert.equal(frame(), 0.05); assert.equal(said().canPause, true);
+  r.arcade.input('u0', { t: 'pause', on: true }, true); assert.equal(frame(), 0); assert.equal(said().paused, true); assert.equal(r.arcade.snapshot().arcade.paused, true);
+  r.arcade.input('u0', { t: 'pause', on: false }, true); assert.equal(frame(), 0.05); assert.equal(said().paused, false);
+  const two = await room({ n: 2, sport: 'boxing', mode: 'versus' }); two.arcade.input('u0', { t: 'pause', on: true }, true);
+  assert.equal(two.arcade.stateFor('u0').sport.canPause, false); assert.equal(two.arcade.stateFor('u0').sport.paused, false);
+});
