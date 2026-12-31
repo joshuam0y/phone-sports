@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CATALOG, sportById, usualMode } from '../js/catalog.js';
+import { CATALOG, SIDE_ASK, modesFor, sportById, usualMode } from '../js/catalog.js';
 import { GROUPS } from '../js/groups.js';
 import { SPOTS, colorOf, pageBefore, pageOf, pages, questionsFor } from '../js/phone-menu.js';
 import { questionOf, askMode } from '../js/vote.js';
@@ -32,11 +32,13 @@ test('the usual choice is on the page of the game, and every other one is there 
     if (s.id === 'karts') { assert.equal(q.way, 'way'); continue; }
     if (q.main.length) assert.ok(q.main.includes(usual), `${s.id} shows ${usual}`);
     assert.ok(q.main.length <= 5, `${s.id}: few choices at once`);
-    if (q.main.length && q.main.length < s.modes.length) assert.ok(q.asks.includes('mode'), `${s.id} has the rest behind More`);
+    if (q.main.length && q.main.length < modesFor(s, players).length) assert.ok(q.asks.includes('mode'), `${s.id} has the rest behind More`);
     for (const m of s.modes) if (q.main.length) assert.ok(questionsFor(s, m.id, players).main.includes(m.id), `${s.id}: what is chosen shows`);
   }
   assert.deepEqual(questionsFor(sportById('basketball'), 'one', 1).asks, ['end', 'court']);
-  assert.deepEqual(questionsFor(sportById('tennis'), 'versus', 2).main, [], 'with friends the big screen picks the way to play');
+  const two = questionsFor(sportById('tennis'), 'versus', 2);
+  assert.deepEqual(two.main, ['normal', 'versus', 'doubles'], 'friends choose: together or against each other'); assert.equal(two.ask, SIDE_ASK);
+  assert.ok(!two.asks.includes('mode'), 'and not how good the computer is');
 });
 test('the phone asks in the words of the vote on the big screen', () => {
   for (const id of ['golf', 'track', 'baseball']) assert.ok(questionOf({ step: 'mode', sport: id }).toLowerCase().endsWith(askMode(id).toLowerCase()));

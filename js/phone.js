@@ -1,4 +1,5 @@
 // Phone controller. phone.html loads this on iPhones and Android phones.
+import { createAwake } from './awake.js';
 import { VERSION, watchForUpdates } from './update.js';
 import { QUICK, REACTIONS, cleanText } from './chat.js';
 import { SwingDetector } from './swing.js';
@@ -135,11 +136,8 @@ function whack(power) {
 }
 
 // ---------- keeping the screen awake ----------
-let wakeLock;
-async function stayAwake() {
-  if (screen === 'home' || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
-  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* low battery, or before iOS 16.4 */ }
-}
+const awake = createAwake({ wanted: () => screen !== 'home' });
+const stayAwake = () => awake.look();
 
 // ---------- motion sensors ----------
 let listening = false;

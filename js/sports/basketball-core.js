@@ -31,7 +31,7 @@ export function routeFor(j, m) {
 }
 
 export function createBasketball(options) {
-  if (options.mode === 'one' || options.mode === 'two') return createHoopsGame(options);
+  if (['one', 'two', 'mates'].includes(options.mode)) return createHoopsGame(options);
   const g = createMatch({ ...options, mode: 'racks' }, () => ({
     score: 0, made: 0, shots: 0, streak: 0, long: 0, x: 0, z: 9, state: 'wait', since: 0, at: 0, ball: 0, slot: 0, shift: 0, sway: 0, flicks: [], clean: 0, last: null, tip: 0, money: CONTEST.money, sure: false,
   }));

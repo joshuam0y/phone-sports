@@ -1,5 +1,5 @@
 // The phone while somebody tries a move before the game: big words, what to change, the moving player when it does not work,
-// and always a Skip. What counts as done is in try-moves.js.
+// and then a button to go on, so nobody gets stuck. Everybody tries it: there is no Skip. What counts as done is in try-moves.js.
 import { iconOf, sportById } from './catalog.js';
 import { clipOf, createTry } from './try-moves.js';
 
@@ -10,7 +10,7 @@ const SWINGING = 220, AFTER = 350; // deg/s and ms: a touch in the middle of a s
 /** look(): this player's {avatar, color}. onMove(id): they are at this one. onPoint(x, y): where the phone points. prepare(detector): the middle it was lined up with. onDone(n). */
 export function createTrySheet({ make, setText, look, sound, onMove, onPoint, prepare, onDone }) {
   const box = make(`<section id="tryIt" role="dialog" aria-modal="true" aria-labelledby="tryMoveWords" hidden><div>
-    <header><b id="tryMoveCount"></b><button type="button" id="tryMoveSkip" class="quiet">Skip</button></header>
+    <header><b id="tryMoveCount"></b></header>
     <div id="tryMoveSay"><h2 id="tryMoveWords" role="status"></h2><p id="tryMoveHint" role="status"></p></div>
     <div id="tryMoveStage" aria-hidden="true"></div>
     <button type="button" id="tryMoveNext" class="big" hidden>Go on</button>
@@ -61,7 +61,6 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
   function close() { if (!go) return; go.skip(); go = null; clearInterval(timer); stopCoach(); stage.replaceChildren(); finger = null; box.hidden = true; }
 
   const step = (what) => { if (!go) return; what(go, clock()); paint(); };
-  q('#tryMoveSkip').onclick = () => { if (!busy()) step((g) => g.skip()); };
   q('#tryMoveNext').onclick = () => { if (!busy()) step((g, t) => g.next(t)); };
   box.addEventListener('pointerdown', (e) => {
     if (!go || finger !== null || e.target.closest('button')) return;

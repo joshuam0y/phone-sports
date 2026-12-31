@@ -19,12 +19,12 @@ export const MODES_OF_BALL = ['hold', 'pass', 'shot', 'loose', 'dunk', 'dead'];
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), out = (b) => Math.hypot(b.x, b.z);
 
 export function createHoopsGame(options) {
-  const size = options.mode === 'two' ? 2 : 1;
+  const size = options.mode === 'one' ? 1 : 2;
   const extra = () => ({ x: 0, z: 9, face: Math.PI, act: 'bench', since: 0, leapAt: -9, push: 0, lane: 1, stun: 0, stealAt: -9, crossAt: -9, handAt: -9, doing: 0, score: 0, points: 0, made: 0, shots: 0, threes: 0, shift: 0, sway: 0, flicks: [], last: null, think: 1, fire: 0, jumpIn: 0 });
   const g = createMatch({ ...options, mode: options.mode }, extra), { players, random } = g, chance = (v) => random() < v;
   g.noBest = true; g.size = size; g.end = ENDS.find((e) => e.id === options.end) ?? ENDS[0];
   const place = COURTS.findIndex((c) => c.id === options.court); g.court = place < 0 ? Math.floor(random() * COURTS.length) : place;
-  const bodies = players.map((p, i) => Object.assign(p, { k: i, team: i % 2, cpu: false }));
+  const bodies = players.map((p, i) => Object.assign(p, { k: i, team: options.mode === 'mates' ? 0 : i % 2, cpu: false }));
   let made = 0;
   for (const team of [0, 1]) while (bodies.filter((b) => b.team === team).length < size) bodies.push({ ...extra(), k: bodies.length, team, cpu: true, id: `c${made}`, name: size === 1 ? 'Computer' : `Computer ${++made}`, color: TEAMS[team].color, connected: true, left: false });
   g.bodies = bodies;

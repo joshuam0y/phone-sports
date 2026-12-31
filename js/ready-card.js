@@ -53,22 +53,24 @@ export function createReadyCard(box, { player, people = () => null }) {
         left.append(stage, make('b', 'rc-press', pressFor(sport.id, b.mode)));
         parts = { who: make('div', 'rc-who'), left: make('p', 'rc-left'), stage, now: make('div', 'rc-now'), move: '' };
         parts.now.append(make('small'), make('b'));
-        words.append(make('small', '', `Up next · ${modeOf(sport, b.mode)}`), make('h2', '', sport.name), make('p', '', sport.blurb), make('p', 'rc-tip', `Tip: ${String(b.tip ?? '').slice(0, 90)}`), parts.now, parts.who, parts.left);
+        words.append(make('small', '', `Up next · ${modeOf(sport, b.mode, b.list?.length)}`), make('h2', '', sport.name), make('p', '', sport.blurb), make('p', 'rc-tip', `Tip: ${String(b.tip ?? '').slice(0, 90)}`), parts.now, parts.who, parts.left);
         box.replaceChildren(left, words);
         const kind = lessonsFor(sport.id, b.mode)[0];
         if (kind) demo(stage, LESSONS[kind]);
       }
-      const list = Array.isArray(b.list) ? b.list : [], busy = list.find((p) => !p.done && moveOf(p.move) && here(p.id)), move = busy ? moveOf(busy.move) : null, key = busy ? `${busy.id}/${busy.move}` : '';
+      const list = Array.isArray(b.list) ? b.list : [], busy = list.find((p) => !p.done && !p.tried && moveOf(p.move) && here(p.id)), move = busy ? moveOf(busy.move) : null, key = busy ? `${busy.id}/${busy.move}` : '';
       box.toggleAttribute('data-try', Boolean(move));
       if (move) { parts.now.firstChild.textContent = `${busy.name}, try it`; parts.now.lastChild.textContent = move.say; }
       if (key && key !== parts.move) { parts.move = key; stop(); demo(parts.stage, clipOf(busy.move), people(busy.id) ?? player()); }
-      parts.who.replaceChildren(...(Array.isArray(b.list) ? b.list.slice(0, 8) : []).map((p) => {
-        const chip = make('span', p.done ? 'done' : '', p.done ? `✓ ${p.name}: ready` : moveOf(p.move) ? `${p.name}: try ${moveOf(p.move).to}` : p.name);
+      const crew = list.slice(0, 8), chipOf = (p) => {
+        const chip = make('span', p.done ? 'done' : '', p.done ? `✓ ${p.name}: ready` : p.tried ? `${p.name}: tried it` : moveOf(p.move) ? `${p.name}: try ${moveOf(p.move).to}` : p.name);
         chip.style.setProperty('--c', p.color);
         return chip;
-      }));
+      }, teams = Array.isArray(b.teams) ? b.teams.map((t) => t.map((q) => crew.find((p) => p.id === q.id)).filter(Boolean)) : null;
+      parts.who.toggleAttribute('data-teams', Boolean(teams));
+      parts.who.replaceChildren(...(teams ? [...teams[0].map(chipOf), make('b', '', 'against'), ...teams[1].map(chipOf)] : crew.map(chipOf)));
       for (const [id, d] of dots) if (!b.list?.some((p) => p.id === id)) { d.remove(); dots.delete(id); }
-      parts.left.textContent = Number.isFinite(b.left) ? `Starts in ${clockText(b.left)}` : 'Look at your phone';
+      parts.left.textContent = Number.isFinite(b.left) ? `Starts in ${clockText(b.left)}` : list.some((p) => p.tried) ? 'It starts when everybody has tried it' : 'Look at your phone. Everybody tries it first';
     },
     hide() { if (shown === null) return; sky.replaceChildren(); dots.clear(); stop(); shown = null; box.replaceChildren(); },
   };

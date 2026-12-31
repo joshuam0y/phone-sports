@@ -1,6 +1,6 @@
 // Picking a game on the phone: big round pictures, first the kind of game, then the game.
 // The same grid is used for one game and for the games of a tournament. Styles in css/menu.css.
-import { CATALOG, friendsPick, iconOf, optionsFor, sportById } from './catalog.js';
+import { CATALOG, SIDE_ASK, friendsPick, iconOf, modesFor, nameOf, optionsFor, sidesOf, sportById } from './catalog.js';
 import { GROUPS, groupOf } from './groups.js';
 import { askMode } from './vote.js';
 
@@ -35,13 +35,16 @@ export const pageName = (page) => (page === 'more' ? MORE.name : spotById(page)?
 
 // The few ways to play that most people want. The rest is behind More; what is chosen always shows.
 const MAIN = { golf: ['any', 'mini', 'pin', 'drive'], track: ['meet', 'hept'], hunting: ['points', 'team', 'draw'], sword: ['duel', 'fight', 'crowd', 'slice'] };
+const listsOf = (sport, mode) => optionsFor(sport, mode).filter((o) => o.choices.length > 1).map((o) => o.id);
+/** Every way to play that is good for this many people, and the one that is chosen. */
+const waysFor = (sport, mode, players) => { const fit = modesFor(sport, players).map((m) => m.id); return sport.modes.map((m) => m.id).filter((id) => fit.includes(id) || id === mode); };
 /** What the page of one game asks: {main: modes to show, asks: the questions behind More}. Karts ask for the track before the race. */
 export function questionsFor(sport, mode, players) {
   if (sport.id === 'karts') return { main: [], way: 'way', asks: [] };
-  const own = players < 2 || friendsPick(sport.id), all = own && sport.modes.length > 1 ? sport.modes.map((m) => m.id) : [];
+  const own = players < 2 || friendsPick(sport.id), all = own && sport.modes.length > 1 ? waysFor(sport, mode, players) : [], sides = sidesOf(sport, players);
   const few = (MAIN[sport.id] ?? all).filter((id) => all.includes(id) && (MAIN[sport.id] || players > 1 || !['versus', 'doubles'].includes(id)));
   const main = all.filter((id) => few.includes(id) || id === mode);
-  return { main, way: null, asks: [...(main.length < all.length ? ['mode'] : []), ...optionsFor(sport, mode).filter((o) => o.choices.length > 1).map((o) => o.id)] };
+  return { main, way: null, ask: sides && !MAIN[sport.id] ? SIDE_ASK : askMode(sport.id), asks: [...(main.length < all.length ? ['mode'] : []), ...listsOf(sport, mode)] };
 }
 
 const picture = (icon) => `<svg viewBox="0 0 64 64" aria-hidden="true">${icon}</svg>`; // our own drawings
@@ -91,7 +94,7 @@ export function createGameMenu({ make, setText, choose, option, play, closed }) 
   const grid = createGrid(q('pickTiles'), { onSport(id) { choose(id); step = 'game'; paint(); }, onPage() { if (step === 'games') paint(); } });
   const now = () => { const sport = sportById(menu.sport); return { sport, ...questionsFor(sport, menu.mode, state?.players ?? 1) }; };
   const askOf = (sport, id) => (id === 'mode' ? askMode(sport.id) : sport.options.find((o) => o.id === id).ask);
-  const chosen = (sport, id) => (id === 'mode' ? sport.modes.find((m) => m.id === menu.mode) : sport.options.find((o) => o.id === id).choices.find((c) => c.id === state?.options?.[id]))?.name ?? 'Surprise me';
+  const chosen = (sport, id) => (id === 'mode' ? { name: nameOf(sport.modes.find((m) => m.id === menu.mode), state?.players ?? 1) } : sport.options.find((o) => o.id === id).choices.find((c) => c.id === state?.options?.[id]))?.name ?? 'Surprise me';
   function back() {
     const { asks: list } = now();
     if (step === 'games') { const to = pageBefore(grid.page); if (to) grid.show(to); else { sheet.hidden = true; closed(); } return; }
@@ -101,7 +104,7 @@ export function createGameMenu({ make, setText, choose, option, play, closed }) 
   }
   function paint() {
     if (sheet.hidden) return;
-    const { sport, main, way, asks: list } = now(), games = step === 'games';
+    const { sport, main, way, ask, asks: list } = now(), people = state?.players ?? 1, games = step === 'games';
     if (!games && !['game', 'more', ...list].includes(step)) step = 'game'; // the list went away with another way to play
     grid.mark([sport.id]);
     setText(q('sportsTitle'), games ? pageName(grid.page) || 'What do we play?' : step === 'game' ? sport.name : step === 'more' ? 'More' : askOf(sport, step));
@@ -110,9 +113,10 @@ export function createGameMenu({ make, setText, choose, option, play, closed }) 
     if (games) return;
     if (q('pickIcon').dataset.sport !== sport.id) { q('pickIcon').dataset.sport = sport.id; q('pickIcon').style.setProperty('--c', colorOf(sport)); q('pickIcon').innerHTML = iconOf(sport); }
     q('pickGame').dataset.step = step === 'game' ? 'game' : 'ask';
-    setText(q('pickWords'), step !== 'game' ? '' : way ? sport.options.find((o) => o.id === way).ask : main.length ? askMode(sport.id) : sport.blurb);
+    setText(q('pickWords'), step !== 'game' ? '' : way ? sport.options.find((o) => o.id === way).ask : main.length ? ask : sport.blurb);
     modes.hidden = step !== 'mode' && !(step === 'game' && main.length);
-    for (const b of modes.children) b.hidden = step !== 'mode' && !main.includes(b.dataset.mode);
+    const ways = waysFor(sport, menu.mode, people);
+    for (const b of modes.children) { b.hidden = !(step === 'mode' ? ways : main).includes(b.dataset.mode); setText(b, nameOf(sport.modes.find((m) => m.id === b.dataset.mode), people) ?? b.textContent); }
     const row = step === 'game' ? way : list.includes(step) && step !== 'mode' ? step : null;
     options.hidden = !row;
     for (const r of options.children) r.hidden = r.dataset.list !== row;

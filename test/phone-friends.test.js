@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { sportById, friendsPick } from '../js/catalog.js';
+import { sportById, friendsPick, nameOf } from '../js/catalog.js';
 
 test('the phone finishes drawing the menu alone and with friends', () => {
   const source = readFileSync(new URL('../js/phone-arcade.js', import.meta.url), 'utf8');
@@ -17,7 +17,7 @@ test('the phone finishes drawing the menu alone and with friends', () => {
         return nodes.get(name);
       };
       const context = {
-        $, sportById, friendsPick, menu: { sport: id, mode: sport.modes[0].id },
+        $, sportById, friendsPick, nameOf, menu: { sport: id, mode: sport.modes[0].id },
         state: { phase: 'lobby', leading: true, players, leader: 'Josh' },
         paintTour: () => false, card: { hidden: false, dataset: { sport: id }, style: {}, lastElementChild: {}, querySelector: () => ({}) },
         sheet: {}, text: (v) => v ?? '', iconOf: () => '',
@@ -25,7 +25,7 @@ test('the phone finishes drawing the menu alone and with friends', () => {
       };
       vm.runInNewContext(body + '\npaintMenu();', context);
       if (players >= 2 && id !== 'karts') {
-        const picks = ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee'].includes(id); // these are chosen by the leader, the rest start in the standard mode
+        const picks = ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee', 'tennis', 'boxing'].includes(id); // these are chosen by the leader, the rest start in the standard mode
         assert.equal($('pickModes').hidden, !picks, id);
         assert.equal($('setModes').hidden, !picks, id);
       }

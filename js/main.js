@@ -1,3 +1,5 @@
+import { createAwake } from './awake.js';
+import { hasTeams, inOrder, swapped, teamsOf } from './teams.js';
 import { createHeartbeat } from './heartbeat.js';
 import { createComings, createNews } from './comings.js';
 import { cleanArm, setArm } from './arm-live.js';
@@ -101,6 +103,7 @@ const arcade = createArcade({
   playersHere: () => playersHere(), seenLate: (id) => seenLate(id), lead: (as) => (room?.nearby?.(as) ? lateBy[as] ?? 0 : 0),
   follow: (ids) => stands.follow(ids), lining: (id) => liningUp.has(id) && performance.now() < liningUp.get(id),
   canPick: () => game.phase === 'lobby' && !brief && !votes.on,
+  order: (list) => inOrder(list, teamOrder),
   onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
   onEnd(winners) { game.players = game.players.filter((p) => phones.has(p.id)); view.resize(); backInPark(winners); },
   onResult(result, seats, humanWon, stats) {
@@ -156,7 +159,8 @@ const votes = createVoteRoom({
   onRound(sport, mode, options) { party.chosen(sport, mode, options); if (!party.needsVote) toast(party.programme, 5000); start(); },
   onCancel(inTour) { if (inTour) party.stop(); },
 });
-let brief = null;     // the get-ready screen: {n, sport, mode, keys, tip, until, ready: Set of ids, known: ids that had the lesson before}
+let teamOrder = [];   // ids in the order the players were put into teams, see teams.js
+let brief = null;     // the get-ready screen: {n, sport, mode, keys, tip, until, tried and ready: Sets of ids, known: ids that had the lesson before}
 let briefSeen = null; // on a watching screen: what the host said about it
 const taught = new Map(); // player id -> Set of lessons seen in this room
 let standKey = ''; // how many people stood at each game the last time it was looked at
@@ -347,7 +351,13 @@ function handleInput(id, msg, link) {
     // The leader still moves the game on, even while sitting out.
     if (!(msg.t === 'next' && id === leader)) return;
   }
-  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); if (!brief.ready.size) brief.until = Math.min(brief.until, Date.now() + BRIEF_WAIT); brief.ready.add(id); changed(); } return; }
+  if (msg.t === 'tried') { if (brief && msg.n === brief.n && !sender?.sitOut) { learned(id); brief.tried.add(id); changed(); } return; }
+  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); brief.tried.add(id); brief.ready.add(id); changed(); } return; }
+  if (msg.t === 'swap') { // who plays with whom
+    const next = brief && msg.n === brief.n && brief.teams && !sender?.sitOut ? swapped(inOrder(students(), teamOrder), msg.a, msg.b) : null;
+    if (next) { teamOrder = next; brief.until = Math.max(brief.until, Date.now() + BRIEF_WAIT / 3); sound.event('step'); changed(); }
+    return;
+  }
   if (msg.t === 'try') { if (brief && msg.n === brief.n && moveOf(msg.move) && !sender?.sitOut) { brief.trying.set(id, msg.move); changed(); } return; }
   if (msg.t === 'line' && typeof msg.on === 'boolean') { if (msg.on) liningUp.set(id, performance.now() + 3000); else liningUp.delete(id); paintX(); sendSnapshot(); return; }
   if (votes.input(id, msg, id === leader)) return;
@@ -556,7 +566,7 @@ function comingUp() {
 }
 const keysFor = (next) => (next ? lessonKeys(next.sport, next.mode) : []);
 const knows = (id) => brief.keys.every((k) => taught.get(id)?.has(k));
-const BRIEF_WAIT = globalThis.__briefWait ?? 30000; // then it starts without the ones who are not ready
+const BRIEF_WAIT = globalThis.__briefWait ?? 30000; // once everybody has tried it: then it starts without the ones who are not ready
 let briefs = 0, briefTimer;
 function learned(id) {
   if (!taught.has(id)) taught.set(id, new Set());
@@ -568,16 +578,21 @@ const students = () => game.players.filter((p) => phones.has(p.id) && !p.sitOut)
 function settleBrief() {
   if (!brief) return;
   const next = comingUp();
+  if (triedAll() && !brief.all) { brief.all = true; brief.until = Date.now() + BRIEF_WAIT; }
   if (game.phase !== 'lobby' || arcade.active || !students().length || next?.sport !== brief.sport || keysFor(next).join() !== brief.keys.join()) brief = null;
   else if (students().every((p) => brief.ready.has(p.id))) { brief = null; play(); }
 }
-const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: brief.ready.size || brief.quick ? Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)) : null, // nobody waits yet
-  list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id), move: brief.ready.has(p.id) ? null : brief.trying.get(p.id) ?? null })) };
+const triedAll = () => students().every((p) => brief.tried.has(p.id));
+/** Nobody can start the game over somebody's head while they learn it, unless they have walked away. */
+const mayStart = () => Boolean(brief && (triedAll() || Date.now() - brief.n > BRIEF_WAIT * 2));
+const teamsView = () => (brief.teams ? teamsOf(inOrder(students(), teamOrder)).map((t) => t.map((p) => ({ id: p.id, name: p.name, color: p.color }))) : null);
+const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, can: mayStart(), teams: teamsView(), left: brief.all ? Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)) : null, // no clock while somebody is still trying
+  list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id), tried: brief.tried.has(p.id), move: brief.tried.has(p.id) ? null : brief.trying.get(p.id) ?? null })) };
 function countBrief() {
   clearInterval(briefTimer);
   briefTimer = setInterval(() => {
     if (!brief) clearInterval(briefTimer);
-    else if (Date.now() >= brief.until) start();
+    else if (Date.now() >= brief.until) { brief = null; play(); changed(); }
     else changed();
   }, 1000);
 }
@@ -595,15 +610,20 @@ function start() {
   if (game.phase !== 'lobby' || !game.players.length || arcade.active || votes.on) return;
   if (cannotStart()) return;
   if (party.needsVote) { const t = party.view(); votes.round(t.sports, t.total); return; }
+  if (brief && !mayStart()) return; // everybody tries it first
+  if (!brief && arcade.menu?.sport === 'karts' && !party.view() && !arcade.voted) { // friends vote on the track; a battle has a place of its own
+    const { sport, options } = arcade.plan();
+    if (options?.way !== 'battle' && votes.track(sport, options)) return;
+  }
   if (!brief) {
     const next = comingUp(), keys = keysFor(next);
     if (keys.length && students().length) {
       endPractice();
       range = null;
-      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys, tip: tipOf(next.sport, briefs++), ready: new Set(), trying: new Map() };
+      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys, tip: tipOf(next.sport, briefs++), tried: new Set(), ready: new Set(), trying: new Map(), all: false };
+      brief.teams = hasTeams({ sport: next.sport, mode: next.mode, options: next.sport === 'karts' && !party.view() ? arcade.plan().options : null }, students().length);
       brief.known = new Set(students().filter((p) => knows(p.id)).map((p) => p.id));
-      brief.quick = students().every((p) => brief.known.has(p.id)); // the first time takes a while: the clock runs from the first one who is ready
-      brief.until = Date.now() + BRIEF_WAIT * (brief.quick ? 1 : 3);
+      brief.until = Date.now() + BRIEF_WAIT * 6; // everybody walked away, the host too
       countBrief();
       changed();
       return;
@@ -765,7 +785,7 @@ function changed() {
     if (!me) continue;
     const sitting = Boolean(me.sitOut || (arcade.active ? arcade.satOut(id) || isFan(id) && !arcade.choosing() : game.phase !== 'lobby' && me.golfOut));
     const blocked = game.players.some((p) => p.sitOut) && nobodyPlaying(game.players);
-    const myAction = brief ? { label: 'Start now', ready: true } : action;
+    const myAction = brief ? { label: 'Start now', ready: mayStart() } : action;
     link.send({
       t: 'state',
       phase: game.phase,
@@ -800,7 +820,7 @@ function changed() {
       watch: arcade.active && isFan(id) ? watchView(id) : null,
       nobodyPlaying: blocked,
       vote: votes.viewFor(id),
-      brief: lesson && !me.sitOut ? { ...lesson, done: brief.ready.has(id), short: brief.known.has(id) } : null,
+      brief: lesson && !me.sitOut ? { ...lesson, me: id, tried: brief.tried.has(id), done: brief.ready.has(id), short: brief.known.has(id) } : null,
       sound: sound.state(), announcer: sound.announcerOn(),
       replay: Boolean(golfReplay?.on),
       ...arcade.stateFor(id),
@@ -1064,6 +1084,7 @@ let previous = performance.now();
 let resting = false;
 const heart = createHeartbeat(frame, () => !watching && (phones.size > 0 || watchers.size > 0));
 document.addEventListener('visibilitychange', heart.look);
+createAwake({ wanted: () => watching || phones.size > 0 }); // nobody touches a computer while they play with their phones
 function frame(now) {
   if (watching) playout.tick(now);
   bubbles.frame(now, headOf);

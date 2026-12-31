@@ -2,7 +2,7 @@
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
 import { createLevels, showLevel } from './levels.js';
 import { createShout, SHOUTS } from './phone-shout.js';
-import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
+import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, nameOf, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
@@ -89,17 +89,17 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <h2 id="tourTitle">Tournament</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Games"></div>
     <button type="button" id="tourSurprise">Surprise me</button><footer><button type="button" id="tourCancel" class="quiet">Back</button><button type="button" id="tourStart" class="big"></button></footer></div></section>`);
   $('settings').before(tourSheet);
-  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => tryIt(n), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h) });
+  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => tryIt(n), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h), onSwap: (n, a, b) => send({ t: 'swap', n, a, b }) });
   const vote = createPhoneVote({ make, setText, send, sound, refresh, centre: () => { if (!voteLiner) return; lined = null; voteLiner.lined = null; voteLiner.expect(`centre${++lines}`); navigator.vibrate?.(30); sound.tone(660, 990, 0.12, 0.25); } });
-  // After the card they do it once, and only then they are ready.
+  // After the card they do it once; then the card asks again whether they are ready to play.
   const trying = createTrySheet({ make, setText, look, sound,
-    onMove: (move) => send({ t: 'try', n: trying.n, move }), onDone: (n) => { send({ t: 'ready', n }); refresh(); },
+    onMove: (move) => send({ t: 'try', n: trying.n, move }), onDone: (n) => { send({ t: 'tried', n }); if (state?.brief?.n === n) { state.brief.tried = true; lesson.follow(state.brief, { leading: state.leading, hand }); } refresh(); },
     prepare(detector) { if (detector?.kind !== 'hunt') return; detector.lined = lined; detector.expect(`centre${++lines}`); },
     onPoint(x, y) { if (performance.now() - lineAt < POINT_MS) return; lineAt = performance.now(); stream({ t: 'line', x: round(x), y: round(y) }); } });
   function tryIt(n) {
     const b = state?.brief;
     if (lineUp.open || (trying.open && trying.n === n)) return; // one thing at a time
-    if (b?.n !== n || !movesFor(b.sport, b.mode).length) { send({ t: 'ready', n }); return; }
+    if (b?.n !== n || b.tried || !movesFor(b.sport, b.mode).length) { send({ t: 'ready', n }); return; }
     lesson.rest(); trying.start({ n, sport: b.sport, mode: b.mode, short: Boolean(b.short), handed: hand, strength: fullRate() / NORMAL_RATE });
   }
   /** The lesson of what is on now, whenever somebody asks for it. */
@@ -181,7 +181,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     card.disabled = !state?.leading;
     card.lastElementChild.hidden = !state?.leading;
     setText(card.querySelector('b'), s.name);
-    setText(card.querySelector('small'), mode?.name ?? s.blurb);
+    setText(card.querySelector('small'), nameOf(mode, state?.players) ?? s.blurb);
     if ($('pickModes').dataset.sport !== s.id) {
       $('pickModes').dataset.sport = s.id;
       $('pickModes').replaceChildren(...s.modes.map((m) => {
@@ -193,7 +193,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     for (const b of $('pickModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
     // The same choice in the settings, so that changing the level never needs the sport list.
     const free = Boolean(state?.leading) && state.phase === 'lobby' && !state.tour;
-    setText($('setGame'), `${s.name}: ${mode?.name ?? ''}`);
+    setText($('setGame'), `${s.name}: ${nameOf(mode, state?.players) ?? ''}`);
     if ($('setModes').dataset.sport !== s.id) { $('setModes').dataset.sport = s.id; $('setModes').replaceChildren(...[...$('pickModes').children].map((b) => b.cloneNode(true))); }
     for (const b of $('setModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
     // With friends most sports start in their standard mode. Golf, Hunting and Track & Field can be picked. Karts pick a track before the race.
@@ -503,7 +503,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     paintOptions();
     paintPicker();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
-    if (trying.open && (state?.phase !== 'lobby' || state.brief?.n !== trying.n || state.brief.done || state.sitting)) trying.close(); // the game starts, or somebody went back
+    if (trying.open && (state?.phase !== 'lobby' || state.brief?.n !== trying.n || state.brief.tried || state.brief.done || state.sitting)) trying.close(); // the game starts, or somebody went back
     if (state?.phase === 'lobby') { // before every game, and before the first vote of a visit
       const b = state.brief, soon = b?.x && !b.done && linedFor !== b.n && !['steer', 'slide', 'run'].includes(sportById(b.sport)?.inputs[0]); // a kart finds its middle in the countdown, a paddle has none
       if (soon) { linedFor = b.n; fresh = true; startLine(); } else if (!asked && vote.pointing) startLine();

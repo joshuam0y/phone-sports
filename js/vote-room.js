@@ -31,6 +31,8 @@ export function createVoteRoom({ watching, players, voters, lining = () => [], a
 
   return {
     round,
+    /** The host has picked the sport; which track is for everybody to say. False when there is nobody to vote with. */
+    track: (sport, options) => voters().length > 1 && open({ start: 'mode', sport, options }),
     get on() { return Boolean(watching ? seen : vote); },
     /** True when the message was about the vote, or must not reach anything else while there is one. */
     input(id, msg, leading) {

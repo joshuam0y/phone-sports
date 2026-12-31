@@ -151,3 +151,11 @@ test('pause: one person against computers can stop the clock, two people cannot,
   const two = await room({ n: 2, sport: 'boxing', mode: 'versus' }); two.arcade.input('u0', { t: 'pause', on: true }, true);
   assert.equal(two.arcade.stateFor('u0').sport.canPause, false); assert.equal(two.arcade.stateFor('u0').sport.paused, false);
 });
+
+test('a friend\'s computer waits for the track and then shows the one that is raced, never another', async () => {
+  const r = await room({ sport: 'karts', mode: 'park' }), far = createArcade({ ...r.base, watching: true, phones: new Map(), players: () => r.players }), send = () => far.applySnapshot(JSON.parse(JSON.stringify(r.arcade.snapshot()))), rest = () => new Promise((f) => setTimeout(f, 40));
+  globalThis.__sport = null; send(); await rest(); assert.equal(globalThis.__sport, null, 'nothing is built while the host picks'); assert.equal(far.choosing(), true);
+  r.arcade.input('u0', { t: 'pick', sport: 'karts', mode: 'castle' }, true); send(); assert.equal(far.snapshot().arcade.mode, 'castle');
+  r.arcade.input('u0', { t: 'start' }, true); await rest(); const host = globalThis.__sport; assert.ok(host);
+  send(); await rest(); assert.notEqual(globalThis.__sport, host); assert.equal(far.choosing(), false); assert.equal(far.snapshot().arcade.mode, 'castle'); assert.equal(far.snapshot().arcade.mode, r.arcade.snapshot().arcade.mode);
+});

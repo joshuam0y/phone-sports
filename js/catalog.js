@@ -41,10 +41,10 @@ export const CATALOG = [
     icon: '<path d="M34 60q-7-14 1-27 4-6 1-13a9 9 0 1 1 16 0q-3 7 1 13 8 13 1 27z" fill="#fffdf3"/><path d="M36 25h16" stroke="#e8432e" stroke-width="5"/><circle cx="21" cy="44" r="17" fill="#ff5a36"/><path d="M16 37h.1M24 35h.1M21 43h.1" stroke="#3a2f7d" stroke-width="5" stroke-linecap="round"/>' },
   { id: 'basketball', name: 'Basketball', blurb: 'A three point contest, or a real game: 1 on 1 or 2 on 2.', color: '#6a48b8', file: 'basketball', inputs: ['shoot'],
     options: [
-      { id: 'end', name: 'Game length', ask: 'How does the game end?', modes: ['one', 'two'], choices: [{ id: '21', name: 'First to 21', target: 21, time: 180 }, { id: '11', name: 'First to 11', target: 11, time: 180 }, { id: '3min', name: '3 minutes', target: 0, time: 180 }, { id: '5min', name: '5 minutes', target: 0, time: 300 }] },
+      { id: 'end', name: 'Game length', ask: 'How does the game end?', modes: ['one', 'two', 'mates'], choices: [{ id: '21', name: 'First to 21', target: 21, time: 180 }, { id: '11', name: 'First to 11', target: 11, time: 180 }, { id: '3min', name: '3 minutes', target: 0, time: 180 }, { id: '5min', name: '5 minutes', target: 0, time: 300 }] },
       { id: 'court', name: 'Court', ask: 'Which court?', any: true, choices: [{ id: 'sunset', name: 'Sunset street' }, { id: 'gym', name: 'The old gym' }, { id: 'beach', name: 'Beach court' }, { id: 'roof', name: 'Rooftop at night' }, { id: 'pool', name: 'Hotel pool' }] },
     ],
-    modes: [{ id: 'racks', name: 'Three point contest' }, { id: 'one', name: '1 on 1' }, { id: 'two', name: '2 on 2' }],
+    modes: [{ id: 'racks', name: 'Three point contest' }, { id: 'one', name: '1 on 1' }, { id: 'two', name: '2 on 2' }, { id: 'mates', name: '2 on 2: together' }],
     icon: '<circle cx="32" cy="32" r="26" fill="#ff9a3d"/><path d="M6 32h52M32 6v52M13 14q15 18 0 36M51 14q-15 18 0 36" fill="none" stroke="#3a2152" stroke-width="4"/>' },
   { id: 'darts', name: 'Darts', blurb: 'Pop balloons and ducks, or play on a real board.', color: '#8a4a9c', file: 'darts', inputs: ['dart'], tour: 'party',
     modes: [{ id: 'party', name: 'Party targets' }, { id: 'high', name: 'High score' }, { id: '301', name: '301' }],
@@ -104,7 +104,10 @@ export const CATALOG = [
 ];
 
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
-export const modeOf = (sport, mode) => (sport.modes.find((m) => m.id === mode) ?? firstMode(sport)).name;
+/** What a way to play is called: against the computer alone, together with friends. */
+const WITH_FRIENDS = { 'Computer: normal': 'Together', 'Same team: normal': 'Together', '1 on 1': 'Against: 1 on 1', Doubles: 'Against: 2 on 2', '2 on 2': 'Against: 2 on 2', '2 on 2: together': 'Together: 2 on 2' };
+export const nameOf = (mode, players = 1) => (players > 1 && WITH_FRIENDS[mode?.name]) || mode?.name;
+export const modeOf = (sport, mode, players = 1) => nameOf(sport.modes.find((m) => m.id === mode) ?? firstMode(sport), players);
 export const iconOf = (sport) => `<svg viewBox="0 0 64 64" aria-hidden="true">${sport.icon}</svg>`;
 
 /** The short mode for this many people, or null when the sport needs none. */
@@ -130,17 +133,30 @@ export function groupMode(sportId, players) {
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee', 'dash'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee', 'dash', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'boxing'].includes(sportId);
 
 // What a group may vote on. A sport may say `fit` itself: { least, most: how many people a mode is fun with (not named: everybody), together: modes with all on one side, so nobody can win a tournament round }.
 const LEVELS = ['easy', 'normal', 'hard']; // against the computer, with everybody on one side
 const RALLY_FIT = { most: { easy: 2, normal: 2, hard: 2, doubles: 4 }, together: ['easy', 'normal', 'hard'] };
-const FIT = { tennis: RALLY_FIT, pickleball: RALLY_FIT, badminton: RALLY_FIT, tabletennis: RALLY_FIT, volleyball: { most: { easy: 4, normal: 4, hard: 4 }, together: ['easy', 'normal', 'hard'] }, bowling: { most: { full: 4 } }, boxing: { together: ['computer'] }, hunting: { together: ['team'] } };
+const FIT = { tennis: RALLY_FIT, pickleball: RALLY_FIT, badminton: RALLY_FIT, tabletennis: RALLY_FIT, volleyball: { most: { easy: 4, normal: 4, hard: 4 }, together: ['easy', 'normal', 'hard'] }, bowling: { most: { full: 4 } }, boxing: { together: ['computer'] }, basketball: { least: { mates: 2 }, most: { mates: 4 }, together: ['mates'] }, hunting: { together: ['team'] } };
 /** The modes of a sport that fit this many people; contest: only those with a winner among them. A new mode fits everybody until FIT says otherwise. */
 export function modesFor(sport, players, contest = false) {
   const { least = {}, most = {}, together = LEVELS } = sport.fit ?? FIT[sport.id] ?? {};
-  return sport.modes.filter((m) => players >= (least[m.id] ?? 1) && players <= (most[m.id] ?? Infinity) && !(contest && together.includes(m.id)));
+  const level = players > 1 && sport.modes.some((m) => m.id === 'normal'); // with friends the computer is always normal, and nobody can change it
+  return sport.modes.filter((m) => !(level && (m.id === 'easy' || m.id === 'hard')) && players >= (least[m.id] ?? 1) && players <= (most[m.id] ?? Infinity) && !(contest && together.includes(m.id)));
 }
+
+const SIDED = ['tennis', 'pickleball', 'badminton', 'tabletennis', 'volleyball', 'airhockey', 'basketball', 'hunting'];
+export const SIDE_ASK = 'Together or against each other?';
+/** Where friends can be one team or play against each other: {together, against}, lists of modes that fit this many people. Otherwise null. */
+export function sidesOf(sport, players) {
+  if (players < 2 || !SIDED.includes(sport.id)) return null;
+  const { together: ours = LEVELS } = FIT[sport.id] ?? {}, fit = modesFor(sport, players).map((m) => m.id);
+  const together = fit.filter((id) => ours.includes(id)), against = fit.filter((id) => !ours.includes(id));
+  return together.length && against.length ? { together, against } : null;
+}
+/** The mode somebody chose before, if it is still good for this many friends. */
+export const fitting = (sportId, mode, players) => (mode && (players < 2 || modesFor(sportById(sportId), players).some((m) => m.id === mode)) ? mode : null);
 
 /**
  * More to choose than the mode: maps, courts, arenas, how long, how it ends. A sport lists them as

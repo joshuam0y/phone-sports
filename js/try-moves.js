@@ -58,7 +58,7 @@ const BY_SPORT = {
   volleyball: () => ['serveVolley', 'jump', 'spike'],
   baseball: (m) => (m === 'derby' ? ['bat'] : ['bat', 'pitch']),
   bowling: () => ['bowl'], darts: () => ['dart'], archery: () => ['bow'],
-  basketball: (m) => (m === 'one' || m === 'two' ? ['pump', 'hoopsShoot', 'steal'] : ['jumpShot', 'shoot']),
+  basketball: (m) => (['one', 'two', 'mates'].includes(m) ? ['pump', 'hoopsShoot', 'steal'] : ['jumpShot', 'shoot']),
   boxing: () => ['punch', 'guard'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),
   karts: () => ['left', 'right'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'], race: () => ['runJump'], tower: () => ['runJump'], dash: () => ['runJump'], party: () => ['runJump'], board: () => ['runJump'], frisbee: () => ['disc'],
   fishing: () => ['cast', 'yank', 'reel'],

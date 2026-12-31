@@ -11,8 +11,8 @@ export function faceWords(lesson) {
   return up > 0.6 ? 'Screen faces up' : ahead < 0 ? 'Screen faces you' : 'Screen faces away from you';
 }
 
-/** look(): this player's {avatar, color}. onReady(n): they have seen it. onStart(), onBack(): the leader's buttons. */
-export function createLessonSheet({ make, setText, look, refresh, onReady, onStart, onBack, onHand }) {
+/** look(): this player's {avatar, color}. onReady(n): they have seen it, and again when they have tried it. onSwap(n, id, id): two people change teams. onStart(), onBack(): the leader's buttons. */
+export function createLessonSheet({ make, setText, look, refresh, onReady, onStart, onBack, onHand, onSwap = () => {} }) {
   const $ = (id) => document.getElementById(id);
   const box = make(`<section id="lesson" role="dialog" aria-modal="true" aria-labelledby="lessonTitle" hidden>
     <header><button type="button" id="lessonBack" class="quiet" hidden>‹ Back</button><i id="lessonIcon" aria-hidden="true"></i><div><h2 id="lessonTitle"></h2><p id="lessonPart"></p></div><button type="button" id="lessonHand" class="quiet"></button></header>
@@ -21,6 +21,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     <p id="lessonPress"></p>
     <ol id="lessonSteps"></ol><p id="lessonDots" aria-hidden="true"></p>
     <p id="lessonTip" hidden></p>
+    <div id="lessonTeams" hidden><p></p><div></div></div>
     <p id="lessonWait" role="status" hidden></p>
     <button type="button" id="lessonDone" class="big"></button></section>`);
   $('settings').before(box);
@@ -92,13 +93,36 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     play();
   }
 
+  /** Tried it: the same card asks once more, and shows the teams. */
+  function paintReady() {
+    const tried = Boolean(brief?.tried || brief?.done), teams = tried && Array.isArray(brief.teams) ? brief.teams : null;
+    box.toggleAttribute('data-tried', tried);
+    if (tried) { setText($('lessonTip'), brief.done ? 'You’re in!' : 'You’ve got it! Ready to play?'); $('lessonTip').hidden = false; }
+    $('lessonTeams').hidden = !teams;
+    if (!teams) return;
+    const mine = teams.findIndex((t) => t.some((p) => p.id === brief.me)), key = JSON.stringify([teams, brief.me]);
+    if ($('lessonTeams').dataset.key === key) return;
+    $('lessonTeams').dataset.key = key;
+    setText($('lessonTeams').firstElementChild, 'Tap somebody on the other team to swap with them');
+    $('lessonTeams').lastElementChild.replaceChildren(...(mine === 1 ? [teams[1], teams[0]] : teams).map((team, k) => {
+      const col = document.createElement('div');
+      col.append(Object.assign(document.createElement('b'), { textContent: k ? 'Other team' : 'Your team' }), ...team.map((p) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: p.id === brief.me ? `${String(p.name).slice(0, 14)} (you)` : String(p.name).slice(0, 14), disabled: k === 0 });
+        b.style.setProperty('--p', p.color); b.onclick = () => onSwap(brief.n, brief.me, p.id);
+        return b;
+      }));
+      return col;
+    }));
+  }
+
   function paint() {
-    const more = part < what.kinds.length - 1 && !brief?.short, waiting = Boolean(brief?.done);
-    const names = waiting && Array.isArray(brief.list) ? brief.list.filter((p) => !p.done).map((p) => String(p.name).slice(0, 14)) : [];
+    const more = part < what.kinds.length - 1 && !brief?.short && !brief?.tried, waiting = Boolean(brief?.done), can = leading && brief?.can !== false;
+    paintReady();
+    const names = waiting && Array.isArray(brief.list) ? brief.list.filter((p) => !p.done).map((p) => ({ ...p, name: p.tried ? p.name : `${String(p.name).slice(0, 14)} (still trying)` })).map((p) => String(p.name).slice(0, 30)) : [];
     $('lessonWait').hidden = !names.length;
     setText($('lessonWait'), names.length ? `Waiting for ${names.join(' and ')}${Number.isFinite(brief.left) ? ` · ${clockText(brief.left)}` : ''}` : '');
-    $('lessonDone').disabled = waiting && !leading;
-    setText($('lessonDone'), more && !waiting ? 'Next' : !brief ? 'Done' : !waiting ? (brief.short ? 'I’m ready' : 'Got it') : leading ? 'Start now' : 'Ready!');
+    $('lessonDone').disabled = waiting && !can;
+    setText($('lessonDone'), more && !waiting ? 'Next' : !brief ? 'Done' : !waiting ? (brief.tried ? 'I’m ready' : 'Try it') : can ? 'Start now' : 'Ready!');
     $('lessonBack').hidden = !brief || !leading; $('lessonIcon').hidden = !$('lessonBack').hidden;
   }
 
@@ -112,7 +136,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
 
   $('lessonDone').onclick = () => {
     if (brief?.done) { if (leading) onStart(); return; }
-    if (part < what.kinds.length - 1 && !brief?.short) { part++; fill(); return; }
+    if (part < what.kinds.length - 1 && !brief?.short && !brief?.tried) { part++; fill(); return; }
     if (brief) { onReady(brief.n); return; } // the big screen answers with a new state
     close();
     refresh();

@@ -1,6 +1,6 @@
 // Everybody votes on what to play: the questions, the cards, who voted for what, pointing, and a fair way out of a tie. Pure: no DOM.
 // js/vote-room.js runs it on the big screen, js/vote-board.js draws it there and js/phone-vote.js on the phones.
-import { CATALOG, iconOf, modesFor, optionsFor, sportById } from './catalog.js';
+import { CATALOG, SIDE_ASK, iconOf, modesFor, nameOf, optionsFor, sidesOf, sportById } from './catalog.js';
 
 export const VOTE_TIME = 15;     // seconds for each question
 export const SETTLE = 1;         // everybody voted: a moment to still change your mind
@@ -58,19 +58,19 @@ export function hopPlan(tied, winner) {
 }
 
 /**
- * start: 'what' (one game or a tournament?), 'length', or 'game' for one round of a tournament (contest).
+ * start: 'what' (one game or a tournament?), 'length', 'mode' (the host picked the sport and some options, the group the track), or 'game' for one round of a tournament (contest).
  * first: how many questions there were before, so that no two have the same number. played: games of this tournament so far. setVoters() has to be told who is here.
  */
-export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG }) {
+export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG, sport: fixed = null, options: known = {} }) {
   const contest = start === 'game';
-  let n = first, open = false, step, cards, sport = null, mode = null, option = null, options = {}, votes, dots, left, settle, phase, clock, plan, tied, won, result = null, voters = [], lining = false, waited = 0;
+  let n = first, open = false, step, cards, ways = null, sport = fixed, mode = null, option = null, options = { ...known }, votes, dots, left, settle, phase, clock, plan, tied, won, result = null, voters = [], lining = false, waited = 0;
 
   function ask(next, list) {
     n++; step = next; cards = list; votes = new Map(); dots = new Map(); left = VOTE_TIME; settle = SETTLE; phase = 'vote'; clock = 0; plan = null; tied = []; won = -1;
   }
   const count = () => Math.max(2, voters.length);
   const askGame = () => ask('game', pickGames(CARDS, { players: count(), played, contest, random, catalog }));
-  function begin() { if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
+  function begin() { if (start === 'mode') ask('mode', modeCards(catalog.find((s) => s.id === sport), { players: count(), random })); else if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
 
   function put(id, card, how) {
     const old = votes.get(id);
@@ -90,13 +90,22 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
     if (step === 'what') { if (card === 'tour') ask('length', LENGTHS.map(String)); else askGame(); return; }
     if (step === 'length') { result = { type: 'tour', total: Number(card) }; return; }
     if (step === 'game') {
-      const def = catalog.find((s) => s.id === card), list = modeCards(def, { players: count(), contest, random });
-      sport = card;
+      const def = catalog.find((s) => s.id === card), sides = contest ? null : sidesOf(def, count());
+      sport = card; ways = null;
+      if (sides) { ask('side', ['together', 'against']); return; }
+      const list = modeCards(def, { players: count(), contest, random });
+      if (list.length > 1) ask('mode', list); else { mode = list[0]; askOption(); }
+      return;
+    }
+    if (step === 'side') {
+      const def = catalog.find((s) => s.id === sport), only = (sidesOf(def, count()) ?? {})[card]; // somebody may have left since
+      ways = modesFor(def, count()).filter((m) => !only || only.includes(m.id));
+      const list = cardsFrom(ways, random);
       if (list.length > 1) ask('mode', list); else { mode = list[0]; askOption(); }
       return;
     }
     if (step === 'option') { options[option] = drawn(card, lists().find((o) => o.id === option).choices); askOption(); return; }
-    mode = drawn(card, modesFor(catalog.find((s) => s.id === sport), count(), contest));
+    mode = drawn(card, ways ?? modesFor(catalog.find((s) => s.id === sport), count(), contest));
     askOption();
   }
   const lists = () => optionsFor(catalog.find((s) => s.id === sport), mode);
@@ -179,10 +188,10 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
 
 /** A frame from another computer, or on a phone: the right shape, known cards, nothing taken on trust. */
 export function cleanVote(raw, find = sportById) {
-  if (!raw || typeof raw !== 'object' || !['what', 'length', 'game', 'mode', 'option'].includes(raw.step) || !Array.isArray(raw.cards)) return null;
-  const sport = ['mode', 'option'].includes(raw.step) ? find(raw.sport) : null, list = raw.step === 'option' ? sport?.options?.find((o) => o.id === raw.option)?.choices : sport?.modes, whole = (v, low, high) => (Number.isFinite(v) ? Math.max(low, Math.min(high, Math.round(v))) : low);
-  if (['mode', 'option'].includes(raw.step) && !list) return null;
-  const known = { what: (c) => c === 'one' || c === 'tour', length: (c) => LENGTHS.map(String).includes(c), game: (c) => Boolean(find(c)) }[raw.step] ?? ((c) => c === SURPRISE || list.some((m) => m.id === c));
+  if (!raw || typeof raw !== 'object' || !['what', 'length', 'game', 'side', 'mode', 'option'].includes(raw.step) || !Array.isArray(raw.cards)) return null;
+  const sport = ['side', 'mode', 'option'].includes(raw.step) ? find(raw.sport) : null, list = raw.step === 'option' ? sport?.options?.find((o) => o.id === raw.option)?.choices : sport?.modes, whole = (v, low, high) => (Number.isFinite(v) ? Math.max(low, Math.min(high, Math.round(v))) : low);
+  if (['side', 'mode', 'option'].includes(raw.step) && !list) return null;
+  const known = { what: (c) => c === 'one' || c === 'tour', length: (c) => LENGTHS.map(String).includes(c), side: (c) => c === 'together' || c === 'against', game: (c) => Boolean(find(c)) }[raw.step] ?? ((c) => c === SURPRISE || list.some((m) => m.id === c));
   const cards = raw.cards.slice(0, CARDS);
   if (!cards.length || !cards.every((c) => typeof c === 'string' && known(c))) return null;
   const ok = (id) => /^p[0-7]$/.test(id), card = (v) => Number.isInteger(v) && v >= 0 && v < cards.length, rows = (v) => (Array.isArray(v) ? v.slice(0, 8).filter((r) => Array.isArray(r) && ok(r[0])) : []);
@@ -202,6 +211,7 @@ export function questionOf(v, find = sportById) {
   if (v.step === 'what') return 'One game or tournament?';
   if (v.step === 'length') return 'How many games?';
   if (v.step === 'game') return v.total ? `Game ${v.round} of ${v.total}: what do we play?` : 'What do we play?';
+  if (v.step === 'side') return `${find(v.sport).name}: ${SIDE_ASK.toLowerCase()}`;
   if (v.step === 'option') { const o = find(v.sport).options.find((q) => q.id === v.option); return `${find(v.sport).name}: ${(o.ask ?? `Which ${o.name}?`).toLowerCase()}`; }
   return `${find(v.sport).name}: ${askMode(v.sport).toLowerCase()}`;
 }
@@ -210,15 +220,18 @@ const PICTURE = {
   tour: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 14H6q0 16 14 18M46 14h12q0 16-14 18" fill="none" stroke="#ffe9a0" stroke-width="5"/><path d="M16 7h32v16q0 17-16 19-16-2-16-19z" fill="#ffd23f"/><path d="M32 41v9" stroke="#ffd23f" stroke-width="7"/><path d="M19 50h26v8H19z" fill="#fffdf3"/></svg>',
   [SURPRISE]: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="26" width="48" height="32" rx="5" fill="#fffdf3"/><rect x="4" y="17" width="56" height="13" rx="4" fill="#ffd23f"/><path d="M27 17h10v41H27z" fill="#ff5a36"/><path d="M32 17Q16 16 19 7q7-5 13 10Q38 2 45 7q3 9-13 10z" fill="none" stroke="#ff5a36" stroke-width="5" stroke-linejoin="round"/></svg>',
 };
+PICTURE.together = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="21" cy="18" r="10" fill="#fffdf3"/><circle cx="43" cy="18" r="10" fill="#ffd23f"/><path d="M4 56q0-24 17-24 11 0 11 12 0-12 11-12 17 0 17 24z" fill="#fffdf3"/><path d="M32 44q0-12 11-12 17 0 17 24H32z" fill="#ffd23f"/></svg>';
+PICTURE.against = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="20" r="9" fill="#fffdf3"/><path d="M2 56q0-23 11-23t11 23z" fill="#fffdf3"/><circle cx="51" cy="20" r="9" fill="#ffd23f"/><path d="M40 56q0-23 11-23t11 23z" fill="#ffd23f"/><path d="M35 14l-9 18h7l-4 16 10-20h-7z" fill="#fffdf3"/></svg>';
 const number = (n) => `<svg viewBox="0 0 64 64" aria-hidden="true"><text x="32" y="55" font-size="64" font-weight="900" text-anchor="middle" fill="#fffdf3">${n}</text></svg>`;
 /** {name, small, color, icon (our own drawing), picture (a file, or '')} of one card. */
 export function cardOf(v, i, find = sportById) {
   const c = v.cards[i];
   if (v.step === 'what') return c === 'one' ? { name: 'One game', small: 'Pick one and play', color: '#0f8f96', icon: PICTURE.one, picture: '' } : { name: 'Tournament', small: '3 to 5 games, one winner', color: '#b3246b', icon: PICTURE.tour, picture: '' };
   if (v.step === 'length') return { name: `${c} games`, small: { 3: 'Short', 4: 'Medium', 5: 'Long' }[c], color: { 3: '#0f8f96', 4: '#6a4fc4', 5: '#d92f78' }[c], icon: number(Number(c)), picture: '' };
+  if (v.step === 'side') return c === 'together' ? { name: 'Together', small: 'One team against the computer', color: '#0f8f96', icon: PICTURE.together, picture: '' } : { name: 'Against each other', small: 'Friend against friend', color: '#b3246b', icon: PICTURE.against, picture: '' };
   if (v.step === 'game') { const s = sportById(c); return { name: s.name, small: '', color: s.color, icon: iconOf(s), picture: '' }; }
   const s = find(v.sport), mode = (v.step === 'option' ? s.options.find((o) => o.id === v.option).choices : s.modes).find((m) => m.id === c), any = !mode || isSurprise(mode);
-  return { name: any ? 'Surprise me' : mode.name, small: '', color: s.color, icon: any ? PICTURE[SURPRISE] : iconOf(s), picture: any ? '' : mode.picture ?? (v.step === 'mode' && s.id === 'karts' ? `assets/tracks/${mode.id}.jpg` : '') };
+  return { name: any ? 'Surprise me' : v.step === 'mode' ? nameOf(mode, 2) : mode.name, small: '', color: s.color, icon: any ? PICTURE[SURPRISE] : iconOf(s), picture: any ? '' : mode.picture ?? (v.step === 'mode' && s.id === 'karts' ? `assets/tracks/${mode.id}.jpg` : '') };
 }
 /** The line under the question. */
 export function wordsOf(v) {

@@ -203,3 +203,4 @@ body:has(#lobby:not([hidden])) #toast { left:calc(50% - 14vw); max-width:56vw; f
 #finder ul { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:16px; margin:0 0 22px; padding:0; list-style:none; } #finder ul:empty { display:none; }
 #finder li button { display:grid; justify-items:center; gap:4px; width:100%; padding:16px 10px; border-radius:26px; color:#2b1b4d; background:#fff; box-shadow:0 5px 0 #ff9cc4; } #finder li svg { width:76px; height:76px; }
 #finder li b { font-size:24px; } #finder li span { font-size:19px; } #finder > div > button { min-width:200px; font-size:22px; color:#2b1b4d; background:#8fe9e0; }
+.rc-who[data-teams] { align-items:center; } .rc-who[data-teams] > b { flex-basis:100%; font-size:clamp(15px,1.5vw,22px); opacity:.85; }

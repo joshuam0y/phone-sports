@@ -205,7 +205,7 @@ export function lessonsFor(sportId, mode) {
   const sport = sportById(sportId);
   if (!sport) return [];
   if (sportId === 'baseball') return mode === 'derby' ? ['bat'] : ['bat', 'throw'];
-  if (sportId === 'basketball') return mode === 'one' || mode === 'two' ? ['shoot', 'hoops'] : ['shoot'];
+  if (sportId === 'basketball') return ['one', 'two', 'mates'].includes(mode) ? ['shoot', 'hoops'] : ['shoot'];
   if (sportId === 'volleyball') return ['volley'];
   if (sportId === 'dash') return ['dash'];
   return [sport.inputs[0] ?? 'golf'];
