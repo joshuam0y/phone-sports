@@ -27,3 +27,18 @@
 @media (orientation:landscape) and (max-height:560px) { #slidePad #spScore { font-size:clamp(17px,3.2vw,30px); white-space:nowrap; padding:4px 8px; } }
 @media (max-width:680px) { #tourBox ol { gap:4px 10px; } #tourBox li { font-size:14px; letter-spacing:-.015em; } #tourBox { padding-left:12px; padding-right:12px; } }
 @media (orientation:landscape) and (max-width:680px) { #openVoice em { display:none; } #turnLine { font-size:24px; line-height:1.15; } }
+/* Golf, your shot, on a low phone: the club, the aim and the hold field come first. Sideways the map goes (it is on the big screen) and the numbers share one line. */
+@media (max-height:430px) and (orientation:landscape) {
+  #play[data-golf] { gap:6px; } #play[data-golf]:not([data-lobby]):not([data-sport]) #board { padding:4px 10px; border-width:4px; border-radius:18px; }
+  #play[data-golf] #map { display:none; } #play[data-golf] #golfView:not([hidden]) { display:block; height:auto; margin:0; }
+  #golfView > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; } #golfView #distance b { display:inline; font-size:30px; } #golfView #distance span { font-size:16px; } #play[data-golf] :is(#lands,#wind) { margin:0 !important; font-size:15px; }
+  #play[data-golf] #turnLine { font-size:19px; line-height:1.1; } #play[data-golf] #controls { gap:6px; } #play[data-golf] :is(#clubs,#aim) button { min-height:46px; font-size:20px; } #play[data-golf] #clubNow b { font-size:18px; }
+}
+@media (max-height:600px) and (orientation:portrait) {
+  #play[data-golf] { gap:6px; } #play[data-golf]:not([data-lobby]):not([data-sport]) #board { padding:4px 8px; border-width:4px; border-radius:18px; }
+  #play[data-golf] #golfView { height:126px; margin-top:2px; gap:10px; } #golfView #distance b { font-size:36px; line-height:1; } #golfView #distance span { font-size:15px; } #play[data-golf] :is(#lands,#wind) { margin-top:2px !important; font-size:14px; line-height:1.15; }
+  #play[data-golf] #turnLine { font-size:20px; line-height:1.1; } #play[data-golf] #controls { gap:6px; } #play[data-golf] :is(#clubs,#aim) button { min-height:46px; font-size:20px; }
+  #play[data-golf] #grip { padding-top:6px; padding-bottom:6px; } #play[data-golf] #grip:not([data-look=ready]) #status { font-size:26px; line-height:1.1; }
+}
+/* The map stays inside its own row; without this it grew to its picture's height, over the club buttons. */
+#golfView { grid-template-rows:minmax(0,1fr); } #map { min-height:0; }
