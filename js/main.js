@@ -42,6 +42,7 @@ import { sameHome } from './voice.js';
 import { createBubbles } from './bubbles.js';
 import { intensityOf } from './venue-music.js';
 import { endLine, golfLine } from './announcer.js';
+import { moveOf } from './try-moves.js';
 import QR from '../vendor/qrcode.js';
 
 const $ = (id) => document.getElementById(id);
@@ -330,7 +331,8 @@ function handleInput(id, msg, link) {
     // The leader still moves the game on, even while sitting out.
     if (!(msg.t === 'next' && id === leader)) return;
   }
-  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); brief.ready.add(id); changed(); } return; }
+  if (msg.t === 'ready') { if (brief && msg.n === brief.n) { learned(id); if (!brief.ready.size) brief.until = Math.min(brief.until, Date.now() + BRIEF_WAIT); brief.ready.add(id); changed(); } return; }
+  if (msg.t === 'try') { if (brief && msg.n === brief.n && moveOf(msg.move) && !sender?.sitOut) { brief.trying.set(id, msg.move); changed(); } return; }
   if (msg.t === 'line' && typeof msg.on === 'boolean') { if (msg.on) liningUp.set(id, performance.now() + 3000); else liningUp.delete(id); paintX(); sendSnapshot(); return; }
   if (votes.input(id, msg, id === leader)) return;
   if (msg.t === 'line') { if (brief && !sender?.sitOut) readyCard.dot(sender, msg.x, msg.y); return; }
@@ -551,8 +553,8 @@ function settleBrief() {
   if (game.phase !== 'lobby' || arcade.active || !students().length || next?.sport !== brief.sport || keysFor(next).join() !== brief.keys.join()) brief = null;
   else if (students().every((p) => brief.ready.has(p.id))) { brief = null; play(); }
 }
-const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)),
-  list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id) })) };
+const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, left: brief.ready.size || brief.quick ? Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)) : null, // nobody waits yet
+  list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id), move: brief.ready.has(p.id) ? null : brief.trying.get(p.id) ?? null })) };
 function countBrief() {
   clearInterval(briefTimer);
   briefTimer = setInterval(() => {
@@ -580,8 +582,10 @@ function start() {
     if (keys.length && students().length) {
       endPractice();
       range = null;
-      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys, tip: tipOf(next.sport, briefs++), until: Date.now() + BRIEF_WAIT, ready: new Set() };
+      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys, tip: tipOf(next.sport, briefs++), ready: new Set(), trying: new Map() };
       brief.known = new Set(students().filter((p) => knows(p.id)).map((p) => p.id));
+      brief.quick = students().every((p) => brief.known.has(p.id)); // the first time takes a while: the clock runs from the first one who is ready
+      brief.until = Date.now() + BRIEF_WAIT * (brief.quick ? 1 : 3);
       countBrief();
       changed();
       return;
@@ -806,7 +810,7 @@ function keepSending(dt) {
 function sendSnapshot(must = true) {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, swung: game.phase === 'ready' ? null : swung, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), announcer: sound.announcerOn(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, swung: game.phase === 'ready' ? null : swung, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: brief && { ...briefView(), list: briefView().list.map((p) => ({ ...p, id: party.alias(p.id) })) }, lines: [...liningUp.keys()].map(party.alias), announcer: sound.announcerOn(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) w.frames.push(snap, performance.now(), must);
 }
@@ -900,14 +904,15 @@ function paintX() {
   bigX.hidden = !who.some((id) => !mine || mine.has(id) || !known(id));
 }
 setInterval(paintX, 500);
-const readyCard = createReadyCard($('briefing'), { player: () => game.players.find((p) => p.id === leader) ?? game.players[0] });
+const readyCard = createReadyCard($('briefing'), { player: () => game.players.find((p) => p.id === leader) ?? game.players[0], people: (id) => game.players.find((p) => p.id === id) });
 function paintBrief(b) {
   const sport = b && sportById(b.sport);
   paintSitOutNotice();
   $('lobby').toggleAttribute('data-brief', Boolean(sport));
   $('briefing').hidden = !sport;
   if (!sport) { readyCard.hide(); return; }
-  readyCard.show(sport, b);
+  const mine = playersHere();
+  readyCard.show(sport, b, (id) => !mine || mine.has(id) || !homes[id]?.length);
 }
 
 let cardTimer;

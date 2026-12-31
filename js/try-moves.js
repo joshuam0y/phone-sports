@@ -179,35 +179,3 @@ export function createTry({ sport, mode, handed = 'right', strength = 1, short =
   };
 }
 export const SIDEWAYS = 'Turn the phone sideways';
-
-// ---------- the first turn of a game ----------
-/** What to do now, in one short line, from what the game listens for. Empty when the game's own page says it already. */
-export function nowLine(sport, mode, play) {
-  if (!play?.yourTurn || play.pad || play.rink || play.hoops || play.replay) return '';
-  const { detect, stroke } = play;
-  if (detect === 'racket') {
-    if (sport === 'volleyball') return stroke === 'serve' ? 'Swing down to serve' : stroke === 'under' ? 'Swing up from low' : play.leap ? 'Flick up to jump, then swing' : 'Swing down';
-    return stroke === 'over' ? 'Swing down' : stroke === 'under' ? 'Swing up from low' : 'Swing when the ring closes';
-  }
-  if (detect === 'steer') return stroke === 'lineup' ? '' : 'Tilt left and right to steer';
-  if (detect === 'box') return stroke === 'shake' ? '' : 'Punch! Keep still to guard';
-  if (detect === 'sword') return stroke === 'point' ? '' : 'Swing to slash. Hold it across to block';
-  return { bat: 'Swing right across', throw: 'Arm back, then flick forward', bowl: 'Hold, swing, let go', dart: 'Hold, flick, let go', bow: 'Hold, aim, let go', track: movesFor('track', mode).includes('run') ? 'Pump your arm' : 'Flick up' }[detect] ?? '';
-}
-
-const RALLY = 4, LONG = 15000; // that many swings, or that long after the first one, is a first turn as well
-/** Is it still this player's first turn of the game? */
-export class FirstTurn {
-  constructor() { this.begin(null); }
-  begin(game) { this.game = game; this.swings = 0; this.first = null; this.over = false; this.mine = false; }
-  swung(t) { this.swings++; this.first ??= t; if (this.swings >= RALLY) this.over = true; }
-  /** Told with every state: the number of the game, whether it is this player's turn, and what kind of game it is. */
-  see(game, yourTurn, t, { rally = false, drives = false } = {}) {
-    if (game !== this.game) this.begin(game);
-    if (this.mine && !yourTurn && this.swings && !rally) this.over = true;
-    this.mine = Boolean(yourTurn);
-    if (drives && yourTurn) this.first ??= t; // no swings to count
-    if (this.first !== null && t - this.first > LONG) this.over = true;
-    return !this.over;
-  }
-}

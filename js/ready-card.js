@@ -3,11 +3,12 @@ import { clockText } from './clock.js';
 import { iconOf, modeOf } from './catalog.js';
 import { LESSONS, lessonsFor } from './lessons.js';
 import { pressFor } from './tips.js';
+import { clipOf, moveOf } from './try-moves.js';
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 
-/** player(): whose character shows it. */
-export function createReadyCard(box, { player }) {
+/** player(): whose character shows it. people(id): the one who is trying. */
+export function createReadyCard(box, { player, people = () => null }) {
   let shown = null, coach = null, ticket = 0, parts = null;
 
   function stop() {
@@ -15,12 +16,12 @@ export function createReadyCard(box, { player }) {
     try { coach?.dispose(); } catch { /* half built */ }
     coach = null;
   }
-  async function demo(stage, lesson) {
+  async function demo(stage, lesson, who = player()) {
     const mine = ++ticket;
     try {
       const { createCoach } = await import('./coach.js');
       if (mine !== ticket) return;
-      const canvas = document.createElement('canvas'), who = player();
+      const canvas = document.createElement('canvas');
       stage.replaceChildren(canvas);
       coach = createCoach(canvas, { avatar: who?.avatar, color: who?.color });
       coach.show(lesson, who?.handed === 'left');
@@ -41,7 +42,8 @@ export function createReadyCard(box, { player }) {
       if (!d) { d = make('div', 'rc-dot'); d.append(make('i'), make('b', '', p.name)); d.style.setProperty('--c', p.color); dots.set(p.id, d); sky.append(d); }
       d.style.transform = `translate(${(50 + clean(x) * 46).toFixed(2)}vw,${(50 - clean(y) * 44).toFixed(2)}vh)`;
     },
-    show(sport, b) {
+    /** here(id): this player looks at this screen. What they are trying is shown large. */
+    show(sport, b, here = () => true) {
       if (shown !== b.n) {
         stop();
         shown = b.n;
@@ -49,19 +51,24 @@ export function createReadyCard(box, { player }) {
         const left = make('div', 'rc-show'), stage = make('div', 'rc-stage'), words = make('div', 'rc-words');
         left.innerHTML = iconOf(sport); // our own drawing
         left.append(stage, make('b', 'rc-press', pressFor(sport.id, b.mode)));
-        parts = { who: make('div', 'rc-who'), left: make('p', 'rc-left') };
-        words.append(make('small', '', `Up next · ${modeOf(sport, b.mode)}`), make('h2', '', sport.name), make('p', '', sport.blurb), make('p', 'rc-tip', `Tip: ${String(b.tip ?? '').slice(0, 90)}`), parts.who, parts.left);
+        parts = { who: make('div', 'rc-who'), left: make('p', 'rc-left'), stage, now: make('div', 'rc-now'), move: '' };
+        parts.now.append(make('small'), make('b'));
+        words.append(make('small', '', `Up next · ${modeOf(sport, b.mode)}`), make('h2', '', sport.name), make('p', '', sport.blurb), make('p', 'rc-tip', `Tip: ${String(b.tip ?? '').slice(0, 90)}`), parts.now, parts.who, parts.left);
         box.replaceChildren(left, words);
         const kind = lessonsFor(sport.id, b.mode)[0];
         if (kind) demo(stage, LESSONS[kind]);
       }
+      const list = Array.isArray(b.list) ? b.list : [], busy = list.find((p) => !p.done && moveOf(p.move) && here(p.id)), move = busy ? moveOf(busy.move) : null, key = busy ? `${busy.id}/${busy.move}` : '';
+      box.toggleAttribute('data-try', Boolean(move));
+      if (move) { parts.now.firstChild.textContent = `${busy.name}, try it`; parts.now.lastChild.textContent = move.say; }
+      if (key && key !== parts.move) { parts.move = key; stop(); demo(parts.stage, clipOf(busy.move), people(busy.id) ?? player()); }
       parts.who.replaceChildren(...(Array.isArray(b.list) ? b.list.slice(0, 8) : []).map((p) => {
-        const chip = make('span', p.done ? 'done' : '', `${p.done ? '✓ ' : ''}${p.name}`);
+        const chip = make('span', p.done ? 'done' : '', p.done ? `✓ ${p.name}: ready` : moveOf(p.move) ? `${p.name}: try ${moveOf(p.move).to}` : p.name);
         chip.style.setProperty('--c', p.color);
         return chip;
       }));
       for (const [id, d] of dots) if (!b.list?.some((p) => p.id === id)) { d.remove(); dots.delete(id); }
-      parts.left.textContent = Number.isFinite(b.left) ? `Tap Ready on your phone · ${clockText(b.left)}` : 'Tap Ready on your phone';
+      parts.left.textContent = Number.isFinite(b.left) ? `Starts in ${clockText(b.left)}` : 'Look at your phone';
     },
     hide() { if (shown === null) return; sky.replaceChildren(); dots.clear(); stop(); shown = null; box.replaceChildren(); },
   };

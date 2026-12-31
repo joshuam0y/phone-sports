@@ -127,6 +127,8 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
     /** The get-ready screen of this game is up, also after Ready. */
     get waitingFor() { return brief?.n ?? null; },
     close,
+    /** They try it now (try-sheet.js, on top): the moving player here is done, a phone has room for few of them. */
+    rest() { if (box.hidden) return; ticket++; stopCoach(); $('lessonStage').innerHTML = iconOf(sportById(what.sport)); },
     /** Asked for by the player: closes with Done. */
     review(next, isLeft) { if (!brief) show(next, isLeft); },
     /** From the big screen: the lesson everybody has to see before the game, or nothing. */
