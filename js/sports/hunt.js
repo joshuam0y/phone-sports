@@ -30,15 +30,15 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const own = g.players.map((p, i) => ({ name: p.name, color: p.color, text: draw ? `${f.pts[i]} won` : hearts ? (f.hearts[i] > 0 ? `${'♥'.repeat(f.hearts[i])} ${f.pts[i]} points` : 'Out') : `${f.pts[i]}`, active: false, off: !f.on[i] }));
       return {
         title: draw ? `Round ${Math.min(ROUNDS, Math.max(1, f.duel[0]))} of ${ROUNDS}` : AREAS[Math.min(3, Math.round(f.area))].name, clock: draw || f.ph === 'over' ? null : f.left,
-        info: draw ? 'First to hit wins the round' : g.mode === 'team' && f.boss[0] < 0 ? `Together: ${f.pts.reduce((a, b) => a + b, 0)}` : f.boss[0] >= 0 ? 'Hit the glowing spots' : hearts ? 'Six misses cost a heart' : 'Leave the ones with a heart alone',
+        info: draw ? 'First to hit wins the round' : g.mode === 'team' && f.boss[0] < 0 ? `Together: ${f.pts.reduce((a, b) => a + b, 0)}` : f.boss[0] >= 0 ? 'Hit the glowing spots' : hearts ? 'Six misses cost a heart' : 'Don’t shoot the ones with a heart',
         scores: sides ? [0, 1].map((k) => ({ name: SIDES[k], color: TEAM[k], text: String(sum(k)), active: false, off: false })) : own, prompt: f.ph === 'intro' ? 'Point your phone at the screen. Tap it to shoot.' : '',
       };
     },
     phoneState(p) {
       const color = g.mode === 'sides' && g.players.length > 1 ? TEAM[p.side] : p.color, status = g.mode === 'draw' ? `${p.wins} won` : g.mode === 'hearts' ? `${'♥'.repeat(p.hearts)} ${p.pts} points` : `${p.pts} points`, beat = [p.beat, p.tune];
-      if (p.out) return { prompt: 'You are out!', status, pad: { icon: 'eye', big: 'Out!', small: 'Watch the big screen', color: '#4a5560', beat } };
+      if (p.out) return { prompt: 'You’re out!', status, pad: { icon: 'eye', big: 'Out!', small: 'Watch the big screen', color: '#4a5560', beat } };
       if (g.phase === 'intro') return { detect: 'hunt', stroke: 'centre-intro', prompt: 'Get ready', status, pad: { icon: 'sight', big: 'Get ready', small: 'Point at the big screen', color } };
-      const early = p.early && g.mode === 'draw', wait = g.mode === 'draw' && g.duel && !g.duel.over && g.duel.id < 0, small = p.said && g.clock - (p.saidAt ?? -9) < 1.6 ? p.said : p.power >= 0 ? `${POWERS[p.power]}!` : early ? 'You are back in the next round' : wait ? 'Do not shoot yet' : 'Tap anywhere to shoot';
+      const early = p.early && g.mode === 'draw', wait = g.mode === 'draw' && g.duel && !g.duel.over && g.duel.id < 0, small = p.said && g.clock - (p.saidAt ?? -9) < 1.6 ? p.said : p.power >= 0 ? `${POWERS[p.power]}!` : early ? 'You’re back in the next round' : wait ? 'Do not shoot yet' : 'Tap anywhere to shoot';
       return { yourTurn: true, detect: 'hunt', stroke: 'centre-play', prompt: 'Shoot!', status, pad: { icon: 'sight', big: p.early ? 'Too soon!' : wait ? 'Wait…' : 'SHOOT', small, color, hint: status, beat, fire: p.power === 0 ? 2 : 1 } };
     },
   });

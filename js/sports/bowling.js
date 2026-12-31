@@ -5,7 +5,7 @@ import { createBowlingScene } from './bowling-scene.js';
 import { Mirror } from './baseball-kit.js';
 import { withWaiting } from '../cup-stage.js';
 
-export const SPORTS = [{ id: 'bowling', name: 'Bowling', blurb: 'Roll under the paper moon at Moonbeam Lanes.', controller: 'bowl', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [{ id: 'bowling', name: 'Bowling', blurb: 'Swing your arm and let go. Ten frames or fewer.', controller: 'bowl', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 const BUTTONS = [{ id: 'left', label: 'Step left' }, { id: 'right', label: 'Step right' }, { id: 'aimLeft', label: 'Aim left' }, { id: 'aimRight', label: 'Aim right' }];
 
 export function createSport({ mode = 'full', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, guards = 'off', started: first, game }) {
@@ -60,7 +60,7 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
       if (g.phase === 'over') { out.prompt = 'Game over'; return out; }
       if (p !== g.current) { out.prompt = `${g.current.name} is bowling`; return out; }
       const ready = g.phase === 'ready';
-      return { ...out, yourTurn: ready, detect: ready || g.phase === 'intro' ? 'bowl' : null, prompt: ready ? 'Hold the button, swing, let go' : g.phase === 'intro' ? 'You are up' : g.last?.text || 'Rolling', buttons: ready || g.phase === 'intro' ? BUTTONS.map((b) => ({ ...b })) : [] };
+      return { ...out, yourTurn: ready, detect: ready || g.phase === 'intro' ? 'bowl' : null, prompt: ready ? 'Hold the button, swing, let go' : g.phase === 'intro' ? 'You’re up' : g.last?.text || 'Rolling', buttons: ready || g.phase === 'intro' ? BUTTONS.map((b) => ({ ...b })) : [] };
     },
     result: () => (watching ? final : g.result()),
     stats: () => (watching ? null : g.stats()),

@@ -205,7 +205,7 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     if (g.phase !== 'over') return null;
     const totals = g.players.map((p) => card(p).total), best = Math.max(...totals), wins = totals.filter((t) => t === best).length;
     return {
-      title: g.players.length === 1 ? `${best} points` : wins > 1 ? 'A tie!' : `${g.players[totals.indexOf(best)].name} wins!`,
+      title: g.players.length === 1 ? `${best} points` : wins > 1 ? 'It’s a tie!' : `${g.players[totals.indexOf(best)].name} wins!`,
       rows: g.players.map((p, i) => ({ name: p.name, text: `${totals[i]} points`, winner: totals[i] === best })).sort((a, b) => parseInt(b.text) - parseInt(a.text)),
     };
   };

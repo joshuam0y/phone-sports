@@ -125,8 +125,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       $('tourStart').disabled = !action?.ready;
     }
     if (!tourBox.hidden) {
-      setText(tourBox.firstElementChild, tour.award ? `${tour.award.name}: ${tour.award.title}!` : tour.stage === 'trophy' ? (tour.solo ? 'Tour complete!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.total} done`);
-      tourBox.dataset.help = tour.help ? `${tour.help}: a little help, 1 extra point` : '';
+      setText(tourBox.firstElementChild, tour.award ? `${tour.award.name}: ${tour.award.title}!` : tour.stage === 'trophy' ? (tour.solo ? 'Tournament over!' : 'Final standings') : `Tournament: ${tour.stage === 'play' ? tour.index : tour.index + 1} of ${tour.total} done`);
+      tourBox.dataset.help = tour.help ? `${tour.help} gets 1 extra point to catch up` : '';
       tourBox.lastElementChild.replaceChildren(...(tour.solo ? [] : tour.list.slice(0, 8)).map((p) => {
         const li = document.createElement('li');
         li.style.setProperty('--c', p.color);
@@ -184,7 +184,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('setModes').hidden = !free || !alone || s.id === 'karts';
     $('setSport').hidden = !free || s.id === 'karts';
     $('pickModes').hidden = !alone;
-    setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the sports.' : `${text(state?.leader) || 'The host'} picks the sport.`);
+    setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the games.' : `${text(state?.leader) || 'The host'} picks the sport.`);
     $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
     $('practice').hidden = !lobby ? $('practice').getAttribute('aria-pressed') !== 'true' : s.id !== 'golf' || Boolean(tour); // the driving range is golf's
   }
@@ -525,14 +525,14 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('acMenu').hidden = !state?.leading;
     $('acAgain').hidden = !state?.leading || Boolean(state.tour);
     setText($('acMenu'), state?.tour ? 'Standings' : 'Back to the park');
-    $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The host'} picks what is next.`;
+    $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The host'} picks what’s next.`;
     const hold = !sport.over && Object.hasOwn(HOLDING, play?.detect ?? '');
     if (hold && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
     $('acHold').hidden = !hold;
     if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
     const waits = !sport.over && Boolean(play?.buttons?.[0]?.group);
     panel.toggleAttribute('data-waits', waits);
-    setText($('acHow'), waits ? 'Your turn will come. Watch the big screen!' : sport.over ? 'The results are on the big screen.' : brief(HOLD[play?.detect] ?? holdFor(def)));
+    setText($('acHow'), waits ? 'You’re up soon. Watch the big screen!' : sport.over ? 'The results are on the big screen.' : brief(HOLD[play?.detect] ?? holdFor(def)));
     ready();
   }
 

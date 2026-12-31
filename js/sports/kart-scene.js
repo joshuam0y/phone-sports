@@ -388,7 +388,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     if (kind === 'ride') { say(slot, 'Flamingo ride!', '#ff8ac6'); dots.burst(24, p, { colors: ['#ff8ac6', '#ffd3ea', '#ffffff'], look: 2, speed: 5, rise: 5, g: 5, size: 0.35, life: 0.9, alpha: 1, ...wind }); }
     if (kind === 'gum') { say(slot, 'Bubble gum!', '#ff8ac6'); dots.burst(16, p, { colors: ['#ff8ac6', '#ffd3ea'], look: 1, speed: 4, rise: 3, size: 0.6, life: 0.5, alpha: 1 }); }
     if (kind === 'best') { say(slot, 'Best lap!', '#7fe9e4'); paper(p); }
-    if (kind === 'out') { say(slot, 'You are tiny now! Keep throwing!', '#7fe9e4'); dots.burst(30, p, { colors: ['#ff6fa8', '#ffd3ea', '#ffffff'], look: 2, speed: 6, rise: 7, g: 7, size: 0.4, life: 1.1, alpha: 1 }); }
+    if (kind === 'out') { say(slot, 'You’re tiny now! Keep throwing!', '#7fe9e4'); dots.burst(30, p, { colors: ['#ff6fa8', '#ffd3ea', '#ffffff'], look: 2, speed: 6, rise: 7, g: 7, size: 0.4, life: 1.1, alpha: 1 }); }
     if (kind === 'quack') dots.burst(16, p, { colors: ['#ffd84a', '#ffffff', '#ff8f5a'], look: 2, speed: 5, rise: 5, g: 8, size: 0.3, life: 0.7, alpha: 1, ...wind });
     if (kind === 'last lap') say(slot, 'Last lap!'); if (kind === 'lap' && !/last/i.test(text || '')) world.cheer.value = Math.max(world.cheer.value, 0.6);
     if (kind === 'finish' || kind === 'over') { world.cheer.value = 1.4; if (kind === 'finish') { if (!trial) say(slot, `${NTH[clamp(c.was?.[K.place] || 1, 1, 12)]} place!`); paper(p); } else cast.filter((q) => q.was?.[K.place] <= 3).forEach((q) => paper({ x: q.x, y: q.y + 2, z: q.z })); }

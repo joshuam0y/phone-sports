@@ -36,7 +36,7 @@ export function createVoteRoom({ watching, players, voters, lining = () => [], a
     input(id, msg, leading) {
       if (msg.t === 'vote') {
         if (!vote) { if (leading && ['open', 'tour'].includes(msg.act) && voters().length > 1) open({ start: msg.act === 'tour' ? 'length' : 'what' }); return true; }
-        if (msg.act === 'cancel') { if (leading) { const inTour = vote.frame().total > 0; close(); toast('Vote cancelled', 1500); onCancel(inTour); changed(); } } else if (vote.tap(id, msg.n, msg.card)) { sound.event('step'); changed(); }
+        if (msg.act === 'cancel') { if (leading) { const inTour = vote.frame().total > 0; close(); toast('Vote canceled', 1500); onCancel(inTour); changed(); } } else if (vote.tap(id, msg.n, msg.card)) { sound.event('step'); changed(); }
         return true;
       }
       if (!vote) return false;

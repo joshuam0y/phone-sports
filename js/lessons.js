@@ -42,7 +42,7 @@ export const LESSONS = {
   },
   bat: {
     title: 'Batting', view: 'front',
-    steps: ['Both hands round the bottom edge, like a bat.', 'Bring it up by your back shoulder, top pointing up.', 'Swing level, right across, when the ring closes.'],
+    steps: ['Both hands around the bottom edge, like a bat.', 'Bring it up by your back shoulder, top pointing up.', 'Swing level, right across, when the ring closes.'],
     frames: [
       F(0, 0, [-0.2, 1.12, 0.42], [-0.15, 1, 0], [0.2, 0, 1], BOTH), F(2.6, 1, [-0.2, 1.12, 0.42], [-0.15, 1, 0], [0.2, 0, 1], BOTH),
       F(3.4, 1, [-0.34, 1.3, 0.28], [-0.3, 1, -0.15], [0.3, 0, 1], { ...BOTH, turn: -0.5 }), F(4.4, 2, [-0.34, 1.3, 0.28], [-0.3, 1, -0.15], [0.3, 0, 1], { ...BOTH, turn: -0.5 }),
@@ -69,7 +69,7 @@ export const LESSONS = {
   },
   shoot: {
     title: 'Shooting', view: 'back', tv: true,
-    steps: ['Hold the bottom edge at your chest, screen toward you.', 'Flick the phone up: you jump.', 'At the top, flick it forward at the hoop. Keep hold of it!'],
+    steps: ['Hold the bottom edge at your chest, screen toward you.', 'Flick the phone up: you jump.', 'At the top, flick it forward at the hoop. Don’t let go!'],
     frames: [
       F(0, 0, [-0.2, 1.1, 0.42], [0, 1, 0.05], [0, 0, -1]), F(2.6, 1, [-0.2, 1.04, 0.42], [0, 1, 0.05], [0, 0, -1]), F(2.9, 1, [-0.28, 1.62, 0.42], [0, 1, 0], [0, 0, -1]), F(3.8, 2, [-0.28, 1.66, 0.42], [0, 1, -0.05], [0, 0, -1]),
       F(4.1, 2, [-0.28, 1.68, 0.42], [0, 1, 0.1], [0, 0.1, -1]), F(4.35, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]), F(5.5, 2, [-0.28, 1.78, 0.5], [0, 0.25, 0.95], [0, 0.95, -0.25]),
@@ -86,7 +86,7 @@ export const LESSONS = {
   },
   dart: {
     title: 'Throwing a dart', view: 'back', tv: true, palm: true,
-    steps: ['Hold it like a TV remote, top at the screen, thumb on the button.', 'Keep holding and tilt until the ring is on your target.', 'Flick forward and lift your thumb. Keep hold of the phone!'],
+    steps: ['Hold it like a TV remote, top at the screen, thumb on the button.', 'Keep holding and tilt until the ring is on your target.', 'Flick forward and lift your thumb. Don’t let go!'],
     frames: [
       F(0, 0, [-0.32, 1.25, 0.42], [0, 0.05, 1], [0, 1, 0], { thumb: true }), F(2.6, 1, [-0.32, 1.25, 0.42], [0, 0.05, 1], [0, 1, 0], { thumb: true }),
       F(3.1, 1, [-0.32, 1.27, 0.42], [-0.22, 0.2, 1], [0, 1, 0], { thumb: true }), F(3.7, 1, [-0.32, 1.25, 0.42], [0.22, -0.05, 1], [0, 1, 0], { thumb: true }), F(4.2, 2, [-0.32, 1.26, 0.42], [0, 0.1, 1], [0, 1, 0], { thumb: true }),
@@ -104,7 +104,7 @@ export const LESSONS = {
   },
   sword: {
     title: 'Swordplay', view: 'back', tv: true,
-    steps: ['Hold the bottom edge like a sword, top toward the screen.', 'Swing it. The slash goes the way you swing.', 'Hold it still across your body to block. Keep hold of it!'],
+    steps: ['Hold the bottom edge like a sword, top toward the screen.', 'Swing it. The slash goes the way you swing.', 'Hold it still across your body to block. Don’t let go!'],
     frames: [
       F(0, 0, [-0.2, 1.1, 0.42], [0, 0.7, 0.75], [0, 0.75, -0.7]), F(2.4, 1, [-0.2, 1.1, 0.42], [0, 0.7, 0.75], [0, 0.75, -0.7]),
       F(3, 1, [-0.5, 1.35, 0.2], [-0.8, 0.6, 0.1], [0.1, 0, -1], { turn: -0.35 }), F(3.25, 1, [0.08, 1.15, 0.52], [0.8, -0.2, 0.55], [0, 1, 0.3], { turn: 0.35 }), F(3.8, 1, [-0.2, 1.1, 0.42], [0, 0.7, 0.75], [0, 0.75, -0.7]),
@@ -114,7 +114,7 @@ export const LESSONS = {
   },
   track: {
     title: 'Track & Field', view: 'back', tv: true,
-    steps: ['Hold it in one hand, top pointing up.', 'Pump your arm back and forth, as if you were running.', 'Flick up to jump a hurdle, jump or throw. Keep hold of it!'],
+    steps: ['Hold it in one hand, top pointing up.', 'Pump your arm back and forth, as if you were running.', 'Flick up to jump a hurdle, jump or throw. Don’t let go!'],
     frames: [
       F(0, 0, [-0.24, 1.05, 0.36], [0, 1, 0], [0, 0, -1]), F(2.2, 0, [-0.24, 1.05, 0.36], [0, 1, 0], [0, 0, -1]),
       F(2.6, 1, [-0.3, 1.0, 0.12], [0, 1, 0], [0, 0, -1]), F(2.9, 1, [-0.26, 1.12, 0.52], [0, 1, 0], [0, 0, -1]),
@@ -125,7 +125,7 @@ export const LESSONS = {
   },
   steer: {
     title: 'Driving a kart', view: 'back', tv: true, wheel: true,
-    steps: ['Turn the phone sideways and hold both ends, like a wheel.', 'Tilt right to go right, left to go left. No gas needed.', 'Tap Drift in a bend to slide. Tap Item to use what you found.'],
+    steps: ['Turn the phone sideways and hold both ends, like a wheel.', 'Tilt right to go right, left to go left. No gas needed.', 'Tap Drift in a turn to slide. Tap Item to use what you found.'],
     frames: [
       F(0, 0, [-0.17, 1.2, 0.44], [1, 0, 0], [0, 0.15, -1], { o: [0.17, 1.2, 0.44] }), F(2.6, 1, [-0.17, 1.2, 0.44], [1, 0, 0], [0, 0.15, -1], { o: [0.17, 1.2, 0.44] }),
       F(3.3, 1, [-0.15, 1.11, 0.44], [0.87, 0.5, 0], [0, 0.15, -1], { o: [0.15, 1.29, 0.44], turn: -0.08 }), F(4.1, 1, [-0.15, 1.11, 0.44], [0.87, 0.5, 0], [0, 0.15, -1], { o: [0.15, 1.29, 0.44], turn: -0.08 }),
@@ -135,7 +135,7 @@ export const LESSONS = {
   },
   box: {
     title: 'Punching', view: 'back', tv: true,
-    steps: ['Stand it up in your fist, like a torch. Clear two big steps of space.', 'Hold it still in front of your chest to guard.', 'Punch forward, swing round, or drive up. Hold tight!'],
+    steps: ['Stand it up in your fist, like a flashlight. Clear a big space.', 'Hold it still in front of your chest to guard.', 'Punch forward, sideways or up. Hold tight!'],
     frames: [
       F(0, 0, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }), F(2.6, 1, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
       F(4, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }), F(4.2, 2, [-0.14, 1.32, 0.68], [0, 1, 0.15], [0, 0, -1], { o: [0.24, 1.26, 0.36], turn: 0.35 }), F(4.6, 2, [-0.22, 1.2, 0.4], [0, 1, 0], [0, 0, -1], { o: [0.24, 1.26, 0.36] }),
@@ -145,7 +145,7 @@ export const LESSONS = {
   },
   disc: {
     title: 'Throwing a frisbee', view: 'back', tv: true, palm: true,
-    steps: ['Hold the phone flat, screen up, like a frisbee.', 'Tilt it left or right: your line on the TV bends that way.', 'Flick it sideways to throw. Keep hold of the phone!'],
+    steps: ['Hold the phone flat, screen up, like a frisbee.', 'Tilt it left or right: your line on the big screen bends that way.', 'Flick it sideways to throw. Don’t let go!'],
     frames: [
       F(0, 0, [-0.24, 1.08, 0.44], [0, 0, 1], [0, 1, 0]), F(2.4, 1, [-0.24, 1.08, 0.44], [0, 0, 1], [0, 1, 0]), F(3.2, 1, [-0.24, 1.08, 0.44], [0, 0, 1], [-0.5, 0.87, 0]), F(4.2, 1, [-0.24, 1.08, 0.44], [0, 0, 1], [0.5, 0.87, 0]), F(4.8, 2, [-0.24, 1.08, 0.44], [0, 0, 1], [0, 1, 0]),
       F(5.4, 2, [0.1, 1.06, 0.4], [0.9, 0, 0.45], [0, 1, 0], { turn: 0.5 }), F(5.65, 2, [-0.6, 1.16, 0.4], [-0.8, 0, 0.6], [0, 1, 0], { turn: -0.4 }), F(6.8, 2, [-0.6, 1.16, 0.4], [-0.8, 0, 0.6], [0, 1, 0], { turn: -0.4 }),
@@ -153,7 +153,7 @@ export const LESSONS = {
   },
   slide: {
     title: 'Air hockey', view: 'back', tv: true, palm: true,
-    steps: ['Lay your phone flat in your hand, screen up.', 'Slide your thumb. Your paddle on the TV moves the same way.', 'Push the puck into the other goal. Lift your thumb to guard.'],
+    steps: ['Lay your phone flat in your hand, screen up.', 'Slide your thumb. Your paddle on the big screen moves the same way.', 'Push the puck into the other goal. Lift your thumb to guard.'],
     frames: [
       F(0, 0, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]), F(2.4, 1, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }),
       F(3.4, 1, [-0.22, 1.1, 0.42], [-0.04, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(4.4, 1, [-0.18, 1.1, 0.42], [0.04, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }),
@@ -162,7 +162,7 @@ export const LESSONS = {
   },
   point: {
     title: 'Pin the Tail', view: 'back', tv: true,
-    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Your pin goes where you point. Remember the spot, then the lights go off.', 'Point at the same spot in the dark and tap your phone.'],
+    steps: ['Hold it like a TV remote, top pointing at the screen.', 'Your pin goes where you point. Remember the spot before it gets dark.', 'Point at the same spot in the dark and tap your phone.'],
     frames: [
       F(0, 0, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(2.4, 1, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
       F(3.2, 1, [-0.3, 1.18, 0.46], [-0.35, 0.1, 0.93], [0, 1, 0]), F(4.2, 1, [-0.14, 1.2, 0.46], [0.35, 0.1, 0.93], [0, 1, 0]),
@@ -180,7 +180,7 @@ export const LESSONS = {
   },
   hunt: {
     title: 'Hunting', view: 'back', tv: true,
-    steps: ['Point your phone at the big screen. Upright or sideways, both work.', 'Move the phone to move your sight.', 'Tap anywhere on your phone to shoot. Leave the ones with a heart alone.'],
+    steps: ['Point your phone at the big screen. Upright or sideways, both work.', 'Move the phone to aim.', 'Tap your phone to shoot. Don’t shoot the ones with a heart.'],
     frames: [
       F(0, 0, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]), F(2.4, 1, [-0.22, 1.15, 0.46], [0, 0.1, 1], [0, 1, 0]),
       F(3.2, 1, [-0.24, 1.22, 0.46], [0, 0.4, 0.92], [0, 0.92, -0.4]), F(4.2, 1, [-0.16, 1.15, 0.46], [0.3, 0.1, 0.95], [0, 1, 0]),

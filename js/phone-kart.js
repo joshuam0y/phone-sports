@@ -15,7 +15,7 @@ const SEND_MS = 30, STILL_MS = 400; // steering is told when it changes, and now
 /** button(id): pressed. steer(x): tell the big screen. sound: {tone}. who(): the player's {avatar, color}. */
 export function createKartPad({ make, button, steer, sound, leave, who, leads }) {
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
-    <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a bend</small></span></button>
+    <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a turn</small></span></button>
     <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><small id="kartFlipHint">Flick phone toward you to flip!</small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
     <button type="button" data-id="item"><span><i class="kartPic" aria-hidden="true"></i><b>Item</b><small></small></span></button></section>`);
   document.body.append(pad);
@@ -78,7 +78,7 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
     garage.querySelector('#garageLevel').hidden = !leads?.();
     for (const b of garage.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', String(b.dataset.level === look.level));
     autoDrift.setAttribute('aria-checked', String(look.driftAuto)); set(autoDrift.querySelector('b'), `Auto drift: ${look.driftAuto ? 'On' : 'Off'}`);
-    set(autoDrift.querySelector('small'), look.driftAuto ? 'The car drifts by itself in bends' : 'You tap Drift in the bends');
+    set(autoDrift.querySelector('small'), look.driftAuto ? 'The kart drifts by itself in turns' : 'You tap Drift in the turns');
     const ready = garage.dataset.done === 'true';
     set(done, ready ? 'Ready!' : 'Done');
     if (!preview) return;
@@ -164,7 +164,7 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
       item.dataset.off = String(!held); set(word, held ? 'Use' : 'Item'); set(more, held ? String(held.label).slice(0, 30) : 'drive into a box');
       const n = held && ART[held.pic] ? held.pic : 0; if (pic.dataset.n !== String(n)) { pic.dataset.n = String(n); pic.innerHTML = n ? `<svg viewBox="0 0 64 64">${ART[n]}</svg>` : ''; } // our own drawing
       const d = String(play.buttons?.find((b) => b.id === 'drift')?.label ?? 'Drift').slice(0, 12), now = d !== 'Drift';
-      set(slide, d); set(how, d === 'Boost!' || d === 'Big boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a bend');
+      set(slide, d); set(how, d === 'Boost!' || d === 'Big boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a turn');
       light(item, Boolean(held), 660, 1320); light(drift, now, 520, 1040);
       set(place, String(play.status ?? '').slice(0, 40)); pad.dataset.tip = String(play.prompt ?? '').slice(0, 60);
     },

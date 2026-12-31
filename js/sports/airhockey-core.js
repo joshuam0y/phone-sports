@@ -52,7 +52,7 @@ export function createAirHockey(options) {
       (g.nextSlot ??= [0, 0])[s] = (slot + 1) % wide;
       const fresh = newPad(s, slot, next); fresh.x = old.x; fresh.y = old.y; g.pads[k] = fresh;
       if (old.who >= 0) { sides[s].splice(sides[s].indexOf(old.who), 1); sides[s].push(old.who); } // to the end of the line
-      g.event('change', '', players[next].id); g.event('feel', 'good|You are on!', players[next].id);
+      g.event('change', '', players[next].id); g.event('feel', 'good|You’re on!', players[next].id);
     }
   }
 
@@ -196,7 +196,7 @@ export function createAirHockey(options) {
     if (g.phase !== 'over') return null;
     const w = g.winner, order = w === 1 ? [1, 0] : [0, 1], ids = (s) => sides[s].filter((i) => i >= 0).map((i) => players[i].id), many = (s) => ids(s).length > 1;
     return {
-      title: w < 0 ? 'A tie!' : `${many(w) && ids(w).length > 2 ? `Team ${SIDES[w].name}` : g.teamName(w)} ${many(w) && ids(w).length < 3 ? 'win' : 'wins'}!`,
+      title: w < 0 ? 'It’s a tie!' : `${many(w) && ids(w).length > 2 ? `Team ${SIDES[w].name}` : g.teamName(w)} ${many(w) && ids(w).length < 3 ? 'win' : 'wins'}!`,
       rows: order.map((s) => ({ name: g.teamName(s), text: `${g.score[s]}`, winner: w < 0 || w === s, ...(ids(s).length ? {} : { cpu: true }) })),
       places: (w < 0 ? [[...ids(0), ...ids(1)]] : order.map(ids)).filter((l) => l.length),
     };

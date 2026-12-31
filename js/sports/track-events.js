@@ -12,13 +12,13 @@ export const MODES = [
 // jumps in centimetres. how: one plain line for the big screen.
 export const EVENTS = {
   100: { name: '100 m', metres: 100, record: 9.58, points: [25.4347, 18, 1.81], how: 'Pump your arm to run. Go at the bang!' },
-  200: { name: '200 m', metres: 200, record: 19.19, points: [5.8425, 38, 1.81], how: 'Once round the bend, then home. Keep pumping!' },
-  400: { name: '400 m', metres: 400, record: 43.03, points: [1.53775, 82, 1.81], how: 'One full lap. Find a steady rhythm and save some energy.' },
-  relay: { name: '4 x 100 relay', metres: 400, record: 36.84, how: 'Pump your arm to run your leg. The baton is passed by itself.' },
+  200: { name: '200 m', metres: 200, record: 19.19, points: [5.8425, 38, 1.81], how: 'Half a lap. Keep pumping to the end!' },
+  400: { name: '400 m', metres: 400, record: 43.03, points: [1.53775, 82, 1.81], how: 'One full lap. Save some energy for the end.' },
+  relay: { name: '4 x 100 relay', metres: 400, record: 36.84, how: 'Pump your arm to run your leg. The baton passes by itself.' },
   hurdles: { name: '110 m hurdles', metres: 110, record: 12.8, points: [5.74352, 28.5, 1.92], how: 'Pump to run. Flick up when you see JUMP!' },
   javelin: { name: 'Javelin', field: true, throws: true, detect: 'spear', record: 98.48, points: [10.14, 7, 1.08], how: 'Pump to run up. Throw just before the white line!' },
   discus: { name: 'Discus', field: true, throws: true, detect: 'whirl', record: 75.56, points: [12.91, 4, 1.1], how: 'Swing your arm to spin faster. Throw when the arrow is green!' },
-  shot: { name: 'Shot put', field: true, throws: true, detect: 'push', record: 23.56, points: [51.39, 1.5, 1.05], how: 'One... two... PUSH! Push hard on the third beat.' },
+  shot: { name: 'Shot put', field: true, throws: true, detect: 'push', record: 23.56, points: [51.39, 1.5, 1.05], how: 'Push hard on the third beat.' },
   long: { name: 'Long jump', field: true, record: 8.95, points: [0.14354, 220, 1.4], cm: true, how: 'Pump to run. Flick up when you see JUMP!' },
   high: { name: 'High jump', field: true, record: 2.45, points: [0.8465, 75, 1.42], cm: true, how: 'Pump to run. Flick up when you see JUMP!' },
 };
@@ -101,7 +101,7 @@ export function flight(far, angle, high = 1.9, g = 9.81) {
 export function callFor(event, { ph, act = 0, at = 0, cue = -1, gap = 99, dir = 0, spin = 0, clock = 9 }) {
   const RUN = ['RUN!', 'Pump your arm'];
   const JUMP = ['JUMP!', 'Flick the phone up', true], READY = ['RUN!', 'Flick up when you see JUMP!'];
-  if (ph === 'again') return ['Warning: false start!', 'We start again'];
+  if (ph === 'again') return ['Warning: false start!', 'Starting again'];
   if (ph === 'marks') return ['On your marks', 'Hold still'];
   if (ph === 'set') return ['Set', 'Go at the bang'];
   if (ph === 'race' && clock < GO_TIME) return ['GO!', 'Pump your arm', true, true];

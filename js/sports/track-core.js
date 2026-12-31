@@ -129,7 +129,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
           if (tm.bot) good = random() < tm.bot.skill;
           else { const who = tm.legs[next]; good = g.clock - tm.ready[next] < 0.8 || !g.here(g.players[who]); }
           tm.handoffs.push(good);
-          if (good) { tm.bonus = 1.6; log('pass', tm.name + ': great handoff!', tm.members ? tm.legs[next] : null); }
+          if (good) { tm.bonus = 1.6; log('pass', tm.name + ': good handoff!', tm.members ? tm.legs[next] : null); }
           else { tm.v *= 0.82; log('pass', tm.name + ': baton passed', tm.members ? tm.legs[next] : null); }
           const prev = g.legs[tm.t * 4 + tm.leg]; prev.carry = false;
           tm.leg = next;

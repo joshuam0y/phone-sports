@@ -38,10 +38,10 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
   /** The phone in a fight: one thing to do at a time. */
   function fighter(p) {
     const slot = g.slotOf(p.id), m = g.men[slot], i = g.players.indexOf(p);
-    if (!m) { const at = g.line.indexOf(i), out = at < 0; return { prompt: out ? 'Well fought! Cheer for the others' : at < 2 ? 'You are next! Get ready' : 'Watch. Your fight comes soon', status: out ? '' : `${at < 2 ? 'Next fight' : `In ${Math.floor(at / 2) + 1} fights`}` }; }
+    if (!m) { const at = g.line.indexOf(i), out = at < 0; return { prompt: out ? 'Good fight! Cheer for the others' : at < 2 ? 'You’re next! Get ready' : 'Watch. Your fight comes soon', status: out ? '' : `${at < 2 ? 'Next fight' : `In ${Math.floor(at / 2) + 1} fights`}` }; }
     const foe = g.men[1 - slot], f = { detect: 'sword', status: g.need > 1 ? `Rounds ${m.wins} : ${foe.wins}` : 'One round' };
     if (g.phase === 'intro' || g.phase === 'ready') return { ...f, stroke: 'point', prompt: 'Point your sword at the screen' };
-    if (g.phase === 'between') return { ...f, prompt: g.winner === slot ? 'You won the round!' : foe.wins >= g.need ? 'Well fought!' : 'Shake it off. You can come back!' };
+    if (g.phase === 'between') return { ...f, prompt: g.winner === slot ? 'You won the round!' : foe.wins >= g.need ? 'Good fight!' : 'You can still win this!' };
     const c = coming(g.frame());
     const words = m.down > 0 ? 'Getting up…' : m.stun > 0.4 ? 'Dizzy! Wait a moment' : c ? c.words : m.fill >= 1 ? 'Super hit ready! Swing big!' : m.tired ? 'Slow down. Big swings hit harder' : HOW;
     return { ...f, yourTurn: true, prompt: words };
@@ -113,7 +113,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (!m) return { prompt: 'Watch. Your turn comes soon', status };
       const on = { detect: 'sword', status };
       if (g.phase === 'intro') return { ...on, stroke: 'point', prompt: 'Point your sword at the screen' };
-      if (g.phase !== 'fight') return { ...on, prompt: g.onward ? 'Onward!' : 'Catch your breath' };
+      if (g.phase !== 'fight') return { ...on, prompt: g.onward ? 'More are coming!' : 'Catch your breath' };
       const words = m.fall >= 0 ? 'Splash!' : m.down ? 'Getting up…' : m.stun > 0.4 ? 'Dizzy! Wait a moment' : slice ? 'Slash the way the arrow points' : HOW;
       return { ...on, yourTurn: true, prompt: words };
     },

@@ -19,7 +19,7 @@ export function createMoves({ box, open, host, send, tone = () => {} }) {
     for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.group === group.id));
     pictures = group.moves.map((m) => { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('aria-hidden', 'true'); return [m.id, svg]; });
     grid.replaceChildren(...group.moves.map((m, i) => { const b = button('', () => { show(false); send(m.id); tone(620, 760, 0.06, 0.12); }); b.dataset.emote = m.id; b.append(pictures[i][1], el('span', { textContent: m.name })); return b; }));
-    hint.textContent = group.id === 'two' ? 'Tap one. A friend comes close and joins in.' : '';
+    hint.textContent = group.id === 'two' ? 'Tap one. A friend walks over and joins in.' : '';
     began = performance.now(); draw();
   }
   const still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
