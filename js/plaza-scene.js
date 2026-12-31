@@ -20,7 +20,7 @@ import { clamp, damp, disposeTree, mergeColored, rng, roundedBox, wrapAngle } fr
 const FOV = 38;
 const MAX_DIST = 150; // far enough to fit people at opposite ends of the park
 const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
-const MAP = { w: 96, d: 70, x: -48, z: -38, px: 28 }; // the painted part of the ground
+const MAP = { w: 96, d: 82, x: -48, z: -50, px: 28 }; // the painted part of the ground
 export const CONFETTI = ['#ff4b3e', '#ffd23c', '#3ea8ff', '#52d869', '#ff7ad1', '#ffffff'];
 // Podium places: [x, height, z]. Fourth place claps from the side.
 const PODIUM = [[0, 1.25, 4.6], [-1.75, 0.85, 4.75], [1.75, 0.5, 4.75], [3.9, 0, 5.4], [-3.9, 0, 5.4], [5.1, 0, 5], [-5.1, 0, 5], [6.3, 0, 4.6]];
@@ -50,7 +50,7 @@ function paintGround(spots) {
     c.beginPath(); c.arc(0, 0, 4.5 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
   };
   for (const h of HOODS) { // sand under the beach, the area's own colour under the others
-    const [x, z] = h.at, sand = h.id === 'beach', wash = sand ? '#f3dcae' : AREA_COLOR[h.id], g = c.createRadialGradient(x, z, 6, x, z, 13.5);
+    const [x, z] = h.at, sand = h.id === 'nets', wash = sand ? '#f3dcae' : AREA_COLOR[h.id], g = c.createRadialGradient(x, z, 6, x, z, 13.5);
     g.addColorStop(0, wash + (sand ? 'ff' : '80')); g.addColorStop(0.8, wash + (sand ? 'f0' : '60')); g.addColorStop(1, `${wash}00`);
     c.fillStyle = g; c.beginPath(); c.arc(x, z, 13.5, 0, Math.PI * 2); c.fill();
   }
@@ -157,6 +157,7 @@ export function createPlazaScene(view, plazaSpots) {
   const near = [[], []], wood = [[], []];
   for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (i / 45 - 0.5) * 4.3, q = 1.24 + r() * 0.28; near[i % 3 === 1 && Math.abs(i - 22) > 9 ? 1 : 0].push([Math.cos(a) * 38 * q, Math.max(-46, Math.sin(a) * 28 * (q + 0.16)), i % 3 ? 4.2 + r() * 1.6 : 8 + r() * 3]); }
   for (let i = 0; i < 190; i++) { const a = r() * 6.283, d = 65 + r() * 55; if (Math.sin(a) > 0.55 || Math.sin(a) * d < -44) continue; wood[r() < 0.5 ? 0 : 1].push([Math.cos(a) * d * 1.15, Math.sin(a) * d, 6 + r() * 6]); }
+  for (const list of near) for (let i = list.length - 1; i >= 0; i--) if (HOODS.some((h) => Math.hypot(list[i][0] - h.at[0], list[i][1] - h.at[1]) < 15)) list.splice(i, 1); // none in the middle of an area
   const pine = palmGeometry(), round = roundGeometry();
   scatter(pine, near[0], true); scatter(round, near[1], true); scatter(pine, wood[0], false); scatter(round, wood[1], false);
   const bloom = [[new THREE.IcosahedronGeometry(0.07, 0).translate(0, 0.32, 0), '#ffc21a'], [new THREE.CylinderGeometry(0.012, 0.016, 0.3, 4).translate(0, 0.15, 0), '#3f8f35']];

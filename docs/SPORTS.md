@@ -96,6 +96,9 @@ Rings: three rounds of 30 seconds, each further ring of one throw counts once mo
 
 `tower-core.js`, `tower-scene.js`, `tower.js`: the tower climb. What games with the stick share: `runner-match.js` (eight runners, input, frames, friends' computers) and `runner-stage.js` (people, shadows, panes, words, sounds). A friend's computer builds the same tower from `frame().seed`.
 
+`party-core.js` (the roof, the order, the points), one file for each small game (`party-tiles.js`, `party-coins.js`, `party-tag.js`, `party-potato.js`; a new one goes into `GAMES` and the catalog), `party-scene.js`, `party.js`: the party games.
+
+
 ## Team Dash
 `dash-levels.js` (levels as short lists of stretches, left to right), `dash-core.js` (one picture for the group: `focus`; who falls or is left behind floats back in a bubble; coins, creatures), `dash-scene.js` (3D from the side), `dash.js`. The moves are those of `runner-core.js`, the way ahead is its z. The first fourteen numbers of a row are those of the race, so `race-near.js` serves both.
 

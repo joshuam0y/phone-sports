@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FOUNTAIN, HOODS, cameraGroup, createPlaza, planPark, solidsOf } from '../js/plaza.js';
+import { GROUPS } from '../js/groups.js';
 import { WINGS } from '../js/plaza-size.js';
 import { PITCH } from '../js/playground.js';
 import { CATALOG, groupMode } from '../js/catalog.js';
@@ -10,11 +11,11 @@ import { PRACTICE, createPractice, practiceWords, scoreDrill } from '../js/plaza
 const ids = CATALOG.map((s) => s.id);
 const inside = (x, z) => WINGS.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
 
-test('the park has four neighbourhoods, each a short straight walk from the fountain', () => {
+test('the park has five neighbourhoods, the same as in the menu, each a short straight walk from the fountain', () => {
   const spots = planPark(ids);
   const hood = (id) => spots.find((s) => s.id === id)?.hood;
   for (const h of HOODS) for (const id of h.sports) assert.equal(hood(id), h.id, id);
-  assert.equal(hood('volleyball'), 'beach'); assert.equal(hood('boxing'), 'aim'); assert.equal(hood('karts'), 'party'); assert.equal(hood('golf'), 'ball');
+  assert.equal(hood('volleyball'), 'nets'); assert.equal(hood('boxing'), 'aim'); assert.equal(hood('karts'), 'run'); assert.equal(hood('golf'), 'ball');
   for (const h of HOODS) assert.ok(spots.filter((s) => s.hood === h.id).length <= 6, 'few games in one area');
   for (const id of ['track', 'donkey', 'fishing', 'hunting']) {
     const s = spots.find((q) => q.id === id); assert.equal(s.soon, !ids.includes(id));
@@ -23,10 +24,11 @@ test('the park has four neighbourhoods, each a short straight walk from the foun
   assert.equal(planPark([...ids, 'track']).filter((s) => s.id === 'track').length, 1);
   assert.equal(planPark([...ids, 'track']).find((s) => s.id === 'track').soon, false);
   assert.equal(planPark([...ids, 'newsport']).find((s) => s.id === 'newsport').soon, false);
-  assert.equal(HOODS.length, 4);
+  assert.deepEqual(HOODS.map((h) => [h.id, h.name]), GROUPS.map((g) => [g.id, g.name]));
+  assert.deepEqual(GROUPS.flatMap((g) => g.sports).sort(), [...ids].sort(), 'every game is in one group');
   for (const s of spots) {
     assert.ok(inside(s.x, s.z), `${s.id} inside`);
-    assert.ok(Math.hypot(s.x, s.z) > FOUNTAIN + 2 && Math.hypot(s.x, s.z) < 35, `${s.id} near`);
+    assert.ok(Math.hypot(s.x, s.z) > FOUNTAIN + 2 && Math.hypot(s.x, s.z) < (s.hood === 'run' ? 43 : 37), `${s.id} near`);
     for (const o of spots) if (o !== s) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 6.5, `${s.id} and ${o.id} apart`);
     // the straight line from the fountain to the spot stays in the park
     for (let t = 0.2; t <= 1; t += 0.05) assert.ok(inside(s.x * t, s.z * t), `${s.id} straight path`);

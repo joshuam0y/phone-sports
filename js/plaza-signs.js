@@ -22,7 +22,7 @@ export function signScale(x, z, camera) {
   return Math.min(1.55, d > 46 ? d / 46 : Math.max(0.6, Math.min(1, d / 27)));
 }
 
-export const AREA_COLOR = { beach: '#0f8f96', aim: '#7a4fd0', party: '#d8447f', ball: '#e0703f' };
+export const AREA_COLOR = Object.fromEntries(HOODS.map((h) => [h.id, h.color]));
 const LIP = 0.085; // the thick lower edge, as a share of the height
 /** A chunky painted board: a thick lower edge, a cream frame, the sport's own colour with light from above. */
 function background(c, W, H, color, radius) {

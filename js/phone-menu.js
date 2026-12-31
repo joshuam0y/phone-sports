@@ -1,36 +1,36 @@
-// Picking a game on the phone: big round pictures, the favourites first, the rest one or two taps further.
+// Picking a game on the phone: big round pictures, first the kind of game, then the game.
 // The same grid is used for one game and for the games of a tournament. Styles in css/menu.css.
 import { CATALOG, friendsPick, iconOf, optionsFor, sportById } from './catalog.js';
+import { GROUPS, groupOf } from './groups.js';
 import { askMode } from './vote.js';
 
-/** On the first page, in this order. */
-export const FAVOURITES = ['volleyball', 'karts', 'basketball', 'sword', 'baseball', 'golf', 'bowling', 'tennis'];
-/** Games that share one button under More games. */
-export const SPOTS = [
-  { id: 'rackets', name: 'Racket sports', color: '#ff6f91', sports: ['pickleball', 'badminton', 'tabletennis'],
-    icon: '<ellipse cx="25" cy="23" rx="18" ry="20" fill="#fffdf3" stroke="#ffd23f" stroke-width="5" transform="rotate(-32 25 23)"/><path d="M14 16l22 15M20 9l20 14M11 25l18 13M17 34l8-26M26 38l10-26" stroke="#ff9fbd" stroke-width="2"/><path d="M37 41l14 17" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"/><circle cx="52" cy="17" r="8" fill="#dff53a"/>' },
-  { id: 'party', name: 'Party games', color: '#7b5fd6', sports: ['darts', 'donkey', 'airhockey', 'frisbee', 'race', 'tower', 'dash'],
-    icon: '<path d="M20 36q4 12 10 22M44 36q-4 12-14 22" stroke="#fffdf3" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="19" cy="22" rx="13" ry="16" fill="#ff7fb0"/><ellipse cx="45" cy="22" rx="13" ry="16" fill="#3fd0cf"/><path d="M13 17q1-6 6-7M39 17q1-6 6-7" stroke="#fffdf3" stroke-width="3" fill="none" stroke-linecap="round"/>' },
-];
+const PICTURES = {
+  nets: '<ellipse cx="25" cy="23" rx="18" ry="20" fill="#fffdf3" stroke="#ffd23f" stroke-width="5" transform="rotate(-32 25 23)"/><path d="M14 16l22 15M20 9l20 14M11 25l18 13M17 34l8-26M26 38l10-26" stroke="#ff9fbd" stroke-width="2"/><path d="M37 41l14 17" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"/><circle cx="52" cy="17" r="8" fill="#dff53a"/>',
+  aim: '<circle cx="28" cy="35" r="23" fill="#fffdf3"/><circle cx="28" cy="35" r="16" fill="#ff5c9e"/><circle cx="28" cy="35" r="9" fill="#fffdf3"/><circle cx="28" cy="35" r="4" fill="#ff5c9e"/><path d="M28 35L52 11" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/><path d="M48 15l2-10 9 9-10 2z" fill="#ffd23f"/>',
+  run: '<path d="M14 60V6" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/><path d="M16 8h42v28H16z" fill="#fffdf3"/><path d="M16 8h10.5v9.3H16zM37 8h10.5v9.3H37zM26.5 17.3H37v9.4H26.5zM47.5 17.3H58v9.4H47.5zM16 26.7h10.5V36H16zM37 26.7h10.5V36H37z" fill="#2b1b4d"/>',
+  party: '<path d="M20 36q4 12 10 22M44 36q-4 12-14 22" stroke="#fffdf3" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="19" cy="22" rx="13" ry="16" fill="#ff7fb0"/><ellipse cx="45" cy="22" rx="13" ry="16" fill="#3fd0cf"/><path d="M13 17q1-6 6-7M39 17q1-6 6-7" stroke="#fffdf3" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  ball: '<circle cx="32" cy="32" r="25" fill="#ff9a4d" stroke="#2b1b4d" stroke-width="4"/><path d="M32 7v50M7 32h50M14 14c10 10 10 26 0 36M50 14c-10 10-10 26 0 36" fill="none" stroke="#2b1b4d" stroke-width="3.5"/>',
+};
+/** The first page: one button for each kind of game, see js/groups.js. A page never needs more than nine pictures. */
+export const SPOTS = GROUPS.map((g) => ({ ...g, icon: PICTURES[g.id] }));
 const MORE = { name: 'More games', color: '#0f8f96', icon: '<circle cx="19" cy="19" r="10" fill="#ff9fc4"/><circle cx="45" cy="19" r="10" fill="#fffdf3"/><circle cx="19" cy="45" r="10" fill="#fffdf3"/><circle cx="45" cy="45" r="10" fill="#ffd23f"/>' };
 const COLORS = { volleyball: '#18aeb4', karts: '#ff5c9e', basketball: '#6f58cf', sword: '#ff9378', baseball: '#3f97dc', golf: '#17a98a', bowling: '#9a63d8', tennis: '#ff6f91', pickleball: '#3f97dc', badminton: '#9a63d8', tabletennis: '#18aeb4',
-  darts: '#ff9378', donkey: '#ff5c9e', airhockey: '#4a49b8', frisbee: '#17a98a', race: '#18aeb4', tower: '#9a63d8', dash: '#3f97dc', boxing: '#3f97dc', archery: '#ff5c9e', fishing: '#18aeb4', hunting: '#6f58cf', track: '#ff9378' };
+  darts: '#ff9378', donkey: '#ff5c9e', airhockey: '#4a49b8', frisbee: '#17a98a', race: '#18aeb4', tower: '#9a63d8', dash: '#3f97dc', party: '#ff5c9e', boxing: '#3f97dc', archery: '#ff5c9e', fishing: '#18aeb4', hunting: '#6f58cf', track: '#ff9378' };
 /** The colour behind the picture of a sport, wherever a phone shows it. */
 export const colorOf = (sport) => COLORS[sport.id] ?? '#6f58cf';
 
-/** Every page of the menu: a list of {sport} and {open}. A sport nobody has sorted yet is under More games, so none can get lost. */
+/** Every page of the menu: a list of {sport} and {open}. A sport nobody has sorted yet gets a button More games, so none can get lost. */
 export function pages(catalog = CATALOG) {
-  const has = (id) => catalog.some((s) => s.id === id), sport = (id) => ({ sport: id }), spots = SPOTS.filter((s) => s.sports.some(has));
-  const placed = [...FAVOURITES, ...SPOTS.flatMap((s) => s.sports)];
+  const has = (id) => catalog.some((s) => s.id === id), sport = (id) => ({ sport: id }), spots = SPOTS.filter((s) => s.sports.some(has)), rest = catalog.filter((s) => !groupOf(s.id));
   return {
-    front: [...FAVOURITES.filter(has).map(sport), { open: 'more' }],
-    more: [...spots.map((s) => ({ open: s.id })), ...catalog.filter((s) => !placed.includes(s.id)).map((s) => sport(s.id))],
+    front: [...spots.map((s) => ({ open: s.id })), ...(rest.length ? [{ open: 'more' }] : [])],
+    ...(rest.length && { more: rest.map((s) => sport(s.id)) }),
     ...Object.fromEntries(spots.map((s) => [s.id, s.sports.filter(has).map(sport)])),
   };
 }
 const spotById = (id) => SPOTS.find((s) => s.id === id);
 export const pageOf = (id, all = pages()) => Object.keys(all).find((page) => all[page].some((e) => e.sport === id)) ?? 'front';
-export const pageBefore = (page) => (page === 'front' ? null : page === 'more' ? 'front' : 'more');
+export const pageBefore = (page) => (page === 'front' ? null : 'front');
 export const pageName = (page) => (page === 'more' ? MORE.name : spotById(page)?.name ?? '');
 
 // The few ways to play that most people want. The rest is behind More; what is chosen always shows.
@@ -61,7 +61,7 @@ export function createGrid(box, { onSport, onPage }) {
   function show(next) {
     page = Object.hasOwn(all, next) ? next : 'front';
     for (const b of buttons) b.hidden = b.dataset.page !== page;
-    box.dataset.count = all[page].length <= 4 ? 'few' : 'many'; box.scrollTop = 0;
+    box.dataset.count = all[page].length <= 4 ? 'few' : all[page].length <= 6 ? 'six' : 'many'; box.scrollTop = 0;
     onPage?.(page);
   }
   box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.open) show(b.dataset.open); else onSport(b.dataset.sport); });

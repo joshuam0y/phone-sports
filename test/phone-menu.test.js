@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CATALOG, sportById, usualMode } from '../js/catalog.js';
-import { FAVOURITES, SPOTS, colorOf, pageBefore, pageOf, pages, questionsFor } from '../js/phone-menu.js';
+import { GROUPS } from '../js/groups.js';
+import { SPOTS, colorOf, pageBefore, pageOf, pages, questionsFor } from '../js/phone-menu.js';
 import { questionOf, askMode } from '../js/vote.js';
 
 /** Every game that taps can lead to, starting at the first page. */
@@ -12,10 +13,10 @@ const walk = (all, page = 'front', depth = 0) => (depth > 5 ? assert.fail('the m
 test('every game of the catalog is reached exactly once', () => {
   assert.deepEqual(walk(pages()).sort(), CATALOG.map((s) => s.id).sort());
 });
-test('the first page is the favourites and More games, nothing else', () => {
-  assert.deepEqual(pages().front, [...FAVOURITES.map((sport) => ({ sport })), { open: 'more' }]);
-  assert.equal(FAVOURITES.length, 8);
-  assert.deepEqual(pages().more.slice(0, SPOTS.length), SPOTS.map((s) => ({ open: s.id })));
+test('the first page is the five kinds of games, with the names of the areas in the park, and every game is two taps away', () => {
+  assert.deepEqual(pages().front, GROUPS.map((g) => ({ open: g.id })));
+  for (const s of SPOTS) assert.ok(s.icon?.includes('<') && s.sports.length >= 4 && s.sports.length <= 6, s.id);
+  for (const s of CATALOG) assert.equal(pageBefore(pageOf(s.id)), 'front', s.id);
   for (const list of Object.values(pages())) assert.ok(list.length <= 9, 'nine pictures fit on a phone without scrolling');
 });
 test('a new game is under More games by itself, and a missing one leaves no empty button', () => {

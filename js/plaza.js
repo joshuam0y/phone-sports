@@ -5,6 +5,7 @@ import { createPlayground, groundAt, keepInside, YARD } from './playground.js';
 import { CLAPS, EMOTES, KNOWN, isPair } from './moves.js';
 import { PARK } from './plaza-size.js';
 import { PITCH } from './playground.js';
+import { GROUPS } from './groups.js';
 
 export { PARK };
 
@@ -18,14 +19,10 @@ const PROP = 0.75;       // size of the obstacle at the back of every spot
 const STICK = 0.15;
 const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; this close is an answer by itself
 
-/** The four areas, each a horseshoe of about five games round its own middle, open toward the fountain, so the way in is clear.
+/** The five areas (js/groups.js), each a horseshoe of about five games round its own middle, open toward the fountain, so the way in is clear.
  * at: the middle. back: the direction of the game in the middle of the horseshoe, in degrees from straight back. Games not named here (new ones) join the area with the most room. */
-export const HOODS = [
-  { id: 'beach', name: 'Beach & courts', at: [-25.8, 1.2], back: -53, sports: ['badminton', 'tabletennis', 'volleyball', 'tennis', 'pickleball'] },
-  { id: 'aim', name: 'Aim & fight', at: [-14.5, -21.2], back: -32, sports: ['boxing', 'archery', 'hunting', 'darts', 'sword'] },
-  { id: 'party', name: 'Party corner', at: [14.5, -21.2], back: 25, sports: ['track', 'fishing', 'karts', 'race', 'airhockey', 'donkey'] },
-  { id: 'ball', name: 'Ball park', at: [25.8, 1.2], back: 53, sports: ['basketball', 'golf', 'baseball', 'frisbee', 'bowling'] },
-];
+const PLACES = { nets: [[-25.8, 1.2], -53], aim: [[-18, -21.8], -38], run: [[0, -34], 0], party: [[18, -21.8], 38], ball: [[25.8, 1.2], 53] };
+export const HOODS = GROUPS.map((g) => ({ ...g, at: PLACES[g.id][0], back: PLACES[g.id][1] }));
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
 export const SOON = [
   { id: 'track', name: 'Track & Field', color: '#c2410c' },
@@ -54,7 +51,7 @@ export function planPark(sportIds) {
 }
 
 /** The big sign of each area stands beside the way there, close to the fountain: [hood, x, z, turn]. */
-export const HOOD_GATES = [['beach', -13, -6.8], ['aim', -8.5, -24], ['party', 7.5, -18.8], ['ball', 12.9, -6.4]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
+export const HOOD_GATES = [['nets', -13.3, -6.6], ['aim', -10.2, -17.6], ['run', 2.3, -26], ['party', 10.2, -17.6], ['ball', 13.3, -6.6]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
 export const LAMPS = [[-16, 2.6], [16, 2.6], [-7.5, 6.5], [7.5, 6.5]];
 /** Which areas somebody is in or close to: only there do the signs of the single games stand up. */
 export const areasNear = (people) => HOODS.filter((h) => people.some((p) => Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RING + 5)).map((h) => h.id);
