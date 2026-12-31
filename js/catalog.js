@@ -2,6 +2,8 @@
 // without loading a 3D scene. Pure data, no DOM. test/arcade.test.js checks it against the modules.
 import { ARENAS } from './sports/sword-arenas.js';
 
+/** Where the net games are played. The first one is each game's own place. */
+const courts = (home, more = [['roof', 'Neon rooftop'], ['pool', 'Palm pool']]) => [{ id: 'court', name: 'Court', ask: 'Where do you play?', any: true, choices: [['home', home], ...more].map(([id, name]) => ({ id, name })) }];
 const RALLY = [
   { id: 'easy', name: 'Computer: easy' }, { id: 'normal', name: 'Computer: normal' }, { id: 'hard', name: 'Computer: hard' },
   { id: 'versus', name: '1 on 1' }, { id: 'doubles', name: 'Doubles' },
@@ -18,16 +20,17 @@ export const CATALOG = [
   { id: 'golf', name: 'Golf', blurb: 'Seven courses, mini golf, closest to the pin and long drive.', color: '#12795f', file: null, inputs: [], crowd: 'one',
     modes: [{ id: 'any', name: 'Surprise course' }, { id: 'pin', name: 'Closest to the pin' }, { id: 'drive', name: 'Long drive' }, { id: 'mini', name: 'Mini golf' }, { id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'keys', name: 'Flamingo Keys' }, { id: 'ocean', name: 'Ocean Drive' }, { id: 'one', name: 'One hole' }],
     icon: '<path d="M4 54q28-20 56 0v10H4z" fill="#8be06a"/><path d="M34 50V8l20 9-20 9" fill="#ff5a36" stroke="#fffdf3" stroke-width="4" stroke-linejoin="round"/><circle cx="19" cy="48" r="5" fill="#fffdf3"/>' },
-  { id: 'tennis', name: 'Tennis', blurb: 'Full swings, by the sea. First to 2 games.', color: '#1f7f96', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY,
+  { id: 'tennis', name: 'Tennis', blurb: 'Full swings, by the sea. First to 2 games.', color: '#1f7f96', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY, options: courts('Seaside stadium'),
     icon: '<circle cx="32" cy="32" r="25" fill="#dff53a"/><path d="M13 16q15 16 0 32M51 16q-15 16 0 32" fill="none" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/>' },
-  { id: 'pickleball', name: 'Pickleball', blurb: 'Like tennis on a smaller court. First to 7.', color: '#2064bf', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY,
+  { id: 'pickleball', name: 'Pickleball', blurb: 'Like tennis on a smaller court. First to 7.', color: '#2064bf', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY, options: courts('Sunset park'),
     icon: '<path d="M24 38v18" stroke="#fffdf3" stroke-width="9" stroke-linecap="round"/><rect x="7" y="4" width="34" height="40" rx="13" fill="#ff8a3d"/><circle cx="46" cy="44" r="15" fill="#ffe81f"/><path d="M40 39h.1M51 38h.1M46 45h.1M39 49h.1M52 50h.1" stroke="#5a4a9a" stroke-width="5" stroke-linecap="round"/>' },
-  { id: 'badminton', name: 'Badminton', blurb: 'Hit the shuttle before it lands. First to 7.', color: '#7434b3', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY,
+  { id: 'badminton', name: 'Badminton', blurb: 'Hit the shuttle before it lands. First to 7.', color: '#7434b3', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY, options: courts('Evening hall'),
     icon: '<path d="M22 40L8 8h48L42 40z" fill="#fffdf3"/><path d="M24 40L20 8M32 40V8M40 40L44 8M13 21h38" stroke="#b99ad6" stroke-width="3"/><path d="M20 38h24v6a12 14 0 0 1-24 0z" fill="#ff5a36"/>' },
-  { id: 'tabletennis', name: 'Table tennis', blurb: 'Small, quick swings. First to 7.', color: '#0b7371', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY,
+  { id: 'tabletennis', name: 'Table tennis', blurb: 'Small, quick swings. First to 7.', color: '#0b7371', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY, options: courts('Rooftop party', [['pool', 'Palm pool'], ['pier', 'Moonlight pier']]),
     icon: '<path d="M38 40l13 16" stroke="#ffd3bd" stroke-width="10" stroke-linecap="round"/><circle cx="27" cy="27" r="21" fill="#e8432e"/><path d="M29 47q12-3 17-13" stroke="#fffdf3" stroke-width="4" fill="none"/><circle cx="53" cy="17" r="7" fill="#fffdf3"/>' },
   { id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', color: '#137f8a', file: 'volley', inputs: ['racket'], crowd: 'versus',
     modes: [{ id: 'easy', name: 'Same team: easy' }, { id: 'normal', name: 'Same team: normal' }, { id: 'hard', name: 'Same team: hard' }, { id: 'versus', name: 'Against each other' }],
+    options: courts('Sunny beach', [['moon', 'Moonlight beach'], ['roof', 'Neon rooftop'], ['pool', 'Palm pool']]),
     icon: '<circle cx="32" cy="32" r="26" fill="#fffdf3"/><path d="M32 32Q18 24 20 9A26 26 0 0 0 7 25Q18 38 32 32z" fill="#ffd23f"/><path d="M32 32Q46 24 58 32A26 26 0 0 0 45 10Q30 14 32 32z" fill="#3b8de0"/><path d="M32 32Q32 48 19 54A26 26 0 0 0 41 56Q50 42 32 32z" fill="#ff5a36"/>' },
   { id: 'baseball', name: 'Baseball', blurb: 'Pitch and bat, or just swing for home runs.', color: '#17496f', file: 'baseball', inputs: ['bat', 'throw'],
     modes: [{ id: 'derby', name: 'Home Run Derby' }, { id: 'inning', name: 'One inning' }, { id: 'game', name: 'Quick game' }, { id: 'long', name: 'Five innings' }],

@@ -2,6 +2,7 @@
 import { keep } from '../look.js';
 import * as THREE from '../../vendor/three.module.js';
 import { SPORT } from './rally-core.js';
+import { PLACES } from './rally-places.js';
 import { lerp, rng, roundedBox, mergeColored } from '../scene-util.js';
 
 const box = (w, h, d, x, y, z, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); return g.translate(x, y, z); };
@@ -230,11 +231,11 @@ function tabletennis(scene, r) {
   return { crowd: new Crowd(spots, 21, 0.95), sun, clear: 0xb0459b };
 }
 
-export function buildVenue(sportId, scene, { doubles = false } = {}) {
-  const v = { tennis, pickleball, badminton, tabletennis }[sportId](scene, rng(77), doubles);
+export function buildVenue(sportId, scene, { doubles = false, court = 'home' } = {}) {
+  const v = PLACES[court]?.(scene, rng(77), sportId, doubles) ?? { tennis, pickleball, badminton, tabletennis }[sportId](scene, rng(77), doubles);
   scene.add(v.crowd.group);
   return v;
 }
 
 // for other courts (volley-scene.js)
-export { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, lines, rect, light };
+export { glow, net, box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, lines, rect, light };

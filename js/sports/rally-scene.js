@@ -35,10 +35,10 @@ function makeBall(id) {
   m.scale.setScalar(r); return m;
 }
 
-export function createRallyScene(canvas, match, { view = null, here = () => null } = {}) {
+export function createRallyScene(canvas, match, { view = null, here = () => null, court = 'home' } = {}) {
   const id = match.sportId, c = SPORT[id], cfg = VIEW[id], renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  const scene = new THREE.Scene(), venue = buildVenue(id, scene, { doubles: match.doubles });
+  const scene = new THREE.Scene(), venue = buildVenue(id, scene, { doubles: match.doubles, court });
   renderer.setClearColor(venue.clear);
   const cast = () => match.players.map((p) => { const a = new RacketPlayer(id, p.avatar ? p : { ...p, avatar: randomAvatar(rng(p.seat * 31 + 12)) }); scene.add(a.group); return a; });
   let people = cast();

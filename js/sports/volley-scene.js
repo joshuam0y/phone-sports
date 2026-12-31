@@ -4,6 +4,7 @@ import { COURT, ballPos, serveHold, winning, windowOf } from './volley-core.js';
 import { withRow } from './knack.js';
 import { VolleyPlayer } from './volley-players.js';
 import { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, light } from './rally-venues.js';
+import { PLACES, volleyNet, night } from './rally-places.js';
 import { randomAvatar } from '../avatar.js';
 import { createSportQuality } from '../quality.js';
 import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored, warmUp } from '../scene-util.js';
@@ -12,10 +13,11 @@ import { FONT } from '../fonts.js';
 const MAX_PIXELS = 1600 * 1000, TAU = Math.PI * 2;
 const VERB = { bump: 'Bump', set: 'Set', spike: 'Spike' };
 
-function beach(scene) {
+/** moon: the same beach after dark. */
+function beach(scene, moon = false) {
   const r = rng(31), all = [], flat = [], { W, L, net } = COURT, spots = [];
-  scene.add(sky('#5a4fc8', '#ff86ba', '#ffe0b8')); scene.fog = new THREE.Fog('#ffbdb4', 75, 240);
-  const sun = light(scene, { sun: 0xffefc8, sunPos: [-11, 22, 10], sky: 0xe4f6ff, ground: 0xe9c48c, hemi: 1.5, power: 2.4 }, 15);
+  scene.add(moon ? sky('#16154a', '#4a3f9e', '#f29ac0') : sky('#5a4fc8', '#ff86ba', '#ffe0b8')); scene.fog = new THREE.Fog(moon ? '#6a56a8' : '#ffbdb4', 75, 240); if (moon) night(scene, r);
+  const sun = light(scene, moon ? { sun: 0xdfe2ff, sunPos: [-11, 22, 10], sky: 0xb9bdf2, ground: 0x7a5f9c, hemi: 1.35, power: 1.7 } : { sun: 0xffefc8, sunPos: [-11, 22, 10], sky: 0xe4f6ff, ground: 0xe9c48c, hemi: 1.5, power: 2.4 }, 15);
   // Sand with soft ripples and footprints; the court is raked and a little lighter.
   const sand = canvasTexture(512, 512, (c) => { c.fillStyle = '#f3d79c'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 2600; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,245,214,.35)' : 'rgba(196,150,90,.22)'; c.fillRect(r() * 512, r() * 512, 1 + r() * 3, 1 + r() * 2); } for (let i = 0; i < 46; i++) { c.fillStyle = 'rgba(190,142,84,.3)'; c.beginPath(); c.ellipse(r() * 512, r() * 512, 5, 9, r() * 3, 0, 7); c.fill(); } });
   sand.wrapS = sand.wrapT = THREE.RepeatWrapping; sand.repeat.set(34, 34);
@@ -43,14 +45,9 @@ function beach(scene) {
   }
   for (let i = 0; i < 8; i++) { const x = -60 + i * 17 + r() * 8, z = (i % 2 ? 1 : -1) * (62 + r() * 30); all.push([box(4.5, 0.7, 1.4, x, 0.3, z), '#ffffff'], [new THREE.ConeGeometry(2.1, 6.5, 3).scale(1, 1, 0.12).translate(x, 4.2, z), ['#ff7a59', '#ffd23f', '#ffffff'][i % 3]]); }
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + r(), d = 130 + r() * 30, y = 38 + r() * 26; for (let j = 0; j < 4; j++) all.push([soft(14 - j * 2, 5, 7, Math.sin(a) * d + (j - 1.5) * 7, y + (j % 2) * 2.2, Math.cos(a) * d, 2.2), '#ffffff']); }
-  // The net: a metre of mesh between two bright tapes, padded posts.
-  const w = W + 0.9, low = net - 1, cords = canvasTexture(64, 64, (c) => { c.clearRect(0, 0, 64, 64); c.strokeStyle = '#1c2b3a'; c.lineWidth = 6; c.strokeRect(0, 0, 64, 64); }); cords.wrapS = cords.wrapT = THREE.RepeatWrapping; cords.repeat.set(w / 0.15, 1 / 0.15);
-  scene.add(textured(new THREE.PlaneGeometry(w, 1).translate(0, low + 0.5, 0), cords, { transparent: true, side: THREE.DoubleSide, opacity: 0.6 }));
-  all.push([box(w, 0.09, 0.03, 0, net - 0.045, 0), '#ffd23f'], [box(w, 0.07, 0.03, 0, low + 0.03, 0), '#ffd23f']);
-  for (const s of [-1, 1]) { all.push([cyl(0.06, 0.06, net + 0.15, s * (w / 2 + 0.08), net / 2, 0), '#e8eef5'], [cyl(0.14, 0.14, 1.7, s * (w / 2 + 0.08), 0.85, 0), '#1f6fe0']); for (let i = 0; i < 5; i++) all.push([cyl(0.022, 0.022, 0.18, s * W / 2, net + 0.09 + i * 0.18 - 0.2, 0.02), i % 2 ? '#ffffff' : '#e8432e']); }
+  volleyNet(scene, all);
   scene.add(mesh(flat), mesh(all, lambert(), { cast: true }));
-  const crowd = new Crowd(spots, 12); scene.add(crowd.group);
-  return { crowd, sun, clear: 0xff86ba };
+  return { crowd: new Crowd(spots, 12), sun, clear: moon ? 0x4a3f9e : 0xff86ba };
 }
 
 function makeBall() {
@@ -62,10 +59,10 @@ function makeBall() {
 /** How far back and how high the camera is, for a picture this wide. */
 export function eyeOf(aspect) { const z = Math.max(14.6, COURT.L / 2 + 0.6 + 4.9 / (Math.tan(47 * Math.PI / 360) * aspect)); return { z, up: 4.9 * lerp(1, z / 14.6, 0.7) }; }
 
-export function createVolleyScene(canvas, match, here = () => null) {
+export function createVolleyScene(canvas, match, here = () => null, court = 'home') {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  const scene = new THREE.Scene(), venue = beach(scene); renderer.setClearColor(venue.clear);
+  const scene = new THREE.Scene(), venue = PLACES[court]?.(scene, rng(77), 'volleyball') ?? beach(scene, court === 'moon'); scene.add(venue.crowd.group); renderer.setClearColor(venue.clear);
   const people = match.players.map((p) => { const a = new VolleyPlayer(p, p.avatar ?? randomAvatar(rng(p.seat * 31 + 40))); scene.add(a.group); return a; });
   const ball = makeBall(); scene.add(ball);
   const flat = (geo, color, opacity) => { const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.renderOrder = 3; scene.add(m); return m; };

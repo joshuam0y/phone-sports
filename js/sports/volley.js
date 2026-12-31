@@ -13,8 +13,8 @@ export const replay = { state: true, on: (e) => Boolean(e.great), from: (e) => e
 const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot of an older host; otherwise js/playout.js says how far
 const wait = (s) => (s.at === null || playout.time === null ? DELAY : Math.max(-0.25, (s.at - playout.time) / 1000));
 
-export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lead = () => 0 }) {
-  const m = createMatch({ mode, players, random }), scene = createVolleyScene(canvas, m, here), tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
+export function createSport({ mode = 'normal', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lead = () => 0, court = 'home' }) {
+  const m = createMatch({ mode, players, random }), scene = createVolleyScene(canvas, m, here, court), tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   const view = { render: (dt) => scene.render(dt), event: (e) => scene.event(e) }; // js/replay.js listens in here
   let seen = 0, last = null, queue = []; scene.resize();
   const me = (id) => m.players.find((p) => p.human && p.id === id), people = m.players.filter((p) => p.human);

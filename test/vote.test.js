@@ -175,7 +175,7 @@ test('courts, maps and how it ends: every list of a sport is one more question, 
   assert.equal(v.result.mode, 'one'); assert.equal(v.result.options.ball, 'orange');
   assert.ok(['street', 'beach', 'roof', 'moon', 'snow'].includes(v.result.options.court)); assert.ok(['7', '11'].includes(v.result.options.end));
   assert.deepEqual(cleanOptions(sport, 'solo', { court: 'moon', end: '7', evil: 1 }), { court: 'moon', ball: 'orange' });
-  assert.equal(cleanOptions(sportById('tennis'), 'easy', { a: 1 }), null);
+  assert.equal(cleanOptions(sportById('archery'), 'easy', { a: 1 }), null);
 });
 
 test('courts, arenas and how a game ends are on the ballot; without a choice the place is a different one each game', () => {
