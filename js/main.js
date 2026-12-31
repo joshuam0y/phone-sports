@@ -110,6 +110,7 @@ const lobby = createLobby({
   view, watching, players: () => game.players,
   jumped: () => sound.event('jump'),
   happened(e) {
+    if (e.t === 'clap') { sound.event('bump'); for (const id of e.pair) phones.get(id)?.link.send({ t: 'bump' }); return; } // a high five
     const name = { goal: 'goal', bell: 'bell', bounce: 'boing', kick: 'kick', step: 'step' }[e.t];
     if (name) sound.event(name);
     if (['goal', 'bell'].includes(e.t)) phones.get(e.who ?? e.by)?.link.send({ t: 'bump' });
@@ -149,6 +150,7 @@ const taught = new Map(); // player id -> Set of lessons seen in this room
 let standKey = ''; // how many people stood at each game the last time it was looked at
 const practicing = createPractice(lobby.plaza.spots); // solo practice: player id -> the sport they stand at
 let practiceKey = '';
+let asksKey = '';
 const presentPlayers = new Set();
 /** Winners dance their way back into the park. */
 function backInPark(winners = []) { arcade.choose(null); practicing.resetExtra(); lobby.sync(); lobby.celebrate(winners); }
@@ -734,6 +736,7 @@ function changed() {
       rangeTaken: Boolean(range) && range !== id,
       leading: id === leader,
       drill: game.phase === 'lobby' && !arcade.active ? practicing.view(id) : null,
+      invite: inviteFor(id),
       leader: game.players.find((p) => p.id === leader)?.name ?? '',
       seats: game.players.map((p, seat) => ({ seat, name: p.name, color: p.color, me: p.id === id, here: p.connected, host: p.id === leader, out: Boolean(p.sitOut) })),
       message: game.message ?? '',
@@ -753,6 +756,12 @@ function changed() {
     });
   }
   sendSnapshot();
+}
+
+/** Somebody near this player waits for a high five, a dance or a hug: {name, move}. */
+function inviteFor(id) {
+  const a = game.phase === 'lobby' && !arcade.active ? lobby.plaza.asks(id) : null, who = a && game.players.find((p) => p.id === a.id);
+  return who ? { name: who.name, move: a.move } : null;
 }
 
 // A player's id lets their phone take its seat back, so watching screens never see the real ones.
@@ -1034,6 +1043,8 @@ function frame(now) {
         for (const p of game.players) presentPlayers.add(p.id);
         if (practicing.update(dt, presentPlayers)) moved = true;
       }
+      const asks = game.players.map((p) => { const a = lobby.plaza.asks(p.id); return a ? a.id + a.move : ''; }).join();
+      if (asks !== asksKey) { asksKey = asks; moved = true; }
       const key = game.players.map((p) => JSON.stringify(practicing.view(p.id))).join('|');
       if (moved || key !== practiceKey) { practiceKey = key; if (moved) changed(); }
     }

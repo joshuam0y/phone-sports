@@ -8,7 +8,8 @@ import { swingWords } from './advice.js';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
 import { joinAsPhone, cleanCode } from './net.js';
 import { createPhoneArcade } from './phone-arcade.js';
-import { EMOTES } from './plaza.js';
+import { createMoves } from './phone-moves.js';
+import { createPictures } from './maker-pictures.js';
 import { ALL_COLORS as COLORS, COLOR_NAMES } from './rules.js';
 import { drawIcons } from './icons.js';
 import { drawAvatar } from './avatar-flat.js';
@@ -766,6 +767,7 @@ function refresh() {
   const strolling = lobby && !practice; // walking around the plaza
   $('play').toggleAttribute('data-lobby', strolling);
   $('emotes').hidden = !strolling;
+  moves.invite(strolling ? state?.invite : null);
   if (strolling !== menuFrom) { menuFrom = strolling; $('menu').hidden = true; showEmotes(false); } // the park and a game have different menus
   $('howTo').hidden = !strolling;
   $('start').hidden = !lobby || !state?.leading;
@@ -818,12 +820,14 @@ let makerFrom = 'home';
 let preview = null;
 let previewTicket = 0;
 let avatarToSend = false;
+const pictures = createPictures({ avatar: () => avatar, preview: () => preview, color: () => getComputedStyle(document.documentElement).getPropertyValue('--me').trim() || undefined });
 
 function paintThumbs() {
   for (const el of document.querySelectorAll('.thumb')) el.replaceChildren(drawAvatar(avatar));
 }
 
 function paintAvatar() {
+  pictures.refresh();
   if (preview) {
     try { preview.setAvatar(avatar); return; } catch { closePreview(); }
   }
@@ -844,7 +848,7 @@ async function openPreview() {
     made.resize?.();
     canvas.style.visibility = '';
     $('stage').replaceChildren(canvas);
-    preview = made;
+    preview = made; $('maker').toggleAttribute('data-pictures', true); pictures.refresh();
   } catch {
     try { made?.dispose(); } catch { /* half built */ }
     if (ticket === previewTicket) $('stage').replaceChildren(drawAvatar(avatar)); // the flat drawing does the job
@@ -853,7 +857,7 @@ async function openPreview() {
 function closePreview() {
   previewTicket++;
   const old = preview;
-  preview = null;
+  preview = null; pictures.forget();
   try { old?.dispose(); } catch { /* already gone */ }
   $('stage').replaceChildren();
 }
@@ -879,19 +883,19 @@ function paintMaker() {
   if (category === ME) return paintColors();
   $('choices').replaceChildren(...category.parts.map((part) => {
     const colors = COLOR_PARTS.includes(part);
-    const box = Object.assign(document.createElement('div'), { className: colors ? 'swatches' : 'words' });
+    const box = Object.assign(document.createElement('div'), { className: colors ? 'swatches' : 'words pictures' });
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', PARTS[part]);
-    if (category.parts.length > 1) box.append(Object.assign(document.createElement('h3'), { textContent: PARTS[part] }));
+    const head = category.parts.length > 1 ? Object.assign(document.createElement('h3'), { textContent: PARTS[part] }) : null;
+    if (!colors) { pictures.fill(box, part, AVATAR_OPTIONS[part], { head }); return box; }
+    if (head) box.append(head);
     box.append(...AVATAR_OPTIONS[part].map((option, i) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.part = part;
       b.dataset.option = option;
-      if (colors) {
-        b.style.setProperty('--c', option);
-        b.setAttribute('aria-label', `${PARTS[part]} ${i + 1}`);
-      } else b.textContent = option[0].toUpperCase() + option.slice(1);
+      b.style.setProperty('--c', option);
+      b.setAttribute('aria-label', `${PARTS[part]} ${i + 1}`);
       b.setAttribute('aria-pressed', String(avatar[part] === option));
       return b;
     }));
@@ -910,7 +914,7 @@ function paintColors() {
   $('choices').replaceChildren(box);
 }
 function paintWorn() {
-  for (const b of $('choices').querySelectorAll('button')) b.setAttribute('aria-pressed', String(avatar[b.dataset.part] === b.dataset.option));
+  for (const b of $('choices').querySelectorAll('button[data-part]')) b.setAttribute('aria-pressed', String(avatar[b.dataset.part] === b.dataset.option));
 }
 
 function sendAvatar() {
@@ -932,7 +936,7 @@ $('tabs').addEventListener('click', (e) => {
 const UNDER_COSTUME = ['hair', 'hairColor', 'hat', 'top', 'shirt', 'bottom', 'pants', 'shoes', 'extra'];
 $('choices').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b || b.className === 'more') return;
   if (b.dataset.color) {
     myColor = b.dataset.color; store.set('color', myColor);
     document.documentElement.style.setProperty('--me', myColor);
@@ -1172,13 +1176,8 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('stic
 addEventListener('blur', dropStick);
 $('jump').addEventListener('pointerdown', () => send({ t: 'jump' }));
 
-function showEmotes(on) { $('emotes').toggleAttribute('data-open', on); $('emoteOpen').setAttribute('aria-expanded', String(on)); $('emoteOpen').textContent = on ? 'Close' : 'Moves'; }
-$('emoteOpen').onclick = () => showEmotes(!$('emotes').hasAttribute('data-open'));
-$('emotes').append(...EMOTES.map((m) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.name, onclick: () => { showEmotes(false); send({ t: 'emote', name: m.id }); tone(620, 760, 0.06, 0.12); } });
-  b.dataset.emote = m.id; b.setAttribute('aria-label', m.name);
-  return b;
-}));
+const moves = createMoves({ box: $('emotes'), open: $('emoteOpen'), host: $('play'), send: (name) => send({ t: 'emote', name }), tone });
+function showEmotes(on) { moves.show(on); }
 
 // ---------- chat ----------
 function hear({ t, name, color, text: raw }) {

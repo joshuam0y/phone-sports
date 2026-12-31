@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from '../js/avatar.js';
 import { headParts, torsoParts, legParts, armParts } from '../js/scene-outfit.js';
+import { Character } from '../js/scene-character.js';
 
 // Exactly what version 2.0 could save on a phone.
 const OLD = {
@@ -63,4 +64,11 @@ test('every outfit can be drawn, at a sensible size', () => {
   };
   for (const [part, options] of Object.entries(AVATAR_OPTIONS)) if (!COLOR_PARTS.includes(part)) for (const o of options) check({ ...base, hair: 'short', [part]: o });
   for (const hat of AVATAR_OPTIONS.hat) for (const hair of AVATAR_OPTIONS.hair) check({ ...base, hat, hair, extra: 'headphones' });
+});
+
+test('even somebody who wears the heaviest of everything stays light enough for a slow computer', () => {
+  const who = new Character({ ...cleanAvatar(), hair: 'braids', hat: 'flowers', face: 'shy', glasses: 'stripes', beard: 'long beard', top: 'holiday', bottom: 'track', shoes: 'bunny', extra: 'guitar' });
+  assert.ok(who.triangles < 13000, String(who.triangles));
+  const plain = new Character(cleanAvatar());
+  assert.ok(plain.triangles > 4000 && plain.triangles < 7000, String(plain.triangles)); // everybody else keeps every curve
 });

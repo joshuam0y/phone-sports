@@ -1,5 +1,9 @@
 // A flat drawing: used on buttons, and in the maker until (or instead of) the 3D one.
+const LIKE = { hair: { waves: 'long', 'space buns': 'bun', quiff: 'short', fringe: 'bob', puffs: 'curly', 'side braid': 'braids', 'flat top': 'short', thin: 'none' }, hat: { 'sun hat': 'straw', 'backwards cap': 'beanie', beret: 'beanie', captain: 'pirate', bandana: 'headband', bow: 'flowers', earmuffs: 'headband', 'swim cap': 'beanie' },
+  glasses: { 'big round': 'round', 'cat eye': 'round', reading: 'round', stripes: 'shades', snorkel: 'shades' }, face: { laughing: 'smile', proud: 'determined', kiss: 'surprised' }, top: { sweater: 'hoodie', dress: 'tee' } };
 export function drawAvatar(a) {
+  if (a.top === 'dress') a = { ...a, bottom: 'skirt' };
+  a = { ...a, ...Object.fromEntries(Object.entries(LIKE).filter(([p, map]) => Object.hasOwn(map, a[p] ?? '')).map(([p, map]) => [p, map[a[p]]])) }; // the newer pieces look like an older one in this small drawing
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 100 130');

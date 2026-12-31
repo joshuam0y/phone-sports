@@ -1,6 +1,7 @@
 // What a character wears: every hat, haircut, shirt and costume as [geometry, colour] pairs, merged by scene-character.js.
 import * as THREE from '../vendor/three.module.js';
-import { softBox as roundedBox } from './scene-util.js';
+import { softBox } from './scene-util.js';
+import { MORE_COVERED, MORE_OPEN, moreFace, moreGlasses, moreHair, moreHat, moreShoes, moreSleeve, moreTop, thinHair } from './scene-outfit-more.js';
 
 export const tint = (c, k) => new THREE.Color(c).multiplyScalar(k);
 const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);
@@ -8,7 +9,15 @@ export const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => {
   if (rx) geo.rotateX(rx); if (ry) geo.rotateY(ry); if (rz) geo.rotateZ(rz);
   return geo.translate(x, y, z);
 };
-export const ball = (r, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz);
+let lean = false;
+/** Somebody who wears the heaviest of everything is built from fewer sides, so a slow computer keeps up. Switch it back off afterwards. */
+export function leaner(on) { lean = on; }
+/** A ball; small beads need few sides. */
+export const ball = (r, sx = 1, sy = 1, sz = 1) => {
+  const [n, m] = r < 0.04 ? (lean ? [5, 4] : [7, 5]) : r < 0.055 ? (lean ? [7, 5] : [9, 6]) : r < 0.09 || lean ? [11, 7] : [14, 10];
+  return new THREE.SphereGeometry(r, n, m).scale(sx, sy, sz);
+};
+export const roundedBox = (w, h, d, r, step = 0.11) => lean && Math.min(w, h, d) < 0.05 ? new THREE.BoxGeometry(w, h, d) : softBox(w, h, d, r, lean ? Math.max(0.3, step) : step);
 const tube = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n);
 const dome = (r, sy = 1) => new THREE.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, sy, 1);
 const ring = (r, t, arc) => new THREE.TorusGeometry(r, t, 8, 22, arc);
@@ -41,7 +50,7 @@ function plainHead(av, color) {
   const F = 0.222;
   const eye = (s, r, sy, y = 0.245) => { add(at(ball(r, 0.8, sy, 0.45), s * 0.095, y, F), ink); add(at(ball(r * 0.33), s * 0.095 - 0.012, y + r * sy * 0.42, F + r * 0.4), '#ffffff'); };
   const brow = (s, y, tilt, h = 0.026) => add(at(roundedBox(0.12, h, 0.035, 0.01), s * 0.098, y, F + 0.008, 0, 0, s * tilt), av.hair === 'none' ? '#3a2a22' : tint(av.hairColor, 0.8));
-  if (face === 'smile') {
+  if (moreFace(face, add, { eye, brow, blush, F, skin })) { /* one of the newer faces */ } else if (face === 'smile') {
     for (const s of [-1, 1]) { eye(s, 0.044, 1.3); brow(s, 0.333, 0.06, 0.022); add(at(ball(0.04, 1, 0.65, 0.3), s * 0.16, 0.155, F - 0.012), blush); }
     add(at(new THREE.CylinderGeometry(0.09, 0.09, 0.024, 18, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), 0, 0.135, F + 0.002), '#8c1f2b');
     add(at(roundedBox(0.155, 0.026, 0.03, 0.008), 0, 0.123, F + 0.004), '#ffffff');
@@ -94,7 +103,8 @@ function plainHead(av, color) {
     const y = face === 'determined' ? 0.235 : 0.242, z = F + 0.045;
     const frame = { round: '#c8322b', square: '#22252e', star: '#ffc928', heart: '#ff4f8b', goggles: '#2b2f3a', sport: '#22252e' }[glasses] ?? '#14161d', dark = '#14161d';
     const temples = (c) => { for (const s of [-1, 1]) { add(at(roundedBox(0.09, 0.024, 0.024, 0.008), s * 0.218, y + 0.01, z), c); add(at(roundedBox(0.02, 0.026, 0.27, 0.008), s * 0.253, y + 0.01, z - 0.13), c); } };
-    if (glasses === 'eye patch') {
+    const more = moreGlasses(glasses, add, y, z);
+    if (more) { if (more.temples) { temples(more.temples); add(at(roundedBox(0.05, 0.02, 0.022, 0.008), 0, y + 0.012, z), more.temples); } } else if (glasses === 'eye patch') {
       add(at(ball(0.075, 1, 1, 0.35), 0.1, y, z - 0.012), dark); add(at(roundedBox(0.5, 0.022, 0.46, 0.008), 0, y + 0.075, 0.012, 0, 0, 0.12), dark);
     } else if (glasses === 'monocle') {
       add(at(ring(0.08, 0.013), 0.1, y, z), '#e0ac2b'); add(at(roundedBox(0.012, 0.26, 0.012, 0.004), 0.185, y - 0.14, z - 0.01), '#e0ac2b');
@@ -117,8 +127,9 @@ function plainHead(av, color) {
   }
 
   // hair: pieces above the hat line are only added when the hat leaves room for them
-  const H = av.hairColor, H2 = tint(H, 0.86), closed = COVERED.includes(hat), open = OPEN.includes(hat), bare = open && hat !== 'visor' && hat !== 'headband';
-  if (av.hair === 'buzz') {
+  const H = av.hairColor, H2 = tint(H, 0.86), closed = COVERED.includes(hat) || MORE_COVERED.includes(hat), open = OPEN.includes(hat) || MORE_OPEN.includes(hat), bare = open && hat !== 'visor' && hat !== 'headband';
+  if (av.hair === 'thin') thinHair(add, H);
+  else if (av.hair === 'buzz') {
     if (!closed) add(at(roundedBox(0.5, 0.14, 0.465, 0.1, 4), 0, 0.41, -0.008), H);
     add(at(roundedBox(0.495, 0.22, 0.1, 0.045), 0, 0.27, -0.185), H);
     for (const s of [-1, 1]) add(at(roundedBox(0.05, 0.14, 0.24, 0.02), s * 0.235, 0.32, -0.08), H);
@@ -128,6 +139,7 @@ function plainHead(av, color) {
     add(at(roundedBox(0.52 + low * 0.5, deep ? 0.66 : 0.3 + low * 1.6, 0.15 + low * 0.6, 0.06), 0, deep ? 0.02 : 0.21 - low * 0.7, -0.2), H);
     for (const s of [-1, 1]) add(at(roundedBox(0.075 + low * 0.3, deep ? 0.52 : 0.2 + low * 1.9, deep ? 0.24 : 0.2 + low * 0.9, 0.034), s * (0.255 + low * 0.1), deep ? 0.09 : 0.27 - low * 0.8, deep ? -0.02 : -0.05), H);
     if (low && open) add(at(roundedBox(0.5, 0.1, 0.1, 0.04), 0, 0.395, 0.205), H2); // a straight fringe
+    moreHair(av.hair, add, H, H2, { open, bare, color });
     if (av.hair === 'side' && open) {
       add(at(roundedBox(0.4, 0.13, 0.16, 0.055), 0.08, 0.43, 0.18, 0.3, 0, -0.22), H2); add(at(roundedBox(0.16, 0.09, 0.12, 0.04), -0.17, 0.42, 0.19, 0.2, 0, 0.5), H2);
       if (bare) add(at(roundedBox(0.46, 0.12, 0.42, 0.055), 0.04, 0.5, -0.02, 0.06, 0, -0.14), H);
@@ -184,7 +196,8 @@ function plainHead(av, color) {
   }
 
   // hats, in the player's colour
-  const dark = tint(color, 0.72), white = '#fffdf3', y0 = av.hair === 'none' ? 0.44 : 0.5;
+  const dark = tint(color, 0.72), white = '#fffdf3', y0 = av.hair === 'none' || av.hair === 'thin' ? 0.44 : 0.5;
+  moreHat(hat, add, { color, top: av.hair === 'afro' ? 0.82 : ['flat top', 'quiff'].includes(av.hair) ? 0.62 : y0 });
   if (hat === 'cap') {
     add(at(new THREE.SphereGeometry(0.335, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.78, 0.97), 0, 0.325, -0.015), color);
     add(at(new THREE.CylinderGeometry(0.338, 0.338, 0.05, 22).scale(1, 1, 0.97), 0, 0.335, -0.015), dark);
@@ -341,6 +354,7 @@ export function torsoParts(av, color, w) {
 
   trunk(top === 'jacket' || top === 'tuxedo' || top === 'vest' ? (top === 'vest' ? '#fffaf0' : '#ffffff') : shirt, tint(pants, 0.6)); neck();
   const halves = (c, gap, back = true) => { for (const s of [-1, 1]) add(at(roundedBox(0.3 * w - gap / 2 + 0.02, 0.59, 0.37 * w, 0.06), s * (0.15 * w + gap / 4 + 0.005), 0.352, 0), c); if (back) add(at(roundedBox(0.4 * w, 0.58, 0.1, 0.03), 0, 0.352, -0.145 * w), c); };
+  moreTop(top, add, { w, front, shirt, color, skin, collar });
   if (top === 'tee') { collar(color); add(at(roundedBox(0.1, 0.2, 0.02, 0.009), 0, 0.55, front), color); }
   if (top === 'stripes') { collar('#fffdf3'); for (const y of [0.16, 0.3, 0.44]) add(at(roundedBox(0.608 * w, 0.065, 0.348 * w, 0.03), 0, y, 0), '#fffdf3'); }
   if (top === 'jersey') {
@@ -387,7 +401,7 @@ export function legParts(av, color, w) {
   if (bottom === 'shorts' || bottom === 'skirt') { leg(skin); if (bottom === 'shorts') band(0.36, -0.14, pants, 1.12); band(0.1, -0.57, '#fffdf3'); } else leg(pants);
   if (bottom === 'track') { for (const s of [-1, 1]) add(at(roundedBox(0.02, 0.62, 0.06, 0.006), s * 0.13 * w, -0.31, 0), '#fffdf3'); band(0.06, -0.58, tint(pants, 0.75)); }
   if (bottom === 'cargo') { for (const s of [-1, 1]) { add(at(roundedBox(0.06, 0.17, 0.17, 0.02), s * 0.13 * w, -0.3, 0), tint(pants, 0.85)); add(at(roundedBox(0.066, 0.045, 0.176, 0.015), s * 0.13 * w, -0.23, 0), tint(pants, 0.72)); } band(0.05, -0.59, tint(pants, 0.8), 1.08); }
-  switch (av.shoes) {
+  if (!moreShoes(av.shoes, { add, shoe, band, color, skin, w })) switch (av.shoes) {
     case 'white': shoe('#fbfaf4', '#d5d9e0'); add(at(roundedBox(0.28 * w, 0.03, 0.12, 0.01), 0, -0.66, 0.03), color); break;
     case 'black': shoe('#23262f', '#fffdf3'); break;
     case 'gold': shoe('#ffc928', '#fff3b0'); break;
@@ -413,6 +427,8 @@ export function armParts(av, color, s, seg) {
     if (costume === 'ninja') a[1].push(cuff(0.04, color, 0.178), cuff(0.13, color, 0.178));
     return a;
   }
+  const more = moreSleeve(top, av.shirt ? { shirt, color } : {});
+  if (more) return [[up(more[0] ?? skin), ...(more[1] ? [cuff(0.19, more[1], 0.194)] : [])], [low(more[2] ? shirt : skin, more[2] ? 0.165 : 0.145), ...(more[2] ? [cuff(0.17, tint(shirt, 0.8), 0.178)] : [])], [hand(s > 0 ? color : skin)]];
   const parts = [[up(top === 'tank' ? skin : top === 'vest' ? '#fffaf0' : top === 'tuxedo' ? '#23262f' : shirt)], [low(skin)], [hand(s > 0 ? color : skin)]];
   if (top === 'hoodie' || top === 'jacket' || top === 'tuxedo' || top === 'vest') { const c = top === 'tuxedo' ? '#23262f' : top === 'vest' ? '#fffaf0' : shirt; parts[1] = [low(c, 0.165), cuff(0.17, top === 'tuxedo' ? '#ffffff' : top === 'jacket' ? color : tint(c, 0.8), 0.178)]; }
   if (top === 'stripes') parts[0].push(cuff(-0.03, '#fffdf3', 0.192), cuff(0.1, '#fffdf3', 0.192));
