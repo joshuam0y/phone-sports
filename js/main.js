@@ -39,6 +39,7 @@ import { homesFor, peopleHere, cleanHomes, loudness } from './homes.js';
 import { sameHome } from './voice.js';
 import { createBubbles } from './bubbles.js';
 import { intensityOf } from './venue-music.js';
+import { endLine, golfLine } from './announcer.js';
 import QR from '../vendor/qrcode.js';
 
 const $ = (id) => document.getElementById(id);
@@ -89,12 +90,12 @@ const arcade = createArcade({
   room: () => code || watchCode,
   leaderName: () => game.players.find((p) => p.id === leader)?.name,
   playersHere: () => playersHere(), seenLate: (id) => seenLate(id),
-  follow: (ids) => stands.follow(ids),
+  follow: (ids) => stands.follow(ids), lining: (id) => liningUp.has(id) && performance.now() < liningUp.get(id),
   canPick: () => game.phase === 'lobby' && !brief && !votes.on,
   onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
   onEnd(winners) { game.players = game.players.filter((p) => phones.has(p.id)); view.resize(); backInPark(winners); },
   onResult(result, seats, humanWon, stats) {
-    celebrate(humanWon);
+    celebrate(humanWon); sound.announce(endLine(result, humanWon, seats.length));
     if (watching) return;
     const list = seats.map((s) => ({ id: s.id, name: s.info.name })), right = stands.settle(placesFrom(result, list)[0] ?? []);
     if (right.length) setTimeout(() => toast(`${game.players.filter((p) => right.includes(p.id)).map((p) => p.name).join(' and ')} guessed right!`, 3200), 1200);
@@ -313,6 +314,7 @@ function handleInput(id, msg, link) {
   if (brief && ['practice', 'range'].includes(msg.t)) return;
   if (party.input(msg, id === leader)) return;
   if (msg.t === 'mute') { if (id === leader) sound.setMuted(msg.on); return; }
+  if (msg.t === 'announcer') { if (id === leader) sound.setAnnouncer(msg.on === true); return; }
   if (game.phase === 'lobby' && !arcade.active && lobby.input(id, msg, performance.now())) return;
   if (msg.t === 'drill') {
     const r = game.phase === 'lobby' && !arcade.active ? practicing.drill(id, msg) : null;
@@ -747,7 +749,7 @@ function changed() {
       nobodyPlaying: blocked,
       vote: votes.viewFor(id),
       brief: lesson && !me.sitOut ? { ...lesson, done: brief.ready.has(id), short: brief.known.has(id) } : null,
-      sound: sound.state(),
+      sound: sound.state(), announcer: sound.announcerOn(),
       replay: Boolean(golfReplay?.on),
       ...arcade.stateFor(id),
     });
@@ -770,7 +772,7 @@ function keepSending(dt) {
 function sendSnapshot(must = true) {
   sendTimer = 0;
   if (!watchers.size) { pendingEvents = []; return; }
-  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, swung: game.phase === 'ready' ? null : swung, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
+  const snap = { t: 'snap', ...withoutIds(), ball: ball && { ...ball, events: pendingEvents }, swingAngle, practice, aid: game.phase === 'ready' ? aidFor(rules.currentPlayer(game)) : null, swung: game.phase === 'ready' ? null : swung, plaza: game.phase === 'lobby' && !arcade.active ? lobby.snapshot(party.alias) : null, tour: party.view(), vote: votes.view(), records: game.phase === 'lobby' && !arcade.active ? records.view() : null, brief: briefView(), lines: [...liningUp.keys()].map(party.alias), announcer: sound.announcerOn(), replay: Boolean(golfReplay?.on), watch: arcade.active ? stands.snapshot(party.alias) : null, ...arcade.snapshot() };
   pendingEvents = [];
   for (const w of watchers) w.frames.push(snap, performance.now(), must);
 }
@@ -937,7 +939,7 @@ function paint() {
 
   const over = (game.phase === 'holeOver' && !quick) || game.phase === 'gameOver';
   if (over) paintCard();
-  if (game.phase === 'gameOver' && lastPhase !== 'gameOver') celebrate(true);
+  if (game.phase === 'gameOver' && lastPhase !== 'gameOver') { celebrate(true); sound.announce(endLine(null, true, game.players.length)); }
   if (!inLobby || arcade.active) { lobby.close(); if (!watching) practicing.resetExtra(); }
   if ($('lobby').hidden) lobby.hideTags();
   sound.music(!$('lobby').hidden);
@@ -955,7 +957,7 @@ function paint() {
       showPower(0);
       $('swingNote').hidden = true;
       if (game.players.length > 1 && active) toast(`${active.name}'s turn`, 1500);
-    } else if (game.phase === 'result' || (game.phase === 'holeOver' && ball)) toast(readShot(game.message)?.head ?? game.message, 2600); // the rest stands beside the ball
+    } else if (game.phase === 'result' || (game.phase === 'holeOver' && ball)) { if (game.phase === 'holeOver') sound.announce(golfLine(game.message)); toast(readShot(game.message)?.head ?? game.message, 2600); } // the rest stands beside the ball
     lastPhase = game.phase;
     lastTurn = turnKey;
   }
@@ -1378,6 +1380,7 @@ function watch() {
       const briefChanged = JSON.stringify(briefSeen) !== JSON.stringify(msg.brief ?? null);
       briefSeen = msg.brief ?? null;
       linesSeen = Array.isArray(msg.lines) ? msg.lines.slice(0, 8).map(String) : []; paintX();
+      if (typeof msg.announcer === 'boolean') sound.setAnnouncer(msg.announcer, false);
       range = msg.range;
       leader = msg.leader;
       practice = msg.practice;

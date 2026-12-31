@@ -3,6 +3,7 @@
 import { renderSong } from './music.js';
 import { mixFor, renderTrack, trackFor } from './venue-music.js';
 import { VOICE_DUCK } from './voice.js';
+import { browserSay, createAnnouncer } from './announcer.js';
 
 const KEY = 'pocket-sports-muted';
 let ctx, master, fx, songBus, venueBus, room, hiss, musicDuck;
@@ -13,7 +14,29 @@ export function duckMusicForVoice(on) {
   const next = on ? VOICE_DUCK : 1;
   if (next === voiceDuck) return;
   voiceDuck = next;
-  musicDuck?.gain.setTargetAtTime(voiceDuck, ctx.currentTime, 0.2);
+  paintDuck();
+  if (on) announcer.hush(0); // friends come first
+}
+const LINE_DUCK = 0.35; let lineDuck = 1;
+const paintDuck = (speed = 0.2) => musicDuck?.gain.setTargetAtTime(Math.min(voiceDuck, lineDuck), ctx.currentTime, speed);
+const ANNOUNCER_KEY = 'pocket-sports-announcer';
+const announcer = createAnnouncer({
+  say: browserSay, duck(on) { lineDuck = on ? LINE_DUCK : 1; paintDuck(on ? 0.05 : 0.3); },
+  may: () => ready() && !muted && voiceDuck === 1, now: () => performance.now() / 1000,
+  later(fn, seconds) { const t = setTimeout(fn, seconds * 1000); return () => clearTimeout(t); },
+});
+try { announcer.on = localStorage.getItem(ANNOUNCER_KEY) !== '0'; } catch { /* private browsing */ }
+/** Say a line of js/announcer.js, if this is a moment for it. */
+export const announce = (id) => (id ? announcer.announce(id) : false);
+/** Nobody talks for so many seconds: a start, or the moment to jump. */
+export const hush = (seconds) => { if (seconds > 0) announcer.hush(seconds); };
+export const announcerOn = () => announcer.on;
+/** remember: false on a friend's computer, which does what the host says. */
+export function setAnnouncer(on, remember = true) {
+  if (announcer.on === (on === true)) return;
+  announcer.set(on === true);
+  if (remember) try { localStorage.setItem(ANNOUNCER_KEY, on ? '1' : '0'); } catch { /* not remembered */ }
+  tellAll();
 }
 try { muted = localStorage.getItem(KEY) === '1'; } catch { /* private browsing */ }
 const listeners = new Set();
@@ -26,7 +49,7 @@ function build() {
   master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
   master.connect(limit).connect(ctx.destination);
   fx = ctx.createGain(); fx.connect(master);
-  musicDuck = ctx.createGain(); musicDuck.gain.value = voiceDuck; musicDuck.connect(master); // lowered while someone talks
+  musicDuck = ctx.createGain(); musicDuck.gain.value = Math.min(voiceDuck, lineDuck); musicDuck.connect(master); // lowered while someone talks
   songBus = ctx.createGain(); songBus.gain.value = 0; songBus.connect(musicDuck);
   venueBus = ctx.createGain(); venueBus.connect(musicDuck);
   // A little open-air echo on everything that happens in a game.
@@ -54,7 +77,7 @@ export const isMuted = () => muted;
 export const state = () => (muted ? 'muted' : ready() ? 'on' : 'waiting');
 export const onChange = (fn) => listeners.add(fn);
 export function setMuted(on) {
-  muted = on === true;
+  muted = on === true; if (muted) announcer.hush(0);
   try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch { /* not remembered */ }
   master?.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.03);
   mixVenue();

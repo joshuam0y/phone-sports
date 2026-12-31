@@ -302,3 +302,11 @@ test('jumps: too soon and too late are said in plain words', () => {
   assert.ok(words('long', 5.4).every((w) => w === 'A bit early')); assert.ok(words('high', 5.4).every((w) => w === 'A bit early'));
   assert.ok(words('long', -1).every((w) => w === 'A bit late')); assert.ok(words('high', 0.1).every((w) => w === 'A bit late'));
 });
+
+test('the start waits while a phone is being lined up, fifteen seconds at most', () => {
+  const until = (busy) => { const g = createTrack({ mode: '100', players: people(2), random: () => 0.5 }); let t = 0; g.busy = () => busy(t, g); for (; t < 60 && g.phase !== 'set'; t += 1 / 60) g.update(1 / 60); return t; };
+  const free = until(() => false); assert.ok(free < 5);
+  const eight = until((t) => t < 8); assert.ok(eight > 9 && eight < 11, `${eight}`);
+  const late = until((t) => t > 3 && t < 7); assert.ok(late > 8 && late < 10, `${late}`); // it began after On your marks: that is said again
+  const ever = until(() => true); assert.ok(ever > free + 11 && ever < free + 15.1, `${ever}`);
+});

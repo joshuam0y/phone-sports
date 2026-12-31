@@ -1,6 +1,7 @@
 // What the newer sports have in common around their rules and their scene: sounds, messages to the phones,
 // watching screens and the best solo score of this session. See docs/SPORTS.md.
 import { Mirror } from './baseball-kit.js';
+import { lineFor, quietFor } from '../announcer.js';
 
 const CHEERS = { gold: 0.6, perfect: 1, down: 0.9, ton: 0.9, big: 0.5, over: 1 };
 const best = new Map(); // 'darts/301' -> score; lives as long as the page
@@ -60,7 +61,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       for (const [n, kind, text, who] of frame.ev) if (n > seen) {
         seen = n;
         if (kind === 'feel') { const [how, say] = text.split('|'); if (!watching && find(who)) send(who, { t: 'feel', kind: how, ...(say && { say }) }); continue; }
-        view.event(kind, text, who, frame); if (great(kind, text, who, frame)) encore = 0.6; react(kind, text, who); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
+        view.event(kind, text, who, frame); if (great(kind, text, who, frame)) encore = 0.6; react(kind, text, who); sound?.hush?.(quietFor(kind)); sound?.announce?.(lineFor(id, kind, text)); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
         if (text) toast(text, kind === 'big' || kind === 'over' ? 2300 : 1500);
       }
       view.render(frame, dt);

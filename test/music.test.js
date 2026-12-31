@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, TRACKS, TRACK_OF, intensityOf, mixFor, registerTrack, trackFor } from '../js/venue-music.js';
+import { tune, LEVELS, TRACKS, TRACK_OF, intensityOf, mixFor, registerTrack, trackFor } from '../js/venue-music.js';
 import { CATALOG } from '../js/catalog.js';
 
 test('every sport has its own venue track, and karts keep their own music', () => {
-  const sports = ['golf', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'baseball', 'bowling', 'basketball', 'darts', 'boxing', 'archery', 'sword'];
+  const sports = ['golf', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'baseball', 'bowling', 'basketball', 'darts', 'boxing', 'archery', 'sword', 'track', 'volleyball', 'airhockey', 'frisbee', 'donkey', 'fishing', 'hunting'];
+  assert.deepEqual([...sports, 'karts'].sort(), CATALOG.map((c) => c.id).sort());
   const tracks = sports.map((s) => trackFor(s));
   assert.deepEqual(tracks, sports);
   assert.equal(new Set(tracks).size, sports.length);
@@ -29,9 +30,7 @@ test('another sport can plug in with one line', () => {
   for (const k of Object.keys(TRACK_OF)) if (!(k in before)) delete TRACK_OF[k];
   Object.assign(TRACK_OF, before);
   assert.equal(trackFor('track'), before.track);
-  assert.equal(trackFor('track'), 'tabletennis');
-  assert.equal(trackFor('donkey'), 'darts');
-  assert.equal(trackFor('fishing'), 'darts'); assert.equal(trackFor('hunting'), 'archery');
+  assert.equal(trackFor('track'), 'track');
 });
 
 test('racket sports build up at match point and when the score is close', () => {
@@ -109,4 +108,14 @@ test('the music is loud, louder when dramatic, ducked in replays and silent when
   }
   assert.deepEqual(mixFor({ lobby: true, track: 'golf' }), { lobby: 0.36, venue: 0 });
   assert.equal(mixFor({ track: null }).venue, 0);
+});
+
+test('every tune fits its bars, stays in reach, has its own melody and is lively enough', () => {
+  const seen = new Set();
+  for (const [id, t] of Object.entries(TRACKS)) {
+    assert.ok(t.bpm >= 104, `${id} ${t.bpm}`);
+    for (const [b, note, beats] of t.melody) { assert.ok(b >= 0 && b + beats <= t.bars * 4 + 1e-9, `${id} ${b}`); assert.ok(note >= 57 && note <= 90, `${id} ${note}`); }
+    const moves = t.melody.slice(0, 12).map((m, i, all) => (i ? `${m[1] - all[i - 1][1]}/${m[0] - all[i - 1][0]}` : '')).join(); assert.ok(!seen.has(moves), id); seen.add(moves);
+  }
+  assert.deepEqual(tune([60, 62], '0 - . 1'), [[0, 60, 1], [1.5, 62, 0.5]]);
 });

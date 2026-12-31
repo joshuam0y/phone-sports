@@ -15,8 +15,9 @@ function saveBest(event, value) {
   try { const all = readBests(), old = all[event], field = EVENTS[event].field; if (old === undefined || (field ? value > old : value < old)) { all[event] = value; localStorage.setItem(KEY, JSON.stringify(all)); return old ?? null; } return old; } catch { return null; }
 }
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null }) {
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lining = () => false }) {
   const g = createTrack({ mode, players, random });
+  g.busy = lining;
   const view = createTrackScene(canvas, { players: g.players, cast: g.cast, mode: g.mode });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a);
   const slotOf = (p) => g.players.indexOf(p);

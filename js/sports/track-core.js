@@ -10,7 +10,7 @@ const NAMES = ['Biscuit', 'Zigzag', 'Moss', 'Pepper', 'Dot', 'Waffles', 'Captain
 const COLORS = ['#e8432e', '#2878e0', '#f2b705', '#2fa36b', '#8a4fd1', '#f07a1a', '#1fb5a8', '#e05a9a'];
 // Computers: three strengths. Never tied to how the person is doing.
 const BOTS = [{ effort: 0.62, react: 0.34, skill: 0.55 }, { effort: 0.82, react: 0.26, skill: 0.72 }, { effort: 0.97, react: 0.19, skill: 0.86 }];
-const INTRO = 2.6, MARKS = 1.5, AGAIN = 2.6, AGAINS = 3, BOARD = 5.2, READY_WAIT = 14;
+const INTRO = 2.6, MARKS = 1.5, AGAIN = 2.6, AGAINS = 3, HOLD = 15, BOARD = 5.2, READY_WAIT = 14;
 export const isRace = (e) => !EVENTS[e].field;
 const straight = (e) => e === '100' || e === 'hurdles';
 
@@ -48,7 +48,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
     g.legs = g.cast.map((c, i) => ({ i, team: c.team, leg: c.leg, person: c.person, lane: 1 + g.teams[c.team].t, x: 0, y: 0, z: 0, dir: 0, v: 0, pose: 0, step: 0, carry: false }));
     g.men = g.teams.map((tm) => ({ i: tm.t, person: tm.members ? tm.members[0] : -1, bot: tm.bot, lane: 1 + tm.t, time: null, pts: 0, best: null, energy: 1, down: 0 }));
   }
-  g.wait = MARKS; g.agains = 0;
+  g.wait = MARKS; g.agains = 0; g.held = 0; g.busy = () => false; // busy: is a runner's phone being lined up?
   g.no = 0; g.results = []; g.marks = []; g.markId = 0; g.rows = []; g.won = false;
   g.tries = n <= 2 ? 3 : n <= 6 ? 2 : 1;
   const field = () => EVENTS[g.event].field;
@@ -470,6 +470,8 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   g.update = (dt) => {
     dt = g.tick(dt);
     const ph = g.phase;
+    // The start waits for phones that are being lined up, also when that begins a moment later. Not for ever.
+    if (!field() && ['intro', 'marks', 'set'].includes(ph) && g.held < HOLD && g.busy()) { g.held += dt; if (ph !== 'intro') { g.go('intro'); g.time = INTRO; for (const m of g.men) m.pose = 0; } else g.time = Math.min(g.time, INTRO); return; }
     if (ph === 'intro' && g.time > INTRO) {
       if (!field()) toMarks();
       else { g.go('field'); nextTurn(); }

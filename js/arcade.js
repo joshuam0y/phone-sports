@@ -101,7 +101,7 @@ function el(tag, className, text) {
  * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(winners): back in the lobby.
  * party: the tournament (party.js). onResult(result, seats, humanWon): a match has just been decided, on every screen.
  */
-export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, seenLate = () => 0, follow = () => null }) {
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, seenLate = () => 0, follow = () => null, lining = () => false }) {
   const $ = (id) => document.getElementById(id);
   let menu = { sport: 'golf', mode: 'any' };
   let voted = null;       // {sport, mode, options} the group has voted for: nothing else may change it before it is played
@@ -318,7 +318,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     mine.sport = mine.module.createSport({
       ...mine.options, options: mine.options ?? {}, sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
       players: mine.seats.map((s) => ({ ...s.info })), started: mine.started, ...(game && { game }),
-      here: () => seatsHere(mine),
+      here: () => seatsHere(mine), lining: () => mine.seats.some((s) => s.id && !s.out && lining(s.id)),
       send(pid, msg) {
         const seat = mine.seats.find((s) => s.pid === pid);
         if (seat && !seat.out && match === mine) phones.get(seat.id)?.link.send(msg);

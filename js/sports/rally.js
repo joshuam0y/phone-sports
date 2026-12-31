@@ -1,4 +1,5 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
+import { intensityOf } from '../venue-music.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
 import { statsOf, SPORT, RALLY_MODES, serveWords, createMatch, step, swing, leap, setConnected, pack, unpack, teamName, tennisPoints, peopleTeam, pointCall, endWords, cupRules, restart, hold } from './rally-core.js';
@@ -49,6 +50,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       noise(1.1, 1500, 0.28 * loud); noise(0.7, 2600, 0.18 * loud);
       const mine = peopleTeam(m), lost = mine !== null && mine !== e.team;
       if (e.over) (lost ? [523, 440, 349] : [523, 659, 784, 1047]).forEach((f, i) => tone(f, 0.35, { type: 'triangle', gain: 0.2, delay: i * 0.12 }));
+      if (!e.over) sound?.announce?.(e.reason === 'Ace' ? 'serve' : !cup && intensityOf(sportId, { phase: 'serve', score: m.score, games: m.games }) === 2 ? 'match' : null);
       const why = pointCall(m, e.team, e.reason);
       toast(e.over ? endWords(m, !watching) : `${why}  ${e.text}`, e.over ? 2600 : 1700);
       if (!watching) for (const p of m.players) if (p.human && !p.bot) send(p.id, { t: 'feel', kind: p.team === e.team ? 'good' : 'bad' });
