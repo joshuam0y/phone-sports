@@ -139,3 +139,4 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 #watchCheer button:disabled { opacity:.45; }
 /* Lining up: a phone that points at the X. */
 #lineUp > i { transition:scale .2s; } #lineUp[data-aim=true] > i { scale:1.08; } #lineUp[data-aim=true] h2 { color:#8ff8f0; }
+#kartPad:is([data-side=left],[data-side=right]) .kartPic { width:min(24vw,15vh,150px); }

@@ -20,6 +20,8 @@ const RESULT_WAIT = 2.6;     // seconds of celebration before the results cover 
 // ---------- pure helpers (tested in test/arcade.test.js) ----------
 const between = (v, low, high, otherwise = 0) => (Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : otherwise);
 
+const LINE_WAIT = 16000; // ms after the start
+
 /** A phone's message with only the fields its kind has, all in range; null when it makes no sense. */
 export function cleanInput(msg, inputs, buttons = []) {
   if (msg?.t === 'button') {
@@ -581,7 +583,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       const anyone = watching || mine.seats.some(here);
       const replaying = Boolean(mine.replays?.tick(dt));
       ui.toggleAttribute('data-replay', replaying);
-      if (!replaying) mine.sport.update(anyone ? dt : 0);
+      // At the very start the game waits until everybody's phone is lined up. Whoever comes in later does that on their own.
+      const early = Date.now() - mine.n < LINE_WAIT && mine.seats.some((s) => s.id && !s.out && lining(s.id));
+      if (!replaying) mine.sport.update(anyone && !early ? dt : 0);
       if (!watching) letIn(mine);
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
