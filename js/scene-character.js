@@ -288,8 +288,8 @@ export function createAvatarPreview(canvas) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Fit the tallest build with a hat, or its width on narrow canvases.
-    const d = Math.max(2.95 / 2, 1.8 / 2 / camera.aspect) / Math.tan(14 * Math.PI / 180);
-    camera.position.set(0, 1.45, d); camera.lookAt(0, 1.24, 0); camera.updateProjectionMatrix();
+    const d = Math.max(3.24 / 2, 1.8 / 2 / camera.aspect) / Math.tan(14 * Math.PI / 180);
+    camera.position.set(0, 1.58, d); camera.lookAt(0, 1.38, 0); camera.updateProjectionMatrix();
   };
   const loop = (now) => {
     if (dead) return;

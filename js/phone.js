@@ -843,6 +843,7 @@ const PARTS = { skin: 'Skin', hair: 'Hair', hairColor: 'Hair color', hat: 'Hat',
 // Your colour comes first: it is on your name, your score and your kart. The big screen decides who has which.
 const ME = { id: 'me', name: 'Color', parts: [] }, TABS = [ME, ...CATEGORIES];
 let category = ME;
+const kindOf = {}; // which group of a tab is open: skin, face or beard
 let myColor = COLORS.includes(store.get('color')) ? store.get('color') : '';
 let makerFrom = 'home';
 let preview = null;
@@ -910,26 +911,33 @@ function paintMaker() {
   $('choices').scrollTop = 0;
   $('choices').setAttribute('aria-label', category.name);
   if (category === ME) return paintColors();
-  $('choices').replaceChildren(...category.parts.map((part) => {
-    const colors = COLOR_PARTS.includes(part);
-    const box = Object.assign(document.createElement('div'), { className: colors ? 'swatches' : 'words pictures' });
-    box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', PARTS[part]);
-    const head = category.parts.length > 1 ? Object.assign(document.createElement('h3'), { textContent: PARTS[part] }) : null;
-    if (!colors) { pictures.fill(box, part, AVATAR_OPTIONS[part], { head }); return box; }
-    if (head) box.append(head);
-    box.append(...AVATAR_OPTIONS[part].map((option, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.part = part;
-      b.dataset.option = option;
-      b.style.setProperty('--c', option === 'mine' ? 'var(--me)' : option);
-      b.setAttribute('aria-label', option === 'mine' ? 'Your color' : `${PARTS[part]} ${i + 1}`);
-      b.setAttribute('aria-pressed', String(avatar[part] === option));
+  // One group at a time, so every tab is the same height and the person above never changes size.
+  const parts = category.parts, part = parts.includes(kindOf[category.id]) ? kindOf[category.id] : parts[0], colors = COLOR_PARTS.includes(part), all = [];
+  if (parts.length > 1) {
+    const kinds = Object.assign(document.createElement('div'), { className: 'kinds' });
+    kinds.setAttribute('role', 'group'); kinds.setAttribute('aria-label', category.name);
+    kinds.append(...parts.map((kind) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: PARTS[kind] });
+      b.dataset.kind = kind; b.setAttribute('aria-pressed', String(kind === part));
       return b;
     }));
-    return box;
+    all.push(kinds);
+  }
+  const box = Object.assign(document.createElement('div'), { className: colors ? 'swatches' : 'words pictures' });
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', PARTS[part]);
+  if (!colors) pictures.fill(box, part, AVATAR_OPTIONS[part], { head: null });
+  else box.append(...AVATAR_OPTIONS[part].map((option, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.part = part;
+    b.dataset.option = option;
+    b.style.setProperty('--c', option === 'mine' ? 'var(--me)' : option);
+    b.setAttribute('aria-label', option === 'mine' ? 'Your color' : `${PARTS[part]} ${i + 1}`);
+    b.setAttribute('aria-pressed', String(avatar[part] === option));
+    return b;
   }));
+  $('choices').replaceChildren(...all, box);
   paintWorn();
 }
 function paintColors() {
@@ -966,6 +974,7 @@ const UNDER_COSTUME = ['hair', 'hairColor', 'hat', 'top', 'shirt', 'bottom', 'pa
 $('choices').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.className === 'more') return;
+  if (b.dataset.kind) { kindOf[category.id] = b.dataset.kind; paintMaker(); $('choices').querySelector('.kinds [aria-pressed=true]')?.focus({ preventScroll: true }); return; }
   if (b.dataset.color) {
     myColor = b.dataset.color; store.set('color', myColor);
     document.documentElement.style.setProperty('--me', myColor);
