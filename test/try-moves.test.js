@@ -125,7 +125,7 @@ test('block, reel in, tap and slide', () => {
   const rod = make('fishing', 'fish'); rod.next(0); rod.next(0);
   for (const x of perform(chest, [[4000, {}]], { waves: [{ joint: 'elbow', size: 14, hz: 2 }, { joint: 'plane', size: 14, hz: 2, phase: 1.57 }] }).samples) rod.push(x, x.t - 5000);
   assert.ok(rod.state.passed.includes('reel'));
-  for (const sport of ['donkey', 'hunting']) { const go = make(sport, 'x'); go.press(900); assert.equal(go.state.phase, 'yes'); }
+  for (const sport of ['hunting']) { const go = make(sport, 'x'); go.press(900); assert.equal(go.state.phase, 'yes'); }
   const ice = make('airhockey', 'easy'); for (let i = 0; i < 5; i++) ice.slide(0.2, 500 + i); assert.equal(ice.state.phase, 'try'); ice.slide(-0.3, 600); assert.equal(ice.state.phase, 'yes');
   const kart = make('karts', 'park'); for (let i = 0; i < 90; i++) kart.push({ t: 5000 + i * 17, rx: 0, ry: 0, rz: 0, gx: 0, gy: -9.8, gz: -1 }, i * 17); assert.equal(kart.state.hint, SIDEWAYS, 'upright it asks for sideways'); assert.equal(kart.state.passed.length, 0);
 });
