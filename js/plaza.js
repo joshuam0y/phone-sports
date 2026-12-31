@@ -11,7 +11,7 @@ export { PARK };
 export { EMOTES };
 export const FOUNTAIN = 2.5;                 // radius nobody can enter
 const RADIUS = 0.42;
-const SPEED = 5.4;
+const SPEED = 7;
 export const REACH = 1.75;      // this close to the middle of a spot counts as standing on it
 const SETTLE = 0.3;      // seconds on a spot before it counts, so walking past picks nothing
 const PROP = 0.75;       // size of the obstacle at the back of every spot
