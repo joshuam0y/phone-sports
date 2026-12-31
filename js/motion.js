@@ -41,6 +41,7 @@ export const TUNING = {
   busyMs: 2500,
   busyRate: 230,
   hangingRate: 330,    // deg/s; phone pointing at the floor: slower is an arm swinging while walking
+  scoopRate: 1150,     // deg/s; an underhand serve is slower than a hand thrown up from below for a jump
   servingRate: 200,    // deg/s; the same when the game is waiting for an underhand serve
   loweringRate: 400,   // deg/s; falling from upright without tipping back first: slower is lowering the phone
   shootingRate: 250,   // deg/s; the same for a basketball shot that was drawn back first
@@ -88,13 +89,14 @@ export const TUNING = {
 // The same detector, set for each racket game: how fast a full stroke is, and how small one may be.
 // leap: m/s upward from which a lift of the hand is a jump, if it also starts with a push of `sharp` m/s^2.
 // scoop: m/s upward from which any lift counts while a ball is there to be bumped or set, however gentle.
+// raise: the same before a spike or a block, where a gentle lift is a jump as well (`leapt` calls it 'soft'). airborne: ms between the flick up and the swing down.
 // overRate: a full stroke with the phone raised (a spike, an overhead serve) is about twice as fast as a full scoop from below.
 // over: does the game have overhead strokes? A table tennis bat held up is not one.
 export const RACKETS = {
   tennis: { fullRate: 1100, solo: 650 },
   pickleball: { fullRate: 880, min: 90, solo: 580, windLight: 1.08, carry: 60 },
   badminton: { leap: 1.5, sharp: 26, fullRate: 1000, solo: 680, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
-  volleyball: { leap: 1.3, sharp: 24, scoop: 0.5, fullRate: 900, overRate: 1750, min: 80, solo: 520, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
+  volleyball: { leap: 1.3, sharp: 24, scoop: 0.5, raise: 0.7, airborne: 110, fullRate: 900, overRate: 1750, min: 80, solo: 520, refractory: 260, windRatio: 0.9, windLight: 1.08, carry: 60 },
   tabletennis: { fullRate: 950, min: 80, solo: 700, refractory: 220, over: false, minArc: 7, windArc: 7, windRatio: 1, windLight: 1.08, carry: 60 },
 };
 
@@ -240,26 +242,33 @@ export class MotionDetector {
     return this.handle(now);
   }
 
-  /** True once after a quick lift of the hand: a jump, in badminton. Never a stroke by itself. */
-  leapt() { const l = this.leap === true; if (l) this.leap = false; return l; }
+  /** True once after a quick lift of the hand: a jump, in badminton. 'soft' after a gentle one, in volleyball. Never a stroke by itself. */
+  leapt() { const l = this.leap || false; this.leap = false; return l; }
+  get jumpedAt() { return Math.max(this.leapAt ?? -Infinity, this.softAt ?? -Infinity); }
   // How fast the hand is going up, in m/s, forgotten within a moment so that errors do not add up.
   #lift({ t, dt, pull }) {
     this.rising = Math.max(0, ((this.rising ?? 0) + pull[1] * dt / 1000) * Math.exp(-dt / 300));
+    // The same, but a hand on its way down has to be caught first: the end of a dip before a scoop is no scoop.
+    const vy = (this.climb ?? 0) + pull[1] * dt / 1000; this.climb = vy * Math.exp(-dt / (vy > 0 ? 300 : 900));
     // A flick up starts sharply; the arm going back for a smash rises just as fast, but gently.
     this.push1 = (this.push1 ?? 0) + (pull[1] - (this.push1 ?? 0)) * Math.min(1, dt / 30);
     if (this.push1 > this.limits.sharp) this.sharpAt = t;
     if (this.limits.scoop && this.stroke === 'under') {
-      if (this.rising < this.limits.scoop * 0.5) this.scoopReady = true;
-      if (this.rising >= this.limits.scoop && this.scoopReady && t - (this.leapAt ?? -Infinity) > 300) { this.leap = true; this.scoopReady = this.leapReady = false; this.leapAt = t; }
+      if (this.climb < this.limits.scoop * 0.5) this.scoopReady = true;
+      if (this.climb >= this.limits.scoop && this.scoopReady && t - (this.leapAt ?? -Infinity) > 180) { this.leap = true; this.scoopReady = this.leapReady = false; this.leapAt = t; }
       return;
     }
+    if (this.limits.airborne && t - this.firedAt < 300) return; // the end of a swing lifts the hand as well
     if (this.rising < 0.6) this.leapReady = true;
-    if (this.rising >= this.limits.leap && t - (this.sharpAt ?? -Infinity) < 150 && this.leapReady !== false && t - (this.leapAt ?? -Infinity) > 900) { this.leap = true; this.leapReady = false; this.leapAt = t; }
+    if (this.rising >= this.limits.leap && t - (this.sharpAt ?? -Infinity) < 150 && this.leapReady !== false && t - (this.leapAt ?? -Infinity) > 900) { this.leap = true; this.leapReady = false; this.leapAt = t; return; }
+    if (!this.limits.raise || this.stroke !== 'over') return;
+    if (this.climb < this.limits.raise * 0.5) this.raiseReady = true;
+    if (this.climb >= this.limits.raise && this.raiseReady && t - Math.max(this.leapAt ?? -Infinity, this.softAt ?? -Infinity) > 500) { this.leap ||= 'soft'; this.raiseReady = false; this.softAt = t; }
   }
 
   /** One reading in world terms. The detectors in motion-more.js have their own. */
   handle(now) {
-    if (this.limits.leap) this.#lift(now);
+    if (this.limits.leap) { this.#lift(now); now.climb = this.climb; }
     if (this.kind === 'bowl') {
       if (this.hold) this.#track(now);
       return null;
@@ -334,6 +343,15 @@ export class MotionDetector {
     const k = this.trail.indexOf(top);
     const peak = k > 0 ? crest(this.trail[k - 1], top, this.trail[k + 1]) : best;
     const said = this.#message(m, top, peak);
+    if (this.kind === 'racket') {
+      this.ago = t - top.t; // the hit was then, not now: ms, for whoever judges its timing
+      if (this.stroke === 'serve') { // no arm going back: a scoop from the hanging arm (a jump is faster), or the other way than the swing before it
+        if (m.lowest < -0.25 && said.lift > 0.5 && peak < TUNING.scoopRate) said.go = 'low';
+        else if (this.wind && size(this.wind.axis) > 40 && dot(this.wind.axis, m.turned) < 0 && top.climb < 0) said.go = 'on';
+        else if (this.before && t - this.before.t < 1500 && dot(this.before.axis, m.turned) < 0) said.go = 'on';
+        this.before = { t, axis: m.turned };
+      }
+    }
     if (this.kind === 'racket' && this.side && this.stroke === null && ['fore', 'back'].includes(said.side) && said.side !== this.side) {
       m.setup = true; // it ends as a wind-up
       return { ...said, setup: true };
@@ -364,8 +382,9 @@ export class MotionDetector {
 
   #isHit(m, rate, top) {
     const { limits, wind, follow } = this;
-    if (m.arc < (limits.arc ?? limits.minArc ?? TUNING.minArc) || top.t - this.firedAt < limits.refractory) return false;
+    if (m.arc < (limits.arc ?? limits.minArc ?? TUNING.minArc) || top.t - this.firedAt < (limits.airborne && top.t - this.jumpedAt < 700 && rate > 600 && top.climb < 0 ? limits.airborne : limits.refractory)) return false;
 
+    if (limits.scoop && this.stroke === 'under' && top.climb < -0.25) return false; // the hand goes down: a dip before the scoop
     const least = this.stroke === 'under' || this.stroke === 'serve' ? limits.min * 0.7 : limits.min;
     let need = limits.solo;
     if (follow) {
@@ -375,7 +394,7 @@ export class MotionDetector {
       const ratio = rate < TUNING.lightRate ? limits.windLight ?? TUNING.windLight : limits.windRatio ?? TUNING.windRatio;
       need = Math.min(limits.solo, Math.max(least, wind.peak * ratio));
     }
-    if (this.limits.scoop && top.t - (this.leapAt ?? -Infinity) < 1200) need = Math.min(need, TUNING.askedRate * 0.6); // in the air: any swing down is the spike
+    if (this.limits.scoop && top.t - this.jumpedAt < 1200) need = Math.min(need, TUNING.askedRate * 0.6); // in the air: any swing down is the spike
     if (this.stroke === 'serve' && wind && dot(wind.axis, m.turned) < 0) need = Math.min(need, TUNING.askedRate * 0.6); // arm back, then forward: a serve, however gentle
     // The way the ball asks for: after getting ready on that side, or resting there since the last stroke, a relaxed swing is enough.
     if (this.kind === 'racket' && this.side && this.stroke === null && (wind || follow?.rested) && m.turned[1] * this.hand * (this.side === 'fore' ? 1 : -1) > 0.35 * size(m.turned)) need = Math.min(need, TUNING.askedRate);

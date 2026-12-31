@@ -13,8 +13,8 @@ const G = 8.2, RUN = 5.6, BOTS = [['Sandy', '#e39a00'], ['Shelly', '#19b5b1'], [
 // clever: how often a spike goes where nobody stands; serve: how hard; leaps: how often they jump for it.
 const LEVEL = {
   easy: { run: 0.68, err: 0.16, dig: 0.72, power: 0.3, jump: 0.3, block: 0, window: 0.44, clever: 0, serve: 0.3, leaps: 0 },
-  normal: { run: 0.92, err: 0.045, dig: 0.46, power: 0.62, jump: 0.75, block: 0.12, window: 0.36, clever: 0.35, serve: 0.6, leaps: 0.1 },
-  hard: { run: 1.14, err: 0.006, dig: 0.2, power: 1, jump: 1, block: 0.36, window: 0.29, clever: 0.9, serve: 0.95, leaps: 0.6 },
+  normal: { run: 1, err: 0.03, dig: 0.3, power: 0.7, jump: 0.75, block: 0.12, window: 0.36, clever: 0.35, serve: 0.6, leaps: 0.1 },
+  hard: { run: 1.18, err: 0.004, dig: 0.13, power: 1, jump: 1, block: 0.4, window: 0.29, clever: 0.9, serve: 0.95, leaps: 0.6 },
 };
 const FRIENDS = { easy: { err: 0.22, power: 0.22 }, hard: { dig: 0.12, block: 0.46, clever: 1, run: 1.18 } }; // two people or more play better together than one with a computer
 const MATE = { run: 1, err: 0.02, dig: 0.4, power: 0.6, jump: 0.7, block: 0.1, clever: 0.5, serve: 0.6, leaps: 0.2 }; // a computer on a person's side
@@ -29,6 +29,8 @@ const HIGH = { bump: 1.0, set: 2.1, spike: 2.95 };
 const DIVE = { more: 0.2, versus: 0.12, fast: 2, high: 0.4 };
 /** The jump: seconds in the air, metres up, and how long before the hit it has to start to count. */
 export const LEAP = { air: 0.8, up: 0.75, first: 0.2, counts: 1.0 };
+/** A gentle lift is a jump this long before the ball, in seconds. */
+const SOFT = { from: 0.8, to: 0.1 };
 /** A flick up can feel like a swing too: this close together they are one, in seconds. */
 const FLICK = 0.17;
 export const leapHeight = (p, t) => { const u = (t - p.leapAt) / LEAP.air; return u > 0 && u < 1 ? LEAP.up * 4 * u * (1 - u) : 0; };
@@ -111,7 +113,7 @@ const needs = (m, p, x, z) => Math.max(0, Math.hypot(p.x - x, p.z - (z + sideOf(
 
 // ---------- the ball ----------
 /** Seconds along its flight; it hangs for a moment when a person's hit is due, so that a late one still counts. */
-const along = (b, t) => (b.slowAt !== null && t > b.slowAt ? b.slowAt - b.t0 + (t - b.slowAt) * 0.3 : t - b.t0);
+const along = (b, t) => (b.slowAt !== null && t > b.slowAt ? b.slowAt - b.t0 + (t - b.slowAt) * (b.slowK ?? 0.3) : t - b.t0);
 const at = (b, u) => ({ x: b.x + b.vx * u, y: b.y + b.vy * u - G * u * u / 2, z: b.z + b.vz * u });
 export function ballPos(m) {
   if (m.ball) { const p = at(m.ball, Math.min(along(m.ball, m.time), m.ball.end)); return { ...p, y: Math.max(COURT.r, p.y) }; }
@@ -133,6 +135,10 @@ function fly(m, from, to, T, { over = false } = {}) {
 /** On the way down, when is it this high? */
 const downAt = (b, y) => (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * G * (b.y - y)))) / G;
 
+/** How slowly it falls then: never on the sand before the last good swing. */
+const hang = (m, b, u, p, w = 1) => clamp((b.end - u - 0.015) / (waitOf(m, p, w) + 0.02), 0.03, 0.3);
+/** How long after the right moment a person's swing is still waited for. */
+const waitOf = (m, p, w) => m.level.window * w * 0.7 + Math.max(0.12, (p.late ?? 0) + 0.03);
 /** Who plays the next ball, and when. Nobody close enough: it falls. */
 function plan(m, side, kind, hard = 0) {
   const b = m.ball, u = downAt(b, HIGH[kind]), c = at(b, u);
@@ -140,13 +146,13 @@ function plan(m, side, kind, hard = 0) {
   const pick = order.find(({ p }) => needs(m, p, c.x, c.z) <= u) ?? null;
   if (!pick && kind === 'bump') {
     const d = downAt(b, DIVE.high), low = at(b, d), who = team(m, side).filter(active).map((q) => ({ q, need: needs(m, q, low.x, low.z) })).sort((a, z) => a.need - z.need)[0];
-    if (who && who.need <= d + (m.versus ? DIVE.versus : DIVE.more) * (1 - heat(m))) { b.slowAt = b.t0 + d; m.contact = { seat: who.q.seat, t: b.t0 + d, x: low.x, y: low.y, z: low.z, kind, reach: true, dive: true, hit: null, miss: false }; return; }
+    if (who && who.need <= d + (m.versus ? DIVE.versus : DIVE.more) * (1 - heat(m))) { b.slowAt = b.t0 + d; b.slowK = hang(m, b, d, who.q, 0.75); m.contact = { seat: who.q.seat, t: b.t0 + d, x: low.x, y: low.y, z: low.z, kind, reach: true, dive: true, hit: null, miss: false }; return; }
   }
   const p = (pick ?? order[0])?.p;
   if (!p) return;
   const l = levelOf(m, p), k = { seat: p.seat, t: b.t0 + u, x: c.x, y: c.y, z: c.z, kind, reach: Boolean(pick), hit: null, miss: false };
   if (p.bot) { k.miss = m.random() < (kind === 'bump' ? lerp(l.err, l.dig, hard) : l.err * 0.6); if (kind === 'spike' && m.random() < l.jump) k.leap = k.t - 0.4; }
-  else if (k.reach) b.slowAt = k.t;
+  else if (k.reach) { b.slowAt = k.t; b.slowK = hang(m, b, u, p); }
   m.contact = k;
 }
 
@@ -174,7 +180,7 @@ function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '',
   } else if (leaping) {
     // Soft drops short, normal goes deep, hard is so fast that hardly anybody digs it. Bad timing costs a part of the power.
     const force = clamp(power, 0, 1) * lerp(0.6, 1, q), deep = step === 'soft' ? lerp(0.3, 0.44, m.random()) : lerp(0.52, 0.84, m.random());
-    const lx = aim ? aim * 3.3 : Math.abs(e) < 0.3 ? openLane(m, p.team, deep) : Math.sign(e) * lerp(0.8, 3.3, Math.abs(e));
+    const lx = aim ? aim * 3.3 : Math.abs(e) < 0.3 ? openLane(m, p.team, deep) : Math.sign(e) * lerp(0.8, 3.3, Math.abs(e)) * (p.left ? -1 : 1); // early is across the body, for either hand
     if (q < 0.4 && m.random() < 0.3) return netted(m, p, from);
     const b = fly(m, from, overTo(m, p.team, deep, lx + gauss(m) * (1 - q)), lerp(1, 0.5, force) * (1 - 0.35 * heat(m)), { over: true });
     b.hot = +force.toFixed(2); b.mine = active(p);
@@ -242,14 +248,18 @@ export function swing(m, id, msg = {}, lagSec = 0) {
   if (m.phase === 'serve' && m.server === p.seat) {
     if (m.time - m.phaseAt < 0.5) return null;
     // Taking the arm back over the shoulder is not the serve yet. If nothing follows, it was meant as one after all.
-    if (Number(msg.lift) < -0.15) { p.setup = { at: m.time, power }; return 'setup'; }
-    if (m.time - p.leapAt < FLICK) { p.setup = { at: m.time, power }; return 'setup'; } // still the flick up of a jump serve
+    // A swing the other way after it (`go`), or a scoop from the hanging arm, is meant: no waiting. That scoop feels like a jump too, but is none.
+    if (msg.go === 'low') { if (m.time - p.leapAt < FLICK) p.leapAt = -9; }
+    else if (Number(msg.lift) < -0.15 && msg.go !== 'on') { p.setup = { at: m.time, power }; return 'setup'; }
+    if (msg.go !== 'low' && m.time - p.leapAt < FLICK) { p.setup = { at: m.time, power }; return 'setup'; } // still the flick up of a jump serve
     serve(m, p, power, clamp((Number(msg.aim) || 0) * 1.4, -1, 1)); return 'serve';
   }
-  const k = m.contact; if (m.phase !== 'rally' || k?.seat !== p.seat || k.hit || !k.reach) return null;
+  const k = m.contact; if (m.phase !== 'rally' || k?.seat !== p.seat || !k.reach) return null;
   const err = heard(m, lagSec) - k.t, W = windowOf(m);
   if (err < -W) return 'early';
   if (k.kind === 'spike' && err < 0 && m.time - p.leapAt < FLICK) return 'setup'; // still the flick up of the jump
+  // Getting ready can feel like the hit. Whatever comes closer to the ball counts instead, as long as the ball is not here yet.
+  if (k.hit && (Math.abs(err) >= Math.abs(k.hit.e) * W || (k.kind === 'spike' && power < k.hit.power * 0.8))) return null;
   const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && k.t - p.leapAt > LEAP.first - Math.max(0, err) && k.t - p.leapAt < LEAP.counts;
   const q = clamp(1 - 0.6 * e * e, 0.2, 1), good = Math.abs(e) < 0.3;
   const step = leaping ? stepOf(power) : null, label = k.kind === 'spike' ? (leaping ? (good && step === 'normal' ? 'Perfect spike!' : SPIKES[step]) : 'Over!') : k.dive ? 'What a save!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
@@ -258,8 +268,12 @@ export function swing(m, id, msg = {}, lagSec = 0) {
   return 'hit';
 }
 /** A flick up: a jump, also before a serve. For a bump or a set, which go up anyway, it is the hit itself. */
-export function leap(m, id, lagSec = 0, turn = 0) {
+export function leap(m, id, lagSec = 0, turn = 0, soft = false) {
   const p = personOf(m, id), k = m.contact; if (!p) return null;
+  if (soft) { // a gentle lift: only when it is time to jump, so that getting ready is no jump
+    const b = m.ball, due = m.phase !== 'rally' || !b ? null : k?.seat === p.seat && k.kind === 'spike' && !k.hit ? k.t : m.blocker === p.seat && b.blockAt ? b.blockAt : null;
+    if (due === null || due - m.time > SOFT.from || due - m.time < SOFT.to) return null;
+  }
   if (m.phase === 'serve' && m.server === p.seat && m.time - m.phaseAt >= 0.5) {
     if (m.time - p.leapAt < LEAP.air) return null;
     p.leapAt = heard(m, Math.min(lagSec, 0.1)); return 'leap';
@@ -308,12 +322,13 @@ function tick(m, dt) {
     if (p.bot) {
       if (k.leap && m.time >= k.leap && p.leapAt < k.leap) p.leapAt = k.leap;
       if (m.time >= k.t) {
+        m.ball.slowAt = null; // this ball, not the one it becomes: that one waits for the person it goes to
         if (k.reach && !k.miss) { const l = levelOf(m, p), q = clamp(0.62 + 0.3 * m.random(), 0, 1), e = m.random() < l.clever ? 0 : (m.random() - 0.5) * 1.2; touch(m, p, k.kind, { q, power: l.power * (0.8 + 0.3 * m.random()), leaping: Boolean(k.leap), e }); }
         else { act(m, p, k.kind === 'bump' ? 'dive' : k.kind); m.contact = null; }
-        m.ball.slowAt = null; return;
+        return;
       }
     } else if (k.hit && m.time >= k.t) { play(m); return; }
-    else if (k.reach && m.time > k.t + windowOf(m) * 0.7 + Math.max(0.12, (p.late ?? 0) + 0.03)) {
+    else if (k.reach && m.time > k.t + waitOf(m, p, k.dive ? 0.75 : 1)) {
       if (m.mode === 'easy' && k.kind !== 'spike') { k.hit = { q: 0.35, power: 0.4, e: 0, leaping: false, label: 'Saved!' }; play(m); return; } // easy: the body gets in the way
       const b = m.ball; b.t0 = m.time - along(b, m.time); b.slowAt = null; m.contact = null;
       emit(m, 'whiff', { seat: k.seat, kind: k.kind, label: 'Missed it!', x: k.x, y: k.y, z: k.z });
@@ -341,7 +356,7 @@ export const teamName = (m, t) => { const people = team(m, t).filter((p) => p.hu
 
 // ---------- watching screens ----------
 const r3 = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
-const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt', 'hot', 'win'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive'];
+const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt', 'slowK', 'hot', 'win'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive'];
 const some = (o, keys) => o && Object.fromEntries(keys.map((f) => [f, r3(o[f])]));
 export const pack = (m) => ({ t: r3(m.time), ...some(m, KEEP), score: [...m.score], ball: some(m.ball, FLIGHT), k: some(m.contact, CONTACT) && { ...some(m.contact, CONTACT), hit: Boolean(m.contact.hit) },
   p: m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, r3(p.leapAt), p.act, r3(p.actAt)]), ev: m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel') });

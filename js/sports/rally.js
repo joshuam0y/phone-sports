@@ -114,7 +114,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
       scene.render(dt);
     },
-    input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, { ...msg, aim: armOf(playerId)?.turn }, lagSec); if (!watching && msg?.t === 'leap') leap(m, playerId, lagSec); },
+    input(playerId, msg, lagSec = 0) { if (!watching && msg?.t === 'racket') swing(m, playerId, { ...msg, aim: armOf(playerId)?.turn }, lagSec + (msg.ago ?? 0) / 1000); if (!watching && msg?.t === 'leap') leap(m, playerId, lagSec); },
     setConnected(playerId, on) { setConnected(m, playerId, on); },
     setHanded(playerId, handed) { for (const q of roster) if (q.id === playerId) q.handed = handed; const p = me(playerId); if (p) p.left = handed === 'left'; },
     setLate(playerId, s) { const p = me(playerId); if (p && s > 0.12) p.lag = Math.min(0.5, s); }, // the ball waits that much longer for them
