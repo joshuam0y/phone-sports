@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from '../js/avatar.js';
+import { dressed } from '../js/avatar.js';
 import { headParts, torsoParts, legParts, armParts } from '../js/scene-outfit.js';
 
 // Exactly what version 2.0 could save on a phone.
@@ -42,7 +43,7 @@ test('shuffle covers everything; uniforms stay possible without it', () => {
 
 test('every part is in one category', () => {
   assert.deepEqual(CATEGORIES.flatMap((c) => c.parts).sort(), Object.keys(AVATAR_OPTIONS).sort());
-  for (const p of COLOR_PARTS) for (const c of AVATAR_OPTIONS[p]) assert.match(c, /^#[0-9a-f]{6}$/);
+  for (const p of COLOR_PARTS) for (const c of AVATAR_OPTIONS[p]) assert.match(c, p === 'shirt' ? /^(#[0-9a-f]{6}|mine)$/ : /^#[0-9a-f]{6}$/);
 });
 
 test('every outfit can be drawn, at a sensible size', () => {
@@ -63,4 +64,10 @@ test('every outfit can be drawn, at a sensible size', () => {
   };
   for (const [part, options] of Object.entries(AVATAR_OPTIONS)) if (!COLOR_PARTS.includes(part)) for (const o of options) check({ ...base, hair: 'short', [part]: o });
   for (const hat of AVATAR_OPTIONS.hat) for (const hair of AVATAR_OPTIONS.hair) check({ ...base, hat, hair, extra: 'headphones' });
+});
+
+test('nobody picked a shirt: everybody wears the colour of their own name; a picked colour stays', () => {
+  const plain = cleanAvatar({ skin: '#f0c08d' });
+  assert.deepEqual([dressed(plain, '#2878e0').shirt, dressed(plain, '#28a078').shirt], ['#2878e0', '#28a078']);
+  assert.equal(dressed(cleanAvatar({ shirt: '#e8432e' }), '#2878e0').shirt, '#e8432e');
 });

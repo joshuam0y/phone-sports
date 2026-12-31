@@ -93,13 +93,13 @@ function tennis(scene, r, doubles) {
   scene.add(sky('#3fb8d8', '#a4e4ea', '#ffd0de')); scene.fog = new THREE.Fog('#ffd8e2', 70, 230);
   const sun = light(scene, { sun: 0xfff0cf, sunPos: [-14, 24, 9], sky: 0xdff3ff, ground: 0xe2b48c, hemi: 1.5, power: 2.3 }, 17);
   flat.push([slab(400, 400, 0, -0.06, 0), '#f1dba4'], [slab(400, 150, 0, -0.05, -120), '#1fa6c9'], [slab(400, 150, 0, -0.05, 120), '#1fa6c9'], [slab(400, 5, 0, -0.045, -45), '#c9f4f2'], [slab(400, 5, 0, -0.045, 45), '#c9f4f2']);
-  flat.push([slab(20, L + 12.5, 0, 0, 0), '#1d8a83'], [slab(c.W2, L, 0, 0.008, 0), '#e06a3f'], [slab(c.W, L, 0, 0.012, 0), '#ea7a48']);
+  flat.push([slab(20, L + 12.5, 0, 0, 0), '#4a3f8c'], [slab(c.W2, L, 0, 0.008, 0), '#1f97a6'], [slab(c.W, L, 0, 0.012, 0), '#27aab6']);
   lines(flat, [...rect(c.W2, L), [-c.W / 2, -L / 2, -c.W / 2, L / 2], [c.W / 2, -L / 2, c.W / 2, L / 2], [-c.W / 2, -c.service, c.W / 2, -c.service], [-c.W / 2, c.service, c.W / 2, c.service], [0, -c.service, 0, c.service], [0, -L / 2, 0, -L / 2 + 0.3], [0, L / 2, 0, L / 2 - 0.3]]);
   const spots = [], base = ['#fff3e0', '#ffe2c2'];
   for (const s of [-1, 1]) {
     spots.push(...stands(all, { x: s * 10.6, len: 22, rows: 5, face: -s * Math.PI / 2, base, seat: '#2a9d94', r }));
     spots.push(...stands(all, { z: s * (L / 2 + 8.6), len: 17, rows: 4, face: s > 0 ? Math.PI : 0, base, seat: '#ff7a59', r, start: 0.9 }));
-    all.push([box(0.2, 0.9, 22, s * 10, 0.45, 0), '#14635f'], [box(18, 0.95, 0.2, 0, 0.47, s * (L / 2 + 7.9)), '#14635f']);
+    all.push([box(0.2, 0.9, 22, s * 10, 0.45, 0), '#3a2f6e'], [box(18, 0.95, 0.2, 0, 0.47, s * (L / 2 + 7.9)), '#3a2f6e']);
     // Striped awning over the side stands.
     for (let i = 0; i < 11; i++) all.push([new THREE.BoxGeometry(5.6, 0.1, 2).rotateZ(s * 0.16).translate(s * 13.4, 4.9, -10 + i * 2), i % 2 ? '#ffffff' : '#ff7a59']);
     for (const z of [-10.5, 0, 10.5]) all.push([cyl(0.1, 0.1, 5, s * 15.6, 2.5, z), '#ffffff']);
@@ -109,7 +109,7 @@ function tennis(scene, r, doubles) {
   }
   for (let i = 0; i < 26; i++) { // palms along the beach
     const s = i % 2 ? 1 : -1, x = lerp(-42, 42, (i >> 1) / 12) + r() * 3, z = s * (27 + r() * 10), h = 5 + r() * 3.5, lean = (r() - 0.5) * 0.3;
-    for (let j = 0; j < 5; j++) all.push([new THREE.CylinderGeometry(0.17, 0.22, h / 5 + 0.05, 7).translate(x + lean * j * j * 0.25, h * (j + 0.5) / 5, z), j % 2 ? '#a87445' : '#bb8552']);
+    for (let j = 0; j < 5; j++) all.push([new THREE.CylinderGeometry(0.17, 0.22, h / 5 + 0.05, 7).translate(x + lean * j * j * 0.25, h * (j + 0.5) / 5, z), j % 2 ? '#8a7aa8' : '#9a8ab8']);
     for (let j = 0; j < 8; j++) all.push([new THREE.ConeGeometry(0.42, 2.7, 4).scale(1, 1, 0.25).translate(0, 1.3, 0).rotateX(1.95).rotateY(j * Math.PI / 4 + r()).translate(x + lean * 4, h + 0.1, z), j % 2 ? '#2f9e4b' : '#48bd5c']);
   }
   for (let i = 0; i < 7; i++) { const x = -70 + i * 23 + r() * 8, z = (i % 2 ? 1 : -1) * (80 + r() * 30); all.push([box(4.5, 0.7, 1.4, x, 0.3, z), '#ffffff'], [new THREE.ConeGeometry(2.1, 6.5, 3).scale(1, 1, 0.12).translate(x, 4.2, z), ['#ff7a59', '#ffd23f', '#ffffff'][i % 3]]); }
@@ -118,7 +118,7 @@ function tennis(scene, r, doubles) {
   return { crowd: new Crowd(spots, 5), sun, clear: 0x8fd4fb };
 }
 
-// ---- pickleball: an autumn park --------------------------------------------
+// ---- pickleball: a park in the evening --------------------------------------------
 function pickleball(scene, r) {
   const c = SPORT.pickleball, L = c.L, all = [], flat = [], spots = [];
   scene.add(sky('#5a4fc8', '#ff86ba', '#ffe0b8')); scene.fog = new THREE.Fog('#ffc4bc', 60, 190);
@@ -132,20 +132,20 @@ function pickleball(scene, r) {
     for (let z = -11; z <= 11; z += 1.1) all.push([box(0.14, 0.95, 0.08, s * 6.7, 0.47, z), '#ffffff']);
     for (const y of [0.35, 0.75]) all.push([box(0.06, 0.1, 22.2, s * 6.7, y, 0), '#ffffff']);
     for (const z of [-7, -2.4, 2.4, 7]) {
-      all.push([soft(0.6, 0.1, 3, s * 8, 0.5, z, 0.04), '#c9803e'], [soft(0.1, 0.5, 3, s * 8.4, 0.85, z, 0.04), '#b56f33'], [box(0.5, 0.5, 0.12, s * 8, 0.25, z - 1.2), '#4a4f57'], [box(0.5, 0.5, 0.12, s * 8, 0.25, z + 1.2), '#4a4f57']);
+      all.push([soft(0.6, 0.1, 3, s * 8, 0.5, z, 0.04), '#7f68c4'], [soft(0.1, 0.5, 3, s * 8.4, 0.85, z, 0.04), '#6a55ae'], [box(0.5, 0.5, 0.12, s * 8, 0.25, z - 1.2), '#4a4f57'], [box(0.5, 0.5, 0.12, s * 8, 0.25, z + 1.2), '#4a4f57']);
       for (let i = -1; i <= 1; i++) if (r() < 0.9) spots.push([s * 8, 0.42, z + i * 0.9, -s * Math.PI / 2]);
     }
     for (let i = 0; i < 12; i++) spots.push([s * (9.8 + r() * 1.6), 0.15, -10 + i * 1.8 + r(), -s * Math.PI / 2]);
     for (let i = 0; i < 9; i++) spots.push([-7 + i * 1.75 + r(), 0.12, s * (13.6 + r()), s > 0 ? Math.PI : 0]);
   }
-  const leaf = ['#f08a24', '#e2582d', '#f6b52e', '#5fae3f', '#3f9447', '#d9432f'];
+  const leaf = ['#2fa79b', '#49bfae', '#7a5fc0', '#9a7fd6', '#f2a7b8', '#3a8fa8'];
   for (let i = 0; i < 74; i++) {
     const a = i / 74 * 6.283 + r() * 0.1, d = 25 + r() * 32, x = Math.sin(a) * d, z = Math.cos(a) * d * 1.05, h = 2.6 + r() * 2.2, col = leaf[Math.floor(r() * leaf.length)], w = 2.4 + r() * 1.6;
-    all.push([box(0.5, h, 0.5, x, h / 2, z), '#7d5433'], [soft(w, w * 0.8, w, x, h + w * 0.3, z, 0.4, r()), col], [soft(w * 0.68, w * 0.6, w * 0.68, x + 0.2, h + w * 0.85, z, 0.3, r()), new THREE.Color(col).multiplyScalar(1.12)]);
+    all.push([box(0.5, h, 0.5, x, h / 2, z), '#5a4a80'], [soft(w, w * 0.8, w, x, h + w * 0.3, z, 0.4, r()), col], [soft(w * 0.68, w * 0.6, w * 0.68, x + 0.2, h + w * 0.85, z, 0.3, r()), new THREE.Color(col).multiplyScalar(1.12)]);
   }
   for (let i = 0; i < 9; i++) { // little houses behind the trees
     const a = i / 9 * 6.283 + 0.3, x = Math.sin(a) * 68, z = Math.cos(a) * 68, w = 9, col = ['#f7e3c4', '#f3b8a8', '#bcdcf2', '#f8efe2'][i % 4];
-    all.push([box(w, 6, 7, x, 3, z, a), col], [new THREE.ConeGeometry(7.4, 4, 4).rotateY(Math.PI / 4 + a).translate(x, 8, z), '#b5483a']);
+    all.push([box(w, 6, 7, x, 3, z, a), col], [new THREE.ConeGeometry(7.4, 4, 4).rotateY(Math.PI / 4 + a).translate(x, 8, z), '#6a4fa8']);
   }
   // Lemonade cart by the path.
   for (const [x, z, col] of [[-10.5, -14.6, '#ff6f61'], [11, 14.6, '#19b5b1']]) {
@@ -161,9 +161,9 @@ function pickleball(scene, r) {
 function badminton(scene, r, doubles) {
   const c = SPORT.badminton, L = c.L, all = [], flat = [], lit = [], spots = [];
   scene.background = new THREE.Color('#101a3c'); scene.fog = new THREE.Fog('#101a3c', 30, 75);
-  const sun = light(scene, { sun: 0xffffff, sunPos: [3, 24, 6], sky: 0xb9ccff, ground: 0x6d4a2f, hemi: 1.15, power: 2.3 }, 12);
-  for (let i = -12; i <= 12; i++) flat.push([slab(1.6, 46, i * 1.6, -0.02, 0), i % 2 ? '#c98a4b' : '#d3965a']);
-  flat.push([slab(9.6, L + 5, 0, 0, 0), '#0f6b54'], [slab(c.W2, L, 0, 0.008, 0), '#17a077'], [slab(c.W, L, 0, 0.012, 0), doubles ? '#17a077' : '#1bb085']);
+  const sun = light(scene, { sun: 0xffffff, sunPos: [3, 24, 6], sky: 0xb9ccff, ground: 0x4a3f7a, hemi: 1.15, power: 2.3 }, 12);
+  for (let i = -12; i <= 12; i++) flat.push([slab(1.6, 46, i * 1.6, -0.02, 0), i % 2 ? '#6f5f9c' : '#7a6aa8']);
+  flat.push([slab(9.6, L + 5, 0, 0, 0), '#4a3a8c'], [slab(c.W2, L, 0, 0.008, 0), '#1b8f9c'], [slab(c.W, L, 0, 0.012, 0), doubles ? '#1b8f9c' : '#22a3ad']);
   const lx = c.W / 2, b = L / 2 - c.longDoubles;
   lines(flat, [...rect(c.W2, L), [-lx, -L / 2, -lx, L / 2], [lx, -L / 2, lx, L / 2], [-3.05, -c.short, 3.05, -c.short], [-3.05, c.short, 3.05, c.short], [-3.05, -b, 3.05, -b], [-3.05, b, 3.05, b], [0, -L / 2, 0, -c.short], [0, c.short, 0, L / 2]], '#ffffff');
   const base = ['#27346b', '#212c5d'];
@@ -184,7 +184,7 @@ function badminton(scene, r, doubles) {
   }
   for (let i = 0; i < 8; i++) all.push([box(34, 0.35, 0.35, 0, 11.9, -17.5 + i * 5), '#33417a']);
   all.push([box(40, 0.4, 50, 0, 14, 0), '#141d44']);
-  scene.add(mesh(flat), mesh(all, lambert()), mesh(lit, glow({ fog: false }), { receive: false }), net('badminton', 6.1, { mesh: '#0c2a26' }));
+  scene.add(mesh(flat), mesh(all, lambert()), mesh(lit, glow({ fog: false }), { receive: false }), net('badminton', 6.1, { mesh: '#1c1740' }));
   // Soft cones of light from the rig.
   const beam = new THREE.Mesh(new THREE.ConeGeometry(3.6, 11, 20, 1, true).translate(0, 5.4, 0), new THREE.MeshBasicMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   for (const s of [-1, 1]) for (const z of [-6, 6]) { const m = beam.clone(); m.position.set(s * 4.6, 0, z); scene.add(m); }

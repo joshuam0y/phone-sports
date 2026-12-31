@@ -9,33 +9,33 @@ const STAND = 2.75;
 export function createDartsScene(canvas, { players, mode, from = 301 }) {
   const st = new Stage(canvas, { fov: 40, far: 80 }), { scene } = st;
   const sky = paintSky(st, DAY);
-  st.light({ sky: 0xfff0d8, ground: 0x9a7a58, ambient: 2.55, sun: 0xffe6bc, power: 2.7, from: [-3.4, 5.6, 7], area: 5, map: 2048 });
+  st.light({ sky: 0xfff0d8, ground: 0x7a6a9a, ambient: 2.1, sun: 0xffe6bc, power: 2.7, from: [-3.4, 5.6, 7], area: 5, map: 2048 });
 
-  // ---- the room: planks, a round window full of leaves, shelves, a rug
-  const r = rng(6), wood = [], tint = (base, k) => `hsl(${Math.round(27 + r() * 7)}, ${base + 8}%, ${Math.round(k + 9 + r() * 7)}%)`;
+  // ---- the room: planks in plum, a round window full of leaves, shelves, a rug
+  const r = rng(6), wood = [], tint = (base, k) => `hsl(${Math.round(262 + r() * 8)}, ${base - 14}%, ${Math.round(k - 9 + r() * 5)}%)`;
   for (let i = 0; i < 15; i++) wood.push([box(0.62, 5.2, 0.12, -4.4 + i * 0.63, 2.2, -0.16), tint(48, 44)]);
   for (let i = 0; i < 14; i++) wood.push([box(9.6, 0.1, 0.6, 0, -0.05, -0.1 + i * 0.62), tint(46, 52)]);
   for (const s of [-1, 1]) for (let i = 0; i < 11; i++) if (!(s < 0 && i > 2 && i < 6)) wood.push([box(0.12, 5.2, 0.62, s * 4.5, 2.2, 0.1 + i * 0.63), tint(44, 38)]); else wood.push([box(0.12, 1.3, 0.62, -4.5, 0.6, 0.1 + i * 0.63), tint(44, 38)], [box(0.12, 1.4, 0.62, -4.5, 4.1, 0.1 + i * 0.63), tint(44, 38)]);
-  for (let i = 0; i < 4; i++) wood.push([box(9.4, 0.22, 0.24, 0, 4.25, 0.4 + i * 1.7), '#6b4226']);
-  wood.push([box(9.4, 0.3, 0.16, 0, 0.12, -0.04), '#7a4a2a'], [box(9.4, 0.1, 9, 0, 4.7, 3.5), '#8a5a35']);
-  wood.push([at(new THREE.CylinderGeometry(0.42, 0.55, 5.2, 9), 3.7, 2.3, 0.35), '#6b4a34'], [at(new THREE.CylinderGeometry(0.13, 0.2, 1.7, 7), 3.1, 3.7, 0.4, 0, 0, 0.9), '#6b4a34']); // the tree comes through the floor
-  wood.push([box(9.6, 5.4, 0.06, 0, 2.3, -0.26), '#6b4226'], [box(9.6, 0.06, 9, 0, -0.14, 3.6), '#6b4226']);
+  for (let i = 0; i < 4; i++) wood.push([box(9.4, 0.22, 0.24, 0, 4.25, 0.4 + i * 1.7), '#33244f']);
+  wood.push([box(9.4, 0.3, 0.16, 0, 0.12, -0.04), '#2f2149'], [box(9.4, 0.1, 9, 0, 4.7, 3.5), '#3f2e62']);
+  wood.push([at(new THREE.CylinderGeometry(0.42, 0.55, 5.2, 9), 3.7, 2.3, 0.35), '#54407c'], [at(new THREE.CylinderGeometry(0.13, 0.2, 1.7, 7), 3.1, 3.7, 0.4, 0, 0, 0.9), '#54407c']); // the tree comes through the floor
+  wood.push([box(9.6, 5.4, 0.06, 0, 2.3, -0.26), '#33244f'], [box(9.6, 0.06, 9, 0, -0.14, 3.6), '#33244f']);
   st.solid(wood);
   const bits = [], leaf = (x, y, z, q, c) => bits.push([at(new THREE.IcosahedronGeometry(q, 1), x, y, z), c]);
   leaf(2.45, 4.15, 0.45, 0.42, '#4fa25a'); leaf(2.85, 4.3, 0.7, 0.36, '#66b85f'); leaf(4.1, 4.25, 0.7, 0.55, '#3f8f52');
   for (let i = 0; i < 9; i++) leaf(-6.4 - r() * 2, 1.2 + r() * 2.6, 0.8 + i * 0.6, 0.7 + r() * 0.4, ['#4fa25a', '#66b85f', '#3f8f52', '#8acb6a'][i % 4]);
   // shelf with books, a cup and a plant
-  const shelf = (x, y) => { bits.push([box(1.5, 0.07, 0.34, x, y, 0.08), '#8a5230']); for (const s of [-0.6, 0.6]) bits.push([box(0.06, 0.2, 0.26, x + s, y - 0.12, 0.06), '#6b4226']); };
+  const shelf = (x, y) => { bits.push([box(1.5, 0.07, 0.34, x, y, 0.08), '#4b3a7c']); for (const s of [-0.6, 0.6]) bits.push([box(0.06, 0.2, 0.26, x + s, y - 0.12, 0.06), '#33244f']); };
   shelf(-2.55, 2.75); shelf(-2.55, 1.75);
   ['#e0452f', '#2f7fb0', GOLD, '#6b4c9a', '#2f9358', '#ff8a5c'].forEach((c, i) => bits.push([box(0.1, 0.36 + (i % 3) * 0.05, 0.24, -3.1 + i * 0.115, 2.97 + (i % 3) * 0.025, 0.08, 0), c]));
   bits.push([cyl(0.1, 0.06, 0.16, -2.15, 2.87, 0.1), GOLD], [cyl(0.03, 0.05, 0.1, -2.15, 2.82, 0.1), GOLD], [at(new THREE.SphereGeometry(0.15, 12, 9), -2.15, 3.02, 0.1), GOLD]);
-  bits.push([cyl(0.15, 0.11, 0.22, -2.85, 1.9, 0.1), '#d9704a']); for (let i = 0; i < 6; i++) leaf(-2.85 + Math.cos(i) * 0.12, 2.1 + (i % 3) * 0.07, 0.1 + Math.sin(i) * 0.08, 0.1, i % 2 ? '#66b85f' : '#4fa25a');
+  bits.push([cyl(0.15, 0.11, 0.22, -2.85, 1.9, 0.1), '#2f9fa6']); for (let i = 0; i < 6; i++) leaf(-2.85 + Math.cos(i) * 0.12, 2.1 + (i % 3) * 0.07, 0.1 + Math.sin(i) * 0.08, 0.1, i % 2 ? '#66b85f' : '#4fa25a');
   bits.push([at(roundedBox(0.34, 0.3, 0.26, 0.06), -2.25, 1.94, 0.1), '#7fc4d6'], [box(0.2, 0.1, 0.02, -2.25, 1.97, 0.24), CREAM]);
   // stool with a sleeping cat
-  bits.push([cyl(0.3, 0.3, 0.07, 2.55, 0.55, 0.75), '#c1743f']); for (const a of [0.5, 2.6, 4.7]) bits.push([at(new THREE.CylinderGeometry(0.035, 0.045, 0.55, 7), 2.55 + Math.cos(a) * 0.2, 0.27, 0.75 + Math.sin(a) * 0.2), '#8a5230']);
+  bits.push([cyl(0.3, 0.3, 0.07, 2.55, 0.55, 0.75), '#2f9fa6']); for (const a of [0.5, 2.6, 4.7]) bits.push([at(new THREE.CylinderGeometry(0.035, 0.045, 0.55, 7), 2.55 + Math.cos(a) * 0.2, 0.27, 0.75 + Math.sin(a) * 0.2), '#4b3a7c']);
   const cat = []; cat.push([at(new THREE.SphereGeometry(0.24, 14, 10).scale(1.15, 0.6, 0.85), 0, 0.12, 0), '#f0a04b'], [at(new THREE.SphereGeometry(0.13, 12, 9), 0.2, 0.14, 0.13), '#f0a04b'], [at(new THREE.ConeGeometry(0.045, 0.09, 4), 0.14, 0.27, 0.13), '#f0a04b'], [at(new THREE.ConeGeometry(0.045, 0.09, 4), 0.27, 0.26, 0.12), '#f0a04b'], [at(new THREE.TorusGeometry(0.2, 0.04, 7, 14, 2.6), 0, 0.06, 0.05, Math.PI / 2), CREAM]);
   st.solid(bits); const sleeper = st.solid(cat, { flat: false }); sleeper.position.set(2.55, 0.58, 0.75);
-  const rug = painted(512, 512, (g) => { for (const [q, c] of [[250, '#c9563c'], [215, CREAM], [195, '#2f7f86'], [130, GOLD], [105, '#c9563c'], [50, CREAM]]) { g.fillStyle = c; g.beginPath(); g.arc(256, 256, q, 0, 7); g.fill(); } });
+  const rug = painted(512, 512, (g) => { for (const [q, c] of [[250, '#7a4fb8'], [215, CREAM], [195, '#2f7f86'], [130, GOLD], [105, '#7a4fb8'], [50, CREAM]]) { g.fillStyle = c; g.beginPath(); g.arc(256, 256, q, 0, 7); g.fill(); } });
   const mat = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), withMap(new THREE.MeshLambertMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), rug)); mat.position.set(0, 0.012, STAND + 0.1); mat.receiveShadow = true; scene.add(mat);
   st.solid([[box(1.5, 0.03, 0.07, 0, 0.02, STAND - 0.55), CREAM]], { cast: false });
   // string of lights
@@ -63,7 +63,7 @@ export function createDartsScene(canvas, { players, mode, from = 301 }) {
   });
   const real = new THREE.Group(); scene.add(real); real.visible = mode !== 'party';
   const face = new THREE.Mesh(new THREE.CircleGeometry(R * 1.23, 64), withMap(new THREE.MeshLambertMaterial(), board)); face.position.set(...MID, 0.072); face.receiveShadow = true; real.add(face);
-  st.solid([[at(new THREE.CylinderGeometry(R * 1.3, R * 1.3, 0.15, 48).rotateX(Math.PI / 2), ...MID, -0.01), '#7a4a2a'], [at(new THREE.CylinderGeometry(R * 1.42, R * 1.42, 0.06, 48).rotateX(Math.PI / 2), ...MID, -0.06), '#c9563c']], { parent: real });
+  st.solid([[at(new THREE.CylinderGeometry(R * 1.3, R * 1.3, 0.15, 48).rotateX(Math.PI / 2), ...MID, -0.01), '#2f2149'], [at(new THREE.CylinderGeometry(R * 1.42, R * 1.42, 0.06, 48).rotateX(Math.PI / 2), ...MID, -0.06), '#1f8f98']], { parent: real });
   const lucky = new THREE.Mesh(new THREE.RingGeometry(RING.outer * R, R, 10, 1, Math.PI / 2 - Math.PI / 20, Math.PI / 10), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, depthWrite: false })); lucky.position.set(...MID, 0.076); real.add(lucky);
 
   // ---- the fairground booth of the party mode, and its targets
@@ -74,28 +74,28 @@ export function createDartsScene(canvas, { players, mode, from = 301 }) {
       const c = w / 2; g.fillStyle = '#2b4f9e'; g.fillRect(0, 0, w, w); g.fillStyle = '#3b67bd'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(c, c); g.arc(c, c, w, i * Math.PI / 6, i * Math.PI / 6 + Math.PI / 12); g.fill(); }
       const q = rng(8); g.fillStyle = '#ffffff50'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(q() * w, q() * w, 2 + q() * 4, 0, 7); g.fill(); }
     }))); back.position.set(...MID, 0.03); back.receiveShadow = true; booth.add(back);
-    const drape = []; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) drape.push([cyl(0.045, 0.055, 2.12, s * (0.9 + i * 0.055), MID[1], 0.27, 10), i % 2 ? '#fff3da' : RED]);
-    for (let i = 0; i < 14; i++) drape.push([at(new THREE.CylinderGeometry(0.084, 0.084, 0.34, 12).scale(1, 1, 0.45), -1.09 + i * 0.168, MID[1] + 1.02, 0.29), i % 2 ? '#fff3da' : RED], [at(new THREE.SphereGeometry(0.084, 12, 8).scale(1, 1, 0.45), -1.09 + i * 0.168, MID[1] + 0.85, 0.29), i % 2 ? '#fff3da' : RED]);
-    drape.push([box(2.36, 0.12, 0.42, 0, MID[1] - 1.1, 0.16), '#8a5230'], [box(2.42, 0.09, 0.44, 0, MID[1] + 1.22, 0.16), '#8a5230']); st.solid(drape, { parent: booth, flat: false });
+    const drape = []; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) drape.push([cyl(0.045, 0.055, 2.12, s * (0.9 + i * 0.055), MID[1], 0.27, 10), i % 2 ? '#fff3da' : '#1f8f98']);
+    for (let i = 0; i < 14; i++) drape.push([at(new THREE.CylinderGeometry(0.084, 0.084, 0.34, 12).scale(1, 1, 0.45), -1.09 + i * 0.168, MID[1] + 1.02, 0.29), i % 2 ? '#fff3da' : '#1f8f98'], [at(new THREE.SphereGeometry(0.084, 12, 8).scale(1, 1, 0.45), -1.09 + i * 0.168, MID[1] + 0.85, 0.29), i % 2 ? '#fff3da' : '#1f8f98']);
+    drape.push([box(2.36, 0.12, 0.42, 0, MID[1] - 1.1, 0.16), '#4b3a7c'], [box(2.42, 0.09, 0.44, 0, MID[1] + 1.22, 0.16), '#4b3a7c']); st.solid(drape, { parent: booth, flat: false });
     st.solid([-0.62, 0.02, 0.66].map((y, i) => [box(1.9, 0.05, 0.05, 0, MID[1] + (y - 0.17) * R, 0.1), ['#7fe3d4', GOLD, '#ff8fb0'][i]]), { parent: rails });
     const shiny = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a2a2a' }), balloon = (c) => merged([[new THREE.SphereGeometry(1, 22, 16).scale(0.94, 1.08, 0.7), c], [at(new THREE.ConeGeometry(0.14, 0.18, 8), 0, -1.13, 0), c], [at(new THREE.SphereGeometry(0.17, 10, 8).scale(0.7, 1.2, 0.4), -0.42, 0.5, 0.55), '#ffffff']]);
     const looks = [balloon('#ff5f56'), balloon('#38b6e8'), balloon('#a86bea'), balloon(GOLD), merged([[at(new THREE.SphereGeometry(0.8, 18, 12).scale(1.05, 0.72, 0.6), 0, -0.3, 0), '#ffd23f'], [at(new THREE.SphereGeometry(0.46, 16, 12), 0.42, 0.45, 0.05), '#ffdc5e'], [at(new THREE.ConeGeometry(0.2, 0.42, 8).rotateZ(-Math.PI / 2), 0.98, 0.4, 0.05), '#ff8a3d'], [at(new THREE.SphereGeometry(0.08, 8, 8), 0.56, 0.6, 0.42), INK], [at(new THREE.SphereGeometry(0.4, 12, 8).scale(1.2, 0.6, 0.4), -0.2, -0.25, 0.42), '#f5b72e'], [at(new THREE.ConeGeometry(0.3, 0.5, 8).rotateZ(0.9), -0.82, 0.02, 0), '#ffd23f']])];
     const tags = new Map([10, 20, 30, 50].map((n) => [n, painted(128, 128, (g) => { text(g, String(n), 64, 70, 84, '#1c153060', 'center'); text(g, String(n), 64, 66, 84, '#ffffff', 'center'); })]));
     goals = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(looks[0], shiny), tag = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ transparent: true, map: tags.get(10), depthWrite: false })); tag.position.set(0, -0.02, 0.74); m.castShadow = true; m.add(tag); m.visible = false; booth.add(m); return { m, tag }; });
     goals.looks = looks; goals.tags = tags; goals.color = ['#ff5f56', '#38b6e8', '#a86bea', GOLD, GOLD];
-    big = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.12, 56).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#8a5230' })); big.castShadow = true;
+    big = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.12, 56).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4b3a7c' })); big.castShadow = true;
     const paper = new THREE.Mesh(new THREE.CircleGeometry(0.97, 56), withMap(new THREE.MeshLambertMaterial({ emissive: '#2a2622' }), painted(512, 512, (g) => { for (const [q, c] of [[256, RED], [205, '#fffaf0'], [159, '#2f9fb0'], [110, '#fffaf0'], [69, GOLD]]) { g.fillStyle = c; g.beginPath(); g.arc(256, 256, q, 0, 7); g.fill(); } text(g, '50', 256, 260, 62, INK); text(g, '30', 256, 122, 44, '#ffffff'); text(g, '10', 256, 28, 40, '#ffffff'); }))); paper.position.z = 0.07; big.add(paper); booth.add(big);
   }
 
   // ---- blackboard
   const slate = sign(st, 1.55, 1.75, 640, () => {}, { emissive: false }); slate.scale.setScalar(0.82); slate.position.set(1.84, 1.98, 0.06);
-  st.solid([[at(roundedBox(1.42, 1.58, 0.08, 0.04), 1.84, 1.98, -0.01), '#8a5230']]);
+  st.solid([[at(roundedBox(1.42, 1.58, 0.08, 0.04), 1.84, 1.98, -0.01), '#4b3a7c']]);
   function chalk(f) {
     const key = JSON.stringify([f.score, f.turn, f.taken, f.round, f.ph === 'intro']); if (slate.userData.k === key) return; slate.userData.k = key;
-    const tex = slate.material.map, g = tex.image.getContext('2d'), W = tex.image.width, H = tex.image.height; g.fillStyle = '#2d4a44'; g.fillRect(0, 0, W, H);
+    const tex = slate.material.map, g = tex.image.getContext('2d'), W = tex.image.width, H = tex.image.height; g.fillStyle = '#2a1d49'; g.fillRect(0, 0, W, H);
     text(g, mode === '301' ? String(from) : mode === 'party' ? 'Party targets' : 'High score', W / 2, 62, 66, GOLD); g.fillStyle = '#ffffff40'; g.fillRect(40, 108, W - 80, 5);
     const row = Math.min(128, (H - 215) / players.length); players.forEach((p, i) => { const y = 170 + i * row; if (i === f.turn) { g.fillStyle = '#ffffff1c'; g.fillRect(24, y - row / 2 + 4, W - 48, row - 8); } g.fillStyle = p.color; g.beginPath(); g.arc(62, y, Math.min(17, row * 0.3), 0, 7); g.fill(); text(g, p.name, 98, y, Math.min(48, row * 0.75), CREAM, 'left', W * 0.45); text(g, String(f.score[i]), W - 46, y, Math.min(74, row), '#ffffff', 'right'); });
-    text(g, f.taken ? `This turn ${f.taken}` : `Round ${f.round}`, W / 2, H - 52, 46, '#bfe3d2'); tex.needsUpdate = true;
+    text(g, f.taken ? `This turn ${f.taken}` : `Round ${f.round}`, W / 2, H - 52, 46, '#a9e6e2'); tex.needsUpdate = true;
   }
 
   // ---- darts: the tip is at the origin, the flight behind it (+z)
@@ -156,7 +156,7 @@ export function createDartsScene(canvas, { players, mode, from = 301 }) {
     if (f.ph === 'over') st.shot([Math.sin(t * 0.25) * 0.5, 1.75, 5.4], [0, 1.45, 1.2], enter ? 0 : 3, dt, 42);
     else if (f.ph === 'intro') st.shot([0.95 * lefty, 2.25, 5.3], [0.3, 1.75, 0], first ? 0 : 3.5, dt, 42);
     else if (mode !== 'party' && (f.ph === 'stick' || f.ph === 'collect' && f.t < 0.9)) { const s = f.stuck.at(-1) ?? [0, 0, 0]; st.shot([s[1] * 0.3 + 0.35, MID[1] + s[2] * 0.25 + 0.05, 2.0], [s[1] * 0.35, MID[1] + s[2] * 0.3, 0], 6, dt, 42); }
-    else st.shot([0.5 * lefty, 2.12, 5.2], [0.22, MID[1] - 0.06, 0], f.ph === 'fly' ? 1.5 : 5, dt, 30);
+    else st.shot([2 * lefty, 2.5, 9.6], [0.2, MID[1] - 0.06, 0], f.ph === 'fly' ? 1.5 : 5, dt, 16.6); // from far away with a long lens: the board stays big and the head stays beside it
     first = false; st.shadowAt(0, 1.4); st.render(dt);
   }
   function event(kind, words, who, f) {

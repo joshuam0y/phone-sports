@@ -3,42 +3,42 @@ import { THREE, Stage, Crowd, createCharacter, sign, text, pose, flip, at, box, 
 import { KINDS, PUNCH, RIVALS, TIMES, countAt } from './boxing-core.js';
 import { createCast, fromBody, merged, meter, painted, withMap } from './scenery.js';
 
-const RED = '#d93a45', CREAM = '#fff0d2', NAVY = '#26305c', GOLD = '#ffcf3f', TEAL = '#2aa39a';
+const RED = '#d93a45', CREAM = '#fff0d2', NAVY = '#26305c', GOLD = '#ffcf3f', TEAL = '#2aa39a', PLUM = '#4b2c78';
 const LOOKS = [
   { skin: '#d99e6a', hair: 'short', hairColor: '#4e2f1c', hat: 'none', face: 'smile', glasses: 'none', shirt: '#2878e0', pants: '#c8b48a', build: 'regular' },
   { skin: '#8d5524', hair: 'afro', hairColor: '#b3402a', hat: 'none', face: 'determined', glasses: 'none', shirt: '#8a44cf', pants: '#22262e', build: 'small' },
   { skin: '#ffdfc4', hair: 'none', hairColor: '#1d1a1a', hat: 'crown', face: 'cool', glasses: 'shades', shirt: '#22262e', pants: '#d94f70', build: 'tall' },
 ];
 export function createBoxingScene(canvas, { players, mode, cup = false }) {
-  const st = new Stage(canvas, { fov: 40, far: 90, sky: '#5a2140' }), { scene } = st;
-  scene.fog = new THREE.Fog('#5a2140', 13, 34);
+  const st = new Stage(canvas, { fov: 40, far: 90, sky: '#2b1a48' }), { scene } = st;
+  scene.fog = new THREE.Fog('#2b1a48', 13, 34);
   st.light({ sky: 0xffe6d6, ground: 0x7a4a6a, ambient: 1.55, sun: 0xfff0d0, power: 2.3, from: [2.6, 9, 4.5], area: 5, map: 2048 });
 
   // ---- ring
   const S = 2.75, H = 0.0, mat = painted(1024, 1024, (g, w) => {
-    g.fillStyle = '#efe3c8'; g.fillRect(0, 0, w, w); g.strokeStyle = RED; g.lineWidth = 34; g.strokeRect(48, 48, w - 96, w - 96); g.strokeStyle = NAVY; g.lineWidth = 9; g.strokeRect(84, 84, w - 168, w - 168);
+    g.fillStyle = '#e6dcd6'; g.fillRect(0, 0, w, w); g.strokeStyle = PLUM; g.lineWidth = 34; g.strokeRect(48, 48, w - 96, w - 96); g.strokeStyle = NAVY; g.lineWidth = 9; g.strokeRect(84, 84, w - 168, w - 168);
     g.fillStyle = GOLD; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? 105 : 245; g.lineTo(w / 2 + Math.cos(a) * q, w / 2 + Math.sin(a) * q); } g.fill();
     text(g, 'BIG TOP', w / 2, w * 0.83, 104, NAVY); g.save(); g.translate(w / 2, w * 0.17); g.rotate(Math.PI); text(g, 'BIG TOP', 0, 0, 104, NAVY); g.restore();
   });
   const top = new THREE.Mesh(new THREE.PlaneGeometry(S * 2 + 0.7, S * 2 + 0.7).rotateX(-Math.PI / 2), withMap(new THREE.MeshLambertMaterial(), mat)); top.position.y = H + 0.004; top.receiveShadow = true; scene.add(top);
   const ring = [[box(S * 2 + 0.72, 0.95, S * 2 + 0.72, 0, -0.485, 0), NAVY]], ropes = [];
-  for (let i = 0; i < 26; i++) for (const s of [-1, 1]) ring.push([box(0.12, 0.6, 0.02, -2.95 + i * 0.236, -0.42, s * (S + 0.37)), i % 2 ? GOLD : RED], [box(0.02, 0.6, 0.12, s * (S + 0.37), -0.42, -2.95 + i * 0.236), i % 2 ? GOLD : RED]);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) ring.push([cyl(0.09, 0.09, 1.5, x * S, 0.72, z * S, 12), CREAM], [at(roundedBox(0.24, 1.1, 0.24, 0.07), x * (S - 0.12), 0.78, z * (S - 0.12)), x * z > 0 ? RED : TEAL], [at(new THREE.SphereGeometry(0.13, 12, 9), x * S, 1.52, z * S), GOLD]);
-  [0.45, 0.82, 1.2].forEach((y, k) => { for (const s of [-1, 1]) ropes.push([at(new THREE.CylinderGeometry(0.03, 0.03, S * 2, 8).rotateZ(Math.PI / 2), 0, y, s * S), [RED, CREAM, RED][k]], [at(new THREE.CylinderGeometry(0.03, 0.03, S * 2, 8).rotateX(Math.PI / 2), s * S, y, 0), [RED, CREAM, RED][k]]); });
+  for (let i = 0; i < 26; i++) for (const s of [-1, 1]) ring.push([box(0.12, 0.6, 0.02, -2.95 + i * 0.236, -0.42, s * (S + 0.37)), i % 2 ? '#ffb48f' : PLUM], [box(0.02, 0.6, 0.12, s * (S + 0.37), -0.42, -2.95 + i * 0.236), i % 2 ? '#ffb48f' : PLUM]);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) ring.push([cyl(0.09, 0.09, 1.5, x * S, 0.72, z * S, 12), CREAM], [at(roundedBox(0.24, 1.1, 0.24, 0.07), x * (S - 0.12), 0.78, z * (S - 0.12)), x * z > 0 ? '#7a4fc0' : TEAL], [at(new THREE.SphereGeometry(0.13, 12, 9), x * S, 1.52, z * S), GOLD]);
+  [0.45, 0.82, 1.2].forEach((y, k) => { for (const s of [-1, 1]) ropes.push([at(new THREE.CylinderGeometry(0.03, 0.03, S * 2, 8).rotateZ(Math.PI / 2), 0, y, s * S), [TEAL, CREAM, TEAL][k]], [at(new THREE.CylinderGeometry(0.03, 0.03, S * 2, 8).rotateX(Math.PI / 2), s * S, y, 0), [TEAL, CREAM, TEAL][k]]); });
   st.solid(ring); st.solid(ropes);
 
   // ---- the tent, stands and crowd
   const tent = [], N = 28, seats = [];
   for (let i = 0; i < N; i++) {
-    const a = i / N * Math.PI * 2, c = i % 2 ? RED : CREAM, q = 14.2, w = q * 2 * Math.tan(Math.PI / N) + 0.05;
-    tent.push([box(w, 6, 0.1, Math.sin(a) * q, 1.4, Math.cos(a) * q, a), i % 2 ? '#a52c42' : '#e8cfae']);
+    const a = i / N * Math.PI * 2, c = i % 2 ? PLUM : '#26858f', q = 14.2, w = q * 2 * Math.tan(Math.PI / N) + 0.05;
+    tent.push([box(w, 6, 0.1, Math.sin(a) * q, 1.4, Math.cos(a) * q, a), i % 2 ? '#3b2366' : '#1f6f7c']);
     const roof = new THREE.BufferGeometry(), b = a + Math.PI * 2 / N, h = a - Math.PI / N, k = b - Math.PI / N;
     roof.setAttribute('position', new THREE.BufferAttribute(new Float32Array([Math.sin(h) * 14.6, 4.3, Math.cos(h) * 14.6, 0, 10.5, 0, Math.sin(k) * 14.6, 4.3, Math.cos(k) * 14.6]), 3)); roof.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2)); roof.setIndex([0, 1, 2]); roof.computeVertexNormals();
     tent.push([roof, c]);
   }
   for (let k = 0; k < 4; k++) { const q = 6 + k * 1.45, y = -0.75 + k * 0.62; tent.push([at(new THREE.CylinderGeometry(q + 1.45, q + 1.45, 0.62, 40, 1, true), 0, y - 0.31, 0), k % 2 ? '#4a2f63' : '#5a3a75'], [at(new THREE.RingGeometry(q - 0.75, q + 1.46, 44).rotateX(-Math.PI / 2), 0, y, 0), k % 2 ? '#6b4a8a' : '#7a5698']);
     const n = 24 + k * 6; for (let i = 0; i < n; i++) if ((i * 7 + k * 5) % 6) { const a = i / n * Math.PI * 2 + k * 0.1; seats.push([Math.sin(a) * (q + 0.35), y, Math.cos(a) * (q + 0.35), a + Math.PI]); } }
-  tent.push([cyl(12, 12, 0.1, 0, -1.02, 0, 40), '#c98f5c']);
+  tent.push([cyl(12, 12, 0.1, 0, -1.02, 0, 40), '#3a2a5c']);
   const cloth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); st.solid(tent, { cast: false, receive: false, material: cloth });
   const glow = [], shine = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; glow.push([at(new THREE.SphereGeometry(0.13, 8, 6), Math.sin(a) * 13.7, 4.15 - Math.abs(Math.sin(a * 5)) * 0.35, Math.cos(a) * 13.7), i % 2 ? GOLD : '#ff9fa8']); }
@@ -126,7 +126,7 @@ export function createBoxingScene(canvas, { players, mode, cup = false }) {
     const i = slot === 1 ? 1 : 0, at0 = { x: spot[i][0], y: 1.5, z: spot[i][1] * 0.75 };
     if (kind === 'hit' || kind === 'heavy' || kind === 'break') { hurt[i] = kind === 'hit' ? 0.6 : 1; st.shake = Math.max(st.shake, kind === 'hit' ? 0.22 : 0.5); st.fx.emit(kind === 'hit' ? 9 : 22, at0, { colors: [GOLD, '#ffffff', '#ff9f43'], speed: kind === 'hit' ? 1.4 : 2.3, up: 1.6, size: kind === 'hit' ? 0.08 : 0.11, life: 0.45, gravity: 2 }); crowd.cheer(kind === 'hit' ? 0.15 : 0.5); }
     if (kind === 'block') st.fx.emit(6, { ...at0, y: 1.45 }, { colors: ['#bfe6ff', '#ffffff'], speed: 1.1, up: 0.8, size: 0.06, life: 0.3, gravity: 1 });
-    if (kind === 'down') { st.shake = 0.8; crowd.cheer(1.5); st.fx.emit(26, { ...at0, y: 0.1 }, { colors: ['#efe3c8', '#ffffff'], speed: 1.8, up: 0.9, size: 0.16, life: 0.7, gravity: 1, drag: 2 }); }
+    if (kind === 'down') { st.shake = 0.8; crowd.cheer(1.5); st.fx.emit(26, { ...at0, y: 0.1 }, { colors: ['#e6dcd6', '#ffffff'], speed: 1.8, up: 0.9, size: 0.16, life: 0.7, gravity: 1, drag: 2 }); }
     if (kind === 'ko') { st.shake = 0.6; crowd.cheer(1.9); for (const x of [-1.2, 1.2]) st.fx.emit(45, { x, y: 2.8, z: 0 }, { colors: ['#ff6fb5', '#5fe0d8', '#ffffff', '#ffb38a', '#a98bff'], speed: 2.2, up: 2.4, size: 0.09, life: 2.2, gravity: 2, drag: 1.4, flat: 0.25 }); }
     if (kind === 'over') { crowd.cheer(1.9); for (const x of [-1.5, 0, 1.5]) st.fx.emit(50, { x, y: 3, z: 0.5 }, { colors: [GOLD, RED, TEAL, '#ffffff', '#ff9fa8'], speed: 2, up: 2.6, size: 0.08, life: 2.6, gravity: 2, drag: 1.4, flat: 0.25, delay: 0.8 }); }
 

@@ -65,7 +65,7 @@ export function createFanRow(box, { player, draw }) {
         const key = JSON.stringify([p.name, p.color, p.avatar]); let f = all.get(id);
         if (f?.key !== key) {
           f?.el.remove();
-          const el = document.createElement('div'), body = draw(p.avatar), name = Object.assign(document.createElement('b'), { textContent: p.name });
+          const el = document.createElement('div'), body = draw(p.avatar, p.color), name = Object.assign(document.createElement('b'), { textContent: p.name });
           el.className = 'fan'; el.style.setProperty('--c', p.color); el.append(name, body); box.append(el); all.set(id, f = { el, key, body });
         }
         f.el.style.transform = `translate(${(x * innerWidth).toFixed(1)}px, ${(-h * 9).toFixed(2)}vh) translateX(-50%)`;

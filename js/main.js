@@ -219,7 +219,7 @@ function findHomes() {
 }
 if (!watching) setInterval(findHomes, 1000);
 /** The players at this computer, or null when that makes no difference. */
-const stands = createWatch(), fanRow = createFanRow($('fans'), { player: (id) => game.players.find((p) => p.id === id), draw: (a) => drawAvatar(cleanAvatar(a)) });
+const stands = createWatch(), fanRow = createFanRow($('fans'), { player: (id) => game.players.find((p) => p.id === id), draw: (a, color) => drawAvatar(cleanAvatar(a), color) });
 /** In the room while others play: sitting out, or came in later. */
 const isFan = (id) => { const p = game.players.find((q) => q.id === id), on = arcade.playing(); return Boolean(p && on && p.connected !== false && !on.includes(id)); };
 /** What a waiting person's phone shows. Whom to follow can only be picked when nobody at their computer plays. */
