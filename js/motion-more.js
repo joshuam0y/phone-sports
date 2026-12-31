@@ -1,6 +1,7 @@
 // Darts, the bow and boxing: the games that need where the phone points or how fast the fist travels.
 // Built on MotionDetector, which knows which way is up. Pure: no DOM, no clock of its own.
 import { MotionDetector, TUNING, maths } from './motion.js';
+import { OrientationPointer, angleDiff, validOrientation } from './pointer.js';
 import { SwordDetector } from './motion-sword.js';
 import { SteerDetector } from './motion-kart.js';
 import { PointDetector, HuntDetector, RodDetector, PitchDetector } from './motion-party.js';
@@ -11,12 +12,25 @@ import { HoopsDetector } from './motion-hoops.js';
 const { clamp, dot, cross, plus, size, apply } = maths;
 
 /**
- * Hold the button and the phone becomes a pointer. The middle of the aim is wherever it pointed when the hold began.
+ * Hold the button and the phone becomes a pointer. The middle of the aim is where the phone was lined up (`lined`), so looking down at
+ * the button first does not move it. Without that, or without a compass, it is wherever the phone pointed when the hold began.
  *   dart: a flick, then the thumb lifts -> {t:'dart', power, x, y}
  *   bow:  hold while it draws, tilt to aim, the thumb lifts -> {t:'bow', x, y, draw, steady}
  * x and y are -1..1, right and up. `aim` is the same while holding.
  */
+const ASIDE = 35; // degrees: somebody who points this far beside the screen has turned round since lining up
+
 export class AimDetector extends MotionDetector {
+  reset() { super.reset(); this.pointer = new OrientationPointer(); this.pointer.grips = false; this.orientation = null; }
+  push(sample) { if (validOrientation(sample?.orientation)) this.orientation = sample.orientation; return super.push(sample); }
+  /** Degrees right and up of the lined up middle, or null. */
+  #pointed(step) {
+    const { pointer: p, lined, orientation: o } = this;
+    if (!lined || !o) return null;
+    if (!p.home) p.adopt(lined, o);
+    p.update(o, step);
+    return { x: -angleDiff(p.current.yaw, p.base.yaw), y: angleDiff(p.current.pitch, p.base.pitch) };
+  }
   holdStart() { this.hold = { path: [], x: 0, y: 0, from: null, moving: null, peak: null, draw: 0, shake: 20 }; }
 
   #begin(now) {
@@ -30,16 +44,20 @@ export class AimDetector extends MotionDetector {
   }
 
   handle(now) {
-    const h = this.hold, { limits } = this;
+    const h = this.hold, { limits } = this, spot = this.#pointed(now.dt / 1000);
     if (!h) return null;
-    if (h.from === null) { this.#begin(now); h.path.push({ t: now.t, x: 0, y: 0, v: 0 }); return null; }
+    const at = (v) => clamp(v, -limits.reach, limits.reach);
+    if (h.from === null) {
+      this.#begin(now); h.lined = Boolean(spot) && Math.abs(spot.x) < ASIDE;
+      if (h.lined) { h.x = at(spot.x); h.y = at(spot.y); }
+      h.path.push({ t: now.t, x: h.x, y: h.y, v: 0 }); return null;
+    }
     const step = now.dt / 1000, turn = plus(now.pure, now.long, now.twist);
     // Pushing on past the edge does not have to be undone on the way back.
-    const at = (v) => clamp(v, -limits.reach, limits.reach);
     if (this.kind === 'bow') this.#draw(now, h, step);
     // The aim starts from the middle once the string is back, so settling the arm (or pulling, as with a real bow) does no harm.
     const waiting = this.kind === 'bow' && h.draw < 1;
-    if (!h.moving) {
+    if (!h.moving && h.lined && spot) { h.x = at(spot.x); h.y = at(spot.y); } else if (!h.moving) {
       h.x = at(h.x - turn[1] * step); h.y = at(h.y + dot(turn, h.right) * step);
       if (waiting) { const k = Math.exp(-step / 0.12); h.x *= k; h.y *= k; } // from then on every tilt counts
     }

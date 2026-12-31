@@ -232,7 +232,7 @@ export function createOutdoors(options) {
     kg: players.map((p) => round(p.kg)), huntPts: players.map((p) => p.huntPts),
     fish: players.map((p) => [STATES.indexOf(p.fs), round(p.ft), p.fish, round(p.prog), round(p.tension), round(p.power), round(p.lastKg)]),
     sights: players.map((p) => [round(p.sx), round(p.sy)]),
-    fight: players.map((p) => [p.pull, round(p.fishDrift), p.pull && p.tilt * -p.pull >= 0.35 ? 1 : 0, p.lastCm, round(p.leap)]), water, book: players.map((p) => kinds(p)), fresh: players.map((p) => p.fresh),
+    fight: players.map((p) => [p.pull, round(p.fishDrift), p.pull && p.tilt * -p.pull >= 0.35 ? 1 : 0, p.lastCm, round(p.leap), g.clock - p.reelAt < 1.2 ? round(p.tilt) : 0]), water, book: players.map((p) => kinds(p)), fresh: players.map((p) => p.fresh),
     prey: g.prey.map((a) => a.map((v, i) => (i >= 4 ? round(v) : v))),
     puffs: g.puffs.map((q) => [q[0], q[1], q[2], q[3], round(q[4])]),
   });

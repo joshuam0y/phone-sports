@@ -7,6 +7,7 @@ import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
 import { colorOf, createGameMenu, createGrid, pageBefore } from './phone-menu.js';
 import { createLineUp } from './line-up.js';
+import { HOLD_PICTURES, pictureFor } from './hold-picture.js';
 import { createKartPad } from './phone-kart.js';
 import { createPartyPad } from './phone-party.js';
 import { createPhoneVote } from './phone-vote.js';
@@ -21,15 +22,15 @@ const NORMAL_RATE = 800; // the "Normal" swing strength in Settings
 
 const AIM_MS = 50, POINT_MS = 32; // pointing has to feel attached to the hand
 // Shots that wait for the player; everything else is over by the time a repeat would arrive.
-const AIMS = ['hunt', 'throw']; // these point with the compass too, when the phone has one
+const AIMS = ['hunt', 'throw', 'dart', 'bow']; // these point with the compass too, when the phone has one, from the middle that was lined up
 const PATIENT = ['bowl', 'throw', 'dart', 'bow', 'cast', 'disc'];
 const PARTY = { disc: 'Fly!', cast: 'Out it goes!', jerk: 'Pull!', hunt: 'Pop!' };
 const PUNCHES = { jab: 'Jab!', hook: 'Hook!', upper: 'Uppercut!' };
 // The big button: before, while it is held, and after a hold that was not a shot.
 const HOLDING = {
   bowl: { idle: ['Hold', 'swing, then let go'], held: ['Swing!', 'let go at the bottom'], again: 'let go as your arm swings forward' },
-  dart: { idle: ['Hold to aim', 'tilt to move the ring'], held: ['Aim, then flick', 'let go as you flick'], again: 'flick forward, then lift your thumb' },
-  bow: { idle: ['Hold to draw', 'tilt to aim'], held: ['Aim…', 'let go to shoot'], again: 'hold a little longer' },
+  dart: { idle: ['Hold to aim', 'the ring goes where you point'], held: ['Aim, then flick', 'let go as you flick'], again: 'flick forward, then lift your thumb' },
+  bow: { idle: ['Hold to draw', 'the ring goes where you point'], held: ['Aim…', 'let go to shoot'], again: 'hold a little longer' },
 };
 
 const FEEL = {
@@ -216,6 +217,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       detectorKey = key;
       guard(false);
       detector = kind ? createDetector({ kind, sport: sport.id, handed, strength: fullRate() / NORMAL_RATE }) : null;
+      wandered = 0;
       if (AIMS.includes(kind)) detector.lined = lined;
       dropHold();
     }
@@ -239,7 +241,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   const newLiner = () => { liner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); };
   const lineUp = createLineUp({
     make, tell: (on) => send({ t: 'line', on }),
-    onDone() { voteLiner = null; liner.expect(`centre${++lines}`); lined = liner.pointer.lined ?? lined; aligned(); if (detector?.kind === 'hunt') { detector.lined = lined; detectorKey = ''; } },
+    onDone() { voteLiner = null; liner.expect(`centre${++lines}`); lined = liner.pointer.lined ?? lined; aligned(); if (AIMS.includes(detector?.kind)) detectorKey = ''; },
     onClose() { liner = null; wandered = 0; refresh(); },
     buzz() { navigator.vibrate?.(60); sound.tone(660, 990, 0.12, 0.25); },
   });
@@ -249,9 +251,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   // Only on the phone of the one it is about.
   const lineHint = make('<button type="button" id="lineHint" hidden>Pointing is off. Tap here to line up</button>');
   document.body.append(lineHint); lineHint.onclick = startLine;
-  function drifted() { // twice in a game somebody had to hold still at the edge before the middle came to them
-    if (detector?.kind !== 'hunt') { wandered = 0; lineHint.hidden = true; return; }
-    if (detector.pointer.recentred >= wandered + 2) { wandered = detector.pointer.recentred; lineHint.hidden = false; }
+  function drifted() { // twice in a game somebody held still beside the screen
+    const p = detector?.pointer; if (!p) { wandered = 0; lineHint.hidden = true; return; }
+    if (p.recentred + p.lost >= wandered + 2) { wandered = p.recentred + p.lost; lineHint.hidden = false; }
   }
   /** True while the phone is being lined up: nothing else listens then. */
   function lining(s) {
@@ -505,9 +507,10 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
     if (!sport) { ready(); return; }
     const def = sportById(sport.id);
-    if (def && $('acIcon').dataset.sport !== def.id) {
-      $('acIcon').dataset.sport = def.id;
-      $('acIcon').innerHTML = iconOf(def); // our own drawing
+    const hold = !sport.over && pictureFor(play?.detect), drawn = def && `${def.id}/${hold || ''}`; // how to hold it, where the angle counts
+    if (def && $('acIcon').dataset.sport !== drawn) {
+      $('acIcon').dataset.sport = drawn;
+      $('acIcon').innerHTML = hold ? HOLD_PICTURES[hold] : iconOf(def); // our own drawings
       panel.style.setProperty('--c', def.color);
     }
     $('holeLine').textContent = def?.name ?? '';
@@ -526,9 +529,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('acAgain').hidden = !state?.leading || Boolean(state.tour);
     setText($('acMenu'), state?.tour ? 'Standings' : 'Back to the park');
     $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The host'} picks what is next.`;
-    const hold = !sport.over && Object.hasOwn(HOLDING, play?.detect ?? '');
-    if (hold && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
-    $('acHold').hidden = !hold;
+    const button = !sport.over && Object.hasOwn(HOLDING, play?.detect ?? '');
+    if (button && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
+    $('acHold').hidden = !button;
     if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
     const waits = !sport.over && Boolean(play?.buttons?.[0]?.group);
     panel.toggleAttribute('data-waits', waits);

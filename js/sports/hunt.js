@@ -37,9 +37,9 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     phoneState(p) {
       const color = g.mode === 'sides' && g.players.length > 1 ? TEAM[p.side] : p.color, status = g.mode === 'draw' ? `${p.wins} won` : g.mode === 'hearts' ? `${'♥'.repeat(p.hearts)} ${p.pts} points` : `${p.pts} points`, beat = [p.beat, p.tune];
       if (p.out) return { prompt: 'You are out!', status, pad: { icon: 'eye', big: 'Out!', small: 'Watch the big screen', color: '#4a5560', beat } };
-      if (g.phase === 'intro') return { detect: 'hunt', stroke: 'centre-intro', prompt: 'Get ready', status, pad: { icon: 'sight', big: 'Get ready', small: 'Point at the big screen', color } };
+      if (g.phase === 'intro') return { detect: 'hunt', stroke: 'centre', prompt: 'Get ready', status, pad: { icon: 'remote', big: 'Get ready', small: 'Point the top of your phone at the big screen', color } };
       const early = p.early && g.mode === 'draw', wait = g.mode === 'draw' && g.duel && !g.duel.over && g.duel.id < 0, small = p.said && g.clock - (p.saidAt ?? -9) < 1.6 ? p.said : p.power >= 0 ? `${POWERS[p.power]}!` : early ? 'You are back in the next round' : wait ? 'Do not shoot yet' : 'Tap anywhere to shoot';
-      return { yourTurn: true, detect: 'hunt', stroke: 'centre-play', prompt: 'Shoot!', status, pad: { icon: 'sight', big: p.early ? 'Too soon!' : wait ? 'Wait…' : 'SHOOT', small, color, hint: status, beat, fire: p.power === 0 ? 2 : 1 } };
+      return { yourTurn: true, detect: 'hunt', stroke: 'centre', prompt: 'Shoot!', status, pad: { icon: 'sight', big: p.early ? 'Too soon!' : wait ? 'Wait…' : 'SHOOT', small, color, hint: status, beat, fire: p.power === 0 ? 2 : 1 } };
     },
   });
 }
