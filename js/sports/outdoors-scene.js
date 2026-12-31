@@ -1,5 +1,4 @@
 // Fishing on the big screen. The waters themselves are in fish-waters.js, the fish in outdoors-scenery.js.
-import { clockText } from '../clock.js';
 import { inches, pounds } from '../units.js';
 import { THREE, Stage, pose, sign, text } from './baseball-kit.js';
 import { createCast, paintSky } from './scenery.js';
@@ -233,9 +232,9 @@ export function createOutdoorsScene(canvas, { players, water = 0 }) {
   function render(f, dt) {
     goTo(f.water ?? 0);
     renderFish(f, dt);
-    const words = f.ph === 'intro' ? (WATERS[here]?.name ?? 'Fishing') + '. Flick to cast!' : f.ph === 'over' ? "Time's up!" : clockText(f.left);
+    const words = f.ph === 'intro' ? (WATERS[here]?.name ?? 'Fishing') + '. Flick to cast!' : "Time's up!";
     if (banner.userData.words !== words) { banner.userData.words = words; banner.userData.set(words); }
-    banner.visible = f.ph !== 'play' || Math.ceil(f.left ?? 0) <= 10 && overlay.hidden;
+    banner.visible = f.ph !== 'play'; // the clock on the screen has this place while they play
     holdUp();
     st.render(dt);
   }
