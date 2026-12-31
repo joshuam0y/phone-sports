@@ -7,7 +7,7 @@ import { createBrain, SKILLS } from './runner-brain.js';
 import { clockText } from '../clock.js';
 import { add, got, tallies } from '../tally.js';
 
-export const MODES = [{ id: 'pier', name: 'Sunset Pier' }];
+export const MODES = [{ id: 'pier', name: 'Sunset Pier' }, { id: 'night', name: 'Midnight Marina' }];
 export const TIMES = { INTRO: 2.2, COUNT: 3, OUT: 1, LAST: 30, CAP: 180 }; // seconds; LAST: after the first person is home
 export const FIELD = 8, WIDE = 0.62; // runners; metres between two of them when they touch
 export const nth = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
@@ -17,13 +17,14 @@ export const R = { x: 1, y: 2, z: 3, vx: 4, vy: 5, vz: 6, air: 7, stun: 8, safe:
 
 export function createRace({ mode, players, level = 'normal', random = Math.random }) {
   const course = courseOf(mode), g = createMatch({ mode: course.id, players, random }, () => ({ inp: { x: 0, y: 0, hold: false, n: 0 } })), world = worldOf(course);
+  const hand = course.help === true ? 1 : 0; // of the edges, for people
   g.lowIsBest = true; g.course = course; g.world = world; g.left = -1; g.show = (s) => clockText(s); g.ticks = 0; let acc = 0, steps = 0, order = [];
   const skill = SKILLS[level] ? level : 'normal';
   const spare = COLORS.filter((c) => !g.players.some((p) => p.color === c));
   g.racers = Array.from({ length: FIELD }, (_, i) => { const p = g.players[i], n = i - g.players.length; return p ? { i, who: i, get name() { return p.name; }, color: p.color } : { i, who: -1, name: NAMES[n], color: spare[n % spare.length] }; });
   g.runners = g.racers.map((a, i) => {
     const r = createRunner((i % 4 - 1.5) * 2.2, 0, i < 4 ? 0 : -2.6); // people stand in front
-    return Object.assign(r, { i, who: a.who, help: course.help && a.who >= 0 ? 1 : 0, pace: a.who >= 0 ? 1 : SKILLS[skill].pace * (0.97 + random() * 0.06), cp: -1, out: 0, falls: 0, place: i + 1, done: 0, brain: createBrain({ skill, random, lane: ((i * 3) % 8 - 3.5) / 3.5 }), px: r.x, py: r.y, pz: r.z });
+    return Object.assign(r, { i, who: a.who, help: a.who >= 0 ? hand : 0, pace: a.who >= 0 ? 1 : SKILLS[skill].pace * (0.97 + random() * 0.06), cp: -1, out: 0, falls: 0, place: i + 1, done: 0, brain: createBrain({ skill, random, lane: ((i * 3) % 8 - 3.5) / 3.5 }), px: r.x, py: r.y, pz: r.z });
   });
   const feel = (r, kind, say = '') => { if (r.who >= 0) g.event('feel', say ? `${kind}|${say}` : kind, g.players[r.who].id); };
   const spot = (r) => { const c = course.checks[r.cp]; return c ? [c.x + (r.i % 4 - 1.5) * 0.9, c.y + 0.6, c.z] : [(r.i % 4 - 1.5) * 2.2, 0.6, 0]; };
@@ -44,14 +45,14 @@ export function createRace({ mode, players, level = 'normal', random = Math.rand
     r.px = r.x; r.py = r.y; r.pz = r.z;
     if (r.out > 0) { r.out -= STEP; if (r.out <= 0) back(r); r.px = r.x; r.py = r.y; r.pz = r.z; return; }
     own(r); moveRunner(r, alone ? g.players[r.who].inp : control(r, t), world, t); const did = r.did;
-    if (did & DID.fall) { r.out = TIMES.OUT; r.vx = r.vz = 0; if (!alone) { r.falls++; if (r.who >= 0) { add(g.players[r.who], 'falls'); if (course.help) r.help = r.falls >= 2 ? 2 : 1; } g.event('splash', '', r.i); feel(r, 'bad', 'Splash!'); if (r.falls >= 4) { r.cp = Math.min(r.cp + 1, course.checks.length - 1); r.falls = 0; } } }
+    if (did & DID.fall) { r.out = TIMES.OUT; r.vx = r.vz = 0; if (!alone) { r.falls++; if (r.who >= 0) { add(g.players[r.who], 'falls'); if (course.help) r.help = r.falls >= 2 ? 2 : hand; } g.event('splash', '', r.i); feel(r, 'bad', 'Splash!'); if (r.falls >= 4) { r.cp = Math.min(r.cp + 1, course.checks.length - 1); r.falls = 0; } } }
     if (alone) return;
     if (did & DID.jump) { g.event('jump', '', r.i); add(g.players[r.who], 'jumps'); }
     if (did & DID.bounce) { g.event('bounce', '', r.i); feel(r, 'good'); }
     if (did & DID.hit) { g.event('hit', '', r.i); feel(r, 'bad', 'Bonk!'); add(g.players[r.who], 'hits'); }
     if (did & DID.land && r.who >= 0) g.event('land', '', r.i);
     const next = course.checks[r.cp + 1];
-    if (next && r.ground >= 0 && r.z >= next.z) { r.cp++; r.falls = 0; if (course.help && r.who >= 0) r.help = 1; if (r.who >= 0) { g.event('check', '', r.i); feel(r, 'good', 'Checkpoint!'); } }
+    if (next && r.ground >= 0 && r.z >= next.z) { r.cp++; r.falls = 0; if (course.help && r.who >= 0) r.help = hand; if (r.who >= 0) { g.event('check', '', r.i); feel(r, 'good', 'Checkpoint!'); } }
     if (!r.done && r.z >= course.flag) {
       r.done = round(g.clock); order.push(r); r.place = order.length; g.event('home', '', r.i); feel(r, 'good', `${nth(r.place)} place!`);
       if (r.who >= 0) { if (g.left < 0) g.left = TIMES.LAST; if (r.place === 1) add(g.players[r.who], 'first'); }

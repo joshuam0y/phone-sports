@@ -33,13 +33,13 @@ export function createRunPad({ make, sound, run, menu, leave }) {
   q('#rpLeave').onclick = () => { drop(); up(); if (menu()) return; away = true; shut(); leave(); };
   return {
     get open() { return open; },
-    /** p: {color, big, status, done} from the big screen, or null. playing: the match still runs. */
+    /** p: {color, big, status, done, roll} from the big screen, or null. roll: a board game, where JUMP is ROLL and the stick rests (2: it is time to roll). playing: the match still runs. */
     paint(p, playing) {
       if (!playing) { away = false; n = 0; }
       if (!p || away) { shut(); return; }
       if (!open) { open = true; pad.hidden = false; clearInterval(timer); timer = setInterval(() => tell(), 40); sound.tone(520, 780, 0.12, 0.2); }
       pad.style.setProperty('--pad', /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#25bcc0'); pad.toggleAttribute('data-done', p.done === true);
-      set(q('#rpPlace'), text(p.status)); set(q('#rpWord'), text(p.big));
+      pad.toggleAttribute('data-roll', p.roll > 0); pad.toggleAttribute('data-now', p.roll === 2); set(jump.firstElementChild, p.roll > 0 ? 'ROLL' : 'JUMP'); jump.setAttribute('aria-label', p.roll > 0 ? 'Roll' : 'Jump'); set(q('#rpPlace'), text(p.status)); set(q('#rpWord'), text(p.big));
     },
     back() { away = false; },
   };

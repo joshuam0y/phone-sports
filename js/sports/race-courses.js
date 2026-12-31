@@ -54,6 +54,31 @@ function pier() {
     .gap(1.8).check().deck(18, { w: 9, y: 0.8 })
     .gap(1.7).done();
 }
-export const COURSES = { pier };
+/** For who knows the pier: longer, narrower and more to dodge, with two golden ways. The first two falls at a place are your own; then there is a hand at the edges here too. */
+function night() {
+  return draw('night', 'Midnight Marina', -4.5, 'late')
+    .deck(26, { w: 12, look: 'start' })
+    .gap(2.2).check().deck(9, { w: 6 }).gap(2.4).deck(9, { w: 6, y: 0.6 }).gap(2.4).deck(9, { w: 6, y: 1.2 })
+    .gap(2).check().deck(12, { w: 9, y: 1.2 }).bar(6, { len: 4, speed: 1.15 })
+    .gap(1.6).tiles(['####', '#..#', '####', '.##.', '####'], 2.6)
+    .gap(1.6).check().deck(9, { w: 9, y: 1.2 })
+    .gap(1.8).deck(5, { w: 4.5 }).move('x', 2.2, 5.6).gap(1.8).deck(5, { w: 4.5 }).move('x', 2.2, 5.6, 0.5).gap(1.8).deck(5, { w: 4.5 }).move('x', 2.2, 5.6)
+    .gap(1.8).check().deck(20, { w: 9, y: 1.2 }).hammer(14, { period: 3.9, len: 5.2, swing: 0.9 }).hammer(6, { period: 3.9, len: 5.2, swing: 0.9, phase: 0.5 })
+    .deck(18, { w: 7, belt: -3, look: 'belt' })
+    .short([[-16.4, 1.4, 2, 0.9], [-12.2, 1.4, 2, 1.4], [-7.8, 1.4, 2, 1.4], [-3.4, 1.4, 3.6, 1.4, 5]], 5.6)
+    .deck(8, { w: 13 })
+    .deck(3, { w: 9, pad: 15, look: 'pad' })
+    .gap(1.4).check().deck(9, { w: 8, y: 4.4 })
+    .deck(16, { w: 2, look: 'beam' })
+    .deck(7, { w: 8 })
+    .gap(2.2).deck(5.5, { w: 5.5, y: 4 }).move('y', 0.9, 4.6).gap(2).deck(5.5, { w: 5.5, y: 4 }).move('y', 0.9, 4.6, 0.5)
+    .gap(1.9).check().deck(15, { w: 9, y: 3.2 }).bar(8, { len: 4, speed: -1.25 })
+    .gap(2.2).deck(8, { w: 6, y: 2.4 }).gap(2.4).deck(8, { w: 6, y: 1.6 })
+    .gap(1.8).check().deck(16, { w: 7, belt: 3, look: 'belt' })
+    .gap(2.6).tiles(['###', '###', '#.#', '###'], 2.8)
+    .gap(1.6).check().deck(22, { w: 9, y: 0.8 }).hammer(15, { period: 4.1, len: 5.2, swing: 0.9 }).bar(5, { len: 4, speed: 1.1 })
+    .gap(2).done();
+}
+export const COURSES = { pier, night };
 export const courseOf = (id) => (COURSES[id] ?? pier)();
 export const worldOf = (course) => createWorld(course);

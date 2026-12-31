@@ -15,7 +15,7 @@ const PICTURES = {
 export const SPOTS = GROUPS.map((g) => ({ ...g, icon: PICTURES[g.id] }));
 const MORE = { name: 'More games', color: '#0f8f96', icon: '<circle cx="19" cy="19" r="10" fill="#ff9fc4"/><circle cx="45" cy="19" r="10" fill="#fffdf3"/><circle cx="19" cy="45" r="10" fill="#fffdf3"/><circle cx="45" cy="45" r="10" fill="#ffd23f"/>' };
 const COLORS = { volleyball: '#18aeb4', karts: '#ff5c9e', basketball: '#6f58cf', sword: '#ff9378', baseball: '#3f97dc', golf: '#17a98a', bowling: '#9a63d8', tennis: '#ff6f91', pickleball: '#3f97dc', badminton: '#9a63d8', tabletennis: '#18aeb4',
-  darts: '#ff9378', donkey: '#ff5c9e', airhockey: '#4a49b8', frisbee: '#17a98a', race: '#18aeb4', tower: '#9a63d8', dash: '#3f97dc', party: '#ff5c9e', boxing: '#3f97dc', archery: '#ff5c9e', fishing: '#18aeb4', hunting: '#6f58cf', track: '#ff9378' };
+  darts: '#ff9378', donkey: '#ff5c9e', airhockey: '#4a49b8', frisbee: '#17a98a', race: '#18aeb4', tower: '#9a63d8', dash: '#3f97dc', party: '#ff5c9e', board: '#9a63d8', boxing: '#3f97dc', archery: '#ff5c9e', fishing: '#18aeb4', hunting: '#6f58cf', track: '#ff9378' };
 /** The colour behind the picture of a sport, wherever a phone shows it. */
 export const colorOf = (sport) => COLORS[sport.id] ?? '#6f58cf';
 

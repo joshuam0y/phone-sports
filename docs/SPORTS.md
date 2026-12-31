@@ -92,11 +92,13 @@ Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
 Rings: three rounds of 30 seconds, each further ring of one throw counts once more. Disc golf: four holes (three from six people on), `lineFrom` faces a little beside the basket or past a tree in the way, so the tilt matters; `tiltFor` is the right tilt. Any normal flick goes the right distance; after 16 seconds a disc flies by itself, so nobody holds the others up.
 
 ## Obstacle race
-`runner-core.js` (how a person runs and jumps, for every game with the stick and JUMP), `runner-brain.js` (a computer that finds its own way on any course), `race-courses.js` (courses as data), `race-core.js`, `race-near.js`, `race-scene.js`, `race.js`, and on the phone `phone-run.js`: `phoneState().run = {color, big, status, done}` opens the stick and JUMP.
+`runner-core.js` (how a person runs and jumps, for every game with the stick and JUMP), `runner-brain.js` (a computer that finds its own way on any course), `race-courses.js` (courses as data: Sunset Pier, and Midnight Marina for those who know it; a new one needs a line in `COURSES`, in `MODES`, in the catalog and in `LOOKS` of the scene), `race-core.js`, `race-near.js`, `race-scene.js`, `race.js`, and on the phone `phone-run.js`: `phoneState().run = {color, big, status, done}` opens the stick and JUMP.
 
 `tower-core.js`, `tower-scene.js`, `tower.js`: the tower climb. What games with the stick share: `runner-match.js` (eight runners, input, frames, friends' computers) and `runner-stage.js` (people, shadows, panes, words, sounds). A friend's computer builds the same tower from `frame().seed`.
 
 `party-core.js` (the roof, the order, the points), one file for each small game (`party-tiles.js`, `party-coins.js`, `party-tag.js`, `party-potato.js`; a new one goes into `GAMES` and the catalog), `party-scene.js`, `party.js`: the party games.
+
+Treasure Walk (`board.js`) is the same match with `mode: 'board'`: before every party game comes the board (`party-board.js`, `party-board-scene.js`), three or five times. On the board nobody runs: everybody rolls at once with JUMP, which says ROLL there (`run.roll`), and the board moves them. Coins: the spaces, the chest (10), the place in the party game (`PRIZES`, double the last time). `frame().which` says which game it is, because the order is drawn by lot.
 
 
 ## Team Dash

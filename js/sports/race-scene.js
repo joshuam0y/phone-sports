@@ -7,20 +7,27 @@ import { R, nth, TIMES } from './race-core.js';
 import { shift, barAngle, hammerAt, TILE, MOVE } from './runner-core.js';
 
 const PLUM = '#43306e', DEEP = '#2f2154', TEAL = '#25bcc0', MINT = '#9fe6dc', PEACH = '#ffc0a3', CORAL = '#ff8f7a', SAND = '#ffe6cf', LILAC = '#c9b2f2', PINK = '#ff86b4', GOLD = '#ffd36b';
+/** How a course looks: the sky from top to bottom, the haze, the light, the floors (two in turn), what is under them, the edges, the water, the sun or moon, the hotels and their windows. */
+const LOOKS = {
+  pier: { sky: [[0, '#4b3f9e'], [0.28, '#8f62c4'], [0.44, '#f08bb4'], [0.54, '#ffb59d'], [0.6, '#ffdcb6'], [1, '#ffdcb6']], fog: 0xf7b3b0, light: { sky: 0xfff0f6, ground: 0x8a6fb8, ambient: 2.1, sun: 0xffd9b0, power: 1.9 },
+    floors: [PEACH, SAND], under: PLUM, edge: TEAL, line: CORAL, sea: ['#2f9fb4', '#3a3f8c', 0.35], glint: '#ffd7c4', sun: '#fff0c4', size: 1, walls: [PEACH, '#f7a9c4', MINT, LILAC, SAND], roof: '#fff1ea', windows: ['#fff0b8', '#6a56a8'], palm: [LILAC, '#2fae9e', '#4fcab4'], posts: '#fff6ec' },
+  night: { sky: [[0, '#150f38'], [0.3, '#2b1d62'], [0.47, '#5a3192'], [0.55, '#a4488f'], [0.6, '#d9688f'], [1, '#d9688f']], fog: 0x5c3585, light: { sky: 0xcfc6ff, ground: 0x4a3a92, ambient: 2.0, sun: 0xbfd4ff, power: 1.7 },
+    floors: ['#8f7fd0', '#b79be0'], under: '#241848', edge: '#5ff0e2', line: '#ff8fc4', sea: ['#1d3f7a', '#2a1f70', 0.5], glint: '#8ff0ff', sun: '#eef1ff', size: 0.62, walls: ['#3a2a78', '#4a2f86', '#2d3b84', '#5a3590', '#33306f'], roof: '#ff8fc4', windows: ['#ffe39a', '#6ff0e6'], palm: ['#6a58b0', '#1f8f94', '#2fae9e'], posts: '#e6dcff' },
+};
 const LINE = `.race-ui .way{position:absolute;left:25%;right:25%;top:calc(var(--u)*30);height:max(9px,calc(var(--u)*13));border-radius:99px;background:#1c1530b8;box-shadow:0 0 0 3px #fff6e3} .race-ui .way i{position:absolute;top:50%;left:0;width:max(13px,calc(var(--u)*19));aspect-ratio:1;margin:0 0 0 calc(var(--u)*-10);border-radius:50%;border:2px solid #fff;transform:translateY(-50%);background:var(--c)} .race-ui .way i.me{width:max(22px,calc(var(--u)*34));z-index:2;border-width:4px} .race-ui .way b{position:absolute;right:calc(var(--u)*-34);top:50%;transform:translateY(-55%);font-size:max(20px,calc(var(--u)*34));color:#ffd36b} .race-ui.many .way{left:30%;right:30%}`;
 
 export function createRaceScene(canvas, { players, racers, course, world }) {
-  const st = new Stage(canvas, { fov: 52, far: 420, sky: 0xffb8a8 }), { scene, renderer, camera } = st, r = rng(91), sky = paintSky(st, [[0, '#4b3f9e'], [0.28, '#8f62c4'], [0.44, '#f08bb4'], [0.54, '#ffb59d'], [0.6, '#ffdcb6'], [1, '#ffdcb6']]);
-  renderer.shadowMap.enabled = false; scene.fog = new THREE.Fog(0xf7b3b0, 70, 250);
-  st.light({ sky: 0xfff0f6, ground: 0x8a6fb8, ambient: 2.1, sun: 0xffd9b0, power: 1.9, from: [-24, 30, -18], map: 16 }); st.sun.castShadow = false;
+  const L = LOOKS[course.id] ?? LOOKS.pier, st = new Stage(canvas, { fov: 52, far: 420, sky: L.fog }), { scene, renderer, camera } = st, r = rng(91), sky = paintSky(st, L.sky);
+  renderer.shadowMap.enabled = false; scene.fog = new THREE.Fog(L.fog, 70, 250);
+  st.light({ ...L.light, from: [-24, 30, -18], map: 16 }); st.sun.castShadow = false;
   const V = new THREE.Vector3(), Q = { x: 0, y: 0, z: 0 }, H = {};
 
   // ---- the course: what stands still is merged in stretches, so that a pane only draws what it sees
   const chunks = new Map(), still = (z, list) => { const k = Math.floor(z / 45); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(...list); };
   const slab = (p) => { const { w, d, h } = p, b = [];
-    const top = { deck: p.id % 2 ? SAND : PEACH, start: SAND, goal: SAND, belt: '#5a4a90', pad: PINK, beam: MINT, tile: LILAC, gold: GOLD }[p.look];
-    b.push([roundedBox(w, h, d, Math.min(0.14, h / 3), 2).translate(0, -h / 2, 0), top], [box(w - 0.3, 0.3, d - 0.3, 0, -h - 0.05, 0), PLUM]);
-    if (p.look === 'deck' || p.look === 'start' || p.look === 'goal') { for (const s of [-1, 1]) b.push([box(0.22, 0.05, d - 0.3, s * (w / 2 - 0.2), 0.012, 0), TEAL]); for (const s of [-1, 1]) b.push([box(w - 0.6, 0.05, 0.24, 0, 0.014, s * (d / 2 - 0.22)), CORAL]); }
+    const top = { deck: L.floors[p.id % 2], start: L.floors[1], goal: L.floors[1], belt: '#5a4a90', pad: PINK, beam: MINT, tile: LILAC, gold: GOLD }[p.look];
+    b.push([roundedBox(w, h, d, Math.min(0.14, h / 3), 2).translate(0, -h / 2, 0), top], [box(w - 0.3, 0.3, d - 0.3, 0, -h - 0.05, 0), L.under]);
+    if (p.look === 'deck' || p.look === 'start' || p.look === 'goal') { for (const s of [-1, 1]) b.push([box(0.22, 0.05, d - 0.3, s * (w / 2 - 0.2), 0.012, 0), L.edge]); for (const s of [-1, 1]) b.push([box(w - 0.6, 0.05, 0.24, 0, 0.014, s * (d / 2 - 0.22)), L.line]); }
     if (p.look === 'tile') b.push([box(w * 0.6, 0.04, d * 0.6, 0, 0.012, 0), '#efe4ff']);
     if (p.look === 'gold') b.push([box(w * 0.55, 0.04, Math.min(0.5, d * 0.4), 0, 0.012, 0), '#fff6d8']);
     if (p.look === 'pad') { for (const k of [-1, 0, 1]) b.push([cyl(0.95, 1.05, 0.16, k * w * 0.31, 0.02, 0, 22), '#fff0f6'], [cyl(0.6, 0.6, 0.06, k * w * 0.31, 0.12, 0, 22), CORAL]); }
@@ -33,7 +40,7 @@ export function createRaceScene(canvas, { players, racers, course, world }) {
     else {
       still(p.z, place(slab(p), p.x, p.y, -p.z));
       if (p.d > 4 && p.look !== 'belt') for (let z = -p.d / 2 + 1; z < p.d / 2; z += 6) for (const s of [-1, 1]) still(p.z + z, [[cyl(0.2, 0.26, 14 + p.y, p.x + s * Math.max(0.1, p.w / 2 - 0.7), p.y - 7 - p.h - p.y / 2, -(p.z + z), 8), DEEP]]);
-      if (p.w > 8 && p.d > 7) for (const s of [-1, 1]) { const n = Math.floor(p.d / 3.4); for (let i = 0; i <= n; i++) still(p.z, [[cyl(0.07, 0.07, 0.85, p.x + s * (p.w / 2 - 0.1), p.y + 0.42, -p.z + p.d / 2 - 0.3 - i * (p.d - 0.6) / n, 6), '#fff6ec'], [new THREE.SphereGeometry(0.13, 8, 6).translate(p.x + s * (p.w / 2 - 0.1), p.y + 0.9, -p.z + p.d / 2 - 0.3 - i * (p.d - 0.6) / n), i % 2 ? TEAL : PINK]]); }
+      if (p.w > 8 && p.d > 7) for (const s of [-1, 1]) { const n = Math.floor(p.d / 3.4); for (let i = 0; i <= n; i++) still(p.z, [[cyl(0.07, 0.07, 0.85, p.x + s * (p.w / 2 - 0.1), p.y + 0.42, -p.z + p.d / 2 - 0.3 - i * (p.d - 0.6) / n, 6), L.posts], [new THREE.SphereGeometry(0.13, 8, 6).translate(p.x + s * (p.w / 2 - 0.1), p.y + 0.9, -p.z + p.d / 2 - 0.3 - i * (p.d - 0.6) / n), i % 2 ? L.edge : L.line]]); }
     }
     if (p.belt) {
       const map = arrow.clone(); map.needsUpdate = true; map.repeat.set(Math.max(1, Math.round(p.w / 2)), Math.max(1, Math.round(p.d / 2))); if (p.belt < 0) map.repeat.y *= -1;
@@ -59,15 +66,15 @@ export function createRaceScene(canvas, { players, racers, course, world }) {
   { const p = course.pieces.at(-1), z = -course.flag; still(course.flag, [...[-1, 1].map((s) => [cyl(0.34, 0.4, 6.4, p.x + s * 5.4, p.y + 3.2, z, 14), CORAL]), [box(11.6, 0.5, 0.6, p.x, p.y + 6.3, z), PLUM], ...Array.from({ length: 24 }, (_, i) => [box(0.9, 0.05, 0.9, p.x - 5 + (i % 12) * 0.9, p.y + 0.04, z + (i < 12 ? 0.45 : -0.45)), (i + (i < 12 ? 0 : 1)) % 2 ? DEEP : '#ffffff'])]); word('FINISH', 9, 1.9, '#fff', '#43306e').position.set(p.x, p.y + 5.3, z + 0.35); }
   { const q = course.pieces.find((p) => p.look === 'gold'); if (q) { word('QUICK WAY', 2.6, 0.7, '#43306e', GOLD).position.set(q.x, q.y + 2.5, -q.z); still(q.z, [[cyl(0.06, 0.06, 2.6, q.x + q.w / 2 - 0.15, q.y + 1.2, -q.z - 0.05, 6), '#fff6ec']]); } }
   // round it: water, palms, a row of hotels, a low sun
-  const END = course.flag + 40, sea = new THREE.Mesh(new THREE.PlaneGeometry(700, END + 500).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#2f9fb4', emissive: '#3a3f8c', emissiveIntensity: 0.35 })); sea.position.set(0, course.sea + 0.6, -END / 2); scene.add(sea);
-  const glint = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.4, 0.22).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd7c4', transparent: true, opacity: 0.55 }), 260), O = new THREE.Object3D(); for (let i = 0; i < 260; i++) { O.position.set((r() - 0.5) * 130, course.sea + 0.66, 20 - r() * (END + 60)); O.scale.set(0.4 + r() * 1.4, 1, 1); O.updateMatrix(); glint.setMatrixAt(i, O.matrix); } scene.add(glint); glint.frustumCulled = false;
-  const sun = new THREE.Mesh(new THREE.CircleGeometry(26, 48), new THREE.MeshBasicMaterial({ color: '#fff0c4', fog: false, depthWrite: false })); sun.renderOrder = -5; scene.add(sun);
+  const END = course.flag + 40, sea = new THREE.Mesh(new THREE.PlaneGeometry(700, END + 500).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: L.sea[0], emissive: L.sea[1], emissiveIntensity: L.sea[2] })); sea.position.set(0, course.sea + 0.6, -END / 2); scene.add(sea);
+  const glint = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.4, 0.22).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: L.glint, transparent: true, opacity: 0.55 }), 260), O = new THREE.Object3D(); for (let i = 0; i < 260; i++) { O.position.set((r() - 0.5) * 130, course.sea + 0.66, 20 - r() * (END + 60)); O.scale.set(0.4 + r() * 1.4, 1, 1); O.updateMatrix(); glint.setMatrixAt(i, O.matrix); } scene.add(glint); glint.frustumCulled = false;
+  const sun = new THREE.Mesh(new THREE.CircleGeometry(26 * L.size, 48), new THREE.MeshBasicMaterial({ color: L.sun, fog: false, depthWrite: false })); sun.renderOrder = -5; scene.add(sun);
   for (let z = 6; z < END + 20; z += 21) for (const s of [-1, 1]) {
     const x = s * (13 + r() * 5), h = 7 + r() * 3, parts = [[cyl(2.4, 3, 1.4, x, course.sea + 0.9, -z, 14), SAND]]; let tx = x, ty = course.sea + 1.4;
-    for (let i = 0; i < 5; i++) { parts.push([at(cyl(0.2 - i * 0.015, 0.24 - i * 0.015, h / 5 + 0.1, 0, 0, 0, 7), tx, ty + h / 10, -z, 0, 0, -s * i * 0.05), LILAC]); tx += s * i * 0.05 * h / 5; ty += h / 5; }
-    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; parts.push([new THREE.ConeGeometry(0.5, 3.4, 4).scale(1, 1, 0.25).translate(0, 1.7, 0).rotateX(1.95).rotateY(a).translate(tx, ty, -z), i % 2 ? '#2fae9e' : '#4fcab4']); } still(z, parts);
+    for (let i = 0; i < 5; i++) { parts.push([at(cyl(0.2 - i * 0.015, 0.24 - i * 0.015, h / 5 + 0.1, 0, 0, 0, 7), tx, ty + h / 10, -z, 0, 0, -s * i * 0.05), L.palm[0]]); tx += s * i * 0.05 * h / 5; ty += h / 5; }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; parts.push([new THREE.ConeGeometry(0.5, 3.4, 4).scale(1, 1, 0.25).translate(0, 1.7, 0).rotateX(1.95).rotateY(a).translate(tx, ty, -z), L.palm[1 + i % 2]]); } still(z, parts);
   }
-  { const parts = []; for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, z = -i * (END + 120) / 46, w = 9 + r() * 9, h = 14 + r() * 26, x = s * (62 + r() * 30), c = [PEACH, '#f7a9c4', MINT, LILAC, SAND][i % 5]; parts.push([box(w, h, w, x, course.sea + h / 2, z), c], [box(w + 0.8, 0.8, w + 0.8, x, course.sea + h, z), '#fff1ea']); for (let y = 4; y < h - 2; y += 3.4) parts.push([box(0.3, 1.1, w * 0.8, x - s * w / 2, course.sea + y, z), i % 3 ? '#fff0b8' : '#6a56a8']); } const m = st.solid(parts); m.frustumCulled = false; }
+  { const parts = []; for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, z = -i * (END + 120) / 46, w = 9 + r() * 9, h = 14 + r() * 26, x = s * (62 + r() * 30), c = L.walls[i % 5]; parts.push([box(w, h, w, x, course.sea + h / 2, z), c], [box(w + 0.8, 0.8, w + 0.8, x, course.sea + h, z), L.roof]); for (let y = 4; y < h - 2; y += 3.4) parts.push([box(0.3, 1.1, w * 0.8, x - s * w / 2, course.sea + y, z), L.windows[i % 3 ? 0 : 1]]); } const m = st.solid(parts); m.frustumCulled = false; }
   for (const list of chunks.values()) st.solid(list);
 
   // ---- the runners
@@ -115,7 +122,7 @@ export function createRaceScene(canvas, { players, racers, course, world }) {
     const c = p.cam, back = m.row[R.out] > 0.5; if (!back) { c.x += (m.x - c.x) * damp(7, dt); c.z += (m.z - c.z) * damp(12, dt); if (y !== null) c.y += (y - c.y) * damp(6, dt); else if (Math.abs(m.y - c.y) > 1.7) c.y += (m.y - c.y - Math.sign(m.y - c.y) * 1.7) * damp(9, dt); }
     c.back += ((done ? 5.4 : 7.8) - c.back) * damp(3, dt); const tall = p.w / p.h < 1 ? 1.25 : 1, shake = p.shake = Math.max(0, (p.shake ?? 0) - dt * 2.4), s = shake * shake * 0.25;
     camera.position.set(c.x * 0.9 + Math.sin(f.t * 60) * s, c.y + (done ? 2.6 : 4.5) + Math.cos(f.t * 47) * s, c.z + c.back * tall); camera.lookAt(c.x * 0.94, c.y + (done ? 1.2 : 0.9), c.z - (done ? 0 : 5.5));
-    camera.aspect = p.w / p.h; camera.fov = 52 * tall; camera.updateProjectionMatrix(); sun.position.set(camera.position.x + 14, 14, camera.position.z - 330); sun.scale.setScalar(1);
+    camera.aspect = p.w / p.h; camera.fov = 52 * tall; camera.updateProjectionMatrix(); sun.position.set(camera.position.x + 14, L.size < 1 ? 46 : 14, camera.position.z - 330); sun.scale.setScalar(1);
   }
   const flash = (k, text, color = GOLD) => { const p = panes.find((q) => q.k === k); if (!p) return; p.big.textContent = text; p.big.style.color = color; p.big.classList.remove('go'); void p.big.offsetWidth; p.big.classList.add('go'); };
   function resize() { st.resize(); if (panes.length > 3) renderer.setPixelRatio(renderer.getPixelRatio() * (panes.length > 4 ? 0.8 : 0.88)); W = canvas.clientWidth || canvas.width || 1280; H1 = canvas.clientHeight || canvas.height || 720; ui.style.cssText = `left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;right:auto;bottom:auto;width:${W}px;height:${H1}px`; const own = getComputedStyle(canvas); if (own.position === 'fixed') ui.style.position = 'fixed'; if (own.zIndex !== 'auto') ui.style.zIndex = own.zIndex; }

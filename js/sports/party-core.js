@@ -8,25 +8,33 @@ import { TILES } from './party-tiles.js';
 import { TAG } from './party-tag.js';
 import { POTATO } from './party-potato.js';
 import { COINS } from './party-coins.js';
+import { BOARD } from './party-board.js';
 
 export const GAMES = [TILES, COINS, TAG, POTATO];
+/** Every game and the board of Treasure Walk; a frame says which one by its number. */
+const ALL = [...GAMES, BOARD];
+export const PRIZES = [10, 7, 5, 4, 3, 2, 1, 0]; // coins for a place in a party game between two walks; twice as many the last time
 export const MODES = [{ id: 'all', name: 'All in a row' }, ...GAMES.map(({ id, name }) => ({ id, name }))];
 export const TIMES = { CARD: 3.4, COUNT: 3, SHOW: 5.5, END: 1.6 }, WIDE = 8, DEEP = 6; // half of the roof, metres
 /** Of the computers; think: seconds between two thoughts. */
 export const LEVELS = { easy: { pace: 0.7, think: 0.5, bubbles: 2 }, normal: { pace: 0.82, think: 0.32, bubbles: 1 }, hard: { pace: 0.95, think: 0.16, bubbles: 0 } };
 
-export function createParty({ mode, players, level = 'normal', random = Math.random }) {
-  const list = GAMES.some((q) => q.id === mode) ? GAMES.filter((q) => q.id === mode) : GAMES, skill = LEVELS[level] ? LEVELS[level] : LEVELS.normal;
-  const g = createRunnerMatch({ mode: list.length > 1 ? 'all' : list[0].id, players, random }, { step, forward: (r, t) => walk(r, g.of(r).inp, t), more: (r) => [r.gone ? 1 : 0, round(g.game.score(r)), r.points, r.it ? 1 : 0], own: (r) => !r.gone && !r.out });
-  g.list = list; g.skill = skill; g.leg = 0; g.game = list[0]; g.things = []; g.heat = 0; g.show = (s) => `${s} points`; let told = 0, end = null;
+export function createParty({ mode, players, level = 'normal', rounds = '3', random = Math.random }) {
+  const walks = mode === 'board' ? (String(rounds) === '5' ? 5 : 3) : 0, list = walks ? [] : GAMES.some((q) => q.id === mode) ? GAMES.filter((q) => q.id === mode) : GAMES;
+  if (walks) { let bag = []; for (let i = 0; i < walks; i++) { if (!bag.length) bag = [...GAMES]; list.push(BOARD, bag.splice(Math.floor(random() * bag.length), 1)[0]); } } // every party game once before one comes again
+  const skill = LEVELS[level] ? LEVELS[level] : LEVELS.normal;
+  const g = createRunnerMatch({ mode: walks ? 'board' : list.length > 1 ? 'all' : list[0].id, players, random }, { step, forward: (r, t) => walk(r, g.of(r).inp, t), more: (r) => [r.gone ? 1 : 0, round(g.game.score(r)), r.points, r.it ? 1 : 0], own: (r) => !r.gone && !r.out && !g.game.board });
+  g.walks = walks; g.list = list; g.skill = skill; g.leg = 0; g.game = list[0]; g.things = []; g.heat = 0; g.show = (s) => `${s} points`; let told = 0, end = null;
   for (const r of g.runners) { r.points = 0; r.brain = { n: 0, plan: null }; }
   /** A friend's computer: the same roof. */
-  g.sync = (leg) => { if (g.world && g.leg === leg || !list[leg]) return; g.leg = leg; g.game = list[leg]; const { pieces, still } = g.game.build(); g.world = createWorld({ pieces, sea: -1e5 }); g.game.world?.(g.world); g.still = still; };
+  g.sync = (leg, which = ALL.indexOf(list[leg])) => { const game = ALL[which]; if (!game || !list[leg] || g.world && g.leg === leg && g.game === game) return; g.leg = leg; g.game = game; const { pieces, still } = g.game.build(); g.world = createWorld({ pieces, sea: -1e5 }); g.game.world?.(g.world); g.still = still; };
   function open(leg) {
     g.world = null; g.sync(leg); g.things = []; g.heat = 0; told = 0; end = null;
     for (const r of g.runners) { const a = (r.i + 0.5) / FIELD * Math.PI * 2; g.put(r, Math.round(Math.cos(a) * 480) / 100, 0, Math.round(Math.sin(a) * 340) / 100); Object.assign(r, { gone: 0, out: 0, done: 0, it: 0, count: 0, free: 0, safe: 0, help: 0, auto: false, pace: r.who < 0 ? skill.pace : 1, bubbles: r.who < 0 ? 0 : skill.bubbles }); r.brain = { n: r.seen, plan: null, think: g.random() * 0.3, x: 0, y: 0, hold: 0 }; }
     g.game.start(g);
   }
+  /** Seconds for the card with the name of the game, and for three, two, one. The board needs no countdown. */
+  const lead = () => (g.game.board ? [g.leg ? 1.5 : 3, 0] : [TIMES.CARD, TIMES.COUNT]);
   const OUT = { x: 0, y: 0, hold: false, n: 0 };
   /** Where a computer goes, as a stick: to = { x, z, hop } from the game. */
   function think(r, t) {
@@ -59,33 +67,36 @@ export function createParty({ mode, players, level = 'normal', random = Math.ran
   function places() { const all = g.runners.map(score); for (const r of g.runners) { const s = score(r); r.place = 1 + all.filter((v) => v > s).length; } }
   function step(t) {
     if (g.phase === 'intro' || g.phase === 'next') {
-      const full = TIMES.CARD + TIMES.COUNT, n = Math.ceil(full - g.time); if (n <= 3 && n > 0 && n !== told) { told = n; g.event('count', '', null); }
+      const [card, count] = lead(), full = card + count, n = Math.ceil(full - g.time); if (count && n <= 3 && n > 0 && n !== told) { told = n; g.event('count', '', null); }
       if (g.time >= full) { g.go('race'); g.start(); g.event('go', '', null); } return;
     }
     if (g.phase === 'show') { if (g.time >= TIMES.SHOW) { open(g.leg + 1); g.go('next'); } return; }
     if (g.phase !== 'race') return;
-    for (const r of g.runners) {
+    if (!g.game.board) for (const r of g.runners) {
       if (r.gone) { g.stay(r); continue; } if (r.out > 0) { float(r); continue; }
       walk(r, g.wish(r, (q) => think(q, t)), t); r.free = Math.max(0, r.free - STEP);
       if (r.did & DID.jump) { g.event('jump', '', r.i); add(g.of(r), 'jumps'); } if (r.did & DID.land && r.who >= 0) g.event('land', '', r.i);
     }
-    g.crowd((r) => !r.gone && !r.out); if (end === null) g.game.step(g, t); places();
-    if (end === null && (t >= g.game.time || g.game.over?.(g))) end = TIMES.END; else if (end !== null && (end -= STEP) <= 0) shut();
+    else for (const r of g.runners) g.stay(r);
+    if (!g.game.board) g.crowd((r) => !r.gone && !r.out); if (end === null) g.game.step(g, t); places();
+    if (end === null && (t >= g.game.time || g.game.over?.(g))) end = g.game.board ? 0 : TIMES.END; else if (end !== null && (end -= STEP) <= 0) shut();
   }
   function shut() {
-    for (const r of g.runners) { r.points += FIELD - r.place; if (r.place === 1) add(g.of(r), 'wins'); }
+    if (g.game.board) { open(g.leg + 1); g.go('next'); return; }
+    const twice = walks && g.leg + 1 === list.length ? 2 : 1; for (const r of g.runners) { const n = walks ? PRIZES[r.place - 1] * twice : FIELD - r.place; r.points += n; if (walks && r.who >= 0) add(g.of(r), 'coins', n); if (r.place === 1) add(g.of(r), 'wins'); }
     if (g.leg + 1 < list.length) { g.go('show'); g.event('round', '', null); return; }
     const all = g.runners.map((r) => r.points); for (const r of g.runners) r.total = 1 + all.filter((v) => v > r.points).length; g.go('over'); g.event('over', '', null);
   }
+  g.words = (r) => BOARD.words(r);
   open(0);
-  g.frame = () => ({ ...g.basics(), tiles: [...g.world.tiles].map(([id, at]) => [id, round(at)]), leg: g.leg, heat: round(g.heat), things: g.things.map((q) => [q.id, q.x, q.y, q.z, q.kind]), count: g.phase === 'intro' || g.phase === 'next' ? clamp(Math.ceil(TIMES.CARD + TIMES.COUNT - g.time), 0, 4) : 0, left: g.phase === 'race' ? round(Math.max(0, g.game.time - g.clock)) : -1 });
-  g.noBest = g.mode !== 'all' && g.mode !== 'coins';
-  g.soloScore = () => (g.mode === 'coins' ? g.runners[0].count : g.runners[0].points); if (g.mode === 'coins') g.show = (s) => `${s} coins`;
+  g.frame = () => ({ ...g.basics(), tiles: [...g.world.tiles].map(([id, at]) => [id, round(at)]), leg: g.leg, which: ALL.indexOf(g.game), heat: round(g.heat), things: g.game.things?.(g) ?? g.things.map((q) => [q.id, q.x, q.y, q.z, q.kind]), count: (g.phase === 'intro' || g.phase === 'next') && !g.game.board ? clamp(Math.ceil(TIMES.CARD + TIMES.COUNT - g.time), 0, 4) : 0, left: g.phase === 'race' ? round(Math.max(0, g.game.time - g.clock)) : -1 });
+  g.noBest = g.mode !== 'all' && g.mode !== 'coins' && !walks;
+  g.soloScore = () => (g.mode === 'coins' ? g.runners[0].count : g.runners[0].points); if (g.mode === 'coins' || walks) g.show = (s) => `${s} coins`;
   g.result = () => {
     if (g.phase !== 'over') return null; const rows = [...g.runners].sort((a, b) => a.total - b.total || a.i - b.i), first = rows.filter((r) => r.total === 1), me = g.runners[0];
-    return { headline: true, title: g.players.length === 1 ? `You came ${nth(me.total)}!` : first.length > 1 ? 'A tie!' : `${g.racers[first[0].i].name} wins!`, rows: rows.map((r) => ({ name: g.racers[r.i].name, text: list.length > 1 ? `${r.points} ${r.points === 1 ? 'point' : 'points'}` : g.game.words(r), winner: r.total === 1, cpu: r.who < 0, color: g.racers[r.i].color })) };
+    return { headline: true, title: g.players.length === 1 ? `You came ${nth(me.total)}!` : first.length > 1 ? 'A tie!' : `${g.racers[first[0].i].name} wins!`, rows: rows.map((r) => ({ name: g.racers[r.i].name, text: walks ? BOARD.words(r) : list.length > 1 ? `${r.points} ${r.points === 1 ? 'point' : 'points'}` : g.game.words(r), winner: r.total === 1, cpu: r.who < 0, color: g.racers[r.i].color })) };
   };
-  g.stats = () => tallies(g.players, [['Games won', 'wins'], ['Coins', 'coins'], ['Tags', 'tags'], ['Balls passed', 'passed'], ['Jumps', 'jumps']]);
+  g.stats = () => tallies(g.players, [['Games won', 'wins'], ...(walks ? [['Chests', 'chests']] : []), ['Coins', 'coins'], ['Tags', 'tags'], ['Balls passed', 'passed'], ['Jumps', 'jumps']]);
   return g;
 }
 export { chance, got };

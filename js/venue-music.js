@@ -12,7 +12,7 @@ export const TRACK_OF = {
   golf: 'golf', tennis: 'tennis', pickleball: 'pickleball', badminton: 'badminton', tabletennis: 'tabletennis',
   baseball: 'baseball', bowling: 'bowling', basketball: 'basketball', darts: 'darts', boxing: 'boxing',
   archery: 'archery', sword: 'sword', karts: null,
-  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', race: 'race', tower: 'tower', dash: 'dash', party: 'party', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
+  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', race: 'race', tower: 'tower', dash: 'dash', party: 'party', board: 'board', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
 };
 export function registerTrack(sport, track) { TRACK_OF[sport] = track ?? null; }
 /** The track for a sport, 'lobby' for the plaza, or null. */
@@ -167,6 +167,7 @@ export function intensityOf(sport, s, mode) {
       return closeRace(s.score, 1) && nums(s.score).some((x) => x > 1) ? 1 : 0;
     }
     case 'dash': case 'race': { const left = Number(s.left); return over || ph === 'over' || left >= 0 ? 2 : Number(s.t) > 25 && ph === 'race' ? 1 : 0; }
+    case 'board': return over || ph === 'over' ? 2 : ph === 'race' && Number(s.leg) % 2 ? (Number(s.left) < 10 ? 2 : 1) : 0;
     case 'party': return over || ph === 'over' ? 2 : ph === 'race' && Number(s.left) < 10 ? 2 : ph === 'race' ? 1 : 0;
     case 'tower': return over || ph === 'over' || ph === 'race' && Number(s.t) > 40 ? 2 : ph === 'race' && Number(s.t) > 18 ? 1 : 0;
     case 'karts': {
@@ -340,6 +341,11 @@ export const TRACKS = {
     chords: [ch(43, 55, 59, 62), ch(47, 59, 62, 66), ch(48, 60, 64, 67), ch(50, 57, 62, 66), ch(43, 55, 59, 62), ch(40, 55, 59, 64), ch(45, 57, 60, 64), ch(50, 60, 62, 66)],
     melody: tune([67, 69, 71, 72, 74, 76, 78, 79, 81, 83], '4 4 . 2 4 . 7 - 6 . 4 - 2 - . . 3 3 . 5 3 . 5 8 - 7 . 5 4 - . . 4 4 . 2 4 . 7 9 - 7 . 5 - 5 . . 5 . 3 1 . 3 5 7 . 6 5 4 - 1 . 4 .'),
     band: { drums: 'pop', bass: 'pulse', lead: 'whistle', chord: 'stab' } },
+  board: { // a stroll round the pool with a die in the hand
+    bpm: 124, bars: 8, mood: 'a stroll with a surprise',
+    chords: [ch(41, 57, 60, 65), ch(50, 57, 62, 65), ch(46, 58, 62, 65), ch(48, 58, 60, 64), ch(41, 57, 60, 65), ch(45, 57, 60, 64), ch(43, 58, 62, 67), ch(48, 58, 64, 67)],
+    melody: tune([65, 67, 69, 70, 72, 74, 76, 77, 79, 81], '4 . 2 4 . 5 4 - . 2 . 0 2 - . . 3 . 5 3 . 5 7 - 6 . 4 . 3 - . . 4 . 2 4 . 7 9 - . 7 . 6 4 - . . 5 . 3 1 . 3 5 . 4 . 6 . 7 - . .'),
+    band: { drums: 'shuffle', bass: 'walk', lead: 'marimba', chord: 'stab' } },
   frisbee: { // drifting over the lawn
     bpm: 118, bars: 8, mood: 'floating and easy',
     chords: [ch(38, 57, 62, 66), ch(47, 59, 62, 66), ch(43, 59, 62, 67), ch(45, 57, 61, 64), ch(42, 57, 61, 66), ch(47, 59, 62, 66), ch(40, 55, 59, 64), ch(45, 57, 62, 64)],

@@ -4,7 +4,7 @@ import { lessonsFor } from './lessons.js';
 // One rule for the whole game: only press when you hold something that you let go of.
 const PRESS = {
   bowl: 'Press and hold, then let go', dart: 'Press and hold, then let go', bow: 'Press and hold, then let go',
-  steer: 'Tilt to steer. Tap the big buttons', run: 'Left thumb runs, right thumb jumps', dash: 'Left thumb runs, right thumb jumps', slide: 'Slide your thumb on the screen', disc: 'No pressing. Tilt, then flick sideways', shoot: 'No pressing. Flick up, then forward', hoops: 'No pressing. Pump, swipe and flick', throw: 'No pressing. Just throw', box: 'No pressing. Just punch', sword: 'No pressing. Just slash', track: 'No pressing. Just pump and flick',
+  steer: 'Tilt to steer. Tap the big buttons', run: 'Left thumb runs, right thumb jumps', dash: 'Left thumb runs, right thumb jumps', board: 'Tap ROLL. Then left thumb runs, right thumb jumps', slide: 'Slide your thumb on the screen', disc: 'No pressing. Tilt, then flick sideways', shoot: 'No pressing. Flick up, then forward', hoops: 'No pressing. Pump, swipe and flick', throw: 'No pressing. Just throw', box: 'No pressing. Just punch', sword: 'No pressing. Just slash', track: 'No pressing. Just pump and flick',
 };
 /** Does this motion need a thumb on the screen? In words, for one lesson. */
 export const pressWords = (kind) => PRESS[kind] ?? 'No pressing. Just swing';
@@ -28,6 +28,7 @@ export const TIPS = {
   tower: ['Stand under the next floor and hold JUMP to go through it.', 'Pink pads throw you two floors up.', 'Purple floors fall a moment after you land. Jump on!', 'The water is slow at first. Get a good start.', 'A bubble lifts you out of the water once.'],
   dash: ['Hold JUMP to jump higher.', 'Jump on the creatures. They bounce you up.', 'In a bubble? Tap JUMP to pop out next to the others.', 'Coins count for the whole team.', 'Wait for the moving boards. Nobody is in a hurry.'],
   party: ['Falling tiles: do not stand still. Jump over the holes.', 'Coin grab: the big coin on a box counts three.', 'Tag: you glow? Touch somebody and they are it.', 'Hot ball: the faster it beats, the sooner it pops.', 'Jump on a box when somebody is after you.'],
+  board: ['The chest is worth 10 coins. Walking onto it is enough.', 'A spring sends you 3 on, a wave 3 back.', 'The magnet takes coins from whoever is in front.', 'The last party game pays double. Never give up!', 'Winning the party game is worth more than most spaces.'],
   race: ['Jump just before the edge. A little late still counts.', 'Hold JUMP to jump higher.', 'The dark spot under you shows where you will land.', 'Tiles fall a moment after you step on them. Keep going!', 'The golden stones are the quick way, if you dare.'],
   airhockey: ['Stay in front of your goal, then strike.', 'Push through the puck for a fast shot.', 'Bounce it off the side wall to get past them.', 'Lift your thumb and your paddle guards the goal.', 'The last 45 seconds have two pucks!'],
   donkey: ['Put your pin on the ring, then keep your hand right there.', 'Small moves are enough. Go slowly near the spot.', 'Take your time. You have fifteen seconds in the dark.'],

@@ -16,7 +16,7 @@ const GOALS = {
   basketball: [['Shots in', 5, 2, (n) => `get ${n} shots in`], ['Swishes', 2, 1, count('swish', 'swishes')], ['Dunks', 1, 1, count('dunk')]], darts: [['Bullseyes', 1, 1, count('bullseye')], ['Triples', 1, 1, count('triple')]],
   boxing: [['Landed', 10, 4, (n) => `land ${n} punches`], ['Counters', 1, 1, count('counter')], WIN], sword: [['Hits', 5, 2, count('hit')], ['Blocks', 3, 1, count('block')], WIN],
   archery: [['Bullseyes', 1, 1, count('bullseye')], ['On target', 5, 1, (n) => `${many(n, 'arrow')} on target`]], karts: [['Boosts', 3, 2, count('boost')], ['Racers hit', 2, 1, (n) => `hit ${many(n, 'racer')}`], ['Flips', 1, 1, count('flip')], WIN],
-  dash: [['Coins', 20, 10, (n) => `grab ${n} coins`], WIN], tower: [['Highest', 20, 5, (n) => `climb ${n} m`], WIN], donkey: [['Bullseyes', 1, 1, count('bullseye')], WIN],
+  dash: [['Coins', 20, 10, (n) => `grab ${n} coins`], WIN], board: [['Coins', 30, 5, (n) => `collect ${n} coins in one game`], ['Chests', 1, 1, count('chest')], WIN], tower: [['Highest', 20, 5, (n) => `climb ${n} m`], WIN], donkey: [['Bullseyes', 1, 1, count('bullseye')], WIN],
   airhockey: [['Goals', 3, 1, count('goal')], ['Saves', 3, 2, count('save')], WIN], frisbee: [['Rings', 3, 1, count('ring')], ['Baskets', 2, 1, count('basket')], ['Gold rings', 1, 1, count('gold ring')]],
   fishing: [['Fish', 3, 1, (n) => `catch ${n} fish`], WIN], hunting: [['Shots hit', 8, 3, (n) => `${n} shots on target`], ['Best combo', 3, 1, (n) => `a combo of ${n}`]], track: [['Events won', 1, 1, (n) => `win ${many(n, 'event')}`], WIN],
 };

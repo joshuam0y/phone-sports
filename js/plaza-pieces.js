@@ -126,6 +126,11 @@ export const PIECES = {
     build(add) { add(box(0.95, 0.75, 0.95, 0, 0.38, -2), '#8f5ae0'); add(box(0.2, 0.78, 0.98, 0, 0.39, -2), '#ffd23f'); add(box(0.98, 0.78, 0.2, 0, 0.39, -2), '#ffd23f');
       for (const [x, y, z, color] of [[-0.55, 2.2, -2, '#ff5c9e'], [0.55, 2.35, -2.1, '#39c8c4'], [0, 2.75, -2, '#ffd23f']]) { add(ball(0.42).scale(1, 1.18, 1).translate(x, y, z), color); add(rod(0.015, 1.3, x * 0.55, (y + 0.6) / 2 + 0.1, z, 0, x * 0.75), WHITE); } },
   },
+  board: { // spaces in a ring, a die and a chest
+    paint(c) { const list = [[-1.3, -1.6], [0, -1.6], [1.3, -1.6], [1.3, -0.3], [1.3, 1], [0, 1], [-1.3, 1], [-1.3, -0.3]]; list.forEach(([x, z], i) => { rect(c, x, z, 1.2, 1.2, WHITE); rect(c, x, z, 1.04, 1.04, ['#6ff0e6', '#ff9fc4', '#6ff0e6', '#ffd9a0', '#c9a2ff', '#6ff0e6', '#ffd9a0', '#ff9fc4'][i]); }); },
+    build(add) { add(at(roundedBox(0.95, 0.95, 0.95, 0.2, 3), -0.75, 0.62, -2.1, 0, 0.35, 0), '#fffdf8'); for (const [x, y] of [[-0.2, 0.2], [0, 0], [0.2, -0.2]]) add(at(new THREE.SphereGeometry(0.09, 10, 8), -0.75 + 0.17 + x * 0.94, 0.62 + y, -2.1 + 0.44 - x * 0.34), '#ff3d8b');
+      add(roundedBox(1.05, 0.55, 0.7, 0.07, 2).translate(0.75, 0.3, -2.1), '#8f5ae0'); add(at(new THREE.CylinderGeometry(0.35, 0.35, 1.05, 16, 1, false, 0, Math.PI), 0.75, 0.57, -2.1, 0, 0, Math.PI / 2), '#b48af5'); for (const x of [0.42, 1.08]) add(box(0.13, 0.95, 0.76, x, 0.47, -2.1), '#ffd23f'); add(box(0.2, 0.24, 0.08, 0.75, 0.52, -1.73), '#ffd23f'); },
+  },
   donkey: { // the poster, with a place for the tail
     paint(c, color) { circle(c, 0, -0.4, 2.2, color); circle(c, 0, -0.4, 1.8, '#ffffff38'); circle(c, 0, 0, 0.5, '#ff5c9e'); },
     build(add) { for (const x of [-1, 1]) add(rod(0.06, 2.5, x * 0.95, 1.25, -2.1), WHITE); add(box(2.1, 1.7, 0.1, 0, 1.55, -2.1), '#8fe9e0');

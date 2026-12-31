@@ -154,5 +154,7 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 #rpJump b { width:min(44vw,40svh,210px); aspect-ratio:1; display:grid; place-items:center; border-radius:50%; color:#33205c; background:radial-gradient(circle at 40% 28%,#c8fff6,#46d3cd 46%,#1ea3a8); border:8px solid var(--deep); box-sizing:border-box; box-shadow:0 10px 0 #14686f,0 14px 20px #0005; font-size:clamp(28px,8.4svmin,44px); letter-spacing:.02em; }
 #rpJump[data-down] b { transform:translateY(8px); box-shadow:0 2px 0 #14686f; }
 #runPad[data-done] :is(#rpStick,#rpJump) { opacity:.35; }
+#runPad[data-roll] #rpStick { opacity:.12; } #runPad[data-now] #rpJump b { animation:rp-roll .9s ease-in-out infinite; } #runPad[data-roll]:not([data-now]) #rpJump { opacity:.45; }
+@keyframes rp-roll { 50% { transform:scale(1.07); } } @media (prefers-reduced-motion:reduce) { #runPad[data-now] #rpJump b { animation:none; } }
 @media (orientation:portrait) { #rpStick, #rpJump { align-content:end; padding-bottom:9svh; } }
 @media (orientation:landscape) { #rpWord { position:absolute; left:26%; right:26%; top:max(14px,env(safe-area-inset-top)); } #rpRing { --s:min(34vw,54svh,220px); } #rpJump b { width:min(34vw,58svh,230px); } }
