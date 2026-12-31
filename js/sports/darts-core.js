@@ -7,7 +7,7 @@ export const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 1
 // A little kinder than a real board: the rings that matter are wider.
 export const RING = { bull: 0.06, outer: 0.135, treble: [0.545, 0.645], double: [0.905, 1] };
 export const LOOK = 1.2;                                 // how far the edge of the phone's aim reaches
-export const POWER = { best: 0.62, slack: 0.36 };
+export const POWER = { best: 0.62, slack: 0.5 };
 const ROUNDS = { 301: [12, 9, 7, 5, 5, 5, 4, 4], high: [5, 5, 4, 3, 3, 3, 3, 3], party: [6, 4, 3, 2, 2, 2, 2, 2] }; // most rounds, by number of players
 const IDLE = 30, SLEEPY = 7, FLY = 0.32, STICK = 1.05, COLLECT = 1.7;
 export const TIMES = { FLY, STICK, COLLECT };

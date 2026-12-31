@@ -77,7 +77,7 @@ export const LESSONS = {
   },
   hoops: {
     title: 'Playing 1 on 1', view: 'back', tv: true,
-    steps: ['You have the ball: pump the phone down, like a dribble, to run.', 'They have the ball: swipe sideways to steal it.', 'They jump? Flick up to block. You shoot: flick up, then forward.'],
+    steps: ['You have the ball: pump the phone down, like a dribble, to run.', 'Swipe sideways: get past them, or steal the ball.', 'Flick up, then forward: shoot. Only forward: pass.'],
     frames: [
       F(0, 0, [-0.24, 1.15, 0.42], [0, 1, 0.05], [0, 0, -1]), F(0.5, 0, [-0.24, 0.95, 0.44], [0, 1, 0.15], [0, 0.1, -1]), F(0.9, 0, [-0.24, 1.15, 0.42], [0, 1, 0.05], [0, 0, -1]), F(1.3, 0, [-0.24, 0.95, 0.44], [0, 1, 0.15], [0, 0.1, -1]), F(1.7, 0, [-0.24, 1.15, 0.42], [0, 1, 0.05], [0, 0, -1]), F(2.1, 0, [-0.24, 0.95, 0.44], [0, 1, 0.15], [0, 0.1, -1]), F(2.6, 0, [-0.24, 1.15, 0.42], [0, 1, 0.05], [0, 0, -1]),
       F(3.4, 1, [-0.5, 1.12, 0.36], [-0.2, 1, 0], [0.2, 0, -1], { turn: -0.25 }), F(3.65, 1, [0.08, 1.12, 0.48], [0.2, 1, 0], [-0.2, 0, -1], { turn: 0.3 }), F(4.5, 1, [0.08, 1.12, 0.48], [0.2, 1, 0], [-0.2, 0, -1], { turn: 0.3 }),

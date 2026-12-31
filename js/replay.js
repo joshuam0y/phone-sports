@@ -97,7 +97,8 @@ export function attachReplays({ sport, module, file, sound }) {
   // What never changes, and the match's own list of events (a stroke has one too, and that is needed).
   const drop = function (key, v) { return ['c', 'avatar', 'random'].includes(key) || (key === 'events' && this === state) || v === Infinity ? undefined : v; };
   const tape = createTape(), draw = view.render, tell = view.event, stage = view.stage, shoot = stage?.shot;
-  let clock = 0, anchor = 0, run = null, saved = null, seenByHost = false;
+  // plan.mark(...event): a name for the moment it is about, for a replay that waits until play has stopped; then on(...event) comes with that name as its words.
+  let clock = 0, anchor = 0, run = null, saved = null, seenByHost = false, marks = {};
 
   view.render = (a, b) => {
     clock += (state ? a : b) || 0;
@@ -105,7 +106,8 @@ export function attachReplays({ sport, module, file, sound }) {
     return state ? draw.call(view, a) : draw.call(view, a, b);
   };
   view.event = (...e) => {
-    try { if (plan.from(...e)) anchor = clock; if (plan.on(...e) && anchor && clock - anchor < KEEP - 1) run = createRun(plan, anchor, tape, PAUSE, clock); } catch (err) { console.error(err); }
+    try { if (plan.from(...e)) anchor = clock; const name = plan.mark?.(...e); if (name) marks[name] = anchor;
+      const old = plan.mark ? marks[e[1]] : undefined, at = old ?? anchor; if (plan.on(...e) && at && clock - at < KEEP - 1) run = createRun(plan, at, tape, PAUSE, old === undefined ? clock : at); } catch (err) { console.error(err); }
     return tell.apply(view, e);
   };
 
@@ -130,7 +132,7 @@ export function attachReplays({ sport, module, file, sound }) {
     if (state && saved) { Object.assign(state, saved); saved = null; view.setView?.(null); }
     if (stage && was) stage.shot = (eye, look, rate, dt, fov) => { stage.shot = shoot; shoot.call(stage, eye, look, 0, dt, fov); }; // cut back
     tape.clear();
-    anchor = 0;
+    anchor = 0; marks = {};
   }
   return {
     get active() { return Boolean(run?.on); },

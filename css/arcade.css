@@ -265,7 +265,8 @@
 /* What everybody did: people down, numbers across. Beside the results when there are many people. */
 table.stats { font-size:clamp(15px,1.5vw,24px); } table.stats :is(th,td) { padding:6px 12px; text-align:center; } table.stats tr:first-child th { font-size:.72em; line-height:1.15; max-width:7em; vertical-align:bottom; opacity:.75; }
 table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 var(--c,#ffc36b); padding-left:16px; white-space:nowrap; } table.stats td { font-weight:800; } table.stats tr:nth-child(even) :is(th,td) { background:#1f13400f; }
-.ac-tables { display:flex; flex-direction:column; align-items:center; } @media (min-aspect-ratio:13/10) { [data-wide] .ac-tables { flex-direction:row; align-items:flex-start; justify-content:center; gap:28px; } [data-wide] table.stats :is(th,td) { padding:4px 7px; } [data-wide] table.stats { font-size:clamp(13px,1.15vw,20px); } }
+table.stats td { white-space:nowrap; } table.stats[data-many] { font-size:clamp(13px,1.2vw,20px); } table.stats[data-many] :is(th,td), [data-wide] table.stats[data-many] :is(th,td), #card table.stats[data-many] :is(th,td) { padding:3px 7px; } .ac-card:has(table.stats:not([hidden])) { max-width:86vw; box-sizing:border-box; padding-left:20px; padding-right:20px; }
+.ac-tables { display:flex; flex-direction:column; align-items:center; } @media (min-aspect-ratio:13/10) { [data-wide] .ac-tables:not(:has(table.stats[data-many])) { flex-direction:row; align-items:flex-start; justify-content:center; gap:28px; } [data-wide] table.stats :is(th,td) { padding:4px 7px; } [data-wide] table.stats { font-size:clamp(13px,1.15vw,20px); } }
 .ac-card, #card { max-height:96vh; overflow:auto; }
 #acStats { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; margin:0; } #acStats[hidden] { display:none; } #acStats div { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:7px 11px; border-radius:10px; background:#1f134012; font-size:16px; line-height:1.15; } #acStats dt { text-align:left; } #acStats dd { margin:0; font-weight:800; font-size:20px; white-space:nowrap; }
 #arcade[data-stats] #acGrip { display:none; }
@@ -305,7 +306,6 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 #hpLens i { width:80%; height:80%; border-radius:50%; display:grid; place-items:center; color:#fff; background:radial-gradient(circle at 36% 24%,#ffb27c,#d9581f 64%); box-shadow:0 9px 0 #8f350c,0 14px 12px #0005,inset 0 3px 0 #ffffff70; }
 #hpLens[data-now=true] i { background:radial-gradient(circle at 36% 20%,#10828a,#0b7078 62%); box-shadow:0 9px 0 #12692c,0 14px 12px #0005,inset 0 3px 0 #ffffff70; animation:hp-now .32s ease-in-out infinite alternate; } @keyframes hp-now { to { scale:1.07; } }
 #hpLens svg { width:62%; height:62%; } #hpHint { margin:0; min-height:1.2em; font-size:clamp(17px,2.7svh,21px); line-height:1.2; text-align:center; color:var(--ink); }
-#hpPass { flex:none; min-height:clamp(72px,13svh,104px); font-size:clamp(26px,4.6svh,38px); color:#fff; text-shadow:0 2px 0 #0003; background:linear-gradient(#2f76c6,#2264b4 45%); box-shadow:0 7px 0 #164f9c,inset 0 3px 0 #ffffff70; }
 #hpRacks { flex:1 1 0; min-height:0; position:relative; border:9px solid #35245f; border-radius:26px; overflow:hidden; background:radial-gradient(circle at 50% 4%,#e8653f 0 26%,#fff0f5 26.4% 27.2%,#1f8c8f 27.6% 74%,#fff0f5 74.4% 75.6%,#e8653f 76%); }
 #hpRacks > span { position:absolute; left:50%; top:2%; width:20%; translate:-50% 0; color:#fff6e2; }
 #hpRacks button { position:absolute; width:25%; max-width:104px; aspect-ratio:.94; padding:6px 4px; translate:-50% -50%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; color:#fff; }
@@ -313,7 +313,7 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 #hpRacks button b { font-size:clamp(24px,5svh,38px); line-height:1; } #hpRacks i { display:flex; gap:2px; } #hpRacks u { width:13px; height:13px; border-radius:50%; background:#ee7a2e; box-shadow:inset 0 0 0 1.5px #4a2010; } #hpRacks u:last-child { background:conic-gradient(#ffc36b 25%,#4b62d8 0 50%,#ffc36b 0 75%,#4b62d8 0); }
 #hpRacks [aria-pressed=true] { color:#4a1f3a; background:radial-gradient(circle at 36% 20%,#ffe2b0,#f7b500 62%); box-shadow:0 6px 0 #a87600,0 0 0 5px #fff; } #hpRacks [aria-pressed=true] u { background:conic-gradient(#ffc36b 25%,#4b62d8 0 50%,#ffc36b 0 75%,#4b62d8 0); }
 @media (prefers-reduced-motion:reduce) { #hpLens[data-now=true] i { animation:none; } }
-@media (orientation:landscape) and (max-height:560px) { #acHoops { flex-direction:row; } #hpPass { width:30%; } }
+@media (orientation:landscape) and (max-height:560px) { #acHoops { flex-direction:row; } }
 
 /* ---------- baseball: who is on base, how the swing was timed, and the four pitches ---------- */
 .ball-bases { margin-top:6px; } .ball-bases svg { display:block; width:clamp(170px,17vw,300px); height:auto; overflow:visible; }

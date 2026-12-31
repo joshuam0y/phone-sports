@@ -23,3 +23,12 @@ export function createLimiter({ burst = 5, every = 1200 } = {}) {
     return true;
   };
 }
+
+/**
+ * Where a cheer goes up while the results are on the screen: in the free strip beside them, never over the numbers.
+ * card: { left, right }, wide: the screen, both in pixels; n: how many came before. -> { left, width }, or null when both strips are too narrow.
+ */
+export function besideCard(card, wide, n = 0) {
+  const strips = [{ left: 0, width: card.left }, { left: card.right, width: wide - card.right }].filter((s) => s.width >= 64);
+  return strips.length ? strips[n % strips.length] : null;
+}

@@ -85,6 +85,23 @@ test('darts: the flick throws, and lands where the hand aimed before it', () => 
     assert.ok(middle(off) < 0.25, `${name} ${pace}: aim moved ${middle(off)}`);
   }
 });
+test('darts: a gentle flick, a push without the wrist and a slow throw after a quick pull back all count', () => {
+  const start = { elev: 30, elbow: 65, grip: 0, plane: 5, rot: 0 }, ways = {
+    gentle: { start, hit: 1, keys: [[320, { grip: 14 }], [260, { grip: -14, elbow: 60 }], [400, { grip: 0, elbow: 65 }]] },
+    push: { start: { elev: 22, elbow: 105, grip: -40, plane: 5, rot: 0 }, hit: 1, keys: [[300, {}], [260, { elev: 60, elbow: 55, grip: -28 }], [500, { elev: 22, elbow: 105, grip: -40 }]] },
+    'quick back': { start, hit: 1, keys: [[110, { grip: 26 }], [300, { grip: -20 }], [400, { grip: 0 }]] },
+  };
+  for (const [name, stroke] of Object.entries(ways)) for (const thumb of ['lifts', 'stays']) {
+    const r = random(11), n = Array.from({ length: 40 }, (_, i) => dart(stroke, r, { left: i % 2 === 1, release: thumb === 'lifts' ? r.range(0, 250) : null })).filter(Boolean).length;
+    assert.ok(n >= 34, `${name}, the thumb ${thumb}: ${n} of 40`);
+  }
+});
+test('darts: aiming about with the button held throws nothing', () => {
+  for (let i = 0; i < 12; i++) {
+    const det = createDetector({ kind: 'dart' }), { samples } = perform(level, [[500, { trunk: -8 }], [500, { trunk: 7, elev: 36 }], [450, { elev: 25 }], [500, { trunk: 0, elev: 30 }]], { seed: i + 1, before: 300 });
+    det.holdStart(); for (const s of samples) assert.equal(det.push(s), null); assert.equal(det.holdEnd(), null);
+  }
+});
 test('darts: letting go without a flick throws nothing', () => {
   const det = createDetector({ kind: 'dart' }), { samples } = perform({ elev: 30, elbow: 65, grip: 0 }, [[1200, { elev: 34 }]]);
   det.holdStart(); for (const s of samples) assert.equal(det.push(s), null);

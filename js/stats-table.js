@@ -5,6 +5,7 @@ const el = (tag, text, className = '') => Object.assign(document.createElement(t
 export function paintStats(table, stats, who) {
   table.hidden = !stats;
   if (!stats) return;
+  table.toggleAttribute('data-many', stats.labels.length > 5); // so many columns stand under the results, not squeezed in beside them
   const head = el('tr', '');
   head.append(el('th', ''), ...stats.labels.map((l) => el('th', l)));
   table.replaceChildren(head, ...stats.rows.map((r) => {

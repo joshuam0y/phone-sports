@@ -14,7 +14,7 @@ const sword = { trunk: 0, lean: 5, plane: 5, elev: 25, rot: 15, elbow: 75, pro: 
 /** What a player does for each move: made with the jointed arm, not recorded. */
 const DO = {
   hit: STROKES.tennis.forehand, serveOver: STROKES.tennis['simple serve'], serveUnder: STROKES.pickleball['underhand serve'], serveVolley: STROKES.tennis['simple serve'], spike: STROKES.tennis['simple serve'],
-  jump: up, jumpShot: up, shoot: SHOTS['set shot'], hoopsShoot: upAndOver, pump: { start: chest, keys: pumps(5, 460, 28) }, steal: { start: chest, keys: [[170, { rot: 60, trunk: 12, x: -0.12 }], [350, { ...chest, trunk: 0, x: 0 }]] },
+  jump: up, jumpShot: up, shoot: SHOTS['set shot'], pass: SHOTS['set shot'], hoopsShoot: upAndOver, pump: { start: chest, keys: pumps(5, 460, 28) }, steal: { start: chest, keys: [[170, { rot: 60, trunk: 12, x: -0.12 }], [350, { ...chest, trunk: 0, x: 0 }]] },
   bat: { start: { elev: 60, elbow: 100, rot: 0 }, keys: [[450, { trunk: -50, plane: 60, elev: 70, elbow: 95 }], [300, { trunk: 55, plane: 0, elev: 80, rot: 45, elbow: 40, flex: [15, 0.25, 0.9] }], [500, { trunk: 0 }]] },
   pitch: STROKES.tennis['simple serve'], punch: PUNCHES.jab, chop: PUNCHES.hook, kick: PUNCHES.uppercut ?? PUNCHES.upper, guard: { start: PUNCHES.jab.start, keys: [[2500, {}]] },
   slash: { start: sword, keys: [[560, { elev: 85, elbow: 115, grip: 75 }], [300, { elev: 50, elbow: 20, grip: 20 }], [480, sword]] },
@@ -81,7 +81,7 @@ test('the moving player shows each move on its own, round and round, never the c
   assert.equal(LESSONS.volley.frames[10].step, 2, 'the lesson itself is untouched');
 });
 
-const HELD = ['bowl', 'dart', 'bow'], THUMB = ['pin', 'hunt', 'slide', 'stick', 'runJump', 'drift', 'item', 'trick', 'pass'], ROUND = ['reel', 'block'];
+const HELD = ['bowl', 'dart', 'bow'], THUMB = ['pin', 'hunt', 'slide', 'stick', 'runJump', 'drift', 'item', 'trick'], ROUND = ['reel', 'block'];
 test('the real detector feels every move, right and left hand', (t) => {
   const weak = [];
   for (const s of CATALOG) for (const mode of new Map(s.modes.map((m) => [movesFor(s.id, m.id).join(), m.id])).values()) {
@@ -138,7 +138,7 @@ test('block, reel in, tap and slide', () => {
   assert.ok(rod.state.passed.includes('reel'));
   for (const sport of ['hunting']) { const go = make(sport, 'x'); go.press(900); assert.equal(go.state.phase, 'yes'); }
   const ice = make('airhockey', 'easy'); for (let i = 0; i < 5; i++) ice.slide(0.2, 500 + i); assert.equal(ice.state.phase, 'try'); ice.slide(-0.3, 600); assert.equal(ice.state.phase, 'yes');
-  for (const [sport, before, id] of [['karts', 3, 'drift'], ['karts', 4, 'item'], ['basketball', 4, 'pass'], ['tower', 1, 'runJump']]) { const go = make(sport, 'two'); for (let i = 0; i < before; i++) go.next(0); assert.equal(go.state.id, id); go.press(900); assert.equal(go.state.phase, 'yes', id); }
+  for (const [sport, before, id] of [['karts', 3, 'drift'], ['karts', 4, 'item'], ['tower', 1, 'runJump']]) { const go = make(sport, 'two'); for (let i = 0; i < before; i++) go.next(0); assert.equal(go.state.id, id); go.press(900); assert.equal(go.state.phase, 'yes', id); }
   const snow = make('snow', 'pine'); for (let i = 0; i < 3; i++) snow.next(0); snow.press(900); assert.equal(snow.state.phase, 'try', 'one tap is only the jump'); snow.press(1200); assert.equal(snow.state.phase, 'yes');
   const stick = make('race', 'pier'); stick.slide(2, 600); assert.deepEqual(stick.state.passed, ['stick']);
   const kart = make('karts', 'park'); for (let i = 0; i < 90; i++) kart.push({ t: 5000 + i * 17, rx: 0, ry: 0, rz: 0, gx: 0, gy: -9.8, gz: -1 }, i * 17); assert.equal(kart.state.id, 'wide', 'first of all: turn it sideways'); assert.equal(kart.state.passed.length, 0);

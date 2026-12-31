@@ -32,7 +32,7 @@ import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
 import { createSlowWatch, createSlowSign, slowWords } from './slow-sign.js';
 import { playout } from './playout.js';
 import { cleanAvatar } from './avatar.js';
-import { REACTIONS, cleanText, createLimiter, FAN } from './chat.js';
+import { REACTIONS, besideCard, cleanText, createLimiter, FAN } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
 import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, voiceNet, voiceNetOf, SCREEN } from './voice-screen.js';
@@ -890,14 +890,20 @@ function headOf(id) {
   const at = lobby.open ? lobby.above(id) : game.phase !== 'lobby' && !golfReplay ? view.above(id) : null;
   return at && { ...at, up: lobby.open ? at.up : $('nameTag').hidden ? 0 : $('nameTag').offsetHeight };
 }
+let cheers = 0;
 function showChat({ t, name, color, text, who }) {
-  if (who && headOf(who)) return bubbles.say(who, text, color, performance.now(), t === 'react' && !arcade.active); // over their head; everybody else in the corner
+  const results = t === 'react' && document.querySelector('#arcade .ac-card:not([hidden]), #card:not([hidden])')?.getBoundingClientRect();
+  if (!results?.width && who && headOf(who)) return bubbles.say(who, text, color, performance.now(), t === 'react' && !arcade.active); // over their head; everybody else in the corner
   if (t === 'react') {
     const node = el('span', text);
     node.append(el('small', name));
     node.style.setProperty('--c', color);
     node.style.setProperty('--tilt', `${Math.random() * 40 - 20}deg`);
     node.style.left = `${25 + Math.random() * 45}%`;
+    if (results?.width) { // nobody's numbers are covered
+      const strip = besideCard(results, innerWidth, cheers++); if (!strip) return;
+      node.className = 'aside'; node.style.left = `${strip.left}px`; node.style.width = `${strip.width}px`;
+    }
     $('floaters').append(node);
     setTimeout(() => node.remove(), 2700);
     while ($('floaters').children.length > 14) $('floaters').firstChild.remove();

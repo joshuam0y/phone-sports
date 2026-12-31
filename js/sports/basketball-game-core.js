@@ -1,5 +1,5 @@
 // Basketball 1 on 1 and 2 on 2, on half a court (pure, no DOM). How it ends and where it is played: `options` in js/catalog.js.
-// Everybody runs by themselves; a person decides when to go faster (pump), cross over or steal (swipe), jump, block, pass and shoot.
+// Everybody runs by themselves; a person decides when to go faster (pump), cross over or steal (swipe), jump, block, pass (flick forward) and shoot.
 // Computers fill the empty places. More people than places: teams change after every basket. See docs/SPORTS.md.
 import { clamp, createMatch, gauss, lerp, num, round } from './match.js';
 import { choicesOf } from '../catalog.js';
@@ -10,17 +10,20 @@ const ENDS = choicesOf('basketball', 'end'), COURTS = choicesOf('basketball', 'c
 export const GAME = { shot: 14, sudden: 60 };
 export const TEAMS = [{ name: 'Orange team', color: '#ff8a3c' }, { name: 'Blue team', color: '#2878e0' }];
 export const LOB = { near: 3.4, far: 3.2, time: 0.85, before: 0.6 }; // an alley-oop: how close to the hoop the one is who flies, how far away who throws, and how early to jump
-export const DUNK = { from: 2.7, time: 0.5, high: 0.85 }, STEAL = { reach: 1.9, wait: 1.1, open: 0.85 }, BLOCK = { reach: 1.45, late: 0.32 };
-const DRIVE = 4.1, CLEAR = 4.8, SLIDE = 3.75, RUN = 4.5, JOG = 2.2, PUMP = 0.42, BOUNDS = { x: 7.5, near: -0.7, far: 10.4 };
+// A dunk needs a run at the hoop and nobody in the way (from: metres; still: so close that no run is needed; room: how near a defender closes the lane).
+export const DUNK = { from: 2.4, still: 1.7, room: 1.35, time: 0.5, high: 1.15, hang: 0.5 }, STEAL = { reach: 1.9, wait: 1.1, open: 0.85 }, BLOCK = { reach: 1.45, late: 0.36 };
+export const BUMP = { reach: 1.3, wait: 0.4, push: 3.6 }; // shoulder to shoulder: a pump into the defender moves them back
+const SIDE = 7.6, BACK = -1.7; // over these lines the ball is out
+const DRIVE = 4.9, CLEAR = 5.6, SLIDE = 4.4, RUN = 5.3, JOG = 2.4, EASY = 4.7, PUMP = 0.42, BOUNDS = { x: 7.5, near: -0.7, far: 10.4 };
 const SPOTS = [[-6, 1.6], [-5, 4.8], [5, 4.8], [6, 1.6], [-2.4, 1.7], [2.4, 1.7]], TOP = [0, 7.7];
 /** What everybody does, in the order of the numbers in a frame. */
-export const ACTS = ['idle', 'move', 'dribble', 'drive', 'rise', 'follow', 'guard', 'reach', 'swipe', 'dunk', 'stumble', 'bench', 'cheer', 'sad', 'catch', 'fall'];
+export const ACTS = ['idle', 'move', 'dribble', 'drive', 'rise', 'follow', 'guard', 'reach', 'swipe', 'dunk', 'stumble', 'bench', 'cheer', 'sad', 'catch', 'fall', 'hold', 'hang'];
 export const MODES_OF_BALL = ['hold', 'pass', 'shot', 'loose', 'dunk', 'dead'];
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), out = (b) => Math.hypot(b.x, b.z);
 
 export function createHoopsGame(options) {
   const size = options.mode === 'one' ? 1 : 2;
-  const extra = () => ({ x: 0, z: 9, face: Math.PI, act: 'bench', since: 0, leapAt: -9, push: 0, lane: 1, stun: 0, stealAt: -9, crossAt: -9, handAt: -9, doing: 0, score: 0, points: 0, made: 0, shots: 0, threes: 0, shift: 0, sway: 0, flicks: [], last: null, think: 1, fire: 0, jumpIn: 0 });
+  const extra = () => ({ x: 0, z: 9, face: Math.PI, act: 'bench', since: 0, leapAt: -9, push: 0, lane: 1, stun: 0, stealAt: -9, crossAt: -9, handAt: -9, doing: 0, score: 0, points: 0, made: 0, shots: 0, threes: 0, shift: 0, sway: 0, flicks: [], last: null, think: 1, fire: 0, jumpIn: 0, vx: 0, vz: 0, hangAt: -9, bumpAt: -9, hits: 0 });
   const g = createMatch({ ...options, mode: options.mode }, extra), { players, random } = g, chance = (v) => random() < v;
   g.noBest = true; g.size = size; g.end = ENDS.find((e) => e.id === options.end) ?? ENDS[0];
   const place = COURTS.findIndex((c) => c.id === options.court); g.court = place < 0 ? Math.floor(random() * COURTS.length) : place;
@@ -38,11 +41,16 @@ export function createHoopsGame(options) {
   const auto = (b) => b.cpu || !g.here(b), body = (k) => bodies[k], court = () => [...g.on[0], ...g.on[1]].map(body);
   const handler = () => (g.ball.mode === 'hold' ? body(g.ball.by) : null), foes = (b) => g.on[1 - b.team].map(body), mates = (b) => g.on[b.team].map(body).filter((q) => q !== b);
   const nearest = (b) => foes(b).reduce((a, q) => (!a || far(b, q) < far(b, a) ? q : a), null);
-  const air = (b) => g.clock - b.leapAt, high = (b) => (b.act === 'dunk' ? DUNK.high * Math.sin(clamp((g.clock - b.since) / DUNK.time, 0, 1) * Math.PI * 0.62) : jumpHeight(air(b)));
+  const air = (b) => g.clock - b.leapAt, high = (b) => {
+    if (b.act === 'dunk') return DUNK.high * (1 - (1 - clamp((g.clock - b.since) / DUNK.time, 0, 1)) ** 2); // up to the rim, slower and slower
+    return Math.max(jumpHeight(air(b)), DUNK.high - 4.9 * Math.max(0, g.clock - b.hangAt - DUNK.hang) ** 2, 0); // hangs on the rim, lets go, falls
+  };
   const act = (b, what) => { if (b.act !== what) { b.act = what; b.since = g.clock; } };
   const feel = (b, kind, say = '') => { if (!b.cpu) g.event('feel', `${kind}${say ? `|${say}` : ''}`, b.id); };
   g.handler = handler; g.isOn = (k) => g.on[bodies[k].team].includes(k); g.manOf = (b) => { const i = g.on[b.team].indexOf(b.k); return body(g.on[1 - b.team][i] ?? g.on[1 - b.team][0]); };
   g.canLob = (b, to) => Boolean(to) && g.cleared && out(to) < LOB.near && out(b) > LOB.far && to.stun <= 0;
+  /** Is it a dunk right now? A run at the hoop, or right under it, and the lane open. */
+  g.canDunk = (b) => g.cleared && out(b) < DUNK.from && (b.push > 0 || out(b) < DUNK.still) && !foes(b).some((q) => q.stun <= 0 && air(q) >= JUMP.air && far(q, b) < DUNK.room && out(q) < out(b) + 0.15);
   g.nearest = nearest; g.air = air; g.far = far; g.out = out; g.mates = mates;
 
   // ---------- who plays, and where the ball starts ----------
@@ -54,15 +62,15 @@ export function createHoopsGame(options) {
   }
   function setUp(first = false) {
     pickFive(0, first); pickFive(1, first);
-    for (const b of bodies) { b.push = b.stun = 0; b.leapAt = -9; b.jumpIn = b.fire = 0; }
+    for (const b of bodies) { b.push = b.stun = b.hits = 0; b.leapAt = b.hangAt = -9; b.jumpIn = b.fire = 0; }
     const list = g.on[g.poss], people = list.filter((k) => !auto(body(k))), start = people.length === 1 ? people[0] : list[g.starts[g.poss]++ % list.length];
-    g.ball = { mode: 'dead', by: start, x: TOP[0], y: 1, z: TOP[1] }; g.cleared = true; g.shot = GAME.shot; g.expose = 0; g.exposeIn = 2.4; g.lastPass = null;
+    g.starter = start; const giver = g.manOf(body(start)); g.ball = { mode: 'hold', by: giver.k, x: giver.x, y: 1.1, z: giver.z }; g.cleared = true; // the defender checks the ball g.shot = GAME.shot; g.expose = 0; g.exposeIn = 2.4; g.lastPass = null;
     g.go('set');
   }
   const mark = (b) => { // where somebody stands before the ball is in play
     const i = g.on[b.team].indexOf(b.k);
     if (i < 0) { const wait = g.teams[b.team].members.filter((k) => !g.on[b.team].includes(k)); return [(b.team ? 1 : -1) * 7.95, 6.4 + wait.indexOf(b.k) * 1.15]; }
-    if (b.team === g.poss) return b.k === g.ball.by ? TOP : [b.lane * 5, 4.8];
+    if (b.team === g.poss) return b.k === g.starter ? TOP : [b.lane * 5, 4.8];
     const [x, z] = mark(g.manOf(b)), d = Math.hypot(x, z) || 1; return [x - x / d * 1.5, z - z / d * 1.5];
   };
 
@@ -87,7 +95,7 @@ export function createHoopsGame(options) {
   function leap(b, now = g.clock) {
     if (now - b.leapAt < JUMP.air || b.stun > 0 || b.act === 'dunk') return false;
     b.leapAt = now;
-    if (g.ball.mode === 'hold' && g.ball.by === b.k && g.cleared && out(b) < DUNK.from) { // so close: up to the rim it goes
+    if (g.ball.mode === 'hold' && g.ball.by === b.k && g.canDunk(b)) { // so close: up to the rim it goes
       act(b, 'dunk'); b.since = g.clock; b.leapAt = -9; g.ball = { mode: 'dunk', by: b.k, at: g.clock, from: [b.x, b.z], x: b.x, y: 1.6, z: b.z, slam: b.cpu && chance(0.5) }; g.event('rise', '', b.id);
       for (const q of foes(b)) if (auto(q) && far(q, b) < 1.7 && chance(0.4)) q.jumpIn = 0.05 + random() * 0.2;
     } else if (g.ball.mode === 'hold' && g.ball.by === b.k) {
@@ -131,11 +139,23 @@ export function createHoopsGame(options) {
     blocked(q, b);
   }
   function blocked(q, b) {
-    const a = random() * 2 - 1; add(q, 'blocks');
-    toss([clamp(b.x + a * 2.6, -7, 7), clamp(b.z + 1.2 + random() * 1.8, 1, 9)], 0.7);
+    const a = random() * 2 - 1, away = chance(0.35), way = Math.sign(b.x + a * 2) || 1; add(q, 'blocks'); // now and then right over the line
+    toss(away ? [way * (SIDE + 1.2), clamp(b.z + 0.6 + random() * 2, 0.5, 9)] : [clamp(b.x + a * 2.6, -7, 7), clamp(b.z + 1.2 + random() * 1.8, 1, 9)], away ? 0.95 : 0.7, q);
     g.event('block', `${q.name} blocks it!`, q.id); feel(q, 'good', 'Blocked it!'); feel(b, 'bad', 'Blocked! Get open first');
   }
-  function toss([x, z], time) { const s = g.ball; g.ball = { mode: 'loose', by: s.by, at: g.clock, time, from: [s.x, Math.max(1.2, s.y), s.z], spot: { x, z }, x: s.x, y: s.y, z: s.z }; }
+  function toss([x, z], time, touch = null) { const s = g.ball; g.ball = { mode: 'loose', by: s.by, touch: touch?.k ?? s.by, at: g.clock, time, from: [s.x, Math.max(1.2, s.y), s.z], spot: { x, z }, x: s.x, y: s.y, z: s.z }; }
+
+  function outside(last) { // over the line: a whistle, and the ball goes to the other side
+    g.poss = 1 - last.team; for (const b of bodies) b.push = b.fire = b.jumpIn = 0;
+    g.event('whistle', `Out of bounds! ${g.teams[g.poss].short}’s ball`, last.id); g.go('out');
+  }
+  function bump(b) { // the shoulder into whoever is in the way
+    const q = nearest(b); if (!q || q.stun > 0 || g.clock - b.bumpAt < BUMP.wait || far(q, b) > BUMP.reach || out(q) > out(b) + 0.2 || air(b) < JUMP.air || !g.cleared) return false;
+    const d = far(q, b) || 1, x = (q.x - b.x) / d, z = (q.z - b.z) / d; b.hits = g.clock - b.bumpAt < 1.7 ? b.hits + 1 : 1; b.bumpAt = g.clock;
+    q.vx += x * BUMP.push; q.vz += z * BUMP.push; b.vx -= x * 1.2; b.vz -= z * 1.2; g.event('bump', '', b.id); feel(q, 'hit');
+    if (b.hits >= 3 && chance(0.6)) { b.hits = 0; q.stun = 0.75; q.fell = chance(0.4); g.event('truck', '', b.id); feel(b, 'good', 'Right through! Go!'); }
+    return true;
+  }
 
   function swipe(b, dir) {
     const h = handler();
@@ -143,18 +163,18 @@ export function createHoopsGame(options) {
       if (g.clock - b.crossAt < 0.8) return false;
       b.crossAt = g.clock; b.lane = dir || -b.lane; b.push = Math.max(b.push, 0.55); g.event('cross', '', b.id);
       const saved = g.expose > 0; g.expose = 0; g.exposeIn = 2.2 + random() * 1.8;
-      const q = nearest(b); if (q && far(q, b) < 2.3 && q.stun <= 0 && g.clock - (b.brokeAt ?? -9) > 2 && chance(saved ? 0.9 : 0.6)) { q.stun = 1.05; q.fell = chance(0.5); b.brokeAt = g.clock; add(b, 'crosses'); g.event('ankles', '', b.id); feel(b, 'good', 'You got past! Go!'); }
+      const q = nearest(b); if (q && far(q, b) < 2.3 && q.stun <= 0 && g.clock - (b.brokeAt ?? -9) > 2 && chance(saved ? 0.85 : 0.35)) { q.stun = 1.05; q.fell = chance(0.5); b.brokeAt = g.clock; add(b, 'crosses'); g.event('ankles', '', b.id); feel(b, 'good', 'You got past! Go!'); }
       return true;
     }
     if (g.poss === b.team || b.stun > 0 || g.clock - b.stealAt < STEAL.wait) return false;
-    if (g.ball.mode === 'pass') { b.stealAt = g.clock; act(b, 'swipe'); if (Math.hypot(b.x - g.ball.x, b.z - g.ball.z) < 1.5 && chance(0.7)) return stolen(b); return true; }
+    if (g.ball.mode === 'pass') { b.stealAt = g.clock; act(b, 'swipe'); b.since = g.clock; return true; } // see roll: the hand has to be in the lane
     if (!h) return false;
     b.stealAt = g.clock; act(b, 'swipe'); b.since = g.clock; g.event('swipe', '', b.id);
-    if (far(b, h) > STEAL.reach) { feel(b, 'miss', 'Too far away'); return true; }
+    if (far(b, h) > STEAL.reach) { if (size === 1) feel(b, 'miss', 'Too far away'); return true; } // 2 on 2: perhaps for a pass that is about to come
     if (chance(g.expose > 0 ? 0.85 : 0.12)) return stolen(b);
     b.stun = 0.7; b.fell = false; feel(b, 'miss', 'Wait until the ball glows'); return true;
   }
-  function stolen(b) { const h = body(g.ball.by); add(b, 'steals'); give(b); g.event('steal', `${b.name} steals it!`, b.id); feel(b, 'good', 'Got it! Take it out'); feel(h, 'bad', 'Stolen!'); return true; }
+  function stolen(b) { const h = body(g.ball.by), lane = g.ball.mode === 'pass'; add(b, 'steals'); give(b); g.event('steal', lane ? `${b.name} jumps the pass!` : `${b.name} steals it!`, b.id); feel(b, 'good', 'Got it! Take it out'); feel(h, 'bad', 'Stolen!'); return true; }
 
   g.input = (id, msg, lag = 0) => {
     const b = players.find((p) => p.id === id);
@@ -165,9 +185,11 @@ export function createHoopsGame(options) {
       case 'hoops':
         if (msg.kind === 'swipe') return swipe(b, Math.sign(num(msg.dir, 0)));
         if (msg.kind !== 'pump' || g.ball.by !== b.k || g.ball.mode !== 'hold') return false;
-        b.push = Math.min(0.95, b.push + PUMP); b.pumped = (b.pumped ?? 0) + 1; return true;
+        bump(b); b.push = Math.min(0.95, b.push + PUMP); b.pumped = (b.pumped ?? 0) + 1; return true;
       case 'shoot': {
         if (g.ball.mode === 'dunk' && g.ball.by === b.k) { g.ball.slam = true; return true; }
+        // On the floor a flick forward is a pass. One that comes just after the landing was meant as a shot, and so is one with the clock running out.
+        if (size === 2 && handler() === b && air(b) >= JUMP.air + 0.4 && g.shot > 1.5) return pass(b, mates(b)[0]);
         return shoot(b, { power: clamp(num(msg.power, 0.5), 0, 1.1), aim: clamp(num(msg.aim, 0), -1, 1), when: g.clock - lag });
       }
       case 'button': return msg.id === 'pass' ? (handler() === b ? pass(b, mates(b)[0]) : call(b)) : false;
@@ -184,7 +206,8 @@ export function createHoopsGame(options) {
     if (b.wish && g.clock > b.wish) { b.wish = 0; if (pass(b, mates(b)[0])) return; }
     if (!g.cleared) return;
     if (g.expose > 0 && g.expose < 0.35 && !g.saved) { g.saved = true; if (chance(0.35 * k.hands)) swipe(b, 0); }
-    if (d < DUNK.from - 0.3 && b.push > 0) { b.push = 0; return void leap(b); }
+    if (b.push > 0 && chance(dt * 2.2 * k.hands)) bump(b);
+    if (d < 2.1 && b.push > 0) { leap(b); b.push = 0; if (g.ball.mode === 'hold') b.fire = JUMP.up + (random() - 0.5) * 0.1; return; } // a dunk, or a lay-up when somebody is in the way
     if ((b.think -= dt) > 0) return;
     b.think = (0.45 + random() * 0.7) * k.quick;
     const near = nearest(b), open = !near || far(near, b) > 1.75 || near.stun > 0, hurry = g.shot < 4, mate = mates(b)[0];
@@ -199,12 +222,13 @@ export function createHoopsGame(options) {
     const s = g.ball, h = handler(), own = g.poss === b.team;
     let tx = b.x, tz = b.z, speed = 0; b.stun = Math.max(0, b.stun - dt);
     const go = (x, z, v) => { tx = x; tz = z; speed = v; };
-    if (b.act === 'dunk') { const u = clamp((g.clock - s.at) / DUNK.time, 0, 1); if (s.mode === 'dunk' && s.by === b.k) { b.x = lerp(s.from[0], s.from[0] * 0.12, u); b.z = lerp(s.from[1], 0.62, u); } return; }
+    if (b.act === 'dunk' || b.stun > 0) b.vx = b.vz = 0;
+    if (b.act === 'dunk') { const u = clamp((g.clock - s.at) / DUNK.time, 0, 1); if (s.mode === 'dunk' && s.by === b.k) { b.x = lerp(s.from[0], s.from[0] * 0.06, u); b.z = lerp(s.from[1], 0.62, u); } return; }
     if (b.stun > 0) return;
     if (h === b) {
       if (!g.cleared) go(b.x * 0.75, 7.6, CLEAR);
       else if (air(b) < JUMP.air) speed = 0;
-      else if (b.push > 0 || (!auto(b) && g.clock - b.handAt > 0.7 && out(b) > DUNK.from - 0.3)) { // a jog to the hoop, or a sprint for whoever pumps
+      else if (b.push > 0 || (!auto(b) && g.clock - b.handAt > 0.7 && out(b) > EASY)) { // a jog to where a shot is easy, or a sprint to the hoop for whoever pumps
         b.push = Math.max(0, b.push - dt); const d = out(b) || 1, q = nearest(b), ahead = q && far(q, b) < 1.7 && out(q) < d + 0.2;
         let vx = -b.x / d, vz = -b.z / d; if (ahead) { vx += b.z / d * b.lane * 0.95; vz -= b.x / d * b.lane * 0.95; } // round the defender
         const n = Math.hypot(vx, vz) || 1; go(b.x + vx / n, b.z + vz / n, b.push > 0 ? DRIVE : JOG);
@@ -214,19 +238,23 @@ export function createHoopsGame(options) {
     } else if (s.mode === 'pass' && s.to === b.k) { if (s.lob) go(b.x * 0.4, 1.1, RUN); }
     else if (air(b) < JUMP.air) speed = 0;
     else if (own) { // get open
-      if (!b.spot || g.clock > (b.moveAt ?? 0)) { const by = body(s.by), list = SPOTS.filter((q) => Math.hypot(q[0] - by.x, q[1] - by.z) > 3.4); b.spot = list[Math.floor(random() * list.length)] ?? SPOTS[1]; b.moveAt = g.clock + 2.2 + random() * 1.6; }
+      if (!b.spot || g.clock > (b.moveAt ?? 0) || (h && g.clock > (b.fled ?? 0) && Math.hypot(b.spot[0] - h.x, b.spot[1] - h.z) < 2.6)) { b.fled = g.clock + 1; const by = body(s.by), list = SPOTS.filter((q) => Math.hypot(q[0] - by.x, q[1] - by.z) > 3.4); b.spot = list[Math.floor(random() * list.length)] ?? SPOTS[1]; b.moveAt = g.clock + 2.2 + random() * 1.6; }
       go(b.spot[0], b.spot[1], RUN * 0.8);
     } else { // stay between the man and the hoop
-      const q = g.manOf(b), d = out(q) || 1, ball = q === h, gap = ball ? (g.cleared ? (d > 8 ? 1.6 : 1.05) : 1.9) : 1.9; go(q.x - q.x / d * Math.min(gap, d * 0.6), q.z - q.z / d * Math.min(gap, d * 0.6), SLIDE);
+      const q = g.manOf(b), d = out(q) || 1, ball = q === h, gap = ball ? (g.cleared ? (d > 8 ? 1.6 : 1.05) : 1.9) : 1.9; let x = q.x - q.x / d * Math.min(gap, d * 0.6), z = q.z - q.z / d * Math.min(gap, d * 0.6);
+      if (!ball && h) { const l = Math.hypot(h.x - q.x, h.z - q.z) || 1; x += (h.x - q.x) / l * 1.1; z += (h.z - q.z) / l * 1.1; } // a step into the passing lane
+      go(x, z, SLIDE);
     }
-    const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), v = d > 0.04 ? speed : 0; b.pace = v;
-    if (v) { const m = Math.min(d, v * dt); b.x += dx / d * m; b.z += dz / d * m; }
+    const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), v = d > 0.04 ? Math.min(speed, d * 7) : 0, k = 1 - Math.exp(-dt * (v ? 11 : 8)); // bodies have weight: nobody starts, stops or turns at once
+    b.vx += ((v ? dx / d * v : 0) - b.vx) * k; b.vz += ((v ? dz / d * v : 0) - b.vz) * k; b.pace = Math.hypot(b.vx, b.vz); b.x += b.vx * dt; b.z += b.vz * dt;
   }
   function apart() { // nobody walks through anybody
     const list = court();
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const a = list[i], b = list[j], d = far(a, b), room = 0.72; if (d >= room || a.act === 'dunk' || b.act === 'dunk') continue;
-      const x = d > 0.01 ? (a.x - b.x) / d : 1, z = d > 0.01 ? (a.z - b.z) / d : 0, m = (room - d) / 2; a.x += x * m; a.z += z * m; b.x -= x * m; b.z -= z * m;
+      const a = list[i], b = list[j], d = far(a, b), room = 0.84; if (d >= room || a.act === 'dunk' || b.act === 'dunk') continue;
+      const x = d > 0.01 ? (a.x - b.x) / d : 1, z = d > 0.01 ? (a.z - b.z) / d : 0, m = room - d, w = clamp(0.5 + (a.pace - b.pace) * 0.12, 0.2, 0.8); // whoever stands firm gives way the least
+      a.x += x * m * w; a.z += z * m * w; b.x -= x * m * (1 - w); b.z -= z * m * (1 - w);
+      const rush = (a.vx - b.vx) * x + (a.vz - b.vz) * z; if (rush < 0) { a.vx -= x * rush * w; a.vz -= z * rush * w; b.vx += x * rush * (1 - w); b.vz += z * rush * (1 - w); }
     }
     for (const b of list) { b.x = clamp(b.x, -BOUNDS.x, BOUNDS.x); b.z = clamp(b.z, BOUNDS.near, BOUNDS.far); const d = out(b); if (d < 0.75 && b.act !== 'dunk') { b.x = d ? b.x / d * 0.75 : 0; b.z = d ? b.z / d * 0.75 : 0.75; } }
   }
@@ -248,11 +276,11 @@ export function createHoopsGame(options) {
     g.score[b.team] += worth; g.last = { by: b.k, worth, how };
     g.event(how, oop ? `${b.name} finishes the alley-oop!` : how === 'dunk' ? `${b.name} dunks it!` : worth === 3 ? `${b.name} for three!` : `${b.name} scores!`, b.id);
     feel(b, 'good', how === 'dunk' ? 'What a dunk!' : `+${worth} points!`);
-    for (const q of court()) act(q, q.team === b.team ? 'cheer' : 'sad');
+    for (const q of court()) act(q, q.team === b.team ? 'cheer' : 'sad'); if (how === 'dunk') { act(b, 'hang'); b.hangAt = g.clock; }
     g.won = g.sudden || (g.end.target > 0 && g.score[b.team] >= g.end.target); g.poss = 1 - b.team; g.go('score');
     if (g.won) g.event('winner', '', b.id);
   }
-  function rebound(b) { add(b, 'boards'); const same = b.team === g.poss; give(b, true); g.event('board', '', b.id); feel(b, 'hit', same ? 'Your ball! Go again' : 'Your ball! Take it out'); }
+  function rebound(b, high = false) { add(b, 'boards'); if (high) g.event('sky', '', b.id); const same = b.team === g.poss; give(b, true); g.event('board', '', b.id); feel(b, 'hit', same ? 'Your ball! Go again' : 'Your ball! Take it out'); }
   const grab = (spot, reach) => { let best = null, least = reach; for (const b of court()) { if (b.stun > 0) continue; const d = Math.hypot(b.x - spot.x, b.z - spot.z) - (air(b) < 0.7 ? 0.9 : 0); if (d < least) { least = d; best = b; } } return best; };
   const V = [0, 0, 0];
   function roll() {
@@ -266,23 +294,32 @@ export function createHoopsGame(options) {
         if (air(q) < LOB.before && out(q) < LOB.near) { act(q, 'dunk'); q.since = g.clock; q.leapAt = -9; g.poss = q.team; g.ball = { mode: 'dunk', by: q.k, at: g.clock, from: [q.x, q.z], x: q.x, y: 2.6, z: q.z, slam: true, oop: true }; g.event('rise', '', q.id); for (const d of foes(q)) if (auto(d) && far(d, q) < 1.7 && chance(0.25)) d.jumpIn = 0.05 + random() * 0.2; return; }
         s.lob = false; s.y = 2;
       }
-      if (u >= (s.cut === undefined ? 1 : 0.75)) { if (s.cut !== undefined) stolen(q); else { give(q); g.event('caught', '', q.id); } }
+      if (s.cut === undefined && g.phase === 'play' && u > 0.12 && u < 0.95) for (const d of foes(body(s.by))) { // in the lane at the right moment: a swipe takes it, a hand up tips it
+        const near = Math.hypot(d.x - s.x, d.z - s.z), swiped = g.clock - d.stealAt < 0.4; if (d.stun > 0 || s.tried?.includes(d.k) || !(swiped ? near < 1.3 : air(d) > 0.05 && air(d) < 0.6 && near < 0.95)) continue;
+        (s.tried ??= []).push(d.k); if (!chance(swiped ? 0.85 : 0.7)) continue;
+        if (swiped) return stolen(d);
+        g.event('tip', '', d.id); feel(d, 'good', 'Tipped it! Get the ball'); return toss([clamp(s.x + (random() - 0.5) * 6, -SIDE - 1, SIDE + 1), clamp(s.z + random() * 2, 1, 9)], 0.75, d);
+      }
+      if (u >= (s.cut === undefined ? 1 : 0.75)) { if (s.cut !== undefined) { if (chance(0.45)) stolen(q); else { g.event('tip', '', q.id); toss([(Math.sign(s.x) || 1) * (chance(0.6) ? SIDE + 1 : 5), clamp(s.z + random() * 2, 1, 9)], 0.8, q); } } else { give(q); g.event('caught', '', q.id); } }
     } else if (s.mode === 'dunk') {
       const b = body(s.by), u = clamp(t / DUNK.time, 0, 1); s.x = b.x * 0.6; s.z = lerp(b.z, 0.1, u * 0.7); s.y = lerp(1.6, 3.3, Math.sin(u * Math.PI / 2));
       if (u < 1) return;
       const stop = foes(b).find((q) => air(q) > 0.05 && air(q) < 0.62 && far(q, b) < 1.75); b.shots++;
-      b.leapAt = g.clock - JUMP.air * 0.6; act(b, 'follow');
-      if (stop && chance(auto(stop) ? 0.4 : 0.5)) return blocked(stop, b);
-      if (auto(b) && chance(0.25)) { g.event('rim'); return toss([b.x + (random() - 0.5) * 3, 2 + random() * 1.5], 0.8); }
-      if (s.oop) add(b, 'oops'); basket(b, 2, s.slam ? 'dunk' : 'in', s.oop); g.ball = { mode: 'dead', by: b.k, x: 0, y: 2.9, z: 0, fall: 0 };
+      b.hangAt = g.clock - DUNK.hang; act(b, 'follow'); // comes down; whoever scores hangs on first, see basket
+      if (stop && chance((auto(stop) ? 0.4 : 0.5) * (s.slam && !auto(b) ? 0.6 : 1))) return blocked(stop, b);
+      if (auto(b) && chance(0.25)) { g.event('rim'); return toss([b.x + (random() - 0.5) * 3, 2 + random() * 1.5], 0.8, b); }
+      if (s.oop) add(b, 'oops'); basket(b, 2, 'dunk', s.oop); g.ball = { mode: 'dead', by: b.k, x: 0, y: 2.9, z: 0, fall: 0 };
     } else if (s.mode === 'shot') {
       along(s.f.path, t, V); [s.x, s.y, s.z] = V;
       while (s.f.hit[s.told] && s.f.hit[s.told][0] <= t) g.event(s.f.hit[s.told++][1]);
       if (s.f.scored) { if (t >= s.f.scored) { const b = body(s.by); if (s.top) add(b, 'jump'); basket(b, s.worth, s.f.clean ? 'swish' : 'in'); g.ball = { mode: 'dead', by: b.k, x: s.x, y: s.y, z: s.z, fall: 0 }; } return; }
       if (!s.missed && t > (s.f.hit[0]?.[0] ?? 0.9) + 0.02) { s.missed = true; const b = body(s.by); g.event('miss', '', b.id); if (!b.cpu) feel(b, 'miss', s.hard > 0.45 ? 'Too crowded! Get open first' : TIPS[b.last?.[2] ?? 0] || 'So close!'); }
+      if (s.missed && !s.up && t > s.drop - 0.45) { s.up = true; for (const q of court()) if (auto(q) && Math.hypot(q.x - s.spot.x, q.z - s.spot.z) < 1.5 && chance(0.45)) q.jumpIn = 0.1 + random() * 0.3; }
+      if (t > s.drop - 0.28) { const b = court().find((q) => air(q) > 0.08 && air(q) < 0.62 && q.stun <= 0 && Math.hypot(q.x - s.x, q.z - s.z) < 1.15); if (b && s.missed) return rebound(b, true); } // who goes up at the right moment takes it out of the air
       if (t > s.drop) { const b = grab(s, 1 + (t - s.drop) * 1.6); if (b) return rebound(b); }
     } else if (s.mode === 'loose') {
       const u = Math.min(1, t / s.time); s.x = lerp(s.from[0], s.spot.x, u); s.z = lerp(s.from[2], s.spot.z, u); s.y = t < s.time ? lerp(s.from[1], 0.12, u * u) + Math.sin(u * Math.PI) * 0.6 : 0.12 + Math.abs(Math.sin((t - s.time) * 6)) * 0.5 * Math.exp(-(t - s.time) * 1.5);
+      if (Math.abs(s.x) > SIDE || s.z < BACK) return outside(body(s.touch));
       if (u > 0.6) { const b = grab(s, 0.9 + (t - s.time * 0.6) * 1.5); if (b) return rebound(b); }
     }
   }
@@ -290,16 +327,32 @@ export function createHoopsGame(options) {
   g.update = (dt) => {
     dt = g.tick(dt); const s = g.ball;
     for (const b of bodies) if (!g.isOn(b.k) || g.phase === 'set' || g.phase === 'intro') {
-      const [x, z] = g.on[0].length ? mark(b) : [0, 9], dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz), m = Math.min(d, dt * 6);
-      if (d > 0.03) { b.x += dx / d * m; b.z += dz / d * m; b.face = Math.atan2(dx, dz); act(b, 'move'); }
-      else { b.face = Math.atan2(-b.x, 4 - b.z); if (g.isOn(b.k)) { act(b, b.k === s.by ? 'idle' : b.team === g.poss ? 'idle' : 'guard'); b.face = Math.atan2(-b.x, b.team === g.poss ? -b.z : 9 - b.z); } else act(b, g.phase === 'score' && b.team !== g.poss ? 'cheer' : 'bench'); }
+      const [x, z] = g.on[0].length ? mark(b) : [0, 9], dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz), m = Math.min(d, dt * Math.min(6.5, 0.4 + d * 7)); b.vx = b.vz = 0;
+      const face = (want) => { const q = (want - b.face + Math.PI * 3) % (Math.PI * 2) - Math.PI; b.face += q * clamp(dt * 12, 0, 1); };
+      if (d > 0.03) { b.x += dx / d * m; b.z += dz / d * m; }
+      if (d > 0.35) { face(Math.atan2(dx, dz)); act(b, 'move'); }
+      else if (g.isOn(b.k)) { const q = g.on[0].length ? g.manOf(b) : null, holds = s.mode === 'hold' && b.k === s.by; act(b, holds ? 'hold' : s.mode === 'pass' && s.to === b.k ? 'catch' : b.team === g.poss ? 'idle' : 'guard'); if (q) face(Math.atan2(q.x - b.x, q.z - b.z)); }
+      else { face(Math.atan2(-b.x, 4 - b.z)); act(b, g.phase === 'score' && b.team !== g.poss ? 'cheer' : 'bench'); }
     }
     if (g.phase === 'intro') { if (!g.on[0].length) { g.poss = random() < 0.5 ? 0 : 1; setUp(true); g.go('intro'); } if (g.time > 3) g.go('set'); return; }
-    if (g.phase === 'set') { const h = body(g.ball.by); if (g.time > 1.1 && Math.hypot(h.x - TOP[0], h.z - TOP[1]) < 0.1) { give(h); g.cleared = true; g.shot = GAME.shot; g.go('play'); g.event('go', g.sudden ? 'Next basket wins!' : '', h.id); } return; }
+    if (g.phase === 'set') { // the defender hands the ball over, and off they go
+      const h = body(g.starter), near = (b) => { const [x, z] = mark(b); return Math.hypot(b.x - x, b.z - z) < 0.25; };
+      if (s.mode === 'hold') {
+        const k = body(s.by); s.x = k.x; s.z = k.z; s.y = 1.1;
+        if (g.time > 0.6 && ((near(h) && near(k)) || g.time > 3)) { g.ball = { mode: 'pass', by: k.k, to: h.k, at: g.clock, time: 0.42, from: [k.x, 1.2, k.z], x: k.x, y: 1.2, z: k.z }; g.event('check', '', h.id); }
+      } else if (g.clock - s.at >= s.time) { give(h); g.cleared = true; g.shot = GAME.shot; g.go('play'); g.event('go', g.sudden ? 'Next basket wins!' : '', h.id); } else roll();
+      return;
+    }
+    if (g.phase === 'out') { // it rolls away while everybody hears the whistle
+      if (s.mode === 'loose') { const t = g.clock - s.at, u = t / s.time; s.x = lerp(s.from[0], s.spot.x, Math.min(1.5, u)); s.z = lerp(s.from[2], s.spot.z, Math.min(1.5, u)); s.y = 0.12 + Math.abs(Math.sin(t * 6)) * 0.4 * Math.exp(-t); }
+      for (const b of court()) act(b, b.team === g.poss ? 'idle' : 'sad');
+      if (g.time > 1.1) { if (g.left <= 0) { if (g.score[0] !== g.score[1]) return finish(); extraTime(); } setUp(); }
+      return;
+    }
     if (g.phase === 'score') {
       if (s.fall !== undefined) { s.fall += dt; s.y = Math.max(0.12, Math.abs(2.8 - 4.9 * s.fall * s.fall) * (s.fall > 0.75 ? 0.4 : 1)); s.z += dt * 0.3; }
-      for (const b of court()) if (b.act === 'follow' && g.clock - b.since > 0.4) act(b, 'cheer');
-      if (g.time > 2.4) { if (g.won || (g.left <= 0 && g.score[0] !== g.score[1])) return finish(); if (g.left <= 0) extraTime(); setUp(); }
+      for (const b of court()) if ((b.act === 'follow' && g.clock - b.since > 0.4) || (b.act === 'hang' && high(b) <= 0)) act(b, 'cheer');
+      if (g.time > 1.9) { if (g.won || (g.left <= 0 && g.score[0] !== g.score[1])) return finish(); if (g.left <= 0) extraTime(); setUp(); }
       return;
     }
     if (g.phase !== 'play') return;

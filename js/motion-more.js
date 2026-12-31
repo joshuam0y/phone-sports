@@ -31,7 +31,7 @@ export class AimDetector extends MotionDetector {
     p.update(o, step);
     return { x: -angleDiff(p.current.yaw, p.base.yaw), y: angleDiff(p.current.pitch, p.base.pitch) };
   }
-  holdStart() { this.hold = { path: [], x: 0, y: 0, from: null, moving: null, peak: null, draw: 0, shake: 20 }; }
+  holdStart() { this.hold = { path: [], x: 0, y: 0, from: null, moving: null, peak: null, fore: null, going: 0, shove: null, draw: 0, shake: 20 }; }
 
   #begin(now) {
     const h = this.hold, face = apply(this.q, [0, 0, 1]);
@@ -40,6 +40,7 @@ export class AimDetector extends MotionDetector {
     if (Math.hypot(front[0], front[2]) < 0.2) front = face.map((c) => -c);
     h.right = cross(front, [0, 1, 0]);
     h.right = h.right.map((c) => c / Math.max(1e-6, size(h.right)));
+    h.front = front.map((c) => c / Math.max(1e-6, size(front)));
     h.from = now.t;
   }
 
@@ -63,7 +64,12 @@ export class AimDetector extends MotionDetector {
     }
     h.path.push({ t: now.t, x: h.x, y: h.y, v: now.v });
     while (h.path.length > 2 && h.path[0].t < now.t - 1500) h.path.shift();
-    return this.kind === 'dart' ? this.#flick(now, h, dot(turn, h.right)) : null;
+    if (this.kind !== 'dart') return null;
+    // A push of the whole hand toward the screen throws as well, without any flick of the wrist. m/s, forgotten within a moment.
+    h.going = (h.going + dot(now.pull, h.front) * step) * Math.exp(-step / 0.25);
+    if (Math.abs(turn[1]) > 80) h.going = 0; // turning round is no push
+    if (h.going > limits.push && h.going > (h.shove?.v ?? 0)) { h.shove = { v: h.going, t: now.t }; h.moving ??= this.#settled(now.t - 80); h.peak ??= { v: now.v, t: now.t, up: 0 }; }
+    return this.#flick(now, h, dot(turn, h.right));
   }
 
   #flick(now, h, up) {
@@ -71,12 +77,13 @@ export class AimDetector extends MotionDetector {
     if (!h.moving && v > limits.moving) h.moving = this.#settled(t);
     if (!h.moving) return null;
     if (v > (h.peak?.v ?? 0)) h.peak = { v, t, up };
+    if (-up > (h.fore?.v ?? 0)) h.fore = { v: -up, t }; // the throw itself: pulling back faster than that does not matter
     if (v > limits.settled) h.calm = null; else h.calm ??= t;
     // Somebody who flicks but keeps the thumb down has thrown as well.
-    const flicked = h.peak.v >= limits.min * 1.3 && h.peak.up < 0;
-    if (flicked && t - h.peak.t > limits.autoMs) return this.holdEnd();
+    const flicked = h.fore?.v >= limits.min * 1.3 || h.shove, last = Math.max(h.fore?.t ?? 0, h.shove?.t ?? 0);
+    if (flicked && t - last > limits.autoMs) return this.holdEnd();
     if (!flicked && h.calm !== null && t - h.calm > 140) { // only shifted the hand: aim on from where it was
-      h.x = h.moving.x; h.y = h.moving.y; h.moving = h.peak = null; h.calm = null;
+      h.x = h.moving.x; h.y = h.moving.y; h.moving = h.peak = h.fore = null; h.calm = null;
     }
     return null;
   }
@@ -123,8 +130,8 @@ export class AimDetector extends MotionDetector {
     if (this.kind === 'bow') {
       const p = this.#before(t, limits.backMs, 70);
       if (h.draw >= limits.least) out = { t: 'bow', x: p.x / reach, y: p.y / reach, draw: h.draw, steady: this.#steady(h) };
-    } else if (h.moving && h.peak.v >= limits.min && t - h.peak.t < limits.windowMs) {
-      out = { t: 'dart', power: clamp(h.peak.v / this.fullRate, 0, 1.1), x: h.moving.x / reach, y: h.moving.y / reach };
+    } else if (h.moving && (h.peak.v >= limits.min || h.shove) && t - Math.max(h.peak.t, h.fore?.t ?? 0, h.shove?.t ?? 0) < limits.windowMs) {
+      out = { t: 'dart', power: clamp(Math.max(h.peak.v / this.fullRate, h.shove ? 0.45 : 0), 0, 1.1), x: h.moving.x / reach, y: h.moving.y / reach };
     }
     this.hold = null;
     return out;
