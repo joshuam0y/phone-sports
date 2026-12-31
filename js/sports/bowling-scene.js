@@ -105,7 +105,7 @@ export function createBowlingScene(canvas, { players, frames, card: cardOf = sco
     if (card.userData.k === key) return; card.userData.k = key;
     const tex = card.material.map, g = tex.image.getContext('2d'), W = tex.image.width, H = tex.image.height, n = frames, left = 250, last = n - 1, w = (W - left - 14) / (short ? n : n + 0.5);
     g.fillStyle = '#1b1340'; g.fillRect(0, 0, W, H); g.fillStyle = p.color; g.fillRect(0, 0, 18, H);
-    text(g, p.name, 36, H * 0.34, 54, CREAM, 'left', left - 50); text(g, String(c.total), 36, H * 0.72, 84, '#ffd23f', 'left', left - 50);
+    text(g, p.name, 36, H * 0.34, 54, CREAM, 'left', left - 50); text(g, String(c.soFar), 36, H * 0.72, 84, '#ffd23f', 'left', left - 50);
     for (let i = 0; i < n; i++) {
       const x = left + i * w, q = i === last && !short ? w * 1.5 : w, now = i === c.index && !c.done, fr = c.frames[i];
       g.fillStyle = now ? '#5a43ab' : '#2f2268'; g.fillRect(x + 3, 14, q - 6, H - 28);
@@ -227,9 +227,10 @@ export function createBowlingScene(canvas, { players, frames, card: cardOf = sco
     others.update(t, dt);
     drawCard(f); stars.rotation.z = Math.sin(t * 0.4) * 0.004;
 
-    // ---- camera
-    if (f.ph === 'intro' || f.ph === 'ready') st.shot([x0 * 0.4 + 0.5, 2.66, 5.7], [0.03, 0.86, -9], f.ph === 'intro' && enter ? 0 : 5, dt, 32);
-    else if (f.ph === 'throw') st.shot([0.75, 2.4, 5], [0.02, 0.7, -9], 3, dt, 34);
+    // ---- camera: on the other side of the ball for left-handed people, or their head would hide the pins
+    const side = players[f.turn]?.left ? -1 : 1;
+    if (f.ph === 'intro' || f.ph === 'ready') st.shot([x0 * 0.4 + 0.5 * side, 2.66, 5.7], [0.03, 0.86, -9], f.ph === 'intro' && enter ? 0 : 5, dt, 32);
+    else if (f.ph === 'throw') st.shot([0.75 * side, 2.4, 5], [0.02, 0.7, -9], 3, dt, 34);
     else if (f.ph === 'roll') {
       const z = f.ball ? f.ball[2] : 0; if (z > -14 && !f.hit) st.shot([(b ? b[0] * 0.5 : 0) + 0.1 + 0.75 * smooth(-7, -1, z), 1.35 + (z + 18) * 0.03, Math.max(z + 3.6, -14.3)], [b ? b[0] * 0.5 : 0, 0.3, z - 5], 5, dt, 36);
       else st.shot([0.35, 1.55, -15.1], [0, 0.1, -18.75], 6, dt, 36);

@@ -11,9 +11,9 @@ const row = (v) => `${v} in a row`;
 // Only things to be proud of. A column that is not here gives no award, so a new one can never hurt anybody.
 const PRIDE = {
   'Holes in one': ['Best hole in one', (v, n) => s(n, 'hole in one', 'holes in one'), 10], 'Under par': ['Best under par', (v, n) => `${s(n, 'hole')} under par`, 8], Pars: ['Most pars', (v, n) => s(n, 'par'), 5],
-  'Good tee shots': ['Best off the tee', (v, n) => s(n, 'good tee shot'), 5], 'Longest shot': ['Longest drive', (v) => `A shot of ${v}`, 7],
+  'Fairways hit': ['Best off the tee', (v) => `${v} of the tee shots on the fairway`, 5], 'Longest shot': ['Longest drive', (v) => `A shot of ${v}`, 7],
   Aces: ['Most aces', (v, n) => s(n, 'ace'), 8], Winners: ['Most winners', (v, n) => s(n, 'winning shot'), 6], Smashes: ['Best smasher', (v, n) => s(n, 'smash', 'smashes'), 7], 'Jump smashes': ['Highest flyer', (v, n) => s(n, 'jump smash', 'jump smashes'), 8],
-  Returns: ['Best at getting it back', (v, n) => s(n, 'return'), 5], 'Longest rally': ['Longest rally', (v, n) => s(n, 'hit'), 6],
+  'Balls hit back': ['Best at getting it back', (v, n) => s(n, 'ball')+' hit back', 5], 'Longest rally': ['Longest rally', (v, n) => s(n, 'hit'), 6],
   'Points won': ['Biggest point scorer', (v, n) => s(n, 'point'), 6], Dives: ['Best diver', (v, n) => s(n, 'dive'), 7], Sets: ['Best teammate', (v, n) => s(n, 'set'), 6], Blocks: ['Best wall', (v, n) => s(n, 'block'), 6],
   Hits: ['Most hits', (v, n) => (/of/.test(v) ? `${v} on target` : s(n, 'hit')), 6], 'Home runs': ['Home run hero', (v, n) => s(n, 'home run'), 9], 'Longest hit': ['Longest hit', (v) => `A hit of ${v}`, 7], 'Runs batted in': ['Best at bringing them home', (v, n) => `${s(n, 'run')} batted in`, 6], 'Strikeouts pitched': ['Best pitcher', (v, n) => s(n, 'strikeout'), 7],
   Strikes: ['Most strikes', (v, n) => s(n, 'strike'), 8], Spares: ['Best clean-up', (v, n) => s(n, 'spare'), 6], 'Pins down': ['Most pins down', (v, n) => s(n, 'pin'), 5],
@@ -21,10 +21,10 @@ const PRIDE = {
   Bullseyes: ['Most bullseyes', (v, n) => s(n, 'bullseye'), 9], Triples: ['Best triple', (v, n) => s(n, 'triple'), 7], 'Best turn': ['Best turn', (v) => `${v} in one turn`, 6], 'Ducks and gold': ['Lucky duck', (v, n) => s(n, 'special target'), 7], 'All hit in a turn': ['Perfect turn', (v, n) => `${s(n, 'turn')} with every dart in`, 8],
   Landed: ['Best puncher', (v, n) => `${s(n, 'punch', 'punches')} landed`, 6], Counters: ['Best counter', (v, n) => s(n, 'counter'), 8], Uppercuts: ['Best uppercut', (v, n) => s(n, 'uppercut'), 7],
   Combos: ['Best combo', (v, n) => s(n, 'combo'), 9], Sliced: ['Best slicer', (v) => `${v} sliced`, 7], 'Best run': ['Best run', row, 8, false, 2],
-  'On target': ['Sharpest eye', (v) => `${v} arrows on target`, 6], Nines: ['So close to gold', (v, n) => s(n, 'nine'), 5], 'Best arrow': ['Best arrow', (v) => `An arrow worth ${v}`, 5],
+  'On target': ['Sharpest eye', (v) => `${v} arrows on target`, 6], 'Almost bullseyes': ['So close to the middle', (v, n) => s(n, 'arrow') + ' just beside the bullseye', 5], 'Best arrow': ['Best arrow', (v) => `An arrow worth ${v}`, 5],
   'Best lap': ['Fastest lap', (v) => `A lap in ${v}`, 8, true], Boosts: ['Biggest speed fan', (v, n) => s(n, 'boost'), 6], Flips: ['Best flips', (v, n) => s(n, 'flip'), 8], 'Items used': ['Best surprise maker', (v, n) => `${s(n, 'item')} used`, 5],
   'So close': ['Closest calls', (v, n) => s(n, 'close pin'), 5], 'Best pin': ['Best pin', (v) => `${v} points for one pin`, 6],
-  Fish: ['Best fisher', (v, n) => `${n} fish`, 7], Biggest: ['Biggest fish', (v) => `A fish of ${v}`, 9], 'Old boots': ['Best boot collection', (v, n) => s(n, 'old boot'), 6], 'Shots hit': ['Sharpest shooter', (v) => `${v} shots hit`, 6], 'Golden geese': ['Golden goose', (v, n) => s(n, 'golden goose', 'golden geese'), 9],
+  Fish: ['Best fisher', (v, n) => `${n} fish`, 7], 'Biggest fish': ['Biggest fish', (v) => `A fish of ${v}`, 9], 'Old boots': ['Best boot collection', (v, n) => s(n, 'old boot'), 6], 'Shots hit': ['Sharpest shooter', (v) => `${v} shots hit`, 6], 'Golden geese': ['Golden goose', (v, n) => s(n, 'golden goose', 'golden geese'), 9],
   'Events won': ['Best athlete', (v, n) => `${s(n, 'event')} won`, 8], 'Top speed': ['Fastest legs', (v) => `Top speed ${v}`, 8], 'Clean hurdles': ['Best over the hurdles', (v, n) => s(n, 'clean hurdle'), 7],
 };
 // For somebody without a number of their own on top. All of them are true for anybody who came to play.

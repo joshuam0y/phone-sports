@@ -575,7 +575,7 @@ export function createBaseball({ mode = 'derby', players, random = Math.random, 
       const rank = (a, b) => b.homers - a.homers || b.total - a.total, s = g.players.slice().sort(rank), top = s.filter((p) => !rank(p, s[0])).length;
       return {
         title: s.length === 1 ? `${s[0].homers} home run${s[0].homers === 1 ? '' : 's'}` : top > 1 ? 'A tie!' : `${s[0].name} wins!`,
-        rows: s.map((p) => ({ name: p.name, text: `${p.homers} HR${p.best ? `, best ${p.best} ft` : ''}`, winner: !rank(p, s[0]) })),
+        rows: s.map((p) => ({ name: p.name, text: `${p.homers} home run${p.homers === 1 ? '' : 's'}${p.best ? `, longest ${p.best} ft` : ''}`, winner: !rank(p, s[0]) })),
       };
     }
     const [a, b] = g.teams, best = Math.max(a.runs, b.runs);

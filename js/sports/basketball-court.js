@@ -161,11 +161,12 @@ export function createCourt(canvas, { board = [], place = 0 } = {}) {
     else { const cell = (w - 40) / Math.max(4, n); rows.forEach(([name, score, color], i) => { const x = w / 2 + (i - (n - 1) / 2) * cell; g.fillStyle = color; g.beginPath(); g.roundRect(x - cell * 0.45, h * 0.62, cell * 0.9, h * 0.32, 14); g.fill(); text(g, String(score), x, h * 0.735, 66, '#ffffff', 'center', cell * 0.8); text(g, name, x, h * 0.88, 26, '#ffffff', 'center', cell * 0.82); }); }
   });
   let shown = { time: '', late: false, rows: board, small: '' };
-  panel.position.set(0, 6.55, -3.7); st.solid([[box(6.7, 2.2, 0.16, 0, 6.55, -3.82), NAVY]], { cast: false });
+  panel.position.set(0, 6.55, -3.7); const plate = new THREE.Group(); scene.add(plate); st.solid([[box(6.7, 2.2, 0.16, 0, 6.55, -3.82), NAVY]], { cast: false, parent: plate }); const top = new THREE.Vector3();
   /** What the board says; painted only when it changes. */
   function score(seconds, rows, small = '', on = true) {
     const time = on ? clockText(seconds) : '', late = on && seconds < 10; const key = `${time}|${late}|${small}|${rows.map((q) => q[1]).join()}`;
     shown = { time, late, rows, small }; panel.userData.set(key);
+    panel.visible = plate.visible = top.set(0, 7.5, -3.7).project(st.camera).y < 1.02; // a board without its numbers helps nobody; the score is in the corner as well
   }
   let used = 0;
   return {

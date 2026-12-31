@@ -1,6 +1,6 @@
 // Soft round people built from avatar data. Local axes: +z faces the ball, +x points at the target, y up.
 import * as THREE from '../vendor/three.module.js';
-import { cleanAvatar } from './avatar.js';
+import { cleanAvatar, dressed } from './avatar.js';
 import { armOf, armPose } from './arm-live.js';
 import { clamp, lerp, smooth, damp, roundedBox, mergeColored } from './scene-util.js';
 import { armParts, at, headParts, legParts, torsoParts } from './scene-outfit.js';
@@ -106,15 +106,15 @@ export class Character {
     const av = cleanAvatar(raw), key = JSON.stringify(av);
     if (key === this.key) return;
     this.key = key; this.avatar = av;
-    const c = this.color;
+    const c = this.color, look = dressed(av, c);
     [this.size, this.wide, this.headSize] = BUILDS[av.build];
     const w = this.wide;
     this.body.scale.setScalar(this.size); this.head.scale.setScalar(this.headSize);
     const set = (m, parts) => { m.geometry?.dispose(); m.geometry = mergeColored(parts, false); };
-    set(this.m.head, soften(headParts(av, c), 'head'));
-    set(this.m.torso, soften(torsoParts(av, c, w), 'torso', w));
-    this.m.legs.forEach((l) => set(l, soften(legParts(av, c, w), 'leg', w)));
-    for (const a of this.arms) { const [up, low, hand] = armParts(av, c, a.s, SEG); set(a.up, soften(up, 'up', w, SEG / 2)); set(a.low, soften(low, 'low', w, SEG / 2)); set(a.hand, soften(hand, 'hand')); }
+    set(this.m.head, soften(headParts(look, c), 'head'));
+    set(this.m.torso, soften(torsoParts(look, c, w), 'torso', w));
+    this.m.legs.forEach((l) => set(l, soften(legParts(look, c, w), 'leg', w)));
+    for (const a of this.arms) { const [up, low, hand] = armParts(look, c, a.s, SEG); set(a.up, soften(up, 'up', w, SEG / 2)); set(a.low, soften(low, 'low', w, SEG / 2)); set(a.hand, soften(hand, 'hand')); }
     this.ring.material.color.set(c);
     this.solve();
   }
@@ -314,7 +314,7 @@ export function createAvatarPreview(canvas) {
   };
   resize(); raf = requestAnimationFrame(loop);
   return {
-    setAvatar(avatar) { who.setAvatar(avatar); },
+    setAvatar(avatar, color) { who.setColor(color); who.setAvatar(avatar); },
     resize,
     dispose() {
       if (dead) return;

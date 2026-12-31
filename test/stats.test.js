@@ -82,8 +82,8 @@ test('stats: volleyball says what somebody won, and shares as percentages', () =
 test('stats: rackets count serves, returns, winners and the longest rally, also over a whole cup', () => {
   const ps = people(2).map((p) => ({ ...p, tally: {} })), m = R.createMatch({ sportId: 'badminton', mode: 'versus', players: ps, random: rng(8) });
   const run = () => { while (m.phase !== 'over' && m.time < 900) { R.step(m, 1 / 60); const k = m.contact; if (m.phase === 'serve' && m.time - m.phaseAt > 1) R.swing(m, m.players[m.server].id, { power: 0.7, side: 'fore' }); else if (m.phase === 'rally' && k && m.time >= k.t) R.swing(m, m.players[k.seat].id, { power: 0.8, side: k.high ? 'over' : k.fore ? 'fore' : 'back', lift: 0 }); } };
-  run(); const one = table(R.statsOf(ps)); assert.ok(Number(one.p0.Returns) > 0 && Number(one.p0['Longest rally']) > 1, JSON.stringify(one)); assert.match(one.p0['Good serves'], /^\d+ of \d+$/);
-  R.restart(m, ps); run(); const both = table(R.statsOf(ps)); assert.ok(Number(both.p0.Returns) > Number(one.p0.Returns));
+  run(); const one = table(R.statsOf(ps)); assert.ok(Number(one.p0['Balls hit back']) > 0 && Number(one.p0['Longest rally']) > 1, JSON.stringify(one)); assert.match(one.p0['Serves in'], /^\d+%$/);
+  R.restart(m, ps); run(); const both = table(R.statsOf(ps)); assert.ok(Number(both.p0['Balls hit back']) > Number(one.p0['Balls hit back']));
 });
 
 test('stats: golf counts putts and starts again with a new round', () => {

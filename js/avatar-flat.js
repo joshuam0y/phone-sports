@@ -1,5 +1,6 @@
 // A flat drawing: used on buttons, and in the maker until (or instead of) the 3D one.
-export function drawAvatar(a) {
+export function drawAvatar(a, color = 'var(--me, #7a4fc0)') {
+  if (a.shirt === 'mine') a = { ...a, shirt: color };
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 100 130');

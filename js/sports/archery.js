@@ -2,9 +2,10 @@
 import { createArchery, MODES } from './archery-core.js';
 import { createArcheryScene } from './archery-scene.js';
 import { createShell } from './shell.js';
+import { yards } from '../units.js';
 
 export const SPORTS = [{ id: 'archery', name: 'Archery', controller: 'bow', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
-const windy = (v) => (Math.abs(v) < 0.3 ? 'No wind' : `Wind ${v < 0 ? '←' : '→'} ${Math.abs(v).toFixed(1)}`);
+const windy = (v) => (Math.abs(v) < 0.3 ? 'No wind' : `${Math.abs(v) < 1.5 ? 'Light wind' : Math.abs(v) < 3.5 ? 'Wind' : 'Strong wind'} ${v < 0 ? '←' : '→'}`);
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
   const g = game ?? createArchery({ mode, players, random, started }), view = createArcheryScene(canvas, { players: g.players });
@@ -20,8 +21,8 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       if (kind === 'big' || kind === 'over') [587, 740, 880, 1175].slice(0, kind === 'big' ? 3 : 4).forEach((f, i) => tone(f, 0.28, { type: 'triangle', gain: 0.18, delay: 0.08 + i * 0.09 }));
     },
     hud: (f) => ({
-      title: `Arrow ${Math.min(g.total, f.shot[f.turn] + (f.ph === 'intro' || f.ph === 'ready' ? 1 : 0))} of ${g.total}`, info: `${f.far} m · ${windy(f.wind)}`,
-      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i] })),
+      title: `Arrow ${Math.min(g.total, f.shot[f.turn] + (f.ph === 'intro' || f.ph === 'ready' ? 1 : 0))} of ${g.total}`, info: `${yards(f.far)} yards · ${windy(f.wind)}`,
+      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i], done: f.shot[i] >= g.total })),
       prompt: f.ph !== 'ready' ? '' : !f.aim ? 'Hold the button to draw the bow' : f.aim[2] < 1 ? 'Keep holding' : Math.abs(f.wind) >= 1.5 ? `Aim a little ${f.wind > 0 ? 'left' : 'right'}, then let go` : 'Steady, then let go',
     }),
     phoneState(p) {

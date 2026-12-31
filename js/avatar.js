@@ -8,7 +8,7 @@ export const AVATAR_OPTIONS = {
   hat: ['none', 'cap', 'visor', 'bucket', 'crown', 'beanie', 'cowboy', 'top hat', 'headband', 'helmet', 'party', 'chef', 'wizard', 'straw', 'propeller', 'pirate', 'viking', 'cat ears', 'bunny ears', 'flowers', 'halo'],
   face: ['smile', 'cool', 'determined', 'surprised', 'wink', 'grin', 'tongue', 'sleepy'],
   glasses: ['none', 'round', 'shades', 'square', 'star', 'heart', 'goggles', 'sport', 'eye patch', 'monocle'],
-  shirt: ['#e8432e', '#2878e0', '#e39a00', '#8a44cf', '#1f9d55', '#f27ab0', '#f5f5ee', '#22262e', '#19b5b1', '#ff8a3c', '#9fd8ff', '#c9ee5a', '#7b1f3a', '#ffd84a', '#8d95a3', '#173f8a'],
+  shirt: ['#e8432e', '#2878e0', '#e39a00', '#8a44cf', '#1f9d55', '#f27ab0', '#f5f5ee', '#22262e', '#19b5b1', '#ff8a3c', '#9fd8ff', '#c9ee5a', '#7b1f3a', '#ffd84a', '#8d95a3', '#173f8a', 'mine'], // mine: the colour of the player's own name
   pants: ['#2d3a55', '#c8b48a', '#22262e', '#f5f5ee', '#7a3b2e', '#2f6b3f', '#8d95a3', '#d94f70', '#3f7fd1', '#6d3fa8', '#e8a020', '#d8472f'],
   build: ['small', 'regular', 'tall'],
   beard: ['none', 'mustache', 'goatee', 'beard', 'long beard'],
@@ -34,7 +34,9 @@ export const CATEGORIES = [
   { id: 'build', name: 'Size', parts: ['build'] },
 ];
 
-const STANDARD = { build: 1 };
+const STANDARD = { build: 1, shirt: AVATAR_OPTIONS.shirt.indexOf('mine') };
+/** The look with the player's own colour filled in, ready to draw. */
+export const dressed = (avatar, color) => (avatar.shirt === 'mine' ? { ...avatar, shirt: color } : avatar);
 const RARE = { beard: 0.3, glasses: 0.45, extra: 0.5, costume: 0.12 }; // otherwise everybody wears everything at once
 const CLOTHES = ['top', 'bottom', 'shoes', 'extra', 'costume'];
 const pick = (options, random) => options[Math.min(options.length - 1, Math.floor(random() * options.length))];

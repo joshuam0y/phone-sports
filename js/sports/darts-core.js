@@ -43,7 +43,7 @@ export function scoreAt(x, y) {
   if (r > RING.double[1]) return { points: 0, n: 0, times: 0, text: 'Off the board' };
   const turn = Math.atan2(x, y) / (Math.PI / 10), n = ORDER[((Math.round(turn) % 20) + 20) % 20];
   const times = r >= RING.double[0] ? 2 : r >= RING.treble[0] && r <= RING.treble[1] ? 3 : 1;
-  return { points: n * times, n, times, text: `${times === 3 ? 'Treble ' : times === 2 ? 'Double ' : ''}${n}` };
+  return { points: n * times, n, times, text: `${times === 3 ? 'Triple ' : times === 2 ? 'Double ' : ''}${n}` };
 }
 /** The hand is never quite still, and tires when it waits. */
 export function sway(t, held) {
@@ -162,7 +162,7 @@ export function createDarts(options) {
   g.stats = () => tallies(players, [['Hits', (p) => of(p.hits, p.thrown)], ['Best turn', (p) => p.best], ['Bullseyes', 'bull'], ['Triples', 'treble'], ['Ducks and gold', 'special'], ['All hit in a turn', 'hat'], ['Busts', 'bust']]);
   g.result = () => (g.phase !== 'over' ? null : down
     ? g.table((p) => p.score, (p) => (p.score ? `${p.score} left` : `out in ${p.thrown} darts`), () => (players[0].score ? `${players[0].score} left` : `Out in ${players[0].thrown} darts`))
-    : g.table((p) => p.score, (p) => (party ? `${p.score} points, ${p.hits} of ${p.thrown} hit` : `${p.score}, best turn ${p.best}`), (s) => `${s} points`));
+    : g.table((p) => p.score, (p) => (party ? `${p.score} points, ${p.hits} of ${p.thrown} hit` : `${p.score} points, best turn ${p.best}`), (s) => `${s} points`));
   g.frame = () => {
     const s = g.aim ? sway(g.clock, g.clock - g.aim.from) : null;
     return { ...g.common(), round: g.round, score: players.map((p) => p.score), taken: g.taken, stage: g.stage(), lucky: g.lucky, goal: g.goals(), note: g.note, stuck: g.stuck.map((d) => [...d]),

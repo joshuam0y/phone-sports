@@ -2,6 +2,7 @@
 // Metres: x to the right, z away from the players, y up. A disc leaves along `face` and bends toward the side it was tilted to.
 import { clamp, createMatch, gauss, lerp, num, round } from './match.js';
 import { add, most, of, tallies } from '../tally.js';
+import { far } from '../units.js';
 
 export const MODES = [{ id: 'rings', name: 'Ring party' }, { id: 'course', name: 'Disc golf' }];
 export const FLIGHT = { bend: 0.42, wind: 0.055, speed: 18, far: 62, field: 27 }; // how far a full tilt and a wind of 1 carry it sideways, as a share of the way; m/s; metres
@@ -108,7 +109,7 @@ export function createFrisbee(options) {
     if (slip * d.line.range < 1.7) return;
     if (wet(now.x, now.z, h.pond)) { let s = d.s; const q = {}; do { s -= 0.02; flyAt(d.line, d.bank, d.wind, s, q); } while (s > 0.05 && wet(q.x, q.z, h.pond)); flyAt(d.line, d.bank, d.wind, Math.max(0, s - 1.6 / d.line.range), q); g.splash = [round(now.x), round(now.z)]; return rest(p, q.x, q.z, 'splash', 'Splash! Throw again from the shore'); }
     const left = Math.hypot(now.x - bx, now.z - bz); rest(p, now.x, now.z);
-    g.event('land', '', p.id); g.event('feel', `hit|${left < 9 ? `So close! ${Math.round(left)} m to go` : `${Math.round(left)} m to go`}`, p.id);
+    g.event('land', '', p.id); g.event('feel', `hit|${left < 9 ? 'So close! ' : ''}${far(left)} to go`, p.id);
   }
 
   const begin = () => { g.time = 0; g.go('intro'); if (course) { tee(); g.event('turn', `Hole ${g.stage + 1}: ${hole().name}`); } else { players.forEach((p, i) => { p.line = lineUp(i); p.disc = null; p.on = 0; p.wait = 0; }); setRings(); g.left = ROUND; g.event('turn', STAGES[g.stage].name); } };
@@ -152,7 +153,7 @@ export function createFrisbee(options) {
   g.par = () => HOLES.slice(0, g.stages).reduce((a, h) => a + h.par, 0);
   g.soloScore = () => players[0].score;
   g.show = (s) => (course ? `${s} throws` : `${s}`);
-  g.stats = () => tallies(players, course ? [['Baskets', 'baskets'], ['In one throw', 'aces'], ['Under par', 'birdies'], ['Longest basket', (p) => (p.tally?.long > 0 ? `${p.tally.long} m` : '')]] : [['Rings', (p) => of(p.tally?.rings ?? 0, p.tally?.throws ?? 0).replace(/ of .*/, '')], ['Throws', 'throws'], ['Gold rings', 'gold'], ['Two in one throw', 'combos']]);
+  g.stats = () => tallies(players, course ? [['Baskets', 'baskets'], ['Holes in one', 'aces'], ['Under par', 'birdies'], ['Longest basket', (p) => (p.tally?.long > 0 ? far(p.tally.long) : '')]] : [['Rings', (p) => of(p.tally?.rings ?? 0, p.tally?.throws ?? 0).replace(/ of .*/, '')], ['Throws', 'throws'], ['Gold rings', 'gold'], ['Two in one throw', 'combos']]);
   const par = (s) => { const d = s - g.par(); return d ? `${Math.abs(d)} ${d < 0 ? 'under' : 'over'} par` : 'par'; };
   g.result = () => (g.phase !== 'over' ? null : course ? g.table((p) => p.score, (p) => `${p.score} throws, ${par(p.score)}`, (s) => `${s} throws, ${par(s)}`) : g.table((p) => p.score, (p) => `${p.score} points`, (s) => `${s} points`));
   g.frame = () => ({ ...g.common(), stage: g.stage, left: round(g.left), wind: g.wind, score: players.map((p) => p.score), card: players.map((p) => p.card[g.stage] ?? 0), holed: players.map((p) => (p.holed ? 1 : 0)),

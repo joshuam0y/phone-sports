@@ -239,7 +239,7 @@ function introduce() {
 }
 if (!watching) setInterval(() => { findHomes(); introduce(); }, 1000);
 /** The players at this computer, or null when that makes no difference. */
-const stands = createWatch(), fanRow = createFanRow($('fans'), { player: (id) => game.players.find((p) => p.id === id), draw: (a) => drawAvatar(cleanAvatar(a)) });
+const stands = createWatch(), fanRow = createFanRow($('fans'), { player: (id) => game.players.find((p) => p.id === id), draw: (a, color) => drawAvatar(cleanAvatar(a), color) });
 /** In the room while others play: sitting out, or came in later. */
 const isFan = (id) => { const p = game.players.find((q) => q.id === id), on = arcade.playing(); return Boolean(p && on && p.connected !== false && !on.includes(id)); };
 /** What a waiting person's phone shows. Whom to follow can only be picked when nobody at their computer plays. */
@@ -1013,7 +1013,7 @@ function paintCard() {
   }));
   paintStats($('cardStats'), final ? cleanStats(rules.golfStats(game.players.filter((p) => p.golfOut !== 'start')), game.players.map((p) => p.id)) : null, (id) => game.players.find((p) => p.id === id));
   const boss = game.players.find((p) => p.id === leader)?.name ?? 'The host';
-  $('cardWait').textContent = final ? `${boss} goes on, on the phone` : `${boss} starts the next hole on the phone`;
+  $('cardWait').textContent = final ? `${boss} chooses what is next on the phone` : `${boss} starts the next hole on the phone`;
 }
 
 // ---------- main loop ----------

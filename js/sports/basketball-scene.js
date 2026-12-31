@@ -98,7 +98,7 @@ export function createBasketballScene(canvas, { players, heats = 1, place = 0 })
     for (const q of trails) if (!q.seen) q.clear();
     for (const m of pops) if (m.age < 1) { m.age += dt; m.visible = m.age < 1; m.position.y += dt * 0.9; m.material.opacity = 1 - smooth(0.6, 1, m.age); }
     court.end(); dots.count = dotted; dots.instanceMatrix.needsUpdate = true; dots.instanceColor.needsUpdate = true;
-    court.score(f.left, players.map((p, i) => [p.name, f.score[i], p.color]), f.ph === 'pick' ? 'Pick your money rack' : (f.heats ?? heats) > 1 ? `Group ${Math.round(f.heat) + 1} of ${Math.round(f.heats ?? heats)}` : 'Best possible: 40');
+    court.score(f.left, players.map((p, i) => [p.name, f.score[i], p.color]));
 
     // ---- camera: over the shoulder of one shooter, or the whole arc when several shoot
     const cut = !shown || (enter && f.ph === 'intro'); hot = Math.max(-9, hot - dt);

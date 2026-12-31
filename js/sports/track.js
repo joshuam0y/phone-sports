@@ -68,7 +68,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
           const energy = Math.max(0, Math.min(1, f.men.find((r) => r[0] === i)?.[10] ?? m.energy));
           text = Math.round(energy * 100) + '%';
         }
-        return { name: f.event === 'relay' ? g.teams[i].name : g.cast[i].name, color: f.event === 'relay' ? g.teams[i].color : g.cast[i].color, text, active: race ? f.ph === 'race' : i === f.cur, off: m.person >= 0 && !f.on[m.person] };
+        return { name: f.event === 'relay' ? g.teams[i].name : g.cast[i].name, color: f.event === 'relay' ? g.teams[i].color : g.cast[i].color, text, active: race ? f.ph === 'race' : i === f.cur, off: m.person >= 0 && !f.on[m.person], done: m.person < 0 }; // computers never have a turn
       });
       let prompt = '';
       if (f.ph === 'intro') prompt = e.how;
@@ -83,7 +83,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const slot = slotOf(p), f = g.frame(), e = EVENTS[f.event], race = !e.field;
       const m = g.men[slot];
       const best = single && g.players.length >= 1 ? readBests()[g.plan[0]] : undefined;
-      const status = [f.event === '400' && f.ph === 'race' && m.time === null ? 'Energy ' + Math.round(m.energy * 10) * 10 + '%' : '', f.of > 1 ? `${m.pts} pts` : '', best !== undefined ? `Your best ${show(g.plan[0], best)}` : ''].filter(Boolean).join(' · ');
+      const status = [f.event === '400' && f.ph === 'race' && m.time === null ? 'Energy ' + Math.round(m.energy * 10) * 10 + '%' : '', f.of > 1 ? `${m.pts} points` : '', best !== undefined ? `Your best ${show(g.plan[0], best)}` : ''].filter(Boolean).join(' · ');
       if (g.phase === 'over') return { prompt: 'Game over', status };
       if (f.event === 'relay') {
         const turn = g.relayTurn(slot);

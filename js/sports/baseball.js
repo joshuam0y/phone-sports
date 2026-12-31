@@ -6,7 +6,9 @@ import { Mirror } from './baseball-kit.js';
 
 export const SPORTS = [{ id: 'baseball', name: 'Baseball', blurb: 'Swing for the lighthouse at Harbour Park.', controller: 'bat', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
-const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const count = (n, word, more = `${word}s`) => `${n} ${n === 1 ? word : more}`;
+
+const nth = (n) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
 
 /** Two small drawings over the game, made from the frame alone, so that every computer shows the same:
  * the bases with who stands on them, and how early or late the last swing was. */
@@ -101,10 +103,10 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
       const f = frame, prompt = f.ph === 'ready' || f.ph === 'windup' ? (f.pit >= 0 && f.aim ? `${g.players[f.pit].name}, point at your spot, then throw` : f.bat >= 0 ? `${batName(f)}, watch the ring` : 'Here comes the pitch') : f.ph === 'pitch' ? (f.bat >= 0 ? 'Swing when the ring closes!' : speed(f)) : f.ph !== 'result' || f.play ? '' : !watching && f.bat >= 0 && f.swing && g.tip ? g.tip : derby ? '' : speed(f);
       if (derby) return {
         title: 'Home Run Derby', info: f.bat >= 0 && f.derby ? `Pitch ${Math.min(g.each, f.derby[f.bat][0] + (f.ph === 'result' ? 0 : 1))} of ${g.each}` : '',
-        scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: `${f.derby[i][1]} HR`, active: i === f.bat, off: !f.on[i] })), prompt,
+        scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: count(f.derby[i][1], 'home run'), active: i === f.bat, off: !f.on[i], done: f.derby[i][0] >= g.each })), prompt,
       };
       return {
-        title: `${f.half ? 'Bottom' : 'Top'} of inning ${f.inn}`, info: `${count(f.b, 'ball')}, ${count(f.s, 'strike')}, ${f.outs} out`,
+        title: `${f.half ? 'Bottom' : 'Top'} of the ${nth(f.inn)}`, info: `${count(f.b, 'ball')}, ${count(f.s, 'strike')}, ${f.outs} out`,
         scores: g.teams.map((t, i) => ({ name: t.short, color: t.color, text: String(f.runs[i]), active: i === f.half, off: t.members.length > 0 && t.members.every((k) => !f.on[k]) })), prompt,
       };
     },
@@ -112,7 +114,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
       const p = g.players.find((q) => q.id === id), out = { yourTurn: false, detect: null, prompt: 'Watch the big screen', status: '', buttons: [] };
       if (!p) return out;
       const i = g.players.indexOf(p); out.handed = p.side > 0 ? 'right' : 'left';
-      out.status = derby ? `${p.homers} home run${p.homers === 1 ? '' : 's'}, ${g.each - p.pitches} pitches left` : g.teams.map((t) => `${t.short} ${t.runs}`).join(' : ');
+      out.status = derby ? `${count(p.homers, 'home run')}, ${count(g.each - p.pitches, 'pitch', 'pitches')} left` : g.teams.map((t) => `${t.short} ${t.runs}`).join(' : ');
       if (g.phase === 'over') { out.prompt = 'Game over'; return out; }
       if (g.seat.bat === i) {
         Object.assign(out, { yourTurn: true, detect: 'bat', prompt: g.phase === 'change' || g.phase === 'intro' ? 'You are up! Hold the phone like a bat' : 'Swing when the ring closes' });

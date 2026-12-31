@@ -252,7 +252,7 @@ export function swing(m, id, msg = {}, lagSec = 0) {
   if (k.kind === 'spike' && err < 0 && m.time - p.leapAt < FLICK) return 'setup'; // still the flick up of the jump
   const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && k.t - p.leapAt > LEAP.first - Math.max(0, err) && k.t - p.leapAt < LEAP.counts;
   const q = clamp(1 - 0.6 * e * e, 0.2, 1), good = Math.abs(e) < 0.3;
-  const step = leaping ? stepOf(power) : null, label = k.kind === 'spike' ? (leaping ? (good && step === 'normal' ? 'Perfect spike!' : SPIKES[step]) : 'Over!') : k.dive ? 'What a dig!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
+  const step = leaping ? stepOf(power) : null, label = k.kind === 'spike' ? (leaping ? (good && step === 'normal' ? 'Perfect spike!' : SPIKES[step]) : 'Over!') : k.dive ? 'What a save!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
   k.hit = { at: m.time, q, power, e, leaping, label, step, aim: leaping ? p.leapAim ?? 0 : 0 }; // turned to at the jump: the swing itself twists the arm
   if (m.time >= k.t) play(m);
   return 'hit';

@@ -16,8 +16,8 @@ function contest(g) {
   const solo = g.players.length === 1;
   return {
     hud: (f) => ({
-      title: 'Three point contest', info: f.heats > 1 && f.ph !== 'pick' ? `Group ${f.heat + 1} of ${f.heats}` : '', clock: f.ph === 'intro' || f.ph === 'play' ? f.left : null,
-      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: f.ph === 'play' && p.heat === f.heat, off: !f.on[i] })),
+      title: 'Three point contest', info: f.heats > 1 && f.ph !== 'pick' ? `Group ${f.heat + 1} of ${f.heats}` : 'A perfect score is 40', clock: f.ph === 'intro' || f.ph === 'play' ? f.left : null,
+      scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: f.ph === 'play' && p.heat === f.heat, off: !f.on[i], done: true })),
       prompt: f.ph === 'pick' ? 'Pick your money rack on your phone' : f.ph === 'intro' ? 'Flick up to jump, then flick forward' : f.ph === 'play' && solo && f.aim[0] ? coach(f.aim[0]) : '',
     }),
     phone(p) {

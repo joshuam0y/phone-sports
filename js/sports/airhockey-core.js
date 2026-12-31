@@ -191,7 +191,7 @@ export function createAirHockey(options) {
   // Alone: how many goals better than the computer.
   g.soloScore = () => g.score[0] - g.score[1];
   g.show = (s) => (s > 0 ? `won by ${s}` : s < 0 ? `lost by ${-s}` : 'a tie');
-  g.stats = () => tallies(players, [['Goals', 'goals'], ['Saves', 'saves'], ['Hits', 'hits'], ['Fastest shot', (p) => (p.tally?.fast ? `${p.tally.fast} km/h` : '')]]);
+  g.stats = () => tallies(players, [['Goals', 'goals'], ['Saves', 'saves'], ['Hits', 'hits'], ['Fastest shot', (p) => (p.tally?.fast ? `${Math.round(p.tally.fast * 0.621)} mph` : '')]]);
   g.result = () => {
     if (g.phase !== 'over') return null;
     const w = g.winner, order = w === 1 ? [1, 0] : [0, 1], ids = (s) => sides[s].filter((i) => i >= 0).map((i) => players[i].id), many = (s) => ids(s).length > 1;

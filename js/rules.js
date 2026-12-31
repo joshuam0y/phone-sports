@@ -3,7 +3,7 @@ import { ALL_COURSES, COURSES, heightAt, surfaceAt } from './course.js';
 import { far, shotParts, yards } from './units.js';
 import { CONTESTS, contestOf, contestPlaces, contestResult, contestWords } from './golf-games.js';
 import { CLUBS, launch, suggestAim, suggestClub } from './physics.js';
-import { add, most, got, tallies } from './tally.js';
+import { add, most, got, percent, tallies } from './tally.js';
 
 export const MAX_PLAYERS = 8;
 /** One for everybody, in the order people join. Picked to stay apart for colour-blind eyes too; white text reads on all. */
@@ -264,13 +264,14 @@ function restMessage(hole, p, went) {
 
 /** What this shot adds to the table at the end. */
 function count(hole, p, ball) {
+  if (p.strokes === 1 && !hole.mini) add(p, 'tees');
   if (ball.mode === 'water' || ball.mode === 'out') return add(p, ball.mode === 'water' ? 'water' : 'out');
   const holed = ball.mode === 'holed', at = holed ? hole.cup : ball;
   if (p.club !== 'putter') most(p, 'far', Math.round(Math.hypot(at.x - p.pos.x, at.z - p.pos.z)));
-  if (holed) { if (p.strokes === 1) add(p, 'aces'); if (p.strokes < hole.par) add(p, 'birdies'); else if (p.strokes === hole.par) add(p, 'pars'); }
+  if (holed) { if (p.strokes === 1) { add(p, 'aces'); add(p, 'good'); } if (p.strokes < hole.par) add(p, 'birdies'); else if (p.strokes === hole.par) add(p, 'pars'); }
   else { const where = surfaceAt(hole, ball.x, ball.z); if (where === 'bunker') add(p, 'sand'); if (p.strokes === 1 && (where === 'fairway' || where === 'green')) add(p, 'good'); }
 }
-export const golfStats = (players) => tallies(players, [['Holes in one', 'aces'], ['Under par', 'birdies'], ['Pars', 'pars'], ['Good tee shots', 'good'], ['Longest shot', (p) => (got(p, 'far') ? `${yards(got(p, 'far'))} yd` : '')], ['Putts', 'putts'], ['Bunkers', 'sand'], ['In the water', 'water'], ['Out of bounds', 'out']]);
+export const golfStats = (players) => tallies(players, [['Holes in one', 'aces'], ['Under par', 'birdies'], ['Pars', 'pars'], ['Fairways hit', (p) => percent(got(p, 'good'), got(p, 'tees'))], ['Longest shot', (p) => (got(p, 'far') ? `${yards(got(p, 'far'))} yd` : '')], ['Putts', 'putts'], ['Bunkers', 'sand'], ['In the water', 'water'], ['Out of bounds', 'out']]);
 
 /** A shot of a quick game: back to the tee, with its distance written down. */
 function finishTry(game, hole, p, ball) {

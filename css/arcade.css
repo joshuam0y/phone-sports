@@ -20,6 +20,8 @@
 .ac-replay::before { content:""; display:inline-block; width:.7em; height:.7em; margin-right:.5em; border-radius:50%; background:var(--flag); animation:rec 1s infinite; } @keyframes rec { 50% { opacity:.2; } }
 :is(#arcadeHud[data-replay] .ac-replay,body[data-replay] #golfReplay) { display:block; } body[data-replay] #hud, #arcadeHud[data-replay] ~ #toast, body[data-replay] #toast { visibility:hidden; } #arcadeHud[data-replay] :is(.ac-title,.ac-scores,.ac-prompt,.ac-corner) { visibility:hidden; }
 
+/* Big words lie low where the thing to look at is high up: the hoop and the dartboard. */
+#arcadeHud:is([data-sport=basketball],[data-sport=darts]) ~ #toast { top:auto; bottom:15%; }
 /* Who is up and who is next. Eight rows stay small enough to keep off the game. */
 .ac-scores li b { font-weight:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 :is(.ac-scores,#scores) li.now { margin:0 -8px; padding:0 8px; border-radius:8px; background:#ffc36b38; color:var(--ink); }

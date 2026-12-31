@@ -31,7 +31,7 @@ export function scoreCard(rolls, count = 10) {
     if (own.length && !complete) { index = f; fresh = full; }
     if (complete) { index = Math.min(f + 1, count - 1); fresh = true; done = last; }
   }
-  return { frames, total, done, index, fresh };
+  return { frames, total, soFar: total + sum(frames.filter((f) => f.total === null).flatMap((f) => f.rolls)), done, index, fresh }; // soFar: with the pins of frames that still wait for their extra balls
 }
 
 export const BONUS = 5; // the short game: extra for a strike
@@ -44,7 +44,7 @@ export function shortCard(rolls, count) {
     total += p + (p === 10 ? BONUS : 0);
     return { rolls: [p], marks: [p === 10 ? 'X' : p ? String(p) : '-'], total };
   });
-  return { frames, total, done: rolls.length >= count, index: Math.min(rolls.length, count - 1), fresh: true };
+  return { frames, total, soFar: total, done: rolls.length >= count, index: Math.min(rolls.length, count - 1), fresh: true };
 }
 export const cardFor = (mode) => (mode === 'short' ? shortCard : scoreCard);
 
@@ -200,13 +200,13 @@ export function createBowling({ mode = 'full', players, random = Math.random, pi
     };
   };
 
-  g.stats = () => tallies(g.players, [['Strikes', 'strikes'], ['Spares', 'spares'], ['Strikes in a row', 'row'], ['Pins down', 'pins'], ['First ball', (p) => (p.tally?.firsts ? (p.tally.firstPins / p.tally.firsts).toFixed(1) : '')], ['Splits', 'splits'], ['No pins', 'gutters']]);
+  g.stats = () => tallies(g.players, [['Strikes', 'strikes'], ['Spares', 'spares'], ['Strikes in a row', 'row'], ['Pins down', 'pins'], ['First ball average', (p) => (p.tally?.firsts ? (p.tally.firstPins / p.tally.firsts).toFixed(1) : '')], ['Splits', 'splits'], ['Balls that missed', 'gutters']]);
   g.result = () => {
     if (g.phase !== 'over') return null;
     const totals = g.players.map((p) => card(p).total), best = Math.max(...totals), wins = totals.filter((t) => t === best).length;
     return {
       title: g.players.length === 1 ? `${best} points` : wins > 1 ? 'A tie!' : `${g.players[totals.indexOf(best)].name} wins!`,
-      rows: g.players.map((p, i) => ({ name: p.name, text: String(totals[i]), winner: totals[i] === best })).sort((a, b) => b.text - a.text),
+      rows: g.players.map((p, i) => ({ name: p.name, text: `${totals[i]} points`, winner: totals[i] === best })).sort((a, b) => parseInt(b.text) - parseInt(a.text)),
     };
   };
   g.card = card;

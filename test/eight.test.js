@@ -96,7 +96,7 @@ test('bowling for a crowd: one ball a turn, every pin counts, a strike gives fiv
   const g = createBowling({ mode: 'short', players: people(8), random: rng(1), pinfall: (up) => up }), turns = [];
   play(g, () => { if (g.phase === 'ready') { turns.push(g.turn); assert.equal(g.pins.length, 10); g.input(g.current.id, { t: 'bowl', power: 0.7, spin: 0, angle: 0 }); } });
   assert.deepEqual(turns, [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
-  assert.equal(g.result().rows[0].text, '45');
+  assert.equal(g.result().rows[0].text, '45 points');
 });
 
 test('a crowd counts down from 101, and somebody can get there', () => {
@@ -192,6 +192,7 @@ test('who is next on the scoreboard', () => {
   assert.equal(upNext(rows), 0);
   assert.equal(upNext(rows.map((r) => ({ ...r, active: true }))), -1);
   assert.equal(upNext(rows.slice(5, 7)), -1);
+  assert.equal(upNext(rows.map((r, i) => ({ ...r, done: i < 6 }))), -1, 'nobody is next when only the last one still has a turn');
 });
 
 test('a tournament with eight uses the short versions and lists everybody', () => {

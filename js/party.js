@@ -114,7 +114,7 @@ export function createParty({ watching, players, aliasOf, canPlan, play, begin =
     box.hidden = !a;
     if (!a) { box.replaceChildren(); return; }
     const who = el('div', 'aw-who'), medal = el('div', 'aw-medal'), words = el('div', 'aw-words'), sport = a.sport && sportById(a.sport);
-    who.append(drawAvatar(a.avatar)); medal.innerHTML = sport ? iconOf(sport) : STAR; // our own drawings
+    who.append(drawAvatar(a.avatar, a.color)); medal.innerHTML = sport ? iconOf(sport) : STAR; // our own drawings
     medal.style.setProperty('--c', sport?.color ?? '#b3246b'); box.style.setProperty('--c', a.color);
     words.append(el('small', '', `Award ${a.i + 1} of ${a.of}`), el('h2', '', a.title), el('b', '', a.name), el('p', '', a.words));
     const card = el('div', 'aw-card'); card.append(who, medal, words); box.replaceChildren(card);

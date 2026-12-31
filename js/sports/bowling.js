@@ -48,14 +48,14 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
       const f = frame, p = g.players[f.turn], c = card(f.rolls[f.turn], g.frames), wait = Math.ceil(75 - f.t);
       return {
         title: `${short ? 'Ball' : 'Frame'} ${(f.ph === 'result' ? card(f.rolls[f.turn].slice(0, -1), g.frames) : c).index + 1} of ${g.frames}`, info: f.ph === 'result' && f.last ? f.last[1] : c.fresh ? 'All ten pins' : `${f.pins.length} pin${f.pins.length === 1 ? '' : 's'} left`,
-        scores: g.players.map((q, i) => ({ name: q.name, color: q.color, text: String(card(f.rolls[i], g.frames).total), active: i === f.turn, off: !f.on[i] })),
+        scores: g.players.map((q, i) => ({ name: q.name, color: q.color, text: String(card(f.rolls[i], g.frames).soFar), active: i === f.turn, off: !f.on[i], done: card(f.rolls[i], g.frames).done })),
         prompt: f.ph === 'ready' ? (wait <= 15 ? `${p.name}, bowl within ${wait} seconds` : `${p.name}, aim and swing`) : f.ph === 'intro' ? `${p.name} is up` : '',
       };
     },
     phoneState(id) {
       const p = g.players.find((q) => q.id === id), out = { yourTurn: false, detect: null, prompt: 'Watch the big screen', status: '', buttons: [] };
       if (!p) return out;
-      out.status = `Score ${g.card(p).total}`;
+      out.status = `${g.card(p).soFar} points`;
       if (g.phase === 'over') { out.prompt = 'Game over'; return out; }
       if (p !== g.current) { out.prompt = `${g.current.name} is bowling`; return out; }
       const ready = g.phase === 'ready';

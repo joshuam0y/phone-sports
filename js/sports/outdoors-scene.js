@@ -1,5 +1,6 @@
 // Fishing on the big screen: a pier over a lake.
 import { clockText } from '../clock.js';
+import { inches, pounds } from '../units.js';
 import { THREE, Stage, pose, sign, text } from './baseball-kit.js';
 import { createCast, DAY, paintSky } from './scenery.js';
 import { buildLake, makeFish } from './outdoors-scenery.js';
@@ -167,8 +168,8 @@ export function createOutdoorsScene(canvas, { players }) {
         let d;
         if (state === 'show') {
           d = kind === BOOT
-            ? { first: info.fun + '!', second: cm + ' cm. Phew, stinky!', catch: true }
-            : { first: (kind === GIANT ? 'RARE! ' : '') + info.fun + '!', second: cm + ' cm  ·  ' + s[6] + ' kg', catch: true };
+            ? { first: info.fun + '!', second: inches(cm) + '. Phew, stinky!', catch: true }
+            : { first: (kind === GIANT ? 'RARE! ' : '') + info.fun + '!', second: inches(cm) + '  ·  ' + pounds(s[6]), catch: true };
         } else if (s[4] >= 0.72) {
           d = { first: 'Stop reeling!', second: 'Let the line loosen', pull };
         } else if (pull) {

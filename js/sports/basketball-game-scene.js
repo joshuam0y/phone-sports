@@ -63,7 +63,7 @@ export function createHoopsScene(canvas, { bodies, teams, ends, place = 0 }) {
     for (let k = 0; k < trails.length; k++) { if (mode === M.shot && k === own && by > 2) trails[k].push(v.set(bx, by, bz), 0.1); else if (mode !== M.shot) trails[k].clear(); }
     if (pop.age < 1.3) { pop.age += dt; pop.visible = pop.age < 1.3; pop.position.y += dt * 0.5; const k = 1 + 0.5 * (1 - smooth(0, 0.16, pop.age)); pop.scale.set(2.5 * k, 0.78 * k, 1); pop.material.opacity = 1 - smooth(0.95, 1.3, pop.age); }
     court.end();
-    court.score(f.left, teams.map((q, i) => [q.short, f.score[i], q.color]), f.sudden ? 'Next basket wins' : ends);
+    court.score(f.left, teams.map((q, i) => [q.short, f.score[i], q.color]));
 
     // ---- camera: behind the play, closer when somebody goes up, right under the rim for a dunk
     const enter = f.ph !== last; last = f.ph; close = lerp(close, mode === M.dunk ? 1 : mode === M.shot ? 0.45 : 0, clamp(dt * 5, 0, 1));

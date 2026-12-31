@@ -59,7 +59,8 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
   const me = (id) => m.players.find((p) => p.human && p.id === id);
   const color = (t) => (m.players.find((p) => p.team === t && p.human) || m.players.find((p) => p.team === t)).color;
   const RULE = !cup ? '' : sportId === 'tennis' ? 'One game wins' : `First to ${rules.target}`;
-  const points = (t) => (sportId === 'tennis' ? `${m.games[t]} games · ${tennisPoints(m.score, t)}` : String(m.score[t]));
+  const many = (n) => `${n} game${n === 1 ? '' : 's'}`;
+  const points = (t) => (sportId === 'tennis' ? `${many(m.games[t])} · ${tennisPoints(m.score, t)}` : String(m.score[t]));
 
   /** Which side to get ready on, for the person the ball is coming to. */
   function call() {
@@ -129,7 +130,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       const p = me(playerId), out = { yourTurn: false, detect: null, prompt: 'Watch the big screen', status: '', buttons: [] };
       if (!p) return out;
       out.handed = p.left ? 'left' : 'right';
-      out.status = `${points(p.team)} : ${points(1 - p.team)}`;
+      out.status = sportId === 'tennis' ? `${tennisPoints(m.score, p.team)} : ${tennisPoints(m.score, 1 - p.team)}${cup ? '' : ` · games ${m.games[p.team]} : ${m.games[1 - p.team]}`}` : `${points(p.team)} : ${points(1 - p.team)}`;
       if (m.phase === 'over') { out.prompt = m.winner === p.team ? 'You won!' : 'You lost this one'; return out; }
       out.detect = 'racket';
       if (sportId === 'badminton') out.leap = m.phase === 'rally';
@@ -152,7 +153,7 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     stats: () => (watching ? null : statsOf(roster)),
     result() {
       if (m.phase !== 'over') return null;
-      return { title: endWords(m, !watching), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: sportId === 'tennis' ? `${m.games[t]} games` : `${m.score[t]} points`, winner: m.winner === t })) };
+      return { title: endWords(m, !watching), rows: [0, 1].map((t) => ({ name: teamName(m, t), text: sportId === 'tennis' ? many(m.games[t]) : `${m.score[t]} points`, winner: m.winner === t })) };
     },
     snapshot: () => (cup ? { ...pack(m), pair } : pack(m)),
     applySnapshot(s) {

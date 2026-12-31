@@ -3,7 +3,7 @@
 // faces the net: lx = s*x (positive = that team's right), lz = s*z (distance from the net), s = +1 / -1.
 // Air drag is linear, so a flight has a closed form: the whole future of a shot is known when it is hit.
 // That makes lag compensation, watching screens and "where will it be?" questions simple.
-import { add, most, got, of, tallies } from '../tally.js';
+import { add, most, got, percent, tallies } from '../tally.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -175,7 +175,7 @@ function note(m, type, e) {
   if (type === 'point' && e.shots) for (const q of m.players) most(real(q), 'long', e.shots);
 }
 /** people: everybody in the match, also those who are not on the court right now. */
-export const statsOf = (people) => tallies(people, [['Aces', 'aces'], ['Good serves', (p) => of(got(p, 'serves') - got(p, 'faults'), got(p, 'serves'))], ['Returns', 'returns'], ['Winners', 'winners'], ['Smashes', 'smashes'], ['Jump smashes', 'jumps'], ['Swings missed', 'missed'], ['Out or net', 'errors'], ['Longest rally', 'long']]);
+export const statsOf = (people) => tallies(people, [['Aces', 'aces'], ['Serves in', (p) => percent(got(p, 'serves') - got(p, 'faults'), got(p, 'serves'))], ['Balls hit back', 'returns'], ['Winners', 'winners'], ['Smashes', 'smashes'], ['Jump smashes', 'jumps'], ['Swings missed', 'missed'], ['Out or net', 'errors'], ['Longest rally', 'long']]);
 const emit = (m, type, data = {}) => { note(m, type, data); m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
 const seatOf = (team, place) => team + 2 * place;
 const gauss = (m) => Math.sqrt(-2 * Math.log(1 - m.random())) * Math.cos(2 * Math.PI * m.random());

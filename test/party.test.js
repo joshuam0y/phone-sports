@@ -101,7 +101,7 @@ test('fishing: cast, wait for the bite, pull up, reel it in, and the weight coun
   until(g, (q) => q.phase === 'over', TIME.fish + 10);
   const r = g.result();
   assert.equal(r.rows.length, 1);
-  assert.match(r.rows[0].text, /kg, 1 caught/);
+  assert.match(r.rows[0].text, /lb, 1 caught/);
 });
 
 test('fishing: pulling up before the bite loses the fish, and a missed bite swims away', () => {
@@ -216,5 +216,5 @@ test('both: fishing first, then hunting, and the scores add up', () => {
   shootAt(g, good);
   assert.ok(p.huntPts > 0);
   until(g, (q) => q.phase === 'over', TIME.both);
-  assert.match(g.result().rows[0].text, /kg \+ \d+ points/);
+  assert.match(g.result().rows[0].text, /lb \+ \d+ points/);
 });

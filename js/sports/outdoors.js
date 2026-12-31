@@ -2,10 +2,11 @@
 import { createOutdoors, FIGHT, BOOT } from './outdoors-core.js';
 import { createOutdoorsScene } from './outdoors-scene.js';
 import { createShell } from './shell.js';
+import { inches, pounds } from '../units.js';
 
 const HUNT_HELP = 'Point your phone at the screen. Flick up to shoot.';
 
-export const SPORTS = [{ id: 'fishing', name: 'Fishing', controller: 'rod', minPlayers: 1, maxPlayers: 8, modes: [{ id: 'fish', name: 'Most weight' }] }];
+export const SPORTS = [{ id: 'fishing', name: 'Fishing', controller: 'rod', minPlayers: 1, maxPlayers: 8, modes: [{ id: 'fish', name: 'Heaviest catch' }] }];
 
 export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started, game }) {
   const g = game ?? createOutdoors({ mode, players, random }), view = createOutdoorsScene(canvas, { players: g.players });
@@ -30,15 +31,15 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     hud: (f) => {
       const hunt = f.part === 'hunt';
       return {
-        title: `${hunt ? 'Hunting' : 'Fishing'}${g.mode === 'both' ? ' · Both' : ''}`, clock: f.left, info: hunt ? 'Leave the ones with a ribbon alone' : 'Most weight wins',
-        scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: g.mode === 'fish' ? `${f.kg[i].toFixed(1)} kg` : g.mode === 'hunt' ? `${f.huntPts[i]}` : `${f.kg[i].toFixed(1)} kg + ${f.huntPts[i]}`, active: false, off: !f.on[i] })),
-        prompt: f.ph !== 'play' ? '' : hunt ? HUNT_HELP : 'Flick to cast, pull up when the float goes under, circle to reel',
+        title: `${hunt ? 'Hunting' : 'Fishing'}${g.mode === 'both' ? ' · Both' : ''}`, clock: f.left, info: hunt ? 'Leave the ones with a ribbon alone' : 'Heaviest catch wins',
+        scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: g.mode === 'fish' ? pounds(f.kg[i]) : g.mode === 'hunt' ? `${f.huntPts[i]}` : `${pounds(f.kg[i])} + ${f.huntPts[i]}`, active: false, off: !f.on[i] })),
+        prompt: f.ph !== 'play' ? '' : hunt ? HUNT_HELP : f.t < 9 && f.fish.some((q) => q[0] === 0) ? 'Flick your phone forward to cast' : '',
       };
     },
     phoneState(p) {
       const color = p.color, hunt = g.part() === 'hunt';
-      const kg = (Math.round(p.kg * 10) / 10).toFixed(1);
-      const status = g.mode === 'fish' ? `${kg} kg` : g.mode === 'hunt' ? `${p.huntPts} points` : `${kg} kg + ${p.huntPts}`;
+      const kg = pounds(p.kg);
+      const status = g.mode === 'fish' ? kg : g.mode === 'hunt' ? `${p.huntPts} points` : `${kg} + ${p.huntPts}`;
       if (g.phase === 'over') return { prompt: 'Game over', status };
       if (g.phase === 'intro') return { detect: hunt ? 'hunt' : 'rod', ...(hunt && { stroke: 'centre-intro' }), status, prompt: 'Get ready', pad: { icon: hunt ? 'sight' : 'cast', big: 'Get ready', small: hunt ? HUNT_HELP : 'Flick to cast', color } };
       if (hunt) return { yourTurn: true, detect: 'hunt', stroke: 'centre-hunt', status, prompt: HUNT_HELP, pad: { icon: 'sight', big: 'Aim!', small: HUNT_HELP, color } };
@@ -55,7 +56,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
         nibble: { icon: 'wait', big: 'Wait...', small: 'Just a nibble', color },
         bite: { icon: 'up', big: 'PULL UP!', small: 'Jerk the rod up', color },
         reel: { ...reelPad, fill: Math.min(1, p.prog), tension: Math.round(p.tension * 20) / 20 },
-        show: { icon: p.fish === BOOT ? 'boot' : 'fish', big: FIGHT[p.fish]?.fun ?? 'Caught!', small: p.fish === BOOT ? p.lastCm + ' cm. Phew! Toss it back' : p.lastCm + ' cm long, ' + p.lastKg + ' kg', color },
+        show: { icon: p.fish === BOOT ? 'boot' : 'fish', big: FIGHT[p.fish]?.fun ?? 'Caught!', small: p.fish === BOOT ? inches(p.lastCm) + '. Phew! Toss it back' : inches(p.lastCm) + ' long, ' + pounds(p.lastKg), color },
       };
       const pad = { ...pads[st], beat: [p.beat, p.tune] };
       return { yourTurn: st !== 'show' && st !== 'fly', detect: 'rod', stroke: st === 'cast' ? 'cast' : 'wait', status, prompt: pad.big, pad };

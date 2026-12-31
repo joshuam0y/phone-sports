@@ -57,7 +57,7 @@ const id = phoneId();
 let room = cleanCode(new URLSearchParams(location.search).get('room'));
 let roomFromLink = Boolean(room);
 let hasAvatar = Boolean(store.get('avatar'));
-let avatar = hasAvatar ? savedAvatar() : randomAvatar(Math.random, { full: true });
+let avatar = hasAvatar ? savedAvatar() : { ...randomAvatar(Math.random, { full: true }), shirt: 'mine' }; // a new person wears their own colour
 let screen = 'home';
 const screenOrientation = window.screen.orientation;
 
@@ -825,9 +825,10 @@ function paintThumbs() {
   for (const el of document.querySelectorAll('.thumb')) el.replaceChildren(drawAvatar(avatar));
 }
 
+const myShirt = () => getComputedStyle(document.documentElement).getPropertyValue('--me').trim();
 function paintAvatar() {
   if (preview) {
-    try { preview.setAvatar(avatar); return; } catch { closePreview(); }
+    try { preview.setAvatar(avatar, myShirt()); return; } catch { closePreview(); }
   }
   $('stage').replaceChildren(drawAvatar(avatar));
 }
@@ -842,7 +843,7 @@ async function openPreview() {
     canvas.style.visibility = 'hidden';
     $('stage').append(canvas);
     made = createAvatarPreview(canvas);
-    made.setAvatar(avatar);
+    made.setAvatar(avatar, myShirt());
     made.resize?.();
     canvas.style.visibility = '';
     $('stage').replaceChildren(canvas);
@@ -891,8 +892,8 @@ function paintMaker() {
       b.dataset.part = part;
       b.dataset.option = option;
       if (colors) {
-        b.style.setProperty('--c', option);
-        b.setAttribute('aria-label', `${PARTS[part]} ${i + 1}`);
+        b.style.setProperty('--c', option === 'mine' ? 'var(--me)' : option);
+        b.setAttribute('aria-label', option === 'mine' ? 'Your color' : `${PARTS[part]} ${i + 1}`);
       } else b.textContent = option[0].toUpperCase() + option.slice(1);
       b.setAttribute('aria-pressed', String(avatar[part] === option));
       return b;
@@ -938,7 +939,7 @@ $('choices').addEventListener('click', (e) => {
   if (b.dataset.color) {
     myColor = b.dataset.color; store.set('color', myColor);
     document.documentElement.style.setProperty('--me', myColor);
-    send({ t: 'color', color: myColor });
+    send({ t: 'color', color: myColor }); paintAvatar();
     for (const q of $('choices').querySelectorAll('button')) q.setAttribute('aria-pressed', String(q === b));
     return;
   }
