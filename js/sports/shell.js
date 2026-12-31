@@ -64,7 +64,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
         seen = n;
         if (kind === 'feel') { const [how, say] = text.split('|'); if (!watching && find(who)) send(who, { t: 'feel', kind: how, ...(say && { say }) }); continue; }
         view.event(kind, text, who, frame); if (great(kind, text, who, frame)) encore = 0.6; react(kind, text, who); sound?.hush?.(quietFor(kind)); sound?.announce?.(lineFor(id, kind, text)); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
-        if (text) toast(text, kind === 'big' || kind === 'over' ? 2300 : 1500);
+        if (text && !/^[\d\s|:,.-]+$/.test(text)) toast(text, kind === 'big' || kind === 'over' ? 2300 : 1500); // a bare number is for the scene, not for people
       }
       view.render(frame, dt);
       tick?.(frame, dt);

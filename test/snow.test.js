@@ -55,3 +55,10 @@ test('a friend at another computer: their own racer answers at once and stays wh
 test('the snow mountain stands behind its spot in the park and on no other game', () => {
   const spots = planPark(CATALOG.map((c) => c.id)), hill = hillOf(spots); assert.ok(hill); for (const s of spots) assert.ok(Math.hypot(s.x - hill.x, s.z - hill.z) > 12, s.id);
 });
+
+test('the count of gates and tricks never pops up as a bare number', async () => {
+  const { createShell } = await import('../js/sports/shell.js'), said = [], g = started({});
+  const shell = createShell({ id: 'snow', g, view: { render() {}, event() {} }, send() {}, toast: (t) => said.push(t), react() {}, hud: () => ({ info: '' }), phoneState: () => ({}) });
+  for (const text of ['7', '12', 'Race over!']) { g.event('gate', text, 0); shell.update(STEP); }
+  assert.deepEqual(said, ['Race over!']);
+});
