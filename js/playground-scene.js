@@ -11,24 +11,24 @@ const MID = (PITCH.z0 + PITCH.z1) / 2;
 /** On the painted ground. c: a 2D context in metres. */
 export function paintYard(c) {
   const W = YARD.x1 - YARD.x0, D = YARD.z1 - YARD.z0;
-  c.fillStyle = '#c9ab7c'; c.beginPath(); c.roundRect(YARD.x0 - 0.3, YARD.z0 - 0.3, W + 0.6, D + 0.6, 2.2); c.fill();
-  c.fillStyle = '#83d463'; c.beginPath(); c.roundRect(YARD.x0, YARD.z0, W, D, 2); c.fill();
-  c.fillStyle = '#f0dcb4'; c.beginPath(); c.roundRect(-GATE.half + 0.2, 8, GATE.half * 2 - 0.4, 19, 1.4); c.fill();
+  c.fillStyle = '#2fcfd0'; c.beginPath(); c.roundRect(YARD.x0 - 0.3, YARD.z0 - 0.3, W + 0.6, D + 0.6, 2.2); c.fill();
+  c.fillStyle = '#ffd9df'; c.beginPath(); c.roundRect(YARD.x0, YARD.z0, W, D, 2); c.fill();
+  c.fillStyle = '#fff4f7'; c.beginPath(); c.roundRect(-GATE.half + 0.2, 8, GATE.half * 2 - 0.4, 19, 1.4); c.fill();
   // the pitch
   const w = PITCH.x1 - PITCH.x0, d = PITCH.z1 - PITCH.z0;
-  for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#4fb350' : '#46a748'; c.fillRect(PITCH.x0 + w * i / 8, PITCH.z0, w / 8 + 0.02, d); }
+  for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#1fb0bb' : '#1aa2ae'; c.fillRect(PITCH.x0 + w * i / 8, PITCH.z0, w / 8 + 0.02, d); }
   c.strokeStyle = '#fffdf3'; c.lineWidth = 0.13; c.strokeRect(PITCH.x0, PITCH.z0, w, d);
   c.beginPath(); c.moveTo(PITCH.x0 + w / 2, PITCH.z0); c.lineTo(PITCH.x0 + w / 2, PITCH.z1); c.stroke();
   c.beginPath(); c.arc(PITCH.x0 + w / 2, MID, 1.7, 0, 7); c.stroke();
   for (const [x, s] of [[PITCH.x0, 1], [PITCH.x1, -1]]) c.strokeRect(Math.min(x, x + s * 2.2), MID - 3.4, 2.2, 6.8);
   // soft sand under the climb
-  c.fillStyle = '#f3dfa6'; c.beginPath(); c.roundRect(3, 14, 15.3, 12.4, 1.6); c.fill();
-  c.fillStyle = '#e8ce8a'; for (let i = 0; i < 90; i++) { c.beginPath(); c.arc(3.6 + (i * 7.13) % 14, 14.6 + (i * 3.77) % 11.2, 0.05 + (i % 3) * 0.03, 0, 7); c.fill(); }
+  c.fillStyle = '#ffc6cc'; c.beginPath(); c.roundRect(3, 14, 15.3, 12.4, 1.6); c.fill();
+  c.fillStyle = '#ffb0bc'; for (let i = 0; i < 90; i++) { c.beginPath(); c.arc(3.6 + (i * 7.13) % 14, 14.6 + (i * 3.77) % 11.2, 0.05 + (i % 3) * 0.03, 0, 7); c.fill(); }
   const disc = (x, z, r, color, word, size) => {
     c.fillStyle = '#fffdf3'; c.beginPath(); c.arc(x, z, r + 0.16, 0, 7); c.fill(); c.fillStyle = color; c.beginPath(); c.arc(x, z, r, 0, 7); c.fill();
     c.save(); c.translate(x, z); c.scale(0.01, 0.01); c.fillStyle = '#fff'; c.font = `800 ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word, 0, 4); c.restore();
   };
-  disc(START.x, START.z, START.r, '#2f9a4e', 'START', 48);
+  disc(START.x, START.z, START.r, '#0f8f96', 'START', 48);
 }
 
 export function buildYard(scene, solid) {
@@ -66,8 +66,8 @@ export function buildYard(scene, solid) {
   const n = 14, curve = (x) => { const k = (x - SLIDE.x0) / (SLIDE.x1 - SLIDE.x0); return SLIDE.h * k * k * (1.6 - 0.6 * k); };
   for (let i = 0; i < n; i++) {
     const a = SLIDE.x0 + (SLIDE.x1 - SLIDE.x0) * i / n, b = SLIDE.x0 + (SLIDE.x1 - SLIDE.x0) * (i + 1) / n, ya = curve(a), yb = curve(b), len = Math.hypot(b - a, yb - ya) + 0.03, tilt = Math.atan2(yb - ya, b - a), z = (SLIDE.z0 + SLIDE.z1) / 2;
-    add(new THREE.BoxGeometry(len, 0.1, SLIDE.z1 - SLIDE.z0).rotateZ(tilt).translate((a + b) / 2, (ya + yb) / 2 - 0.02, z), '#35b6e8');
-    for (const s of [SLIDE.z0, SLIDE.z1]) add(new THREE.BoxGeometry(len, 0.3, 0.1).rotateZ(tilt).translate((a + b) / 2, (ya + yb) / 2 + 0.12, s), '#ffd23f');
+    add(new THREE.BoxGeometry(len, 0.1, SLIDE.z1 - SLIDE.z0).rotateZ(tilt).translate((a + b) / 2, (ya + yb) / 2 - 0.02, z), '#39d6d0');
+    for (const s of [SLIDE.z0, SLIDE.z1]) add(new THREE.BoxGeometry(len, 0.3, 0.1).rotateZ(tilt).translate((a + b) / 2, (ya + yb) / 2 + 0.12, s), '#ff86b4');
   }
   add(post(6.2, 16.4, curve(6.2) - 0.1), '#8893a5');
   const climb = solid(parts.splice(0)), solidPaint = climb.material, ghost = solidPaint.clone(); ghost.transparent = true; let fade = 1;
