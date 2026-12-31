@@ -1375,7 +1375,7 @@ $('joinFriend').onclick = () => {
 
 const finder = createFinder({ button: $('findRoom'), look: () => opening.look(), go: (id) => { leaveRoom(); setTimeout(() => location.assign(`./?open=${id}`), 250); } });
 
-$('version').textContent = `Version ${VERSION}`;
+$('version').innerHTML = `Version ${VERSION} · <a href="https://joshuamoy.com" target="_blank" rel="noopener">Made by Joshua Moy</a>`;
 // Only between games; players' phones reconnect to the same room by themselves.
 watchForUpdates(() => game.phase === 'lobby' && !practice && !range && !arcade.active && !party.view() && !brief && !votes.on);
 

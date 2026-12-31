@@ -44,7 +44,7 @@ th,td { padding:9px 16px; text-align:center; } th:first-child,td:first-child { t
 @keyframes pop { from { transform:translateY(10px); opacity:0; } }
 @media (prefers-reduced-motion:reduce) { #chatFeed p { animation:none; } @keyframes float { 0%,80% { opacity:1; } 100% { opacity:0; } } }
 body:has(#lobby:not([hidden])) #chatFeed { right:auto; left:16px; bottom:calc(var(--dock,220px) + 12px); justify-items:start; }
-#version { position:fixed; left:50%; bottom:6px; transform:translateX(-50%); font-size:14px; color:#fff; text-shadow:0 1px 3px #000a; z-index:2; }
+#version { position:fixed; left:50%; bottom:6px; transform:translateX(-50%); font-size:14px; color:#fff; text-shadow:0 1px 3px #000a; z-index:2; } #version a { color:inherit; }
 #rangeNote { position:fixed; left:50%; top:22px; transform:translateX(-50%); background:rgba(43,30,84,.9); border-radius:16px; padding:10px 20px; white-space:nowrap; }
 #end, #roomTag { font-size:15px; padding:8px 14px; border-radius:10px; background:#4a3882; color:var(--ink); box-shadow:none; }
 #roomMore { margin-top:8px; } #roomMore summary { cursor:pointer; font-size:14px; opacity:.8; } #roomMore a { margin-top:6px; }
