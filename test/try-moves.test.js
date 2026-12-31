@@ -176,3 +176,11 @@ test('standing in a room and walking about passes no swing', () => {
     assert.deepEqual(go.state.passed, [], `${sport} ${name}`);
   }
 });
+
+test('a game with a stick asks for the phone sideways first, and upright is fine too', () => {
+  const ids = (t) => { const seen = []; for (let now = 0; now < 90000 && t.state.phase !== 'done'; now += 100) { if (seen.at(-1) !== t.state.id) seen.push(t.state.id); t.tick(now); } return seen; };
+  for (const sport of ['tower', 'race', 'dash', 'party', 'board']) assert.deepEqual(ids(make(sport, null, { upright: true })), ['roomy', 'runJump'], sport);
+  assert.deepEqual(ids(make('tower')), ['runJump']); assert.deepEqual(ids(make('tower', null, { upright: true, short: true })), ['runJump']); assert.deepEqual(ids(make('darts', 'party', { upright: true })), ['dart']);
+  const a = make('tower', null, { upright: true }); a.turned(500); assert.equal(a.state.phase, 'yes'); a.tick(500 + PRAISE); assert.equal(a.state.id, 'runJump'); a.turned(3000); assert.equal(a.state.phase, 'try');
+  const b = make('tower', null, { upright: true }); b.next(300); assert.equal(b.state.id, 'runJump'); // Keep it upright
+});

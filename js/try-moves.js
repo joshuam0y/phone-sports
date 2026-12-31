@@ -40,6 +40,7 @@ export const MOVES = {
   slash: { detect: 'sword', event: is('sword'), say: 'Swing: slash', to: 'the slash', soft: 'Swing faster', wrong: 'One quick swing', clip: ['sword', 1, 2, 3, 4] },
   block: { detect: 'sword', now: (d) => d.blade.on, ms: 300, say: 'Hold it across, still: block', to: 'the block', soft: 'Lay it sideways, keep still', clip: ['sword', 7, 8, 9] },
   wide: { detect: 'steer', now: (d) => d.across, ms: 600, say: 'Turn your phone sideways', to: 'the phone sideways', soft: 'Hold both ends, like a wheel', clip: ['steer', 0, 1] },
+  roomy: { detect: 'steer', page: true, say: 'Turn your phone sideways', to: 'the phone sideways', soft: 'More room for your thumbs', clip: ['steer', 0, 1] },
   left: { detect: 'steer', now: (d) => d.steer < -0.35, ms: 250, say: 'Tilt left', to: 'the left turn', soft: 'Tilt more to the left', clip: ['steer', 1, 4, 5] },
   right: { detect: 'steer', now: (d) => d.steer > 0.35, ms: 250, say: 'Tilt right', to: 'the right turn', soft: 'Tilt more to the right', clip: ['steer', 1, 2, 3] },
   pin: { detect: 'hunt', pad: 'tap', say: 'Point at the big screen, then tap', to: 'the pin', soft: 'Tap anywhere on your phone', clip: ['point', 2, 3, 4, 5] },
@@ -90,10 +91,11 @@ const SLIDE = 1.2; // widths of the pad
 
 /**
  * One player's turn at the moves. short: they know the game, so one move and off.
+ * upright: the page is taller than wide: a game with a stick asks first for the phone sideways, and takes no for an answer.
  * phase: 'try', 'yes' (that was it), 'done'. help: show the moving player and the way on.
  */
-export function createTry({ sport, mode, handed = 'right', strength = 1, short = false, now }) {
-  const all = movesFor(sport, mode), list = short ? all.slice(0, 1) : all;
+export function createTry({ sport, mode, handed = 'right', strength = 1, short = false, upright = false, now }) {
+  const all = movesFor(sport, mode), list = short ? all.slice(0, 1) : upright && all[0] === 'runJump' ? ['roomy', ...all] : all;
   let i = 0, phase = list.length ? 'try' : 'done', hint = '', help = false, misses = 0, count = 0, since = now, saidAt = 0, holding = false, held = null, slid = 0, burst = null, detector = null, tried = false;
   const passed = [];
 
@@ -128,7 +130,7 @@ export function createTry({ sport, mode, handed = 'right', strength = 1, short =
   /** A quick movement that ended and was nothing: too soft. */
   function watch(s, t) {
     const m = MOVES[list[i]], rate = Math.hypot(s.rx, s.ry, s.rz);
-    if (m.now || m.detect === 'golf' || m.still || ['tap', 'slide'].includes(m.pad) || !Number.isFinite(rate) || t - since < SETTLE) return;
+    if (m.now || m.page || m.detect === 'golf' || m.still || ['tap', 'slide'].includes(m.pad) || !Number.isFinite(rate) || t - since < SETTLE) return;
     if (rate > FAST) (burst ??= { count }).quiet = null;
     else if (burst && rate < CALM) {
       burst.quiet ??= t;
@@ -147,6 +149,7 @@ export function createTry({ sport, mode, handed = 'right', strength = 1, short =
       if (m.detect === 'golf') { golf(e, t); return; }
       if (m.leap && up) { yes(t); return; }
       if (e) { if (m.pad === 'hold') holding = false; judge(e, t); if (phase !== 'try') return; }
+      if (m.page) { if (!detector.across) held = null; else if (t - (held ??= t) > LOCKED) hint = STUCK; return; } // the phone is sideways, the page is not
       if (m.now) {
         if (m.now(detector)) { held ??= t; if (t - held >= m.ms) { yes(t); return; } } else held = null;
         if (m.detect === 'steer' && m !== MOVES.wide) hint = detector.sideways ? (hint === SIDEWAYS ? '' : hint) : SIDEWAYS;
@@ -174,12 +177,16 @@ export function createTry({ sport, mode, handed = 'right', strength = 1, short =
       if (phase === 'yes') { if (t - saidAt >= PRAISE) onward(t); return; }
       const m = MOVES[list[i]], gone = t - since;
       if (short) { if (gone >= QUICK && !holding) onward(t); return; }
+      if (m.page) { hint ||= m.soft; if (gone >= PASS) onward(t); return; }
       if (gone >= HELP_AFTER && !help) { help = true; hint ||= m.soft; }
       if (gone >= MOVE_ON && !holding) onward(t);
     },
+    /** The page of the phone turned with it. */
+    turned(t) { if (phase === 'try' && MOVES[list[i]].page) yes(t); },
     /** The next move, whether this one worked or not. */
     next(t) { if (phase !== 'done') onward(t); },
     skip() { phase = 'done'; detector = null; holding = false; },
   };
 }
-export const SIDEWAYS = 'Turn the phone sideways';
+export const SIDEWAYS = 'Turn the phone sideways', STUCK = 'Page not turning? Unlock rotation, or keep it upright', PASS = 12000;
+const LOCKED = 1500;

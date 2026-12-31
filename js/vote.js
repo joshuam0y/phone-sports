@@ -1,6 +1,6 @@
 // Everybody votes on what to play: the questions, the cards, who voted for what, pointing, and a fair way out of a tie. Pure: no DOM.
 // js/vote-room.js runs it on the big screen, js/vote-board.js draws it there and js/phone-vote.js on the phones.
-import { familyOf } from './groups.js';
+import { kinOf } from './groups.js';
 import { CATALOG, SIDE_ASK, iconOf, modesFor, nameOf, optionsFor, sidesOf, soloModes, sportById } from './catalog.js';
 
 export const VOTE_TIME = 15;     // seconds for each question
@@ -72,7 +72,7 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
   const count = () => (alone ? 1 : Math.max(2, voters.length));
   const askGame = () => ask('game', pickGames(CARDS, { players: count(), played, contest, random, catalog }));
   /** The games that share a spot with the one that was picked. */
-  const kin = () => (familyOf(fixed)?.sports ?? []).map((id) => catalog.find((s) => s.id === id)).filter((s) => s && modesFor(s, alone ? 1 : count()).length).map((s) => s.id);
+  const kin = () => kinOf(fixed).map((id) => catalog.find((s) => s.id === id)).filter((s) => s && modesFor(s, alone ? 1 : count()).length).map((s) => s.id);
   function begin() { if (start === 'mode') { if (!settled && kin().length > 1) ask('game', kin()); else askWay(catalog.find((s) => s.id === sport)); } else if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
 
   function put(id, card, how) {

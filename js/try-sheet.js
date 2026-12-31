@@ -30,7 +30,7 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
       coach = createCoach(canvas, look()); coach.show(clipOf(id), game.handed === 'left');
     } catch (err) { console.warn(err); if (mine === ticket) { stopCoach(); picture(); } } // no 3D on this phone
   }
-  const picture = () => { stage.innerHTML = go?.state.id === 'wide' ? TURN : iconOf(sportById(game.sport), sportById(game.sport).modes.find((m) => m.id === game.mode)); }; // our own drawing
+  const picture = () => { stage.innerHTML = ['wide', 'roomy'].includes(go?.state.id) ? TURN : iconOf(sportById(game.sport), sportById(game.sport).modes.find((m) => m.id === game.mode)); }; // our own drawing
 
   function paint() {
     if (!go) return;
@@ -44,11 +44,11 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
     box.dataset.yes = String(yes); box.dataset.down = String(s.holding);
     setText(q('#tryMoveCount'), s.total > 1 ? `Try it · ${s.i + 1} of ${s.total}` : 'Try it');
     setText(words, yes ? 'That’s it!' : m.say); setText(hint, yes ? '' : s.hint);
-    q('#tryMoveNext').hidden = !s.help || yes;
+    q('#tryMoveNext').hidden = !(s.help || m.page) || yes; setText(q('#tryMoveNext'), m.page ? 'Keep it upright' : 'Go on');
     const kind = m.pad ?? 'hand', [big, small] = PAD[kind];
     pad.hidden = kind === 'hand'; pad.dataset.kind = kind; box.dataset.kind = kind;
     setText(pad.firstElementChild, s.holding ? 'Keep holding' : big); setText(pad.lastElementChild, HELD[m.detect] ?? small);
-    const want = s.help && !yes && s.id !== 'wide' ? s.id : s.id === 'wide' ? 'turn' : 'picture';
+    const turn = s.id === 'wide' || m.page, want = turn ? 'turn' : s.help && !yes ? s.id : 'picture';
     if (want !== showing) { showing = want; if (want === 'picture' || want === 'turn') { stopCoach(); picture(); } else player(want); }
   }
   /** A phone that keeps its page upright while it is held as a wheel: the words turn with it. */
@@ -91,8 +91,8 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
     start(next) {
       close(); game = next; painted = showing = ''; side = 'flat'; box.dataset.side = side; lying = clock();
       box.style.setProperty('--c', sportById(game.sport).color);
-      go = createTry({ ...next, now: clock() }); box.hidden = false; paint();
-      timer = setInterval(() => step((g, t) => g.tick(t)), 100);
+      go = createTry({ ...next, upright: innerHeight > innerWidth, now: clock() }); box.hidden = false; paint();
+      timer = setInterval(() => step((g, t) => { if (innerWidth > innerHeight) g.turned(t); g.tick(t); }), 100);
     },
     push(sample) {
       if (!go) return;
