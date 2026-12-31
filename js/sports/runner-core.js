@@ -22,7 +22,7 @@ export const DID = { jump: 1, land: 2, bounce: 4, hit: 8, fall: 16, tile: 32 }; 
 
 /**
  * pieces: [{ x, y, z, w, d, h, move, belt, pad, tile }]: the middle of the top, how wide, deep and thick.
- *   move: { axis: 'x'|'y'|'z', amp, period, phase }, belt: m/s ahead (or back), pad: m/s up, tile: falls a moment after somebody stood on it.
+ *   move: { axis: 'x'|'y'|'z', amp, period, phase }, belt: m/s ahead (or back), pad: m/s up, tile: falls a moment after somebody stood on it, pass: you come up through it from below.
  * hits: [{ kind: 'bar', x, y, z, len, speed, phase, arms }] turns round, or [{ kind: 'hammer', x, y, z, len, size, swing, period, phase }] hangs from x, y, z.
  */
 export function createWorld({ pieces, hits = [], sea = -8 }) {
@@ -114,6 +114,7 @@ export function moveRunner(r, input, world, t, dt = STEP) {
     const dx = r.x - p.x - A.x, dz = r.z - p.z - A.z, hy = p.y + A.y, ox = p.w / 2 - Math.abs(dx), oz = p.d / 2 - Math.abs(dz);
     if (ox < -MOVE.radius || oz < -MOVE.radius) continue;
     if (r.y < hy - MOVE.step && r.y + MOVE.tall > hy - p.h) {
+      if (p.pass) continue; // you jump up through it
       if (r.y > hy - MOVE.ledge && r.vy < 5 && z * -dz + x * -dx > 0) { r.y = hy; r.vy = 0; best = p; high = hy; continue; }
       if (r.vy > 0 && r.y + MOVE.tall - (hy - p.h) < 0.35 && ox > 0 && oz > 0) { r.y = hy - p.h - MOVE.tall; r.vy = 0; continue; }
       if (ox < oz) { r.x += (ox + MOVE.radius) * (dx < 0 ? -1 : 1); if (r.vx * dx < 0) r.vx = 0; } else { r.z += (oz + MOVE.radius) * (dz < 0 ? -1 : 1); if (r.vz * dz < 0) r.vz = 0; }

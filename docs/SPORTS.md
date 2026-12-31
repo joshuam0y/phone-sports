@@ -94,6 +94,8 @@ Rings: three rounds of 30 seconds, each further ring of one throw counts once mo
 ## Air hockey
 `runner-core.js` (how a person runs and jumps, for every game with the stick and JUMP), `runner-brain.js` (a computer that finds its own way on any course), `race-courses.js` (courses as data), `race-core.js`, `race-near.js`, `race-scene.js`, `race.js`, and on the phone `phone-run.js`: `phoneState().run = {color, big, status, done}` opens the stick and JUMP.
 
+`tower-core.js`, `tower-scene.js`, `tower.js`: the tower climb. What games with the stick share: `runner-match.js` (eight runners, input, frames, friends' computers) and `runner-stage.js` (people, shadows, panes, words, sounds). A friend's computer builds the same tower from `frame().seed`.
+
 `airhockey-core.js` (table, pucks, paddles, computers, teams), `airhockey.js`, `airhockey-scene.js`, and on the phone `phone-slide.js`: `phoneState().rink = {side, color, big, status}` opens the thumb pad.
 One against one with two people, two a side from three on; with more than four the rest wait on the bench and change in every 15 seconds and after each goal. A paddle nobody holds guards its goal by itself. First to 7 or the lead after 3 minutes; the last 45 seconds have two pucks, and a tie is settled by the next goal.
 

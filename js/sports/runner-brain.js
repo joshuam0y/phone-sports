@@ -61,3 +61,31 @@ export function createBrain({ skill = 'normal', random = Math.random, lane = 0 }
   };
   return b;
 }
+
+/** For towers: a computer that jumps from one floor to the next above it, seen from the front (x and y only). wait: seconds it stands after a landing. */
+export const CLIMBERS = { easy: { pace: 0.8, wait: 1.1, oops: 0.14 }, normal: { pace: 0.9, wait: 0.95, oops: 0.07 }, hard: { pace: 1, wait: 0.32, oops: 0.02 } };
+export function createClimber({ skill = 'normal', random = Math.random } = {}) {
+  const k = CLIMBERS[skill] ?? CLIMBERS.normal, b = { n: 0, rest: 0, think: 0, aim: null, hold: 0, slip: 0, out: { x: 0, y: 0, hold: false, n: 0 } };
+  const at = (p, t) => shift(p, t, S) && p.x + S.x;
+  /** Does it come down on p (or higher), steering there from now on? */
+  function lands(r, world, t, p, jump) {
+    for (const key of STATE) ghost[key] = r[key]; ghost.did = 0; INPUT.n = ghost.seen + (jump ? 1 : 0); INPUT.hold = true; INPUT.y = 0; let time = 0;
+    for (let i = 0; i < 48; i++) {
+      time += DT; INPUT.x = clamp((at(p, t + time) - ghost.x) * 1.3, -1, 1); moveRunner(ghost, INPUT, world, t + time, DT);
+      if (ghost.did & DID.land || (i > 2 && ghost.ground >= 0)) return ghost.ground === p.id || ghost.y > p.y - 0.1; if (ghost.did & DID.bounce) return ghost.y > p.y - 0.2; if (ghost.vy < 0 && ghost.y < p.y - 1.2) return false;
+    }
+    return false;
+  }
+  b.drive = (r, world, t, dt) => {
+    const out = b.out, on = world.pieces[r.ground]; b.think -= dt; b.hold = Math.max(0, b.hold - dt); if (on && b.air) { b.rest = on.tile ? 0 : k.wait * (0.6 + random() * 0.8); b.aim = null; } b.air = !on; if (on) b.rest -= dt;
+    if (b.think <= 0 && (!on || b.rest <= 0)) {
+      b.think = 0.12; const rise = on ? 2 : r.vy > 0 ? r.vy * r.vy / 50 : 0, list = world.pieces.filter((p) => { const up = p.y - r.y; return up > (on ? 0.6 : -5) && up < rise + 0.3 && !world.gone(p, t); });
+      list.sort((p, q) => q.y - p.y || Math.abs(p.x - r.x) - Math.abs(q.x - r.x)); world.dry = true; const hit = list.find((p) => lands(r, world, t, p, Boolean(on))); world.dry = false;
+      b.aim = hit ?? list.sort((p, q) => Math.abs(p.x - r.x) - Math.abs(q.x - r.x))[0] ?? null;
+      if (on && hit) { b.slip = random() < k.oops ? (random() < 0.5 ? -1 : 1) : 0; b.n++; b.hold = 0.5; }
+    }
+    if (!b.aim) out.x = 0; else { let x = at(b.aim, t); if (on && b.hold <= 0) { const mid = at(on, t), half = Math.max(0, on.w / 2 - 0.35); x = clamp(x, mid - half, mid + half); } out.x = b.slip && !on ? b.slip : clamp((x - r.x) * 1.3, -1, 1); }
+    out.hold = b.hold > 0; out.n = b.n; return out;
+  };
+  return b;
+}
