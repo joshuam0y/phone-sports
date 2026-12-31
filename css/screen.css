@@ -169,6 +169,7 @@ body[data-replay] #fans { visibility:hidden; }
 #news p::before { content:''; display:inline-block; width:.6em; height:.6em; margin-right:.5em; border-radius:50%; background:#ff8f6b; } #news p[data-good]::before { background:#3fd6c2; }
 @keyframes news-in { from { opacity:0; transform:translateY(10px); } }
 
+<<<<<<< HEAD
 /* The park at every size: words that pop up stay beside the ticket, the ticket's words grow with it, and on a low window the names are only over the heads. */
 body:has(#lobby:not([hidden])) #toast { left:calc(50% - 14vw); max-width:56vw; font-size:clamp(24px,3.6vw,72px); }
 .ticket { font-size:clamp(13px,max(1vw,1.7vh),26px); } .ticket button, #joinFriend { font-size:max(14px,1em) !important; } .ticket strong { font-size:clamp(25px,max(2.1vw,3.4vh),56px); } #sportNow small { font-size:max(13px,.62em); } .dock .sound-button { font-size:clamp(15px,1.9vh,28px); }
@@ -186,3 +187,7 @@ body:has(#lobby:not([hidden])) #toast { left:calc(50% - 14vw); max-width:56vw; f
 #bigX path { stroke:var(--sun); }
 #tourPanel .name { white-space:nowrap; } @media (max-height:560px) { #tourPanel :is(th,td) { padding-left:5px; padding-right:5px; } .dock:has(#tourPanel:not([hidden])) { grid-template-columns:1fr; } .dock:has(#tourPanel:not([hidden])) .row { display:none; } }
 @media (max-height:520px) { #tvMap { display:none; } }
+=======
+/* Somebody at this screen tries a move: it is shown large, and nothing else has to be read. */
+.rc-now { display:none; } .rc-now small { display:block; } .rc-now b { display:block; font-size:clamp(34px,5.2vw,84px); line-height:1; letter-spacing:-.02em; } #briefing[data-try] .rc-now { display:block; } #briefing[data-try] .rc-words > :not(.rc-now,.rc-who,.rc-left) { display:none; } #briefing[data-try] .rc-press { display:none; }
+>>>>>>> r24-words

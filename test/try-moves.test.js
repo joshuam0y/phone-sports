@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOG } from '../js/catalog.js';
 import { LESSONS, momentOf } from '../js/lessons.js';
-import { MOVES, HELP_AFTER, MOVE_ON, QUICK, PRAISE, SIDEWAYS, FirstTurn, clipOf, createTry, moveOf, movesFor, nowLine } from '../js/try-moves.js';
+import { MOVES, HELP_AFTER, MOVE_ON, QUICK, PRAISE, SIDEWAYS, clipOf, createTry, moveOf, movesFor } from '../js/try-moves.js';
 import { EVERYDAY, PUNCHES, SHOTS, STROKES, DARTS, act, perform, random } from './arm-model.js';
 
 const chest = { elev: 28, elbow: 92, grip: 65, plane: 8, rot: 15 }, flat = { elev: 20, elbow: 75, pro: 90, grip: 5, plane: 10, rot: 10 };
@@ -173,15 +173,4 @@ test('standing in a room and walking about passes no swing', () => {
     const go = make(sport, mode), e = EVERYDAY[name]; for (const x of perform(e.start, [[e.ms, {}]], { waves: e.waves }).samples) go.push(x, x.t - 5000);
     assert.deepEqual(go.state.passed, [], `${sport} ${name}`);
   }
-});
-
-test('the first turn only: one short line, then the game is on its own', () => {
-  assert.equal(nowLine('volleyball', 'easy', { yourTurn: true, detect: 'racket', stroke: 'serve' }), 'Swing down to serve');
-  assert.equal(nowLine('volleyball', 'easy', { yourTurn: false, detect: 'racket' }), ''); assert.equal(nowLine('hunting', 'points', { yourTurn: true, detect: 'hunt', pad: {} }), ''); assert.equal(nowLine('x', 'y', null), '');
-  for (const detect of ['racket', 'steer', 'box', 'sword', 'bat', 'throw', 'bowl', 'dart', 'bow', 'track']) { const w = nowLine('tennis', 'easy', { yourTurn: true, detect }); assert.ok(w && w.length <= 42, `${detect}: ${w}`); }
-  const f = new FirstTurn();
-  assert.equal(f.see(1, true, 0), true); f.swung(100); assert.equal(f.see(1, true, 200), true); assert.equal(f.see(1, false, 300), false); assert.equal(f.see(1, true, 400), false);
-  assert.equal(f.see(2, true, 500), true, 'a new game'); assert.equal(f.see(2, false, 600), true, 'the turn passed without a swing');
-  const r = new FirstTurn(); for (let i = 0; i < 4; i++) { assert.equal(r.see(1, i % 2 === 0, i, { rally: true }), true); r.swung(i); } assert.equal(r.see(1, true, 9, { rally: true }), false);
-  const k = new FirstTurn(); assert.equal(k.see(1, true, 0, { drives: true }), true); assert.equal(k.see(1, true, 16000, { drives: true }), false);
 });

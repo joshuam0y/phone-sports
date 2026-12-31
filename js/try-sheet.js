@@ -1,0 +1,107 @@
+// The phone while somebody tries a move before the game: big words, what to change, the moving player when it does not work,
+// and always a Skip. What counts as done is in try-moves.js.
+import { iconOf, sportById } from './catalog.js';
+import { clipOf, createTry } from './try-moves.js';
+
+const PAD = { hold: ['Hold here', 'swing, then let go'], tap: ['Tap anywhere', ''], slide: ['Slide here', 'left and right'], hand: ['', ''] };
+const HELD = { bowl: 'swing, then let go', dart: 'flick, then let go', bow: 'keep still, then let go' };
+const SWINGING = 220, AFTER = 350; // deg/s and ms: a touch in the middle of a swing is the grip, not the finger
+
+/** look(): this player's {avatar, color}. onMove(id): they are at this one. onPoint(x, y): where the phone points. prepare(detector): the middle it was lined up with. onDone(n). */
+export function createTrySheet({ make, setText, look, sound, onMove, onPoint, prepare, onDone }) {
+  const box = make(`<section id="tryIt" role="dialog" aria-modal="true" aria-labelledby="tryMoveWords" hidden><div>
+    <header><b id="tryMoveCount"></b><button type="button" id="tryMoveSkip" class="quiet">Skip</button></header>
+    <div id="tryMoveSay"><h2 id="tryMoveWords" role="status"></h2><p id="tryMoveHint" role="status"></p></div>
+    <div id="tryMoveStage" aria-hidden="true"></div>
+    <button type="button" id="tryMoveNext" class="big" hidden>Go on</button>
+    <div id="tryMovePad"><b></b><small></small></div></div></section>`);
+  document.body.append(box);
+  const q = (id) => box.querySelector(id), words = q('#tryMoveWords'), hint = q('#tryMoveHint'), stage = q('#tryMoveStage'), pad = q('#tryMovePad');
+  let go = null, game = null, timer = null, coach = null, ticket = 0, painted = '', showing = '', fastAt = -Infinity, finger = null, at = null, lying = 0, side = 'flat', turnsItself = false;
+  const clock = () => performance.now(), busy = () => clock() - fastAt < AFTER;
+
+  function stopCoach() { ticket++; try { coach?.dispose(); } catch { /* half built */ } coach = null; }
+  async function player(id) {
+    stopCoach(); const mine = ticket;
+    try {
+      const { createCoach } = await import('./coach.js'); if (mine !== ticket) return;
+      const canvas = document.createElement('canvas'); stage.replaceChildren(canvas);
+      coach = createCoach(canvas, look()); coach.show(clipOf(id), game.handed === 'left');
+    } catch (err) { console.warn(err); if (mine === ticket) { stopCoach(); picture(); } } // no 3D on this phone
+  }
+  const picture = () => { stage.innerHTML = iconOf(sportById(game.sport)); }; // our own drawing
+
+  function paint() {
+    if (!go) return;
+    const s = go.state; if (s.phase === 'done') { finish(); return; }
+    const m = s.move, yes = s.phase === 'yes', key = [s.i, s.phase, s.hint, s.help, s.holding].join('|');
+    if (key === painted) return;
+    const before = painted.split('|'); painted = key;
+    if (before[0] !== String(s.i)) { onMove(s.id); prepare(s.detector); }
+    if (yes && before[1] !== 'yes') { navigator.vibrate?.(60); sound.tone(660, 990, 0.12, 0.3); sound.tone(990, 1320, 0.16, 0.26, 0.12); }
+    else if (s.hint && before[2] !== s.hint) { navigator.vibrate?.([30, 50, 30]); sound.tone(300, 240, 0.12, 0.18); }
+    box.dataset.yes = String(yes); box.dataset.down = String(s.holding);
+    setText(q('#tryMoveCount'), s.total > 1 ? `Try it · ${s.i + 1} of ${s.total}` : 'Try it');
+    setText(words, yes ? 'That’s it!' : m.say); setText(hint, yes ? '' : s.hint);
+    q('#tryMoveNext').hidden = !s.help || yes;
+    const kind = m.pad ?? 'hand', [big, small] = PAD[kind];
+    pad.hidden = kind === 'hand'; pad.dataset.kind = kind; box.dataset.kind = kind;
+    setText(pad.firstElementChild, s.holding ? 'Keep holding' : big); setText(pad.lastElementChild, HELD[m.detect] ?? small);
+    const want = s.help && !yes ? s.id : 'picture';
+    if (want !== showing) { showing = want; if (want === 'picture') { stopCoach(); picture(); } else player(want); }
+  }
+  /** A phone that keeps its page upright while it is held as a wheel: the words turn with it. */
+  function lie(detector, now) {
+    const tall = innerHeight > innerWidth; if (!tall) turnsItself = true;
+    if (!tall || !detector || detector.kind !== 'steer' || !detector.sideways || !detector.seen) lying = now;
+    const want = !tall || turnsItself || now - lying <= 700 ? 'flat' : detector.side > 0 ? 'left' : 'right';
+    if (want !== side) { side = want; box.dataset.side = want; coach?.resize(); }
+  }
+  function finish() { const { n } = game; close(); onDone(n); }
+  function close() { if (!go) return; go.skip(); go = null; clearInterval(timer); stopCoach(); stage.replaceChildren(); finger = null; box.hidden = true; }
+
+  const step = (what) => { if (!go) return; what(go, clock()); paint(); };
+  q('#tryMoveSkip').onclick = () => { if (!busy()) step((g) => g.skip()); };
+  q('#tryMoveNext').onclick = () => { if (!busy()) step((g, t) => g.next(t)); };
+  box.addEventListener('pointerdown', (e) => {
+    if (!go || finger !== null || e.target.closest('button')) return;
+    const { pad: kind } = go.state.move ?? {};
+    if (!kind || (kind === 'hold' && !e.target.closest('#tryMovePad'))) return;
+    e.preventDefault(); finger = e.pointerId; at = [e.clientX, e.clientY];
+    try { box.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
+    step((g, t) => g.press(t));
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== finger || !at) return;
+    const by = Math.hypot(e.clientX - at[0], e.clientY - at[1]) / Math.max(1, pad.clientWidth || innerWidth); at = [e.clientX, e.clientY];
+    pad.style.setProperty('--x', `${Math.max(0, Math.min(100, ((e.clientX - pad.getBoundingClientRect().left) / Math.max(1, pad.clientWidth)) * 100))}%`);
+    step((g, t) => g.slide(by, t));
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(type, (e) => { if (e.pointerId !== finger) return; finger = null; step((g, t) => g.release(t, type !== 'pointerup')); });
+  // iOS would otherwise answer a long press with a magnifier or a menu.
+  box.addEventListener('touchstart', (e) => { if (!e.target.closest('button')) e.preventDefault(); }, { passive: false });
+  box.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('resize', () => { try { coach?.resize(); } catch { /* next time */ } });
+
+  return {
+    get open() { return go !== null; },
+    get n() { return game?.n ?? null; },
+    close,
+    /** next: {n, sport, mode, short, handed, strength} */
+    start(next) {
+      close(); game = next; painted = showing = ''; side = 'flat'; box.dataset.side = side; lying = clock();
+      box.style.setProperty('--c', sportById(game.sport).color);
+      go = createTry({ ...next, now: clock() }); box.hidden = false; paint();
+      timer = setInterval(() => step((g, t) => g.tick(t)), 100);
+    },
+    push(sample) {
+      if (!go) return;
+      if (Math.hypot(sample?.rx, sample?.ry, sample?.rz) > SWINGING) fastAt = clock();
+      const { detector } = go; if (detector?.kind === 'steer' && Number.isFinite(sample?.gx)) detector.seen = true;
+      go.push(sample, clock());
+      if (detector?.kind === 'hunt' && detector.point) onPoint(detector.point.x, detector.point.y);
+      if (detector?.kind === 'steer') { lie(detector, clock()); if (showing === 'picture') stage.style.setProperty('--turn', `${Math.round(detector.steer * 60)}deg`); }
+      paint();
+    },
+  };
+}

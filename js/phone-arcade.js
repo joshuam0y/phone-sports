@@ -6,6 +6,8 @@ import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
 import { colorOf, createGameMenu, createGrid, pageBefore } from './phone-menu.js';
+import { createTrySheet } from './try-sheet.js';
+import { movesFor } from './try-moves.js';
 import { createLineUp } from './line-up.js';
 import { HOLD_PICTURES, pictureFor } from './hold-picture.js';
 import { createKartPad } from './phone-kart.js';
@@ -84,8 +86,19 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <h2 id="tourTitle">Tournament</h2><p id="tourWords"></p><div id="tourTiles" role="group" aria-label="Games"></div>
     <button type="button" id="tourSurprise">Surprise me</button><footer><button type="button" id="tourCancel" class="quiet">Back</button><button type="button" id="tourStart" class="big"></button></footer></div></section>`);
   $('settings').before(tourSheet);
-  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => send({ t: 'ready', n }), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h) });
+  const lesson = createLessonSheet({ make, setText, look, refresh, onReady: (n) => tryIt(n), onStart: () => send({ t: 'start' }), onBack: () => send({ t: 'notYet' }), onHand: (h) => chooseHand(h) });
   const vote = createPhoneVote({ make, setText, send, sound, refresh, centre: () => { if (!voteLiner) return; lined = null; voteLiner.lined = null; voteLiner.expect(`centre${++lines}`); navigator.vibrate?.(30); sound.tone(660, 990, 0.12, 0.25); } });
+  // After the card they do it once, and only then they are ready.
+  const trying = createTrySheet({ make, setText, look, sound,
+    onMove: (move) => send({ t: 'try', n: trying.n, move }), onDone: (n) => { send({ t: 'ready', n }); refresh(); },
+    prepare(detector) { if (detector?.kind !== 'hunt') return; detector.lined = lined; detector.expect(`centre${++lines}`); },
+    onPoint(x, y) { if (performance.now() - lineAt < POINT_MS) return; lineAt = performance.now(); stream({ t: 'line', x: round(x), y: round(y) }); } });
+  function tryIt(n) {
+    const b = state?.brief;
+    if (lineUp.open || (trying.open && trying.n === n)) return; // one thing at a time
+    if (b?.n !== n || !movesFor(b.sport, b.mode).length) { send({ t: 'ready', n }); return; }
+    lesson.rest(); trying.start({ n, sport: b.sport, mode: b.mode, short: Boolean(b.short), handed: hand, strength: fullRate() / NORMAL_RATE });
+  }
   /** The lesson of what is on now, whenever somebody asks for it. */
   const review = () => lesson.review(sport ? { sport: sport.id, mode: menu.mode } : state?.phase === 'lobby' ? menu : { sport: 'golf' }, hand);
   const tourBox = make('<div id="tourBox" hidden><b></b><ol></ol></div>');
@@ -258,6 +271,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   /** True while the phone is being lined up: nothing else listens then. */
   function lining(s) {
     if (!lineUp.open) {
+      if (trying.open) { trying.push(orientation ? { ...s, orientation } : s); return true; }
       if (!vote.voting) { voteLiner = null; return lesson.waitingFor !== null; }
       // Voting by pointing: the middle is where it was lined up, or where the phone points when the vote opens.
       if (!voteLiner) { voteLiner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); voteLiner.lined = lined; voteLiner.expect(`centre${++lines}`); }
@@ -481,6 +495,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     paintOptions();
     paintPicker();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
+    if (trying.open && (state?.phase !== 'lobby' || state.brief?.n !== trying.n || state.brief.done || state.sitting)) trying.close(); // the game starts, or somebody went back
     if (state?.phase === 'lobby') { // before every game, and before the first vote of a visit
       const b = state.brief, soon = b?.x && !b.done && linedFor !== b.n && !['steer', 'slide'].includes(sportById(b.sport)?.inputs[0]); // a kart finds its middle in the countdown, a paddle has none
       if (soon) { linedFor = b.n; fresh = true; startLine(); } else if (!asked && vote.pointing) startLine();
@@ -576,7 +591,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     lining,
     get on() { return Boolean(sport); },
     get driving() { return play?.detect === 'steer'; },
-    get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open || vote.open || lineUp.open; },
+    get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open || trying.open || vote.open || lineUp.open; },
     get handed() { return hand; },
     /** Before golf reads a state message. */
     state(msg) {
@@ -615,7 +630,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       return holding !== null || performance.now() < busyUntil;
     },
     hint: () => (menu.sport === 'golf' ? null : holdFor(sportById(menu.sport))),
-    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; lesson.close(); vote.close(); lineUp.close(); lineHint.hidden = true; paint(); },
+    reset() { state = sport = play = pending = null; clearInterval(resendTimer); sheet.hidden = true; lesson.close(); trying.close(); vote.close(); lineUp.close(); lineHint.hidden = true; paint(); },
     review,
   };
 }
