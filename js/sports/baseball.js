@@ -1,4 +1,5 @@
 // Baseball: Home Run Derby, and a game of one, three or five innings. See docs/SPORTS.md.
+import { lineFor } from '../announcer.js';
 import { createBaseball, MODES, PITCHES, PERFECT } from './baseball-core.js';
 import { createBaseballScene } from './baseball-scene.js';
 import { Mirror } from './baseball-kit.js';
@@ -51,6 +52,7 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
   const cheer = (v) => { noise(1.6, 1400, 0.3 * v); noise(1.1, 2600, 0.2 * v); };
   function onEvent([, kind, text]) {
     view.event(kind, frame);
+    sound?.announce?.(lineFor('baseball', kind, text));
     if (kind.startsWith('feel-')) { if (!watching) send(text, { t: 'feel', kind: kind.slice(5), say: g.tip }); return; }
     if (kind === 'call') { tone(text === 'SAFE!' ? 880 : 300, 0.25, { type: 'triangle', gain: 0.25, to: text === 'SAFE!' ? 1100 : 180 }); cheer(0.7); }
     if (kind === 'moment') { cheer(0.45); for (let i = 0; i < 6; i++) noise(0.05, 1500, i % 3 ? 0.35 : 0.5); }

@@ -12,15 +12,9 @@ export const TRACK_OF = {
   golf: 'golf', tennis: 'tennis', pickleball: 'pickleball', badminton: 'badminton', tabletennis: 'tabletennis',
   baseball: 'baseball', bowling: 'bowling', basketball: 'basketball', darts: 'darts', boxing: 'boxing',
   archery: 'archery', sword: 'sword', karts: null,
+  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
 };
 export function registerTrack(sport, track) { TRACK_OF[sport] = track ?? null; }
-registerTrack('donkey', 'darts');
-registerTrack('volleyball', 'pickleball');
-registerTrack('fishing', 'darts');
-registerTrack('hunting', 'archery');
-registerTrack('track', 'tabletennis');
-registerTrack('airhockey', 'tabletennis');
-registerTrack('frisbee', 'pickleball');
 /** The track for a sport, 'lobby' for the plaza, or null. */
 export function trackFor(sport) {
   if (!sport || sport === 'lobby') return 'lobby';
@@ -200,6 +194,12 @@ export function mixFor({ lobby = false, track = null, intensity = 0, replay = fa
 // Each track: tempo, bars, a chord per bar [bass, upper notes], a melody of [beat, note, beats], and a band.
 // Bands: drums (kit), bass (style), lead (sound), extra layers switched on when it gets dramatic.
 const ch = (bass, ...up) => [bass, ...up];
+/** A melody written as steps of a scale, one for each half beat: a number starts a note, '-' holds it, '.' is a rest. */
+export function tune(scale, text) {
+  const out = [];
+  text.trim().split(/\s+/).forEach((x, i) => { if (x === '-') { if (out.length) out.at(-1)[2] += 0.5; } else if (x !== '.') out.push([i / 2, scale[Number(x)], 0.5]); });
+  return out;
+}
 export const TRACKS = {
   golf: { // calm but upbeat: sunny acoustic bounce
     bpm: 104, bars: 8, mood: 'calm but upbeat',
@@ -261,7 +261,7 @@ export const TRACKS = {
       [24, 76, 0.5], [24.5, 74, 0.5], [25, 71, 1], [26, 69, 0.5], [26.5, 71, 0.5], [27, 74, 1], [28, 75, 1], [29, 74, 1], [30, 71, 2]],
     band: { drums: 'disco', bass: 'funk', lead: 'keys', chord: 'stab' } },
   basketball: { // sunset hip hop bounce
-    bpm: 94, bars: 8, mood: 'cool bounce',
+    bpm: 104, bars: 8, mood: 'cool bounce',
     chords: [ch(41, 56, 60, 63), ch(41, 56, 60, 63), ch(46, 58, 61, 65), ch(44, 56, 60, 63), ch(41, 56, 60, 63), ch(39, 55, 58, 63), ch(46, 58, 61, 65), ch(36, 55, 60, 63)],
     melody: [[0, 72, 0.75], [0.75, 75, 0.25], [1, 77, 1], [2, 75, 0.5], [2.5, 72, 1.5], [4, 70, 0.5], [4.5, 72, 0.5], [5, 75, 1], [6, 72, 2],
       [8, 73, 0.75], [8.75, 77, 0.25], [9, 80, 1], [10, 77, 0.5], [10.5, 73, 1.5], [12, 72, 1], [13, 70, 1], [14, 68, 2],
@@ -278,7 +278,7 @@ export const TRACKS = {
       [24, 76, 0.5], [24.5, 72, 0.5], [25, 76, 0.5], [25.5, 79, 0.5], [26, 81, 1], [27, 79, 1], [28, 78, 1], [29, 74, 1], [30, 79, 2]],
     band: { drums: 'light', bass: 'oompah', lead: 'whistle', chord: 'stab' } },
   boxing: { // big drums in the big top
-    bpm: 100, bars: 8, mood: 'big drums',
+    bpm: 112, bars: 8, mood: 'big drums',
     chords: [ch(38, 50, 53, 57), ch(38, 50, 53, 57), ch(34, 50, 53, 58), ch(36, 48, 52, 55), ch(38, 50, 53, 57), ch(41, 53, 57, 60), ch(34, 50, 53, 58), ch(33, 52, 57, 61)],
     melody: [[0, 62, 1], [1, 65, 0.5], [1.5, 62, 0.5], [2, 69, 1.5], [3.5, 67, 0.5], [4, 65, 1], [5, 62, 1], [6, 60, 2],
       [8, 62, 1], [9, 65, 0.5], [9.5, 69, 0.5], [10, 70, 1.5], [11.5, 69, 0.5], [12, 67, 1], [13, 65, 1], [14, 64, 2],
@@ -286,21 +286,57 @@ export const TRACKS = {
       [24, 69, 1], [25, 67, 1], [26, 65, 1], [27, 64, 1], [28, 62, 2], [30, 61, 1], [31, 62, 1]],
     band: { drums: 'big', bass: 'pulse', lead: 'brass', chord: 'pad' } },
   archery: { // focused and steady, with a lift
-    bpm: 92, bars: 8, mood: 'focused, steady',
+    bpm: 112, bars: 8, mood: 'focused, with a lift',
     chords: [ch(45, 57, 60, 64), ch(41, 57, 60, 65), ch(48, 55, 60, 64), ch(43, 55, 59, 62), ch(45, 57, 60, 64), ch(41, 57, 60, 65), ch(38, 57, 62, 65), ch(40, 56, 59, 64)],
     melody: [[0, 76, 1.5], [1.5, 72, 0.5], [2, 69, 1], [3, 72, 1], [4, 76, 2], [6, 74, 1], [7, 72, 1],
       [8, 77, 1.5], [9.5, 76, 0.5], [10, 72, 1], [11, 69, 1], [12, 71, 2], [14, 67, 2],
       [16, 72, 1], [17, 76, 1], [18, 79, 1.5], [19.5, 76, 0.5], [20, 74, 1], [21, 72, 1], [22, 71, 2],
       [24, 69, 1], [25, 72, 1], [26, 74, 1], [27, 76, 1], [28, 71, 1], [29, 68, 1], [30, 69, 2]],
-    band: { drums: 'march', bass: 'pulse', lead: 'flute', chord: 'arp' } },
+    band: { drums: 'neon', bass: 'pulse', lead: 'flute', chord: 'arp' } },
   sword: { // epic
-    bpm: 88, bars: 8, mood: 'epic',
+    bpm: 108, bars: 8, mood: 'epic',
     chords: [ch(38, 50, 53, 57), ch(34, 50, 53, 58), ch(41, 53, 57, 60), ch(36, 52, 55, 60), ch(38, 50, 53, 57), ch(34, 50, 53, 58), ch(43, 50, 55, 58), ch(33, 52, 57, 61)],
     melody: [[0, 69, 1.5], [1.5, 65, 0.5], [2, 62, 1], [3, 65, 1], [4, 69, 2], [6, 70, 1], [7, 69, 1],
       [8, 65, 1.5], [9.5, 67, 0.5], [10, 69, 1], [11, 70, 1], [12, 72, 3], [15, 70, 1],
       [16, 74, 1.5], [17.5, 72, 0.5], [18, 69, 1], [19, 65, 1], [20, 67, 2], [22, 69, 2],
       [24, 70, 1], [25, 69, 1], [26, 67, 1], [27, 65, 1], [28, 64, 2], [30, 61, 1], [31, 62, 1]],
     band: { drums: 'epic', bass: 'pulse', lead: 'brass', chord: 'pad' } },
+  // ----- the coast at night: warm synths and big soft drums -----
+  track: { // running along the beach road
+    bpm: 132, bars: 8, mood: 'warm and driving',
+    chords: [ch(38, 57, 62, 65), ch(38, 57, 60, 65), ch(43, 58, 62, 67), ch(36, 55, 60, 64), ch(41, 57, 60, 65), ch(34, 58, 62, 65), ch(43, 58, 62, 67), ch(45, 57, 62, 64)],
+    melody: tune([69, 70, 72, 74, 76, 77, 79, 81, 82, 84], '3 . 3 5 - 4 3 - 0 - 2 3 - - . . 1 . 1 3 - 6 5 - 4 - 2 - 4 - . . 5 . 5 7 - 6 5 - 3 - 5 6 - - . . 8 7 6 - 5 3 - 1 0 - - 4 - - - .'),
+    band: { drums: 'neon', bass: 'octave', lead: 'glow', chord: 'arp' } },
+  volleyball: { // an afternoon on the sand
+    bpm: 124, bars: 8, mood: 'sunny beach pop',
+    chords: [ch(41, 57, 60, 65), ch(48, 55, 60, 64), ch(43, 58, 62, 67), ch(46, 58, 62, 65), ch(41, 57, 60, 65), ch(45, 57, 60, 64), ch(46, 58, 62, 65), ch(48, 58, 60, 64)],
+    melody: tune([72, 74, 76, 77, 79, 81, 82, 84, 86, 88], '5 - . 5 4 3 - . 2 - 4 - 0 - - . 1 3 - 4 6 - 4 - 3 - 1 - 3 - - . 5 . 7 - 5 4 3 - 2 . 0 2 - 5 - . 6 5 - 3 1 - 3 - 4 - 6 4 2 - - .'),
+    band: { drums: 'pop', bass: 'octave', lead: 'marimba', chord: 'strum' } },
+  airhockey: { // the arcade with all its lights on
+    bpm: 140, bars: 8, mood: 'neon arcade',
+    chords: [ch(42, 57, 61, 66), ch(42, 57, 61, 66), ch(38, 57, 62, 66), ch(40, 56, 59, 64), ch(47, 59, 62, 66), ch(42, 57, 61, 66), ch(38, 57, 62, 66), ch(37, 56, 61, 65)],
+    melody: tune([73, 74, 76, 78, 80, 81, 83, 85, 86, 88], '3 3 . 5 . 3 0 . 3 . 5 6 - 5 . . 1 1 . 3 . 5 7 . 6 - 4 . 2 - . . 6 . 5 . 3 1 . 3 5 - 3 . 0 - . . 1 . 3 5 . 8 7 - 7 . 4 . 0 - . .'),
+    band: { drums: 'electro', bass: 'pulse', lead: 'chip', chord: 'stab' } },
+  frisbee: { // drifting over the lawn
+    bpm: 118, bars: 8, mood: 'floating and easy',
+    chords: [ch(38, 57, 62, 66), ch(47, 59, 62, 66), ch(43, 59, 62, 67), ch(45, 57, 61, 64), ch(42, 57, 61, 66), ch(47, 59, 62, 66), ch(40, 55, 59, 64), ch(45, 57, 62, 64)],
+    melody: tune([69, 71, 73, 74, 76, 78, 79, 81, 83, 85], '5 - - 4 3 - - . 1 - 3 - 5 - - . 6 - - 5 3 - 1 - 2 - 4 - - - . . 7 - - 5 4 - 2 - 3 - 5 - 8 - - . 6 - 4 - 1 - 4 - 3 - - 2 4 - - .'),
+    band: { drums: 'light', bass: 'walk', lead: 'whistle', chord: 'arp' } },
+  donkey: { // a party that has gone a little silly
+    bpm: 128, bars: 8, mood: 'silly party',
+    chords: [ch(48, 60, 64, 67), ch(43, 59, 62, 67), ch(48, 60, 64, 67), ch(45, 57, 61, 64), ch(38, 57, 62, 65), ch(43, 59, 62, 65), ch(48, 60, 64, 67), ch(43, 59, 62, 65)],
+    melody: tune([67, 69, 71, 72, 74, 76, 77, 79, 81, 83], '3 . 5 . 7 . 5 3 4 . 2 . 0 - . . 3 4 5 . 8 . 7 . 5 - . 1 5 - . . 6 . 6 5 4 . 1 . 4 . 4 3 2 . 0 . 7 . 5 . 6 4 . 2 3 - . 0 3 - . .'),
+    band: { drums: 'shuffle', bass: 'oompah', lead: 'keys', chord: 'stab' } },
+  fishing: { // evening at the pier, feet in the water
+    bpm: 106, bars: 8, mood: 'warm evening groove',
+    chords: [ch(40, 59, 63, 68), ch(37, 59, 64, 68), ch(45, 57, 61, 68), ch(47, 57, 63, 66), ch(44, 59, 63, 68), ch(37, 59, 64, 68), ch(42, 57, 61, 64), ch(47, 59, 64, 66)],
+    melody: tune([68, 69, 71, 73, 75, 76, 78, 80, 81, 83], '2 - 5 - - 4 3 - 2 - - 0 2 - - . 3 - 5 - - 7 6 - 4 - - 2 - - . . 7 - - 6 4 - 2 - 5 - 3 - - - . . 6 - 5 - 3 - 1 - 2 - 5 - 6 - - .'),
+    band: { drums: 'hop', bass: 'walk', lead: 'marimba', chord: 'pad' } },
+  hunting: { // clay birds and party lights: sneaking, then off
+    bpm: 126, bars: 8, mood: 'sneaky and bright',
+    chords: [ch(43, 58, 62, 67), ch(43, 58, 62, 65), ch(39, 58, 63, 67), ch(41, 57, 60, 65), ch(36, 55, 60, 63), ch(46, 58, 62, 65), ch(39, 58, 63, 67), ch(38, 57, 60, 66)],
+    melody: tune([67, 69, 70, 72, 74, 75, 77, 79, 81, 82], '0 . . 2 . 4 . . 3 2 . 0 - . . . 5 . . 4 . 2 . . 3 . 1 . 3 - . . 5 . 7 . 5 3 . . 4 . 6 . 4 2 . . 7 - 5 . 4 - 2 . 1 . 3 . 4 - . .'),
+    band: { drums: 'disco', bass: 'funk', lead: 'glow', chord: 'stab' } },
 };
 
 export const trackLength = (t) => t.bars * 4 * (60 / t.bpm);
@@ -364,7 +400,7 @@ function renderBars(t, first, end, beat) {
   const tom = (layer, at, note, gain = 0.5) => voice(layer, at, note, 0.28, gain, 'sine', 0.002, 1.8);
 
   const at = (b) => (b - first * 4) * beat, here = (b) => b >= first * 4 && b < end * 4;
-  const leadType = { guitar: 'triangle', synth: 'sawtooth', keys: 'triangle', flute: 'sine', chip: 'square', organ: 'square', whistle: 'sine', brass: 'sawtooth' }[band.lead] ?? 'triangle';
+  const leadType = { guitar: 'triangle', synth: 'sawtooth', keys: 'triangle', flute: 'sine', chip: 'square', organ: 'square', whistle: 'sine', brass: 'sawtooth', glow: 'sawtooth', marimba: 'triangle' }[band.lead] ?? 'triangle';
   const leadGain = { sawtooth: 0.09, square: 0.07 }[leadType] ?? 0.2;
 
   for (const [b, note, beats] of t.melody) {
@@ -373,6 +409,8 @@ function renderBars(t, first, end, beat) {
     voice(0, s, note, long, leadGain, leadType, band.lead === 'flute' || band.lead === 'brass' ? 0.04 : 0.005);
     if (band.lead === 'organ' || band.lead === 'whistle') voice(0, s, note + 12, long, leadGain * 0.35, 'sine');
     if (band.lead === 'brass') voice(0, s, note - 12, long, 0.06, 'sawtooth', 0.05);
+    if (band.lead === 'glow') { voice(0, s, note, long, leadGain * 0.7, 'sawtooth', 0.02, 1.006); voice(0, s, note - 12, long, 0.05, 'triangle', 0.02); } // two that are never quite in tune
+    if (band.lead === 'marimba') voice(0, s, note + 12, 0.16, 0.09, 'sine');
     voice(1, s, note + 12, long * 0.8, leadGain * 0.45, leadType === 'sawtooth' ? 'square' : leadType); // answering line up high
   }
 
@@ -386,6 +424,9 @@ function renderBars(t, first, end, beat) {
     else if (band.chord === 'arp') for (let i = 0; i < 8; i++) voice(0, T(i / 2), up[i % up.length] + (i >= 6 ? 12 : 0), beat * 0.45, 0.05, 'triangle');
     else up.forEach((n) => voice(0, T(0), n, beat * 3.8, 0.035, 'sawtooth', 0.25));
     for (const x of [0, 1, 2, 3]) up.forEach((n) => voice(1, T(x + 0.5), n + 12, beat * 0.25, 0.03, 'triangle'));
+
+    // a warm carpet under every venue: the same coast everywhere
+    if (band.chord !== 'pad') up.forEach((n) => { voice(0, T(0), n, beat * 3.9, 0.026, 'triangle', 0.3, 1.004); voice(0, T(0), n + 12, beat * 3.9, 0.01, 'sine', 0.5); });
 
     // bass
     if (band.bass === 'walk') for (const [x, d] of [[0, 0], [1, 7], [2, 12], [3, 7]]) voice(0, T(x), bass + d, beat * 0.8, 0.3, 'triangle');
@@ -404,6 +445,7 @@ function renderBars(t, first, end, beat) {
     else if (d === 'swing') { kick(0, T(0), 0.6); kick(0, T(2), 0.5); snare(0, T(1), 0.25); snare(0, T(3), 0.25); for (const x of [0, 0.66, 1, 1.66, 2, 2.66, 3, 3.66]) hat(0, T(x), 0.1); }
     else if (d === 'disco') { for (const x of [0, 1, 2, 3]) kick(0, T(x), 0.75); snare(0, T(1)); snare(0, T(3)); for (let i = 0; i < 8; i++) hat(0, T(i / 2), 0.08, i % 2 === 1); }
     else if (d === 'hop') { kick(0, T(0), 0.85); kick(0, T(1.75), 0.6); kick(0, T(2.5), 0.7); snare(0, T(1), 0.4); snare(0, T(3), 0.4); for (let i = 0; i < 8; i++) hat(0, T(i / 2), 0.08); }
+    else if (d === 'neon') { kick(0, T(0), 0.8); kick(0, T(1.5), 0.45); kick(0, T(2), 0.8); for (const x of [1, 3]) { snare(0, T(x), 0.36); hit(0, T(x), 0.24, 1300, 0.16); } for (let i = 0; i < 8; i++) hat(0, T(i / 2), i % 2 ? 0.11 : 0.06); if (bar % 4 === 3) [2.5, 3, 3.25, 3.5].forEach((x, i) => tom(0, T(x), 52 - i * 4, 0.32)); }
     else if (d === 'march') { kick(0, T(0), 0.6, 38); kick(0, T(2), 0.55, 38); snare(0, T(1), 0.2); snare(0, T(3), 0.2); for (let i = 0; i < 8; i++) hat(0, T(i / 2), 0.05); }
     else if (d === 'big') { kick(0, T(0), 1, 36); kick(0, T(0.75), 0.7, 36); kick(0, T(2), 0.9, 36); kick(0, T(2.5), 0.6, 36); snare(0, T(1), 0.5); snare(0, T(3), 0.5); tom(0, T(3.5), 45, 0.45); tom(0, T(3.75), 41, 0.45); for (let i = 0; i < 8; i++) hat(0, T(i / 2), 0.06); }
     else if (d === 'epic') { kick(0, T(0), 0.95, 34); kick(0, T(2), 0.85, 34); tom(0, T(1), 43, 0.5); tom(0, T(2.5), 40, 0.5); tom(0, T(3), 38, 0.55); tom(0, T(3.5), 36, 0.6); for (const x of [0, 2]) hit(0, T(x), 0.9, 3000, 0.12, 'highpass'); }

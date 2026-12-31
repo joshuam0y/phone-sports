@@ -1,6 +1,7 @@
 // What the newer sports have in common around their rules and their scene: sounds, messages to the phones,
 // watching screens and the best solo score of this session. See docs/SPORTS.md.
 import { Mirror } from './baseball-kit.js';
+import { lineFor, quietFor } from '../announcer.js';
 
 const CHEERS = { gold: 0.6, perfect: 1, down: 0.9, ton: 0.9, big: 0.5, over: 1 };
 const FAR = 0.1; // seconds; on the same Wi-Fi it is a fraction of that
@@ -62,7 +63,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       for (const [n, kind, text, who] of frame.ev) if (n > seen) {
         seen = n;
         if (kind === 'feel') { const [how, say] = text.split('|'); if (!watching && find(who)) send(who, { t: 'feel', kind: how, ...(say && { say }) }); continue; }
-        view.event(kind, text, who, frame); if (great(kind, text, who, frame)) encore = 0.6; react(kind, text, who); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
+        view.event(kind, text, who, frame); if (great(kind, text, who, frame)) encore = 0.6; react(kind, text, who); sound?.hush?.(quietFor(kind)); sound?.announce?.(lineFor(id, kind, text)); if (Object.hasOwn(CHEERS, kind)) sound?.cheer?.(CHEERS[kind]);
         if (text) toast(text, kind === 'big' || kind === 'over' ? 2300 : 1500);
       }
       view.render(frame, dt);
@@ -72,7 +73,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
     ...(g.join && { join: (player) => g.join(player), game: g }), // somebody new while it runs, see docs/SPORTS.md
     input(pid, msg, lag = 0) { if (!watching) g.input(pid, msg, Math.min(Math.max(Number(lag) || 0, 0), 0.5)); },
     ...(near && watching && { near }),
-    setLate(pid, s, away = false) { const p = find(pid); if (p) { p.far = away && s > FAR ? Math.min(0.4, s) : 0; p.elsewhere = away; } }, // people at a friend's computer
+    setLate(pid, s, away = false) { const p = find(pid); if (p) { p.far = away && s > FAR ? Math.min(0.4, s) : 0; p.elsewhere = Boolean(away); } }, // people at a friend's computer
     setConnected(pid, on) { g.setConnected(pid, on); },
     setHanded(pid, handed) { const p = find(pid); if (p) p.left = handed === 'left'; },
     hud: () => { const h = hud(frame); if (solo && frame.best >= 0 && frame.ph !== 'over') h.info += `${h.info ? ' · ' : ''}best ${g.show(frame.best)}`; return h; },

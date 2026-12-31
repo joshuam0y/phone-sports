@@ -1,5 +1,6 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
+import { createShout, SHOUTS } from './phone-shout.js';
 import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
@@ -92,7 +93,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <button type="button" data-hand="left">Left</button><button type="button" data-hand="right">Right</button></div></div>`);
   document.querySelector('.set[data-tab=you]').append(hands);
   const flash = make('<div id="acFlash" aria-hidden="true"></div>');
-  document.body.append(flash);
+  document.body.append(flash); const shout = createShout();
 
   // ---------- choosing ----------
   function choose(id, mode) {
@@ -543,6 +544,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
 
   // ---------- from the big screen ----------
   function feel(kind, advice) {
+    if (Object.hasOwn(SHOUTS, kind)) { const [word, color, ms, buzz, note] = SHOUTS[kind]; shout(word, color, ms); navigator.vibrate?.(buzz); sound.tone(...note); return; }
+    if (kind === 'warn') { navigator.vibrate?.([60, 60, 60]); sound.tone(420, 330, 0.25, 0.2); return; } // the words are on the screen already
     if (!Object.hasOwn(FEEL, kind)) return;
     const [words, color] = FEEL[kind];
     say(typeof advice === 'string' && advice ? advice.slice(0, 90) : kind === 'hit' && play?.detect === 'bowl' ? 'Good roll!' : play?.detect === 'sword' ? DUEL[kind] : words);

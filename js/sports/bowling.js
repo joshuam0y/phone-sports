@@ -1,4 +1,5 @@
 // Bowling: ten frames, a quick five, or one ball a turn for many people. See docs/SPORTS.md.
+import { lineFor } from '../announcer.js';
 import { cardFor, createBowling, MODES } from './bowling-core.js';
 import { createBowlingScene } from './bowling-scene.js';
 import { Mirror } from './baseball-kit.js';
@@ -16,6 +17,7 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
 
   function onEvent([, kind, text]) {
     view.event(kind);
+    sound?.announce?.(lineFor('bowling', kind, text));
     if (kind === 'release') { tone(95, 0.18, { to: 50, gain: 0.35 }); noise(0.2, 300, 0.5); }
     if (kind === 'crash') { noise(0.35, 1500, 1); [900, 1180, 760, 1020].forEach((f, i) => tone(f, 0.08, { type: 'triangle', to: f * 0.5, gain: 0.25, delay: i * 0.035 })); }
     if (kind === 'pin') tone(700 + (seen % 5) * 110, 0.06, { type: 'triangle', to: 380, gain: 0.12 });

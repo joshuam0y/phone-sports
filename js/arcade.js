@@ -101,7 +101,7 @@ function el(tag, className, text) {
  * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(winners): back in the lobby.
  * party: the tournament (party.js). onResult(result, seats, humanWon): a match has just been decided, on every screen.
  */
-export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, seenLate = () => 0, lead = () => 0, follow = () => null }) {
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, seenLate = () => 0, lead = () => 0, follow = () => null, lining = () => false }) {
   const $ = (id) => document.getElementById(id);
   let menu = { sport: 'golf', mode: 'any' };
   let voted = null;       // {sport, mode, options} the group has voted for: nothing else may change it before it is played
@@ -224,8 +224,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     info.textContent = hud.info;
     prompt.textContent = words;
     prompt.hidden = !words;
-    const [big = '', how = '', now = false] = (!match.over && hud.call) || [], text = `${big}|${how}`; // one big word for right now
-    call.hidden = !big; if (call.dataset.text !== text) { call.dataset.text = text; call.replaceChildren(el('b', '', big), el('span', '', how)); } call.toggleAttribute('data-now', Boolean(now));
+    const [big = '', how = '', now = false, huge = false] = (!match.over && hud.call) || [], text = `${big}|${how}`; // one big word for right now
+    call.hidden = !big; if (call.dataset.text !== text) { call.dataset.text = text; call.replaceChildren(el('b', '', big), el('span', '', how)); } call.toggleAttribute('data-now', Boolean(now)); call.toggleAttribute('data-huge', Boolean(huge));
     const next = match.over ? -1 : upNext(hud.scores);
     scores.toggleAttribute('data-many', hud.scores.length > 4);
     scores.replaceChildren(...hud.scores.map((s, i) => {
@@ -319,7 +319,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     mine.sport = mine.module.createSport({
       ...mine.options, options: mine.options ?? {}, sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
       players: mine.seats.map((s) => ({ ...s.info })), started: mine.started, ...(game && { game }),
-      here: () => seatsHere(mine),
+      here: () => seatsHere(mine), lining: () => mine.seats.some((s) => s.id && !s.out && lining(s.id)),
       lead(pid) { const s = watching && mine.seats.find((q) => q.pid === pid); return s ? lead(aliasOf(s)) : 0; }, // see near.js
       send(pid, msg) {
         const seat = mine.seats.find((s) => s.pid === pid);
@@ -583,7 +583,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
           mine.ping = [...mine.seats].some((s) => here(s) && !linkOf(s.id).lag.seconds) ? 0.25 : 1;
-          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id), seenLate(s.id) > 0); }
+          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id), seenLate(s.id)); }
         }
         if ((mine.tell -= dt) <= 0) {
           mine.tell = 0.04;

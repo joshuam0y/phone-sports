@@ -5,7 +5,7 @@ import { randomAvatar } from '../avatar.js';
 import { buildStadium } from './track-scenery.js';
 import { text } from './baseball-kit.js';
 import { SITES, HURDLES, place } from './track-place.js';
-import { SPIN, beatOf, facing } from './track-events.js';
+import { SPIN, beatOf, facing, CLOSE } from './track-events.js';
 
 const HIP = 0.9;
 
@@ -75,8 +75,18 @@ export function createTrackScene(canvas, { players, cast, mode }) {
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4, 8).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ff5a36' }));
   bar.visible = false; scene.add(bar);
   // cue ring and aim fan
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.9, depthWrite: false }));
-  ring.visible = false; scene.add(ring);
+  const PINK = '#ff4f9a', GREEN = '#35e08a', BLUE = '#28d7d2', JUMPS = ['hurdles', 'long', 'high'];
+  const flat = (geometry, color, opacity) => { const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })); m.visible = false; scene.add(m); return m; };
+  // For each person: a ring that closes on a white one, and the mark on the ground where they will be when it does.
+  const cues = players.map(() => ({ ring: flat(new THREE.TorusGeometry(1, 0.075, 8, 40).rotateX(Math.PI / 2), PINK, 0.95), goal: flat(new THREE.TorusGeometry(0.62, 0.035, 6, 36).rotateX(Math.PI / 2), '#ffffff', 0.9), pad: flat(new THREE.PlaneGeometry(1.15, 0.8).rotateX(-Math.PI / 2), BLUE, 0.6), lit: false }));
+  // How the moment was hit, over their head for a moment.
+  const VERDICT = { 'early jump': ['A bit early', '#ff9ec7'], 'perfect jump': ['Perfect!', '#5ff0c0'], 'late jump': ['A bit late', '#ffc1a0'] }, said = [];
+  const cards = Object.fromEntries(Object.entries(VERDICT).map(([kind, [words, color]]) => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const d = c.getContext('2d');
+    d.fillStyle = '#2a1a5ee6'; d.beginPath(); d.roundRect(8, 8, 496, 112, 56); d.fill(); text(d, words, 256, 68, 76, color, 'center', 440);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return [kind, map];
+  }));
+  const signs = chars.map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false })); s.visible = false; s.renderOrder = 60; scene.add(s); return s; });
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 10), new THREE.MeshBasicMaterial({ color: '#5fe36a' }));
   arrow.visible = false; scene.add(arrow);
 
@@ -157,7 +167,7 @@ export function createTrackScene(canvas, { players, cast, mode }) {
       const spread = span(group);
       const cx = group.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 40, cz = group.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : 0;
       const near = focus.some((r) => Math.hypot(r[1] - 41, r[3] + 42.2) < 14 && r[4] > -0.2 && r[4] < 0.3);
-      if ((f.ph === 'marks' || f.ph === 'set') && !carrying.length) { eye = [cx + 9, 3.2, cz + 9]; look = [cx, 1, cz - 2]; fov = 50; }
+      if ((f.ph === 'marks' || f.ph === 'set' || f.ph === 'again') && !carrying.length) { eye = [cx + 9, 3.2, cz + 9]; look = [cx, 1, cz - 2]; fov = 50; }
       else if (f.ph === 'board') { eye = [41.5 + 12, 5, -42 + 12]; look = [41.5, 1, -42]; fov = 50; }
       else if (near && f.ph === 'race' && !(carrying.length && spread > 9)) { eye = [41.5 - 9, 3.5, -42.2 - 11]; look = [41.5, 1.2, -42.2]; fov = 46; }
       else {
@@ -221,12 +231,21 @@ export function createTrackScene(canvas, { players, cast, mode }) {
     });
     bar.visible = f.event === 'high' && f.bar > 0 && f.ph === 'field';
     if (bar.visible) { bar.position.set(SITES.high.x, f.bar, SITES.high.z); drop = f.fell ? Math.min(1, drop + dt * 2.2) : 0; bar.rotation.z = drop * 0.42; bar.position.y = lerp(f.bar, 0.86, drop * drop); bar.position.z -= drop * 0.7; }
-    // cue ring around the person whose moment is coming
-    let cueWho = -1, cue = -1;
-    f.cues.forEach((c, slot) => { if (c >= 0 && cueWho < 0) { cueWho = slot; cue = c; } });
-    const target = cueWho >= 0 ? f.men.find((r) => list[r[0]]?.person === cueWho && r[8] >= 0) : null;
-    ring.visible = Boolean(target) && f.ph !== 'board';
-    if (ring.visible) { ring.position.set(target[1], 0.08, target[3]); const k = 0.6 + cue * 1.6; ring.scale.set(k, k, k); ring.material.color.set(cue < 0.2 ? '#5fe36a' : '#ffd23f'); }
+    const jumps = JUMPS.includes(f.event);
+    cues.forEach((c, slot) => {
+      const cue = f.cues[slot] ?? -1, r = cue >= 0 && f.ph !== 'board' && f.ph !== 'over' ? f.men.find((q) => list[q[0]]?.person === slot && q[8] >= 0) : null, now = jumps ? cue === 0 : cue < 0.2;
+      c.ring.visible = c.goal.visible = Boolean(r); c.pad.visible = Boolean(r) && jumps;
+      if (!r) { c.lit = false; return; }
+      const k = 0.62 + cue * 1.9; c.ring.position.set(r[1], 0.1, r[3]); c.goal.position.set(r[1], 0.09, r[3]); c.ring.scale.set(k, 1, k); c.ring.material.color.set(now ? GREEN : PINK);
+      if (!c.lit) c.pad.position.set(r[1], 0.06, r[3] - r[5] * cue * CLOSE); // once lit it stays where it is
+      c.lit = now; c.pad.material.color.set(now ? GREEN : BLUE); c.pad.material.opacity = now ? 0.95 : 0.6;
+    });
+    for (let i = said.length; i--;) {
+      const q = said[i], sign = signs[q.who], ch = chars[q.who]; q.t += dt;
+      if (q.t > 1.3 || !ch.group.visible) { sign.visible = false; said.splice(i, 1); continue; }
+      const size = clamp(st.camera.position.distanceTo(ch.group.position) * 0.2, 2.3, 6), pop = Math.min(1, q.t * 7) * size / 2.3, h = 2.2 + size * 0.13 + q.t * 0.35; // as easy to read from far away sign.visible = true; sign.position.set(ch.group.position.x, Math.max(0, ch.group.position.y) + h, ch.group.position.z);
+      sign.scale.set(2.3 * pop, 0.575 * pop, 1); sign.material.opacity = clamp((1.3 - q.t) * 4, 0, 1);
+    }
     // Discus: the arrow turns with them and is green while they face the field.
     const spinner = f.event === 'discus' && f.ph === 'field' && f.act === 1 ? f.men.find((r) => r[0] === f.cur) : null;
     arrow.visible = Boolean(spinner);
@@ -252,7 +271,8 @@ export function createTrackScene(canvas, { players, cast, mode }) {
     st.render(dt);
   }
 
-  function event(kind) {
+  function event(kind, _, who) {
+    if (Object.hasOwn(cards, kind) && signs[who]) { const old = said.findIndex((q) => q.who === who); if (old >= 0) said.splice(old, 1); signs[who].material.map = cards[kind]; signs[who].material.needsUpdate = true; said.push({ who, t: 0 }); }
     if (kind === 'win' || kind === 'best' || kind === 'board') stadium.cheer(1);
     if (kind === 'gun') stadium.flash(0.6);
     if (kind === 'finish' || kind === 'mark') stadium.cheer(0.5);

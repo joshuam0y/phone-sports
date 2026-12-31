@@ -3,6 +3,7 @@
 import { renderSong } from './music.js';
 import { mixFor, renderTrack, trackFor } from './venue-music.js';
 import { VOICE_DUCK } from './voice.js';
+import { browserSay, createAnnouncer } from './announcer.js';
 
 const KEY = 'pocket-sports-muted';
 let ctx, master, fx, songBus, venueBus, room, hiss, musicDuck;
@@ -13,7 +14,29 @@ export function duckMusicForVoice(on) {
   const next = on ? VOICE_DUCK : 1;
   if (next === voiceDuck) return;
   voiceDuck = next;
-  musicDuck?.gain.setTargetAtTime(voiceDuck, ctx.currentTime, 0.2);
+  paintDuck();
+  if (on) announcer.hush(0); // friends come first
+}
+const LINE_DUCK = 0.35; let lineDuck = 1;
+const paintDuck = (speed = 0.2) => musicDuck?.gain.setTargetAtTime(Math.min(voiceDuck, lineDuck), ctx.currentTime, speed);
+const ANNOUNCER_KEY = 'pocket-sports-announcer';
+const announcer = createAnnouncer({
+  say: browserSay, duck(on) { lineDuck = on ? LINE_DUCK : 1; paintDuck(on ? 0.05 : 0.3); },
+  may: () => ready() && !muted && voiceDuck === 1, now: () => performance.now() / 1000,
+  later(fn, seconds) { const t = setTimeout(fn, seconds * 1000); return () => clearTimeout(t); },
+});
+try { announcer.on = localStorage.getItem(ANNOUNCER_KEY) !== '0'; } catch { /* private browsing */ }
+/** Say a line of js/announcer.js, if this is a moment for it. */
+export const announce = (id) => (id ? announcer.announce(id) : false);
+/** Nobody talks for so many seconds: a start, or the moment to jump. */
+export const hush = (seconds) => { if (seconds > 0) announcer.hush(seconds); };
+export const announcerOn = () => announcer.on;
+/** remember: false on a friend's computer, which does what the host says. */
+export function setAnnouncer(on, remember = true) {
+  if (announcer.on === (on === true)) return;
+  announcer.set(on === true);
+  if (remember) try { localStorage.setItem(ANNOUNCER_KEY, on ? '1' : '0'); } catch { /* not remembered */ }
+  tellAll();
 }
 try { muted = localStorage.getItem(KEY) === '1'; } catch { /* private browsing */ }
 const listeners = new Set();
@@ -26,7 +49,7 @@ function build() {
   master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
   master.connect(limit).connect(ctx.destination);
   fx = ctx.createGain(); fx.connect(master);
-  musicDuck = ctx.createGain(); musicDuck.gain.value = voiceDuck; musicDuck.connect(master); // lowered while someone talks
+  musicDuck = ctx.createGain(); musicDuck.gain.value = Math.min(voiceDuck, lineDuck); musicDuck.connect(master); // lowered while someone talks
   songBus = ctx.createGain(); songBus.gain.value = 0; songBus.connect(musicDuck);
   venueBus = ctx.createGain(); venueBus.connect(musicDuck);
   // A little open-air echo on everything that happens in a game.
@@ -54,7 +77,7 @@ export const isMuted = () => muted;
 export const state = () => (muted ? 'muted' : ready() ? 'on' : 'waiting');
 export const onChange = (fn) => listeners.add(fn);
 export function setMuted(on) {
-  muted = on === true;
+  muted = on === true; if (muted) announcer.hush(0);
   try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch { /* not remembered */ }
   master?.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.03);
   mixVenue();
@@ -171,6 +194,10 @@ export function event(name) {
     case 'kick': tone(170, 0.1, { to: 70, gain: 0.3 }); puff(0.04, 1100, 0.2); break;
     case 'step': tone(660, 0.09, { type: 'triangle', to: 780, gain: 0.16 }); break;
     case 'whistle': tone(2300, 0.16, { type: 'triangle', gain: 0.12 }); tone(2300, 0.42, { type: 'triangle', to: 2150, gain: 0.12, delay: 0.22 }); break;
+    case 'pistol': // a starter's gun: a dry crack with some weight, then the stands throw it back three times
+      puff(0.045, 2400, 1.7, { q: 0.5, attack: 0.0006, type: 'highpass' }); puff(0.15, 950, 1, { q: 0.4, attack: 0.001, to: 380 });
+      tone(1900, 0.025, { type: 'square', to: 500, gain: 0.14 }); tone(190, 0.13, { to: 55, gain: 0.45 });
+      [[0.19, 0.34, 1500], [0.37, 0.19, 1000], [0.62, 0.1, 680]].forEach(([delay, gain, freq]) => puff(0.24, freq, gain, { q: 0.5, attack: 0.004, to: freq * 0.5, delay })); break;
     case 'jump': tone(300, 0.14, { to: 620, gain: 0.1 }); break;
     case 'join': fanfare([523, 659, 784, 1047], 0.08, 0.2); break;
     case 'pick': fanfare([659, 880], 0.07, 0.12); break;

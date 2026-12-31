@@ -782,7 +782,8 @@ function refresh() {
   setText($('roomNote'), state && !state.leading ? `${text(state.leader) || 'The host'} is the host.` : '');
   $('settingsInvite').textContent = `Invite friends · Room ${room}`;
   $('phoneSound').textContent = `This phone: sound ${quiet ? 'off' : 'on'}`;
-  $('screenSound').hidden = !state?.leading;
+  $('screenSound').hidden = $('screenAnnouncer').hidden = !state?.leading;
+  $('screenAnnouncer').textContent = `Announcer ${state?.announcer === false ? 'off' : 'on'}`;
   $('screenSound').textContent = `Big screen: sound ${state?.sound === 'muted' ? 'off' : 'on'}`;
   const boss = text(state?.leader);
   $('ledBy').textContent = lobby && !state.tour ? (state.leading ? 'Walk to a game to pick it, or tap Change.' : `Walk to the game you want.${boss ? ` ${boss} starts it.` : ''}`) : state && !state.leading && over && boss ? `${boss} moves on.` : '';
@@ -1224,6 +1225,7 @@ $('skip').onclick = () => send({ t: 'skip' });
 $('park').onclick = () => send({ t: 'end' });
 $('phoneSound').onclick = () => { quiet = !quiet; store.set('quiet', quiet ? '1' : '0'); tone(660, 990, 0.12, 0.25); refresh(); };
 $('screenSound').onclick = () => send({ t: 'mute', on: state?.sound !== 'muted' });
+$('screenAnnouncer').onclick = () => send({ t: 'announcer', on: state?.announcer === false });
 $('openMenu').onclick = () => {
   for (const b of $('menuTiles').children) b.hidden = !menuFrom && !['openPeople', 'openChat', 'invite', 'openSettings', 'voiceChat', 'sitOut'].includes(b.dataset.does) || !['parkGuide', 'rename', 'voiceChat', 'sitOut'].includes(b.dataset.does) && $(b.dataset.does).hidden;
   $('parkWords').hidden = true; $('menu').hidden = false; $('closeMenu').focus({ preventScroll: true });
