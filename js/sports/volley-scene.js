@@ -6,7 +6,7 @@ import { VolleyPlayer } from './volley-players.js';
 import { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, light } from './rally-venues.js';
 import { randomAvatar } from '../avatar.js';
 import { createSportQuality } from '../quality.js';
-import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored } from '../scene-util.js';
+import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored, warmUp } from '../scene-util.js';
 import { FONT } from '../fonts.js';
 
 const MAX_PIXELS = 1600 * 1000, TAU = Math.PI * 2;
@@ -135,6 +135,7 @@ export function createVolleyScene(canvas, match, here = () => null) {
     });
   }
   const COLORS = { 'What a dig!': '#ffd23f', 'Perfect!': '#7dff8f', 'Perfect spike!': '#7dff8f', 'Spike!': '#ffd23f', 'Line spike!': '#ffd23f', 'Soft spike!': '#7fd4ff', 'Power spike!': '#ff8ac6', 'Soft serve!': '#7fd4ff', 'Good serve!': '#ffd23f', 'Power serve!': '#ff8ac6', 'Jump serve!': '#ff8ac6', 'Block!': '#ff9ad5', 'Missed it!': '#ffb14d', 'A bit late': '#ffb14d', 'A bit early': '#7fd4ff' };
+  warmUp(renderer, scene, cams[0].cam);
   return {
     root: scene, resize,
     event(e) {

@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { createCharacter } from '../scene-character.js';
 import { createSportQuality } from '../quality.js';
-import { clamp, lerp, smooth, damp, roundedBox, mergeColored, disposeTree, rng } from '../scene-util.js';
+import { clamp, lerp, smooth, damp, roundedBox, mergeColored, disposeTree, rng, warmUp } from '../scene-util.js';
 import { Particles } from '../scene-fx.js';
 import { randomAvatar } from '../avatar.js';
 import { playout } from '../playout.js';
@@ -30,6 +30,7 @@ export class Stage {
     this.fx = new Particles(this.scene);
     this.paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.resize();
+    warmUp(this.renderer, this.scene, this.camera); // once the game has put everything in
   }
   /** Merge [geometry, colour] pairs into one mesh. */
   solid(parts, { cast = true, receive = true, flat = false, material = this.paint, parent = this.scene } = {}) {

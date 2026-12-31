@@ -3,6 +3,7 @@
 // A sport module (docs/SPORTS.md) never sees a player's real id, so nothing it says or saves can leak one.
 import { cleanArm, setArm } from './arm-live.js';
 import { wordsHere } from './whose.js';
+import { warm } from './scene-util.js';
 import { showClock } from './clock.js';
 import { CATALOG, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, groupMode, friendsPick, iconOf, modeOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
@@ -272,10 +273,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   function paint() {
     paintMenu();
     ui.hidden = !match; ui.dataset.sport = match?.def.id ?? '';
-    veil.hidden = !match || Boolean(match.sport) || Boolean(match.choosing);
+    veil.hidden = !match || Boolean(match.sport && !match.warming) || Boolean(match.choosing);
     if (trackPick) { trackPick.hidden = !match?.choosing; paintTrackPick(); }
     if (!veil.hidden && match) { const karts = match.def.id === 'karts', want = karts ? 'kart' : 'other'; if (veil.dataset.kind !== want) { veil.dataset.kind = want; veil.replaceChildren(...(karts ? [el('b', '', 'Getting the karts ready'), el('span', 'ac-load-bar'), el('small', '', 'Next: make your kart on your phone')] : [el('b', '', 'Getting ready…'), el('span', 'ac-load-bar')])); } }
-    titleCard.hidden = scores.hidden = !match?.sport;
+    titleCard.hidden = scores.hidden = !match?.sport || Boolean(match.warming);
     const waits = waitingWords();
     const sittingNames = match ? players().filter((p) => p.sitOut || match.seats.some((s) => s.id === p.id && s.out)).map((p) => p.name) : [];
     sittingList.hidden = !sittingNames.length && !waits.length;
@@ -321,6 +322,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     mine.canvas = el('canvas', 'ac-view');
     $('view').after(mine.canvas);
     mine.started ??= mine.seats.length;
+    const before = warm.until;
     mine.sport = mine.module.createSport({
       ...mine.options, options: mine.options ?? {}, sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
       players: mine.seats.map((s) => ({ ...s.info })), started: mine.started, ...(game && { game }),
@@ -334,6 +336,10 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     mine.replays = null;
     try { mine.replays = attachReplays({ sport: mine.sport, module: mine.module, file: mine.def.file, sound }); } catch (err) { console.error(err); } // a game without replays is still a game
     shownHud = '';
+    // The loading screen stays (and keeps moving) until the graphics card is ready, so that play never begins with a frozen picture.
+    const mark = warm.until;
+    mine.warming = mark !== before && mark;
+    if (mine.warming) mark.then(() => { if (match === mine && mine.warming === mark) { mine.warming = null; changed(); } });
   }
   /** Somebody new is in the match: the same match goes on, in a picture with room for everybody. */
   function grow(mine) {
@@ -582,7 +588,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   function frame(dt) {
-    if (!match?.sport) return;
+    if (!match?.sport || match.warming) return;
     const mine = match;
     try {
       const anyone = watching || mine.seats.some(here);

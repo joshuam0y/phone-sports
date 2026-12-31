@@ -6,7 +6,7 @@ import { buildVenue } from './rally-venues.js';
 import { RacketPlayer } from './rally-players.js';
 import { randomAvatar } from '../avatar.js';
 import { createSportQuality } from '../quality.js';
-import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored } from '../scene-util.js';
+import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored, warmUp } from '../scene-util.js';
 import { FONT } from '../fonts.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -184,6 +184,7 @@ export function createRallyScene(canvas, match, { view = null, here = () => null
   }
 
   const COLORS = { 'Perfect!': '#7dff8f', 'Perfect drop!': '#7dff8f', 'Perfect lob!': '#7dff8f', 'Drop shot!': '#7fd4ff', 'High lob!': '#7fd4ff', 'Smash!': '#ffd23f', Good: '#ffffff', Early: '#7fd4ff', Late: '#ffb14d', 'Too early': '#7fd4ff', 'Too late': '#ffb14d' };
+  warmUp(renderer, scene, cams[0].cam);
   return {
     /** Visual side of a match event. */
     event(e) {

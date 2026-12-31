@@ -109,3 +109,17 @@ export function disposeTree(root) {
   });
   root.removeFromParent();
 }
+
+/**
+ * Lets the graphics card get everything in the scene ready in the background, right after a game is built. Without it that happens
+ * at the first picture that is drawn, and the screen stands still for a second exactly when play begins.
+ * `warm.until` settles when the last one is ready (or after 2.5 seconds: a slow computer must never wait for ever).
+ */
+export const warm = { until: Promise.resolve() };
+export function warmUp(renderer, scene, camera) {
+  if (typeof renderer.compileAsync !== 'function') return; // tests without a graphics card
+  warm.until = new Promise((ready) => {
+    setTimeout(ready, 2500);
+    setTimeout(() => { try { if (renderer.getContext().isContextLost()) ready(); else renderer.compileAsync(scene, camera).then(ready, ready); } catch (err) { console.error(err); ready(); } }, 0);
+  });
+}

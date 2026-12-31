@@ -328,6 +328,10 @@ export function createScene(canvas, { adaptive = true } = {}) {
     drawPen(null);
     thin();
     cold = 2;
+    // Until the graphics card is ready the last picture stays, and everything around it goes on.
+    const mine = getReady = {}, go = () => { if (getReady === mine) getReady = null; };
+    setTimeout(go, 2500);
+    renderer.compileAsync(scene, camera).then(go, go);
   }
 
   function update({ ball = null, player = null, others = [], phase = 'ready', swingAngle = 0, wind = null, pen = null, winners = null, shot = null, dt = 1 / 60, relaxed = false }) {
@@ -483,13 +487,14 @@ export function createScene(canvas, { adaptive = true } = {}) {
     camera.getWorldDirection(tmp); tmp.multiplyScalar(11).add(camera.position);
     petals.update(dt, w, tmp, world.ground(tmp.x, tmp.z), camera.position);
     particles.update(dt, w);
+    if (getReady) return;
     if (cold && --cold === 0) { warmUp(); tuner.reset(); }
     draw(scene, camera, relaxed);
   }
 
   // The first time something is drawn the graphics card has to prepare it, which freezes the picture. The ball, its
   // trail and the sparks first show at the very moment of a hit, so everything hidden is drawn once in advance.
-  let cold = 0;
+  let cold = 0, getReady = null;
   function warmUp() {
     const changed = [];
     scene.traverse((o) => {
