@@ -93,9 +93,8 @@ export function solidsOf(spots) {
       case 'sword': post(0, -2.1, 0.6); break;
       case 'karts': post(-0.2, -1.95, 0.8); post(1.35, -2.3, 0.08); break;
       case 'frisbee': post(0.3, -2.1, 0.45); break;
-      case 'race': case 'dash': wall(-1.3, -2, 1.3, -2, 0.4); break;
-      case 'donkey': case 'hunting': wall(-0.9, -2.05, 0.9, -2.05, 0.2); break;
-      case 'fishing': wall(-0.6, -2.1, 0.6, -2.1, 0.4); break;
+      case 'race': case 'dash': post(-1.1, -2, 0.5); post(1.1, -2, 0.5); break; // people can slip through the gap
+      case 'donkey': case 'hunting': case 'fishing': post(0, -2.05, 0.8); break;
       case 'airhockey': out.push({ ...at(0, -1.8), box: [1.2, 0.72], c, n }); break;
       default: post(0, -2, 0.55);
     }
