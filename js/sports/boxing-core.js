@@ -210,9 +210,10 @@ export function createBoxing(options) {
   g.show = (s) => `${s}`;
   g.stats = () => tallies(players, [['Punches', 'thrown'], ['Landed', 'clean'], ['Blocks', 'blocks'], ['Counters', 'counters'], ['Uppercuts', 'uppers'], ['Guards broken', 'breaks'], ['Knock-downs', (p) => p.downs], ['Knockouts', (p) => p.kos], ['Hits taken', 'taken']]);
   const rank = (p) => p.card * 1e5 + p.score; // with the same points the one who landed more
+  const level = (p) => (players.some((q) => q !== p && q.card === p.card) ? `, ${Math.round(p.score)} for punches` : ''); // says who is ahead with the same points
   g.result = () => (g.phase !== 'over' ? null : versus
-    ? g.table(rank, (p) => `${p.card} points, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, () => '')
-    : g.table(rank, (p) => `${p.card} points, ${p.downs} knockdown${p.downs === 1 ? '' : 's'}, ${p.wins} round${p.wins === 1 ? '' : 's'} won`, () => `${players[0].card} of ${players[0].fought * 10} points`));
+    ? g.table(rank, (p) => `${p.card} points, ${p.wins} round${p.wins === 1 ? '' : 's'} won${level(p)}`, () => '')
+    : g.table(rank, (p) => `${p.card} points, ${p.downs} knockdown${p.downs === 1 ? '' : 's'}, ${p.wins} round${p.wins === 1 ? '' : 's'} won${level(p)}`, () => `${players[0].card} of ${players[0].fought * 10} points`));
   g.frame = () => ({
     ...g.common(), bout: g.bout, left: round(g.left), note: g.note, ko: g.ko, score: players.map((p) => p.card),
     // who (-1 is the computer), level, health, breath, guard, shield, punch, seconds into it, plan, seconds until it comes, stunned, seconds on the floor, points, how far up again, seconds left of getting up

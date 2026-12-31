@@ -83,7 +83,7 @@ export function createTower({ mode, players, level = 'normal', rounds = '3', ran
   const words = (r) => (ROUNDS === 1 ? (r.done ? 'Top!' : `${r.top} m`) : `${r.points} ${r.points === 1 ? 'point' : 'points'}`);
   g.result = () => {
     if (g.phase !== 'over') return null; const list = [...g.runners].sort((a, b) => a.total - b.total), first = list[0];
-    return { headline: true, title: g.players.length === 1 ? `You came ${nth(g.runners[0].total)}!` : `${g.racers[first.i].name} wins!`, rows: list.map((r) => ({ name: g.racers[r.i].name, text: words(r), winner: r === first, cpu: r.who < 0, color: g.racers[r.i].color })) };
+    return { headline: true, title: g.players.length === 1 ? `You came ${nth(g.runners[0].total)}!` : `${g.racers[first.i].name} wins!`, rows: list.map((r) => ({ name: g.racers[r.i].name, text: words(r) + (ROUNDS > 1 && r === first && list[1]?.points === r.points ? ', higher in the last round' : ''), winner: r === first, cpu: r.who < 0, color: g.racers[r.i].color })) };
   };
   g.soloScore = () => got(g.players[0], 'high');
   g.stats = () => tallies(g.players, [['Highest', (p) => (got(p, 'high') ? `${got(p, 'high')} m` : '')], ['Rounds won', 'wins'], ['At the top', 'tops'], ['Jumps', 'jumps']]);

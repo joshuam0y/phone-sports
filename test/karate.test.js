@@ -36,3 +36,10 @@ test('last one standing: three misses and you are out, it gets faster, and it en
 test('a move is never asked for more than twice in a row, and a phone that is gone gets a stand-in', () => {
   for (const { id } of MODES) for (let s = 1; s < 6; s++) { const g = createKarate({ mode: id, players: people(1), random: rng(s) }), seen = []; g.setConnected('p0', false); run({ get phase() { return g.phase; }, get clock() { return g.clock; }, update(dt) { g.update(dt); for (const n of g.notes) if (seen.at(-1)?.id !== n.id && !seen.some((q) => q.id === n.id)) seen.push(n); } }, []); for (let i = 2; i < seen.length; i++) assert.ok(!(seen[i].kind === seen[i - 1].kind && seen[i].kind === seen[i - 2].kind) , `${id} ${s} ${seen.slice(i - 2, i + 1).map((n) => MOVES[n.kind])}`); assert.equal(g.phase, 'over'); assert.ok(g.people[0].points > 0); }
 });
+
+test('the result says why somebody with fewer points won, and a tie is never called a win', () => {
+  const g = createKarate({ mode: 'last', players: people(3), random: rng(5) }); run(g, [student(g, 'p0')]);
+  const { rows } = g.result(); assert.match(rows[0].text, /^(Still standing|Out after \d+ s), \d+ points$/); assert.ok(rows.slice(1).every((r) => /^Out after \d+ s/.test(r.text)));
+  const t = createKarate({ mode: 'belts', players: people(2), random: rng(2) }), said = []; run(t, [student(t, 'p0'), student(t, 'p1'), () => { for (const e of t.events) if (e[1] === 'over') said.push(e[2]); }]);
+  for (const e of t.events) if (e[1] === 'over') said.push(e[2]); assert.equal(t.result().title, 'It’s a tie!'); assert.equal(said.at(-1), 'It’s a tie!');
+});

@@ -272,9 +272,9 @@ export function createBaseballScene(canvas, { derby, each = 10, innings = 3, pla
     // ---- batter
     const team = f.half, who = lk(f.bat) || mate(team, f.order % 9), m = f.side >= 0 ? 1 : -1;
     const running = !derby && f.play && kind !== 'foul' && (kind === 'homer' ? f.ph === 'result' && f.t > 1.7 : f.ph !== 'play' || f.t > 0.32);
-    const flip = kind === 'homer' && f.ph === 'result' && !f.off ? f.t - 0.3 : -1; // seconds since the bat left the hand
+    const tossed = kind === 'homer' && f.ph === 'result' && !f.off ? f.t - 0.3 : -1; // seconds since the bat left the hand
     bat.visible = flying.visible = false;
-    if (flip >= 0) { const u = Math.min(flip, 1.25); flying.visible = true; flying.position.set(-0.75 * m + u * 1.1 * m, Math.max(0.09, 1.5 + 4.6 * u - 4.6 * u * u), 0.4 - u * 1.7); flying.rotation.set(u < 1.25 ? -u * 14 : Math.PI / 2, 0, u < 1.25 ? 0.5 * m : 0.4); }
+    if (tossed >= 0) { const u = Math.min(tossed, 1.25); flying.visible = true; flying.position.set(-0.75 * m + u * 1.1 * m, Math.max(0.09, 1.5 + 4.6 * u - 4.6 * u * u), 0.4 - u * 1.7); flying.rotation.set(u < 1.25 ? -u * 14 : Math.PI / 2, 0, u < 1.25 ? 0.5 * m : 0.4); }
     const happy = f.ph === 'result' && (note === 'homer' || note === 'hit' || note === 'walk'), sad = f.ph === 'result' && (note === 'strikeout');
     if (!running && f.ph !== 'over') {
       const c = actor('batter', who.avatar, who.color);
@@ -283,7 +283,7 @@ export function createBaseballScene(canvas, { derby, each = 10, innings = 3, pla
       if (sw && (f.ph === 'pitch' || f.ph === 'play' || (f.ph === 'result' && f.t < 0.7))) { const reach = Math.max(0.05, sw[1]); w = sw[0] < reach ? clamp(sw[0] / reach, 0, 1) : 1 + clamp((sw[0] - reach) / 0.24, 0, 1); }
       if (f.ph === 'change') { c.animate('cheer', t, dt); if (note === 'homer') c.group.rotation.y = lerp(Math.PI / 2 * m, Math.PI, 0.8); }
       else if (sad && f.t > 0.7) pose(c, { lean: 0.35, head: [0.4, 0], right: [-0.3, 0.55, 0.3], left: [0.3, 0.55, 0.3] });
-      else if (flip >= 0) { c.group.rotation.y = lerp(Math.PI / 2 * m, Math.PI, 0.75); if (flip < 0.35) pose(c, { right: [-0.4, 1.5 + flip, 0.4], left: [0.4, 1.5 + flip, 0.4], lean: -0.1, head: [-0.3, 0] }); else c.animate('cheer', t, dt); }
+      else if (tossed >= 0) { c.group.rotation.y = lerp(Math.PI / 2 * m, Math.PI, 0.75); if (tossed < 0.35) pose(c, { right: [-0.4, 1.5 + tossed, 0.4], left: [0.4, 1.5 + tossed, 0.4], lean: -0.1, head: [-0.3, 0] }); else c.animate('cheer', t, dt); }
       else swingPose(c, m, w, f.pitch ? f.pitch[2] : 0.85, t);
     }
     // ---- defence

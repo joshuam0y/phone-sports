@@ -90,12 +90,13 @@ export function createKarate({ mode, players, random = Math.random }) {
     else if (g.phase === 'show' && g.time >= TIMES.SHOW) { if (++g.belt >= BELTS.length) { g.belt = BELTS.length - 1; end(); } else { for (const f of g.people) { f.boards = -1; f.smash = 0; f.streak = 0; } g.event('belt', BELTS[g.belt].name); g.go('name'); } }
     else if (g.phase === 'rest' && g.time >= TIMES.REST) end();
   };
-  function end() { g.go('over'); g.event('over', solo ? '' : `${g.standing()[0].name} wins!`); }
+  function end() { g.go('over'); g.event('over', solo ? '' : g.result().title); }
   g.standing = () => [...g.people].sort((a, b) => (last ? b.hearts - a.hearts || b.fell - a.fell : 0) || b.points - a.points || a.i - b.i);
+  const words = (f) => (last ? `${f.hearts > 0 ? 'Still standing' : `Out after ${Math.round(f.fell)} s`}, ` : '') + `${f.points} points`; // the last ones standing are not always those with the most points
   g.result = () => {
     if (g.phase !== 'over') return null; const rows = g.standing(), top = rows[0], me = g.people[0], tie = !last && rows[1]?.points === top.points;
     return { headline: true, title: solo ? (last ? (top === me ? 'Last one standing!' : `${me.points} points!`) : `${me.points} points!`) : tie ? 'It’s a tie!' : `${top.name} wins!`,
-      rows: rows.map((f) => ({ name: f.name, text: `${f.points} points`, winner: f === top || (tie && f.points === top.points), cpu: f.who < 0, color: f.color })) };
+      rows: rows.map((f) => ({ name: f.name, text: words(f), winner: f === top || (tie && f.points === top.points), cpu: f.who < 0, color: f.color })) };
   };
   g.soloScore = () => g.people[0].points;
   g.stats = () => tallies(g.players, [['Great', (p) => String(got(p, 'great'))], ['On time', (p) => String(got(p, 'clean'))], ['Best streak', 'row'], ['Blocks', 'blocks'], ['Boards', 'boards'], ['Most at once', 'most'], ['Missed', (p) => String(got(p, 'missed'))]]);
