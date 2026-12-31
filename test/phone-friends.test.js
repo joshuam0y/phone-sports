@@ -7,7 +7,7 @@ import { groupVotes, sportById, nameOf } from '../js/catalog.js';
 test('the phone finishes drawing the menu alone and with friends', () => {
   const source = readFileSync(new URL('../js/phone-arcade.js', import.meta.url), 'utf8');
   const body = source.slice(source.indexOf('  function paintMenu() {'), source.indexOf('  // ---------- hands ----------'));
-  for (const id of ['tennis', 'boxing', 'sword', 'golf', 'karts', 'donkey', 'fishing', 'hunting', 'track']) {
+  for (const id of ['tennis', 'boxing', 'sword', 'golf', 'karts', 'fishing', 'hunting', 'track']) {
     for (const players of [1, 2]) {
       const sport = sportById(id);
       if (!sport) continue;

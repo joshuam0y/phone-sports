@@ -62,7 +62,7 @@ test('the host picks a game, everybody votes on how to play it; the court is not
   settle(v, 2); assert.equal(v.result.mode, 'two'); assert.equal(v.result.options, undefined);
   const h = createVote({ start: 'mode', sport: 'hunting', options: {}, random: () => 0.3 }); h.setVoters(['a', 'b']); settle(h, 0); assert.equal(h.result.mode, 'team');
   const g = createVote({ start: 'mode', sport: 'golf', options: {}, random: () => 0.3 }); g.setVoters(['a', 'b']); assert.equal(g.frame().step, 'mode');
-  assert.ok(groupVotes(sportById('hunting'), 2)); assert.ok(!groupVotes(sportById('hunting'), 1)); assert.ok(!groupVotes(sportById('donkey'), 4), 'one way only');
+  assert.ok(groupVotes(sportById('hunting'), 2)); assert.ok(!groupVotes(sportById('hunting'), 1)); assert.ok(!groupVotes(sportById('tower'), 4), 'one way only');
 });
 test('two times ready: the demo has no Skip, and the game waits for everybody to try', () => {
   const read = (f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');

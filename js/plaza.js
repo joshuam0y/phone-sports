@@ -26,7 +26,6 @@ export const HOODS = GROUPS.map((g) => ({ ...g, at: PLACES[g.id][0], back: PLACE
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
 export const SOON = [
   { id: 'track', name: 'Track & Field', color: '#c2410c' },
-  { id: 'donkey', name: 'Pin the Tail', color: '#b5651d' },
   { id: 'fishing', name: 'Fishing', color: '#1f7f8c' },
   { id: 'hunting', name: 'Hunting', color: '#8a4a1c' },
 ];
@@ -51,7 +50,7 @@ export function planPark(sportIds) {
 }
 
 /** The big sign of each area stands beside the way there, close to the fountain: [hood, x, z, turn]. */
-export const HOOD_GATES = [['nets', -14.8, -6.8], ['aim', -11.1, -16.4], ['run', 2.1, -28], ['party', 9.6, -18.6], ['ball', 13.3, -6.6]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
+export const HOOD_GATES = [['nets', -14.8, -6.8], ['aim', -11.1, -16.4], ['run', 2.1, -28], ['party', 10.8, -17.9], ['ball', 13.3, -6.6]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
 export const LAMPS = [[-16, 2.6], [16, 2.6], [-7.5, 6.5], [7.5, 6.5]];
 /** Which areas somebody is in or close to: only there do the signs of the single games stand up. */
 export const areasNear = (people) => HOODS.filter((h) => people.some((p) => Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RING + 5)).map((h) => h.id);

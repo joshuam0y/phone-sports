@@ -17,7 +17,7 @@ test('the park has five neighbourhoods, the same as in the menu, each a short st
   for (const h of HOODS) for (const id of h.sports) assert.equal(hood(id), h.id, id);
   assert.equal(hood('volleyball'), 'nets'); assert.equal(hood('boxing'), 'aim'); assert.equal(hood('karts'), 'run'); assert.equal(hood('golf'), 'ball');
   for (const h of HOODS) assert.ok(spots.filter((s) => s.hood === h.id).length <= 6, 'few games in one area');
-  for (const id of ['track', 'donkey', 'fishing', 'hunting']) {
+  for (const id of ['track', 'fishing', 'hunting']) {
     const s = spots.find((q) => q.id === id); assert.equal(s.soon, !ids.includes(id));
     assert.equal(planPark(ids.filter((x) => x !== id)).find((q) => q.id === id).soon, true, id + ' coming soon when not in the catalog');
   }
