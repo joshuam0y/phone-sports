@@ -160,6 +160,15 @@ export const LESSONS = {
       F(5.2, 2, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(5.5, 2, [-0.2, 1.12, 0.45], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(7, 2, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]),
     ],
   },
+  run: {
+    title: 'Run and jump', view: 'back', tv: true, palm: true,
+    steps: ['Hold the phone sideways or upright, as you like.', 'Left thumb on the stick: push it up to run.', 'Right thumb on JUMP. Hold it longer to jump higher.'],
+    frames: [
+      F(0, 0, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]), F(2.4, 1, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }),
+      F(4.4, 1, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(5, 2, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]),
+      F(5.3, 2, [-0.2, 1.12, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(7, 2, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]),
+    ],
+  },
   point: {
     title: 'Pin the Tail', view: 'back', tv: true, teaches: 'hunt',
     steps: ['Hold it like a TV remote, top pointing at the screen.', 'Your pin goes where you point. Remember the spot: it gets dark.', 'Point at the same spot in the dark and tap your phone.'],

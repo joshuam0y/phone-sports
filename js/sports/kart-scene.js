@@ -3,6 +3,7 @@
 import { clockText } from '../clock.js';
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, mergeColored, pose, rng, randomAvatar, FONT } from './baseball-kit.js';
 import { painted } from './scenery.js';
+import { CSS } from './pane-ui.js';
 import { trackOf } from './kart-tracks.js';
 import { PAINTS, TEAMS, hazardOff } from './kart-core.js';
 import { ART } from './kart-items.js';
@@ -135,22 +136,6 @@ class Marks {
   add(a, b, rx, rz) { const q = this.i++ % this.n * 12, w = 0.13, p = this.p; [[a, -w], [a, w], [b, -w], [b, w]].forEach(([v, s], k) => { p[q + k * 3] = v.x + rx * s; p[q + k * 3 + 1] = v.y + 0.035; p[q + k * 3 + 2] = v.z + rz * s; }); this.dirty = true; }
   update() { if (this.dirty) { this.g.attributes.position.needsUpdate = true; this.dirty = false; } }
 }
-
-const CSS = `.kart-ui{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:${FONT.replaceAll('"', "'")};font-weight:800;color:#fff;--e:#1c1530;--u:1px}
-.kart-ui .pane{position:absolute;overflow:hidden;--u:1px} .kart-ui.many .pane::after{content:'';position:absolute;inset:0;border:5px solid var(--me);box-shadow:inset 0 0 0 2px #14112b}
-.kart-ui .t{paint-order:stroke fill;-webkit-text-stroke:calc(var(--u)*8) var(--e);line-height:1;white-space:nowrap}
-.kart-ui .place{position:absolute;left:calc(var(--u)*26);bottom:calc(var(--u)*18);font-size:max(58px,calc(var(--u)*92));transform-origin:20% 80%} .kart-ui .place small{font-size:.48em;margin-left:.04em}
-.kart-ui .lap{position:absolute;left:calc(var(--u)*26);top:calc(var(--u)*20);font-size:max(21px,calc(var(--u)*34))} .kart-ui .who{font-size:max(21px,calc(var(--u)*26));margin-top:6px;width:fit-content;padding:.12em .55em .16em;border-radius:1em;line-height:1;white-space:nowrap;background:linear-gradient(#0003,#0003),var(--me);text-shadow:0 1px 3px #000a}
-.kart-ui .r .place{left:auto;right:calc(var(--u)*26);transform-origin:80% 80%} .kart-ui .r .lap{left:auto;right:calc(var(--u)*26);text-align:right} .kart-ui .r .who{margin-left:auto} .kart-ui .low .place{bottom:82px}
-.kart-ui .item{--s:max(56px,calc(var(--u)*92));position:absolute;left:50%;top:calc(var(--u)*18);width:var(--s);height:var(--s);margin-left:calc(var(--s)/-2);border-radius:50%;background:#1c1530a8;border:calc(var(--u)*5) solid #fff6e3;box-sizing:border-box;padding:calc(var(--u)*7)} .kart-ui .item:not(.on){opacity:.35;border-style:dashed} .kart-ui .item svg{width:100%;height:100%;display:block}
-.kart-ui .item.on{animation:kart-pop .35s} @keyframes kart-pop{0%{transform:scale(.3) rotate(-25deg)}65%{transform:scale(1.22) rotate(6deg)}}
-.kart-ui .big{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:max(38px,calc(var(--u)*78));color:#ffd23f;opacity:0} .kart-ui .big.go{animation:kart-big 1.7s both} @keyframes kart-big{0%{opacity:0;transform:scale(2)}14%{opacity:1;transform:scale(1)}75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
-.kart-ui .rush{position:absolute;inset:-12%;opacity:0;background-size:100% 100%} .kart-ui .map{position:absolute} .kart-ui .count{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:min(26vh,24vw)} .kart-ui .count.t{-webkit-text-stroke-width:22px}
-.kart-ui .late{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);font-size:clamp(22px,4vh,42px);-webkit-text-stroke-width:9px!important}
-.kart-ui .hearts{display:inline-flex;gap:.12em;vertical-align:-.12em;margin-right:.35em} .kart-ui .hearts svg{height:1em;width:1.07em;display:block} .kart-ui .hearts .off{opacity:.25;filter:grayscale(1)} .kart-ui .rank .hearts{margin:0 0 0 auto}
-.kart-ui .team{bottom:9%;display:flex;gap:10px;-webkit-text-stroke-width:0!important;font-size:clamp(18px,3.4vh,34px)} .kart-ui .team span{padding:.25em .7em .3em;border-radius:1em;box-shadow:0 0 0 3px #fff;text-shadow:0 1px 3px #0008}
-.kart-ui .rank{position:absolute;margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:20px} .kart-ui .rank li{display:flex;gap:10px;align-items:center;background:#1c1530a8;border-radius:11px;padding:4px 14px 4px 9px}.kart-ui .rank.many{gap:3px;font-size:16px}.kart-ui .rank.many li{padding:1px 12px 1px 8px;border-radius:9px}.kart-ui .rank.many i{width:11px;height:11px} .kart-ui .rank i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px #fff} .kart-ui .rank li.real{background:color-mix(in srgb, var(--c, #fff6e3) 55%, #fff6e3);color:#1c1530;box-shadow:inset 6px 0 0 var(--c, #fff6e3);font-weight:900} .kart-ui .rank li.cpu{opacity:.62;background:#1c1530a8} .kart-ui .rank li em{font-style:normal;font-size:.62em;padding:1px 6px;border-radius:6px;background:#ffffff33;margin-left:auto} .kart-ui .rank .me{background:#fff6e3;color:#1c1530}
-body:has(.kart-ui) #arcadeHud:not([data-replay]) :is(.ac-title,.ac-scores,.ac-prompt){display:none} body:has(.kart-ui) #arcadeHud .ac-corner{opacity:.9;padding:7px 10px}`;
 
 export function createKartScene(canvas, { players = [], mode = 'park', racers = [], way = 'race', note = '', next = '' } = {}) {
   const track = trackOf(mode), st = new Stage(canvas, { fov: 60, far: 1300, sky: 0x88bbee }), { scene, renderer, camera } = st, world = buildWorld(st, track), own = WORLDS[track.id] ?? null, night = mode === 'city' || Boolean(own?.dark), L = world.L;

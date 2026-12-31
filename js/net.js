@@ -48,7 +48,7 @@ function watchLink(conn, onDead, extra = {}) {
 }
 
 // What a phone may send over it: everything where only the newest value matters.
-const FAST = new Set(['pose', 'arm', 'steer', 'aim', 'slide', 'line']);
+const FAST = new Set(['pose', 'arm', 'steer', 'aim', 'slide', 'line', 'run']);
 // Arm movements, steering and pointing go over a second channel that never waits for a lost packet: only the newest matters.
 // Both ends open it with the same number, so nothing has to be negotiated.
 function fastChannel(conn, onData) {

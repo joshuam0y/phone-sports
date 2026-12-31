@@ -11,6 +11,7 @@ import { createKartPad } from './phone-kart.js';
 import { createPartyPad } from './phone-party.js';
 import { createPhoneVote } from './phone-vote.js';
 import { createSlidePad } from './phone-slide.js';
+import { createRunPad } from './phone-run.js';
 import { createHoopsPad } from './phone-hoops.js';
 
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
@@ -401,6 +402,11 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('acButtons').after(make('<button type="button" id="acTable" class="big" hidden>Back to the table</button>'));
   $('acTable').onclick = () => { table.back(); paint(); };
 
+  // ---------- obstacle race: a stick and JUMP ----------
+  const runner = createRunPad({ make, sound, leave: () => paint(), menu: endMenu, run: (x, y, j, k) => stream({ t: 'run', x: round(x), y: round(y), j, k }) });
+  $('acButtons').after(make('<button type="button" id="acRun" class="big" hidden>Back to the race</button>'));
+  $('acRun').onclick = () => { runner.back(); paint(); };
+
   // ---------- basketball: the money rack, the move of the moment ----------
   const hoops = createHoopsPad({ make, sound, press: (id) => send({ t: 'button', id, seq: nextSeq() }) });
   $('acGrip').before(hoops.node);
@@ -476,11 +482,11 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     paintPicker();
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
     if (state?.phase === 'lobby') { // before every game, and before the first vote of a visit
-      const b = state.brief, soon = b?.x && !b.done && linedFor !== b.n && !['steer', 'slide'].includes(sportById(b.sport)?.inputs[0]); // a kart finds its middle in the countdown, a paddle has none
+      const b = state.brief, soon = b?.x && !b.done && linedFor !== b.n && !['steer', 'slide', 'run'].includes(sportById(b.sport)?.inputs[0]); // a kart finds its middle in the countdown, a paddle has none
       if (soon) { linedFor = b.n; fresh = true; startLine(); } else if (!asked && vote.pointing) startLine();
     }
     // Started again, or came in while it runs: there was no screen before it, so now.
-    if (sport && !sport.over && !sport.choosing && play && !state?.sitting && linedGame !== sport.n) { linedGame = sport.n; const kind = sportById(sport.id)?.inputs[0]; if (!fresh && !['steer', 'slide'].includes(kind)) startLine(); fresh = false; }
+    if (sport && !sport.over && !sport.choosing && play && !state?.sitting && linedGame !== sport.n) { linedGame = sport.n; const kind = sportById(sport.id)?.inputs[0]; if (!fresh && !['steer', 'slide', 'run'].includes(kind)) startLine(); fresh = false; }
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
     const choosing = Boolean(sport?.choosing);
@@ -502,6 +508,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     const sliding = Boolean(sport && !sport.over && play?.rink && open());
     table.paint(sliding ? play.rink : null, Boolean(sport && !sport.over));
     $('acTable').hidden = !sliding || table.open;
+    const running = Boolean(sport && !sport.over && play?.run && open());
+    runner.paint(running ? play.run : null, Boolean(sport && !sport.over));
+    $('acRun').hidden = !running || runner.open;
     panel.hidden = !sport;
     $('play').toggleAttribute('data-sport', Boolean(sport));
     $('play').toggleAttribute('data-turn', Boolean(sport && play?.yourTurn && !sport.over && !play?.replay)); // the reactions make room
@@ -603,7 +612,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     sample, paint,
     /** Should this touch on the play screen be ignored? */
     blocks(e) {
-      if (play?.detect === 'steer' || play?.pad || play?.rink) return false; // steering is not swinging
+      if (play?.detect === 'steer' || play?.pad || play?.rink || play?.run) return false; // steering is not swinging
       if ($('acHold').contains(e.target) || hoops.has(e.target)) return false; // its press and release are the shot
       return holding !== null || performance.now() < busyUntil;
     },

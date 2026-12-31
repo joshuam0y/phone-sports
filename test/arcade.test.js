@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanInput, createLag, createSeen } from '../js/arcade.js';
 import { usualMode, CATALOG, HOLD, cleanChoice, holdFor } from '../js/catalog.js';
-import { TUNING } from '../js/motion.js';
+import { TUNING } from '../js/motion-more.js';
 import { RALLY_MODES, SPORT } from '../js/sports/rally-core.js';
 import { MODES as BASEBALL } from '../js/sports/baseball-core.js';
 import { MODES as BOWLING } from '../js/sports/bowling-core.js';
@@ -17,18 +17,19 @@ import { MODES as DONKEY } from '../js/sports/donkey-core.js';
 import { SPORTS as FISHING } from '../js/sports/outdoors.js';
 import { MODES as HUNTING } from '../js/sports/hunt-core.js';
 import { MODES as FRISBEE } from '../js/sports/frisbee-core.js';
+import { MODES as RACE } from '../js/sports/race-core.js';
 import { MODES as AIRHOCKEY } from '../js/sports/airhockey-core.js';
 
 test('the menu matches the sport modules', () => {
   const modes = Object.fromEntries(CATALOG.map((s) => [s.id, s.modes]));
-  assert.equal(CATALOG.length, 20);
+  assert.equal(CATALOG.length, 21);
   for (const id of Object.keys(SPORT)) {
     assert.deepEqual(modes[id], RALLY_MODES.map(({ id: m, name }) => ({ id: m, name })));
     assert.equal(CATALOG.find((s) => s.id === id).name, SPORT[id].name);
   }
   assert.deepEqual(modes.baseball, BASEBALL);
   assert.deepEqual(modes.bowling, BOWLING);
-  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, sword: SWORD, archery: ARCHERY, karts: KARTS, donkey: DONKEY, fishing: FISHING[0].modes, hunting: HUNTING, airhockey: AIRHOCKEY, frisbee: FRISBEE, volleyball: VOLLEYBALL })) assert.deepEqual(modes[id], list);
+  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, sword: SWORD, archery: ARCHERY, karts: KARTS, donkey: DONKEY, fishing: FISHING[0].modes, hunting: HUNTING, airhockey: AIRHOCKEY, race: RACE, frisbee: FRISBEE, volleyball: VOLLEYBALL })) assert.deepEqual(modes[id], list);
   for (const s of CATALOG) {
     assert.ok(holdFor(s));
     for (const kind of s.inputs) { assert.ok(TUNING[kind]); assert.ok(HOLD[kind]); }
