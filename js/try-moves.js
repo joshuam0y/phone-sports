@@ -12,17 +12,23 @@ const HIT = ['racket', 2, 3, 4, 5, 6], SCOOP = ['volley', 0, 1, 2, 3], SMASH = [
 /**
  * detect, stroke: what the game listens with. say: the big words. to: "Ethan: try the ...". soft, wrong: what to change, six words at most.
  * event: the one that counts, `times` of it. leap: a flick up counts. now(detector): true while it is held right, for `ms`.
- * pad: 'hold', 'tap' or 'slide', for the thumb. clip: a lesson and its frames, for the moving player.
+ * pad: 'hold', 'tap' or 'slide', for the thumb; words: what stands on it. pulse(detector): true once when it happened.
+ * clip: a lesson and its frames, for the moving player. A frame may also be an object: what no lesson shows.
  */
 export const MOVES = {
   golf: { detect: 'golf', club: 'driver', say: 'Hold still, then swing', to: 'the swing', soft: 'Swing down faster', wrong: 'Hold still first, then swing', clip: ['golf', 2, 3, 4, 5, 6] },
   putt: { detect: 'golf', club: 'putter', say: 'Hold still, then a small swing', to: 'the putt', soft: 'A bit faster', wrong: 'Hold still first, then swing', clip: ['golf', 2, 3, 4, 5, 6] },
-  hit: { detect: 'racket', event: is('racket'), say: 'Swing: hit', to: 'the hit', soft: 'Swing faster', wrong: 'Swing across', clip: HIT },
-  serveOver: { detect: 'racket', stroke: 'over', event: is('racket'), say: 'Swing down: serve', to: 'the serve', soft: 'Swing down faster', wrong: 'Start high, swing down', clip: SMASH },
+  hit: { detect: 'racket', event: is('racket'), say: 'Swing across: forehand', to: 'the forehand', soft: 'Swing faster', wrong: 'Swing across', clip: HIT },
+  backhand: { detect: 'racket', side: 'back', event: (e) => is('racket')(e) && e.side === 'back', say: 'Other side: backhand', to: 'the backhand', soft: 'Swing faster', wrong: 'Start across your body', clip: ['racket', 7, 8, 9, 10, 11] },
+  smash: { detect: 'racket', stroke: 'over', event: is('racket'), say: 'High ball? Swing down: smash', to: 'the smash', soft: 'Swing down faster', wrong: 'Start high, swing down', clip: SMASH },
+  serveOver: { detect: 'racket', stroke: 'over', event: is('racket'), say: 'Swing down: serve and smash', to: 'the serve', soft: 'Swing down faster', wrong: 'Start high, swing down', clip: SMASH },
   serveUnder: { detect: 'racket', stroke: 'under', event: is('racket'), say: 'Swing up from low: serve', to: 'the serve', soft: 'Swing up faster', wrong: 'Start low, swing up', clip: SCOOP },
   serveVolley: { detect: 'racket', stroke: 'serve', event: is('racket'), say: 'Swing down: serve', to: 'the serve', soft: 'Swing down faster', wrong: 'Start high, swing down', clip: SMASH },
+  bump: { detect: 'racket', stroke: 'under', leap: true, event: is('racket'), say: 'Scoop up from low: bump', to: 'the bump', soft: 'Scoop up faster', wrong: 'Start low, scoop up', clip: SCOOP },
+  set: { detect: 'racket', stroke: 'under', leap: true, event: is('racket'), say: 'Push up over your head: set', to: 'the set', soft: 'Push up faster', wrong: 'Straight up, over your head', clip: ['volley', 4, 5, 6, 7] },
   jump: { detect: 'racket', leap: true, say: 'Flick up: jump', to: 'the jump', soft: 'Flick up faster', wrong: 'Only up, no swing', clip: LEAP },
-  spike: { detect: 'racket', stroke: 'over', event: is('racket'), say: 'Swing: hit', to: 'the hit', soft: 'Swing down faster', wrong: 'Start high, swing down', clip: SMASH },
+  jumpBlock: { detect: 'racket', leap: true, say: 'Flick up: jump or block', to: 'the jump', soft: 'Flick up faster', wrong: 'Only up, no swing', clip: LEAP },
+  spike: { detect: 'racket', stroke: 'over', event: is('racket'), say: 'In the air, swing down: spike', to: 'the spike', soft: 'Swing down faster', wrong: 'Start high, swing down', clip: SMASH },
   bat: { detect: 'bat', event: is('bat'), say: 'Swing the bat', to: 'the bat', soft: 'Swing faster, right across', wrong: 'Swing right across', clip: ['bat', 2, 3, 4, 5, 6] },
   pitch: { detect: 'throw', event: is('throw'), say: 'Throw forward: pitch', to: 'the pitch', soft: 'Throw with a faster flick', wrong: 'Arm back, then flick forward', clip: ['throw', 3, 4, 5, 6, 7, 8] },
   bowl: { detect: 'bowl', pad: 'hold', event: is('bowl'), say: 'Hold, swing, let go', to: 'the roll', soft: 'Swing, then let go', wrong: 'Hold the button first', clip: ['bowl', 1, 2, 3, 4, 5, 6] },
@@ -30,10 +36,16 @@ export const MOVES = {
   shoot: { detect: 'shoot', event: is('shoot'), say: 'Flick forward: shoot', to: 'the shot', soft: 'Flick forward faster', wrong: 'Flick forward at the top', clip: ['shoot', 3, 4, 5, 6] },
   pump: { detect: 'hoops', event: kind('hoops', 'pump'), times: 3, say: 'Pump down: run', to: 'the dribble', soft: 'Pump faster', wrong: 'Up and down, like a dribble', clip: ['hoops', 0, 1, 2, 3, 4, 5, 6] },
   hoopsShoot: { detect: 'hoops', event: (e) => e?.t === 'shoot' || kind('hoops', 'shoot')(e), say: 'Flick up, then forward: shoot', to: 'the shot', soft: 'Flick faster', wrong: 'Up first, then forward', clip: ['hoops', 10, 11, 12, 13, 14] },
-  steal: { detect: 'hoops', event: kind('hoops', 'swipe'), say: 'Swipe sideways: steal', to: 'the steal', soft: 'Swipe faster', wrong: 'Sideways, not down', clip: ['hoops', 7, 8, 9] },
+  steal: { detect: 'hoops', event: kind('hoops', 'swipe'), say: 'Swipe sideways: steal or dodge', to: 'the steal', soft: 'Swipe faster', wrong: 'Sideways, not down', clip: ['hoops', 7, 8, 9] },
+  rise: { detect: 'hoops', leap: true, say: 'Flick up: block or dunk', to: 'the jump', soft: 'Flick up faster', wrong: 'Only up, not forward', clip: ['shoot', 1, 2, 3] },
+  pass: { detect: 'hoops', pad: 'tap', words: ['Pass', ''], say: 'Tap: pass the ball', to: 'the pass', soft: 'Tap the button', clip: ['hunt', 4, 5, 6, 7, 8] },
   dart: { detect: 'dart', pad: 'hold', event: is('dart'), say: 'Hold, flick, let go', to: 'the throw', soft: 'Flick, then lift your thumb', wrong: 'Hold the button first', clip: ['dart', 4, 5, 6, 7] },
   bow: { detect: 'bow', pad: 'hold', event: is('bow'), say: 'Hold, aim, let go', to: 'the shot', soft: 'Hold a little longer', wrong: 'Hold the button first', still: true, clip: ['bow', 1, 2, 5, 6, 7] },
   punch: { detect: 'box', event: is('box'), say: 'Punch', to: 'the punch', soft: 'Punch faster', wrong: 'Straight out from your chest', clip: ['box', 2, 3, 4] },
+  hook: { detect: 'box', event: (e) => is('box')(e) && e.punch === 'hook', say: 'Swing across: hook', to: 'the hook', soft: 'Swing it faster', wrong: 'Swing it across your body', clip: ['box', 5, 6, 7] },
+  uppercut: { detect: 'box', event: (e) => is('box')(e) && e.punch === 'upper', say: 'Swing up: uppercut', to: 'the uppercut', soft: 'Swing up faster', wrong: 'Straight up, phone upright', clip: ['box', 8, 9, 10] },
+  shake: { detect: 'box', stroke: 'shake', event: is('box'), times: 2, say: 'Knocked down? Shake it', to: 'getting up', soft: 'Shake it harder', clip: ['track', 2, 3, 4, 5, 6, 7] },
+  hold: { detect: 'box', now: (d) => d.guard, ms: 500, say: 'Hold it still: block', to: 'the block', soft: 'Stand the phone up, keep still', clip: ['box', 1, 2] },
   guard: { detect: 'box', now: (d) => d.guard, ms: 500, say: 'Hold it still: guard', to: 'the guard', soft: 'Stand the phone up, keep still', clip: ['box', 1, 2] },
   chop: { detect: 'box', event: (e) => is('box')(e) && e.punch === 'hook', say: 'Swing across: chop', to: 'the chop', soft: 'Swing it faster', wrong: 'Swing it across your body', clip: ['box', 5, 6, 7] },
   kick: { detect: 'box', event: (e) => is('box')(e) && e.punch === 'upper', say: 'Swing up: kick', to: 'the kick', soft: 'Swing up faster', wrong: 'Straight up, phone upright', clip: ['box', 8, 9, 10] },
@@ -43,30 +55,41 @@ export const MOVES = {
   roomy: { detect: 'steer', page: true, say: 'Turn your phone sideways', to: 'the phone sideways', soft: 'More room for your thumbs', clip: ['steer', 0, 1] },
   left: { detect: 'steer', now: (d) => d.steer < -0.35, ms: 250, say: 'Tilt left', to: 'the left turn', soft: 'Tilt more to the left', clip: ['steer', 1, 4, 5] },
   right: { detect: 'steer', now: (d) => d.steer > 0.35, ms: 250, say: 'Tilt right', to: 'the right turn', soft: 'Tilt more to the right', clip: ['steer', 1, 2, 3] },
+  drift: { detect: 'steer', pad: 'tap', words: ['Drift', 'tap it in a turn'], say: 'Tap Drift: slide in a turn', to: 'the drift', soft: 'Tap the button', clip: ['steer', 1, 4, 5] },
+  item: { detect: 'steer', pad: 'tap', words: ['Item', 'use what you found'], say: 'Tap Item: use it', to: 'the item', soft: 'Tap the button', clip: ['steer', 1, 4, 5] },
+  flip: { detect: 'steer', pulse: (d) => d.flicked(), say: 'In the air, flick it to you: flip', to: 'the flip', soft: 'Flick the top toward you', clip: ['steer', 0, { after: 0.7 }, { after: 0.2, scr: [0, 0.85, -0.55] }, { after: 0.5, scr: [0, 0.85, -0.55] }] },
+  trick: { detect: 'steer', pad: 'tap', times: 2, words: ['JUMP', 'again in the air: trick'], say: 'Tap: jump. Tap again: trick', to: 'the jump', soft: 'Tap two times', clip: ['steer', 1, 4, 5] },
   pin: { detect: 'hunt', pad: 'tap', say: 'Point at the big screen, then tap', to: 'the pin', soft: 'Tap anywhere on your phone', clip: ['point', 2, 3, 4, 5] },
   hunt: { detect: 'hunt', pad: 'tap', say: 'Point at the big screen, then tap', to: 'the shot', soft: 'Tap anywhere on your phone', clip: ['hunt', 2, 3, 4, 5, 6, 7] },
+  stick: { detect: 'run', pad: 'slide', words: ['', 'Push where you want to go'], say: 'Slide your thumb: run', to: 'the stick', soft: 'Slide your thumb farther', clip: ['run', 0, 1, 2] },
   runJump: { detect: 'run', pad: 'tap', say: 'Tap: jump', to: 'the jump', soft: 'Tap the button', clip: ['hunt', 4, 5, 6, 7, 8] },
   slide: { detect: 'slide', pad: 'slide', say: 'Slide your thumb', to: 'the slide', soft: 'Slide your thumb farther', clip: ['slide', 1, 2, 3, 4] },
+  bend: { detect: 'disc', now: (d) => Math.abs(d.tilt) > 0.4, ms: 400, say: 'Tip it to a side: bend the throw', to: 'the bend', soft: 'Tip it more to a side', clip: ['disc', 1, 2, 3, 4] },
   disc: { detect: 'disc', event: is('disc'), say: 'Flick sideways: throw', to: 'the throw', soft: 'Flick faster', wrong: 'Hold it flat, flick sideways', clip: ['disc', 4, 5, 6, 7] },
   cast: { detect: 'rod', stroke: 'cast', event: is('cast'), say: 'Flick forward: cast', to: 'the cast', soft: 'Flick forward faster', wrong: 'Back, then flick forward', clip: ['rod', 1, 2, 3, 4] },
   yank: { detect: 'rod', stroke: 'wait', event: is('jerk'), say: 'Pull up: catch', to: 'the catch', soft: 'Pull up faster', wrong: 'Straight up, quickly', clip: ['shoot', 1, 2, 3] },
+  lean: { detect: 'rod', stroke: 'reel', now: (d) => Math.abs(d.tilt) > 0.6, ms: 500, say: 'Fish pulls? Tilt the other way', to: 'the tilt', soft: 'Tilt it more to a side', clip: ['rod', 0, { after: 0.6, top: [-0.6, 0.8, 0] }, { after: 0.7, top: [-0.6, 0.8, 0] }, { after: 0.8, top: [0.6, 0.8, 0] }, { after: 0.7, top: [0.6, 0.8, 0] }] },
   reel: { detect: 'rod', stroke: 'reel', now: (d) => d.reel > 0.3, ms: 900, say: 'Make circles: reel in', to: 'the reel', soft: 'Bigger, faster circles', clip: ['rod', 5, 6, 7, 8] },
   run: { detect: 'track', event: kind('track', 'pump'), times: 4, say: 'Pump your arm: run', to: 'the run', soft: 'Pump faster', wrong: 'Back and forth, like running', clip: ['track', 2, 3, 4, 5, 6, 7] },
+  whirl: { detect: 'track', event: kind('track', 'pump'), times: 4, say: 'Swing your arm: spin faster', to: 'the spin', soft: 'Swing faster', wrong: 'Back and forth, again and again', clip: ['track', 2, 3, 4, 5, 6, 7] },
   hop: { detect: 'track', event: kind('track', 'flick'), say: 'Flick up: jump', to: 'the jump', soft: 'Flick up faster', wrong: 'One quick flick up', clip: ['track', 8, 9, 10] },
   hurl: { detect: 'track', event: kind('track', 'flick'), say: 'Flick up: throw', to: 'the throw', soft: 'Flick faster', wrong: 'One quick flick', clip: ['track', 8, 9, 10] },
 };
 
+const RUN = () => ['stick', 'runJump'];
+/** Everything a player can do in a game is here, so that nobody meets a move for the first time in the middle of one. */
 const BY_SPORT = {
-  golf: (m) => (m === 'mini' ? ['putt'] : ['golf']),
-  tennis: () => ['serveOver', 'hit'], pickleball: () => ['serveUnder', 'hit'], badminton: () => ['serveUnder', 'hit', 'jump'], tabletennis: () => ['hit'],
-  volleyball: () => ['serveVolley', 'jump', 'spike'],
+  golf: (m) => (m === 'mini' ? ['putt'] : m === 'drive' ? ['golf'] : ['golf', 'putt']),
+  tennis: () => ['serveOver', 'hit', 'backhand'], pickleball: () => ['serveUnder', 'hit', 'backhand', 'smash'], badminton: () => ['serveUnder', 'hit', 'backhand', 'smash', 'jump'], tabletennis: () => ['hit', 'backhand'],
+  volleyball: () => ['serveVolley', 'bump', 'set', 'jumpBlock', 'spike'],
   baseball: (m) => (m === 'derby' ? ['bat'] : ['bat', 'pitch']),
   bowling: () => ['bowl'], darts: () => ['dart'], archery: () => ['bow'],
-  basketball: (m) => (['one', 'two', 'mates'].includes(m) ? ['pump', 'hoopsShoot', 'steal'] : ['jumpShot', 'shoot']),
-  boxing: () => ['punch', 'guard'], karate: () => ['punch', 'chop', 'kick'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),
-  karts: () => ['wide', 'left', 'right'], snow: () => ['wide', 'left', 'right'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'], race: () => ['runJump'], tower: () => ['runJump'], dash: () => ['runJump'], party: () => ['runJump'], board: () => ['runJump'], frisbee: () => ['disc'],
-  fishing: () => ['cast', 'yank', 'reel'],
-  track: (m) => (['100', '200', '400', 'relay'].includes(m) ? ['run'] : m === 'shot' ? ['hurl'] : ['javelin', 'discus'].includes(m) ? ['run', 'hurl'] : ['run', 'hop']),
+  basketball: (m) => (m === 'one' ? ['pump', 'hoopsShoot', 'steal', 'rise'] : ['two', 'mates'].includes(m) ? ['pump', 'hoopsShoot', 'steal', 'rise', 'pass'] : ['jumpShot', 'shoot']),
+  boxing: () => ['punch', 'hook', 'uppercut', 'guard', 'shake'], karate: () => ['punch', 'chop', 'kick', 'hold'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),
+  karts: () => ['wide', 'left', 'right', 'drift', 'item', 'flip'], snow: () => ['wide', 'left', 'right', 'trick'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'],
+  race: RUN, tower: RUN, dash: RUN, party: RUN, board: RUN, frisbee: () => ['disc', 'bend'],
+  fishing: () => ['cast', 'yank', 'lean', 'reel'],
+  track: (m) => (['100', '200', '400', 'relay'].includes(m) ? ['run'] : m === 'shot' ? ['hurl'] : m === 'discus' ? ['whirl', 'hurl'] : m === 'javelin' ? ['run', 'hurl'] : ['meet', 'hept'].includes(m) ? ['run', 'hop', 'hurl'] : ['run', 'hop']),
 };
 /** The moves of a game, in the order they are needed. */
 export const movesFor = (sport, mode) => (Object.hasOwn(BY_SPORT, sport ?? '') ? BY_SPORT[sport](mode) : []);
@@ -76,7 +99,10 @@ export const moveOf = (id) => (Object.hasOwn(MOVES, id ?? '') ? MOVES[id] : null
 export function clipOf(id) {
   const [from, ...pick] = MOVES[id].clip, lesson = LESSONS[from];
   let at = 0;
+  let last = null;
   const frames = pick.map((n, i) => {
+    if (typeof n === 'object') { const { after, ...how } = n; at += after; return { ...last, ...how, at, step: 1 }; }
+    last = lesson.frames[n];
     if (i) at += pick[i - 1] === n - 1 ? lesson.frames[n].at - lesson.frames[n - 1].at : 0.7;
     return { ...lesson.frames[n], at, step: 1 };
   });
@@ -95,7 +121,7 @@ const SLIDE = 1.2; // widths of the pad
  * phase: 'try', 'yes' (that was it), 'done'. help: show the moving player and the way on.
  */
 export function createTry({ sport, mode, handed = 'right', strength = 1, short = false, upright = false, now }) {
-  const all = movesFor(sport, mode), list = short ? all.slice(0, 1) : upright && all[0] === 'runJump' ? ['roomy', ...all] : all;
+  const all = movesFor(sport, mode), list = short ? all.slice(0, 1) : upright && all[0] === 'stick' ? ['roomy', ...all] : all;
   let i = 0, phase = list.length ? 'try' : 'done', hint = '', help = false, misses = 0, count = 0, since = now, saidAt = 0, holding = false, held = null, slid = 0, burst = null, detector = null, tried = false;
   const passed = [];
 
@@ -105,7 +131,7 @@ export function createTry({ sport, mode, handed = 'right', strength = 1, short =
     if (m.detect === 'golf') { detector = new SwingDetector({ gravitySign: -1, fullRate: strength * 800 }); detector.setClub(m.club); return; }
     detector = createDetector({ kind: m.detect, sport: sportById(sport).id, handed, strength });
     if (m.detect === 'hunt') detector.tap = true;
-    detector.expect(m.stroke ?? null, null);
+    detector.expect(m.stroke ?? null, m.side ?? null);
   }
   function begin(t) { since = t; hint = ''; help = false; misses = 0; count = 0; held = null; slid = 0; burst = null; tried = false; phase = i < list.length ? 'try' : 'done'; }
   function onward(t) { i++; holding = false; listen(); begin(t); }
@@ -144,10 +170,10 @@ export function createTry({ sport, mode, handed = 'right', strength = 1, short =
     get detector() { return detector; },
     push(s, t) {
       if (phase === 'done' || !detector) return;
-      const m = MOVES[list[i]], e = detector.push(s), up = detector.leapt?.() ?? false;
+      const m = MOVES[list[i]], e = detector.push(s), up = detector.leapt?.() ?? false, did = m.pulse?.(detector) ?? false;
       if (phase === 'yes') return;
       if (m.detect === 'golf') { golf(e, t); return; }
-      if (m.leap && up) { yes(t); return; }
+      if (did || (m.leap && up)) { yes(t); return; }
       if (e) { if (m.pad === 'hold') holding = false; judge(e, t); if (phase !== 'try') return; }
       if (m.page) { if (!detector.across) held = null; else if (t - (held ??= t) > LOCKED) hint = STUCK; return; } // the phone is sideways, the page is not
       if (m.now) {
@@ -160,7 +186,7 @@ export function createTry({ sport, mode, handed = 'right', strength = 1, short =
     press(t) {
       if (phase !== 'try') return;
       const m = MOVES[list[i]];
-      if (m.pad === 'tap') yes(t);
+      if (m.pad === 'tap') { if (++count >= (m.times ?? 1)) yes(t); }
       else if (m.pad === 'hold') { holding = true; detector.holdStart(); }
     },
     release(t, dropped = false) {

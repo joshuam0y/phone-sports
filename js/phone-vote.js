@@ -7,7 +7,7 @@ import { drawCard } from './vote-board.js';
 export function createPhoneVote({ make, setText, send, sound, refresh, centre }) {
   const $ = (id) => document.getElementById(id);
   // Below the big Play, only for the host in the park.
-  const row = make('<div id="partyRow" hidden><button type="button" id="tourGo"><b>Tournament</b><small>Best with 4 people</small></button><button type="button" id="voteGo"><b>Group vote</b><small>Everyone picks</small></button></div>');
+  const row = make('<div id="partyRow" hidden><button type="button" id="tourGo"><b>Tournament</b><small>Best with 4 people</small></button><button type="button" id="voteGo"><b>Group vote</b><small>Teams or solo? You all pick</small></button></div>');
   $('start').after(row);
   const how = make(`<section id="tourHow" class="sheet page" role="dialog" aria-modal="true" aria-labelledby="tourHowTitle" hidden><div><h2 id="tourHowTitle"></h2>
     <div id="tourWays"><button type="button" data-way="random"><b>Random</b><small>The game picks for you</small></button><button type="button" data-way="vote"><b>Group vote</b><small>Everyone votes on all the games first</small></button><button type="button" data-way="host"><b>Host picks</b><small>You pick the games now</small></button></div>

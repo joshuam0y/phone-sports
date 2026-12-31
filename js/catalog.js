@@ -163,6 +163,20 @@ export function sidesOf(sport, players) {
   const together = fit.filter((id) => ours.includes(id)), against = fit.filter((id) => !ours.includes(id));
   return together.length && against.length ? { together, against } : null;
 }
+/**
+ * What kind of game a group feels like: 'together' = all on one side against the computer, 'teams' = team against team, 'solo' = everybody for themselves.
+ * {modes, options} of a sport for that, or null when it has nothing like it for this many people.
+ */
+export const KINDS = ['together', 'teams', 'solo'];
+const TEAMS = { tennis: ['doubles'], pickleball: ['doubles'], badminton: ['doubles'], tabletennis: ['doubles'], volleyball: ['versus'], basketball: ['two'], airhockey: ['versus'], hunting: ['sides'], baseball: ['inning', 'game', 'long'] };
+export function kindOf(sport, kind, players) {
+  const fit = modesFor(sport, players).map((m) => m.id), ours = sidesOf(sport, players)?.together ?? [];
+  if (sport.id === 'karts') return kind === 'solo' ? { modes: fit } : kind === 'teams' && players > 2 ? { modes: fit, options: { way: 'teams' } } : null;
+  if (sport.id === 'dash') return kind === 'together' ? { modes: fit } : null; // one level, everybody helps
+  const teams = (TEAMS[sport.id] ?? []).filter((id) => fit.includes(id) && (!['airhockey', 'hunting'].includes(sport.id) || players > 2));
+  const modes = kind === 'together' ? ours : kind === 'teams' ? teams : fit.filter((id) => !ours.includes(id) && !teams.includes(id));
+  return modes.length ? { modes } : null;
+}
 /** With friends the group votes on how to play, wherever there is more than one way. */
 export const groupVotes = (sport, players) => players > 1 && modesFor(sport, players).length > 1;
 /** The mode somebody chose before, if it is still good for this many friends. */

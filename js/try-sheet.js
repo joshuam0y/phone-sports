@@ -23,11 +23,13 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
 
   function stopCoach() { ticket++; try { coach?.dispose(); } catch { /* half built */ } coach = null; }
   async function player(id) {
+    const clip = clipOf(id);
+    if (coach) { try { coach.show(clip, game.handed === 'left'); return; } catch { /* a new one, then */ } }
     stopCoach(); const mine = ticket;
     try {
       const { createCoach } = await import('./coach.js'); if (mine !== ticket) return;
       const canvas = document.createElement('canvas'); stage.replaceChildren(canvas);
-      coach = createCoach(canvas, look()); coach.show(clipOf(id), game.handed === 'left');
+      coach = createCoach(canvas, look()); coach.show(clip, game.handed === 'left');
     } catch (err) { console.warn(err); if (mine === ticket) { stopCoach(); picture(); } } // no 3D on this phone
   }
   const picture = () => { stage.innerHTML = ['wide', 'roomy'].includes(go?.state.id) ? TURN : iconOf(sportById(game.sport), sportById(game.sport).modes.find((m) => m.id === game.mode)); }; // our own drawing
@@ -45,10 +47,10 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
     setText(q('#tryMoveCount'), s.total > 1 ? `Try it · ${s.i + 1} of ${s.total}` : 'Try it');
     setText(words, yes ? 'That’s it!' : m.say); setText(hint, yes ? '' : s.hint);
     q('#tryMoveNext').hidden = !(s.help || m.page) || yes; setText(q('#tryMoveNext'), m.page ? 'Keep it upright' : 'Go on');
-    const kind = m.pad ?? 'hand', [big, small] = PAD[kind];
+    const kind = m.pad ?? 'hand', [big, small] = m.words ?? PAD[kind];
     pad.hidden = kind === 'hand'; pad.dataset.kind = kind; box.dataset.kind = kind;
     setText(pad.firstElementChild, s.holding ? 'Keep holding' : big); setText(pad.lastElementChild, HELD[m.detect] ?? small);
-    const turn = s.id === 'wide' || m.page, want = turn ? 'turn' : s.help && !yes ? s.id : 'picture';
+    const turn = s.id === 'wide' || m.page, want = turn ? 'turn' : (s.help && !yes) || (kind === 'hand' && m.detect !== 'steer') ? s.id : 'picture'; // a movement of the arm is shown at once, a button needs no player
     if (want !== showing) { showing = want; if (want === 'picture' || want === 'turn') { stopCoach(); picture(); } else player(want); }
   }
   /** A phone that keeps its page upright while it is held as a wheel: the words turn with it. */

@@ -47,7 +47,7 @@ test('teams: swapping two people swaps their places, and the seats of the sport 
 const settle = (v, card) => { for (const id of ['a', 'b']) v.tap(id, v.ballot, card); for (let t = 0; t < SETTLE + WON_TIME + 0.3; t += 0.1) v.tick(0.1); };
 test('the vote asks together or against each other', () => {
   const only = [sportById('tennis')], v = createVote({ catalog: only, random: () => 0.4 }); v.setVoters(['a', 'b']);
-  settle(v, 0); settle(v, 0); const f = v.frame();
+  settle(v, 0); assert.equal(v.frame().step, 'kind'); settle(v, v.frame().cards.length - 1); settle(v, 0); const f = v.frame();
   assert.equal(f.step, 'side'); assert.match(questionOf(f), /together or against/); assert.equal(cardOf(f, 0).name, 'Together'); assert.deepEqual(cleanVote(f).cards, ['together', 'against']);
   settle(v, 0); assert.equal(v.frame().step, 'option', 'no question about the level'); settle(v, 0); assert.equal(v.result.mode, 'normal');
 });

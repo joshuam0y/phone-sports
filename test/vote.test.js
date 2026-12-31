@@ -1,7 +1,7 @@
 // The group vote: questions, pointing, ties and what comes out of it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOG, cleanOptions, modesFor, optionsFor, sidesOf, sportById } from '../js/catalog.js';
+import { CATALOG, cleanOptions, modesFor, optionsFor, sidesOf, sportById, KINDS, kindOf } from '../js/catalog.js';
 import { CARDS, HOLD_TIME, SETTLE, SURPRISE, VOTE_TIME, WON_TIME, cardAt, cardOf, cleanVote, columnsOf, createVote, hopPlan, modeCards, pickGames, questionOf, wordsOf } from '../js/vote.js';
 
 function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
@@ -47,6 +47,8 @@ test('one game: the question, a game, a mode', () => {
   assert.deepEqual(v.frame().cards, ['one', 'tour']);
   assert.equal(questionOf(v.frame()), 'One game or tournament?');
   all(v, ids, 0); next(v);
+  assert.equal(v.frame().step, 'kind'); assert.deepEqual(v.frame().cards, ['together', 'teams', 'solo', SURPRISE]); assert.deepEqual(cleanVote(v.frame()).cards, v.frame().cards);
+  all(v, ids, 3); next(v); // whatever: any game
   assert.equal(v.frame().step, 'game');
   assert.equal(v.frame().cards.length, 4);
   const game = v.frame().cards[2];
@@ -205,4 +207,19 @@ test('somebody alone is asked for the map or the level, never for a way that nee
   const t = ask('tennis').frame(); assert.equal(t.step, 'mode'); assert.ok(!t.cards.includes('versus')); assert.equal(cardOf(t, t.cards.indexOf('normal')).name, 'Computer: normal');
   assert.notEqual(cardOf(f, 2).icon, cardOf(f, 0).icon, 'the bay is not a mountain');
   const spot = ask('tennis', { settled: false }); assert.equal(spot.frame().step, 'game'); all(spot, ['a'], 0); next(spot); assert.equal(spot.frame().step, 'mode');
+});
+
+test('what the group feels like: only such games, and nobody is asked twice whether it is together or against', () => {
+  for (const people of [2, 3, 4, 6]) for (const kind of KINDS) for (let seed = 1; seed <= 6; seed++) {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, people), v = createVote({ random: seeded(seed) }); v.setVoters(ids);
+    all(v, ids, 0); next(v); all(v, ids, v.frame().cards.indexOf(kind)); next(v);
+    const { cards, step } = v.frame(); assert.equal(step, 'game'); assert.ok(cards.length); assert.equal(new Set(cards).size, cards.length);
+    for (const c of cards) assert.ok(kindOf(sportById(c), kind, people), `${people} ${kind} ${c}`);
+    const steps = []; all(v, ids, seed % cards.length); next(v);
+    for (let i = 0; i < 6 && !v.result; i++) { steps.push(v.frame().step); all(v, ids, 0); next(v); }
+    assert.ok(!steps.includes('side'), 'that was the first question'); const { sport, mode, options } = v.result, want = kindOf(sportById(sport), kind, people);
+    assert.ok(want.modes.includes(mode), `${kind} ${sport} ${mode}`); if (sport === 'karts' && kind === 'teams') assert.equal(options.way, 'teams');
+  }
+  assert.equal(questionOf({ step: 'kind' }), 'What do you feel like?'); for (let i = 0; i < 4; i++) assert.ok(cardOf({ step: 'kind', cards: [...KINDS, SURPRISE] }, i).name);
+  for (const s of CATALOG) for (const people of [2, 4, 8]) assert.ok(KINDS.some((k) => kindOf(s, k, people)), `${s.id} can be found with ${people}`);
 });
