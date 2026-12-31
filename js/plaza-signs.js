@@ -8,7 +8,7 @@ const USUAL_CAMERA = { x: 0, z: 38 };
 const WOOD = '#ff8fb8';
 
 export const SPORT_SIGN = { w: 3.6, h: 2.25, bottom: 2.45 };
-export const HOOD_SIGN = { w: 5.6, h: 2.1, bottom: 2.8 };
+export const HOOD_SIGN = { w: 6, h: 2.8, bottom: 2.6 };
 
 /** Rotation about y that turns a board's front (+z) toward the camera. */
 export function signAngle(x, z, camera) {
@@ -22,6 +22,7 @@ export function signScale(x, z, camera) {
   return Math.min(1.55, Math.max(1, d / 46));
 }
 
+export const AREA_COLOR = { beach: '#0f8f96', aim: '#7a4fd0', party: '#d8447f', ball: '#e0703f' };
 const LIP = 0.085; // the thick lower edge, as a share of the height
 /** A chunky painted board: a thick lower edge, a cream frame, the sport's own colour with light from above. */
 function background(c, W, H, color, radius) {
@@ -94,8 +95,8 @@ export function buildSigns(spots) {
     icon.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 64 64">${s.icon}</svg>`)}`;
 
     // Grow upward from above the players' heads, and keep one post on the middle of the existing sign.
-    const d = Math.hypot(s.x, s.z) || 1, out = 3.6, { w, h, bottom } = SPORT_SIGN, y = bottom + h / 2;
-    const x = s.x + s.x / d * out, z = s.z + s.z / d * out, n = pos.length / 3;
+    const out = 3.6, { w, h, bottom } = SPORT_SIGN, y = bottom + h / 2;
+    const x = s.x + s.out[0] * out, z = s.z + s.out[1] * out, n = pos.length / 3;
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       pos.push(x, y, z);
       uv.push((x0 + (u + 1) / 2 * W) / canvas.width, 1 - (y0 + (1 - v) / 2 * H) / canvas.height);
@@ -103,7 +104,7 @@ export function buildSigns(spots) {
     idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     posts.push([new THREE.BoxGeometry(0.26, bottom + 0.2, 0.26).translate(x, (bottom + 0.2) / 2, z), WOOD]);
     s.board = { x, y: y + h / 2, z };
-    boards.push({ id: s.id, x, y, z, w, h, n, top: s.board });
+    boards.push({ id: s.id, hood: s.hood, up: 1, x, y, z, w, h, n, top: s.board });
   });
   const g = new THREE.BufferGeometry();
   const position = new THREE.Float32BufferAttribute(pos, 3);
@@ -113,12 +114,15 @@ export function buildSigns(spots) {
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'park-sport-signs';
   let lastX = NaN, lastY = NaN, lastZ = NaN;
-  function update(camera) {
-    if (camera.x === lastX && camera.z === lastZ && camera.y === lastY) return;
+  /** near: the areas somebody is close to (null: all). The signs of the others fold away, so the park stays easy to read. */
+  function update(camera, near = null, dt = 1) {
+    let moving = false;
+    for (const b of boards) { const to = !near || near.includes(b.hood) ? 1 : 0, was = b.up; b.up = to > was ? Math.min(to, was + dt * 3) : Math.max(to, was - dt * 3); moving ||= b.up !== was; }
+    if (!moving && camera.x === lastX && camera.z === lastZ && camera.y === lastY) return;
     lastX = camera.x; lastY = camera.y; lastZ = camera.z;
     for (const b of boards) {
-      const a = signAngle(b.x, b.z, camera), co = Math.cos(a), si = Math.sin(a), big = signScale(b.x, b.z, camera), low = b.y - b.h / 2;
-      b.top.y = low + b.h * big;
+      const a = signAngle(b.x, b.z, camera), co = Math.cos(a), si = Math.sin(a), full = signScale(b.x, b.z, camera), big = full * b.up * b.up * (3 - 2 * b.up), low = b.y - b.h / 2;
+      b.top.y = low + b.h * full;
       let k = b.n;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const along = u * b.w / 2 * big;
@@ -133,16 +137,24 @@ export function buildSigns(spots) {
 }
 
 /** Big signs where each path leaves the fountain, naming the neighbourhood. */
-export function buildHoodSigns() {
+export function buildHoodSigns(spots = []) {
   const group = new THREE.Group(), boards = [];
-  const colors = { rackets: '#e0246f', games: '#0f8f96', track: '#7a4fd0', racing: '#e8653f' };
+  const colors = AREA_COLOR;
   for (const [id, x, z] of HOOD_GATES) {
     const hood = HOODS.find((h) => h.id === id), canvas = document.createElement('canvas');
-    canvas.width = 1024; canvas.height = 384;
+    canvas.width = 1024; canvas.height = 480;
     const c = canvas.getContext('2d');
-    background(c, 1024, 384, colors[id], 76);
-    writeText(c, textLayout(c, hood.name, 1024, 384, null, false, 220), 1024, '');
+    background(c, 1024, 480, colors[id], 76);
+    c.font = `900 100px ${FONT}`; writeText(c, { lines: [hood.name], size: Math.floor(Math.min(150, 88000 / Math.max(1, c.measureText(hood.name).width))), top: 40, bottom: 240 }, 1024, '');
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+    // What is there, as little pictures under the name.
+    const games = spots.filter((s) => s.hood === id && s.icon), size = Math.min(150, 940 / Math.max(1, games.length) - 22);
+    games.forEach((s, i) => {
+      const left = 512 + (i - (games.length - 1) / 2) * (size + 22) - size / 2, y = 252, icon = new Image();
+      c.fillStyle = PAPER; c.beginPath(); c.roundRect(left, y, size, size, size * 0.26); c.fill();
+      icon.onload = () => { c.drawImage(icon, left + size * 0.08, y + size * 0.08, size * 0.84, size * 0.84); texture.needsUpdate = true; };
+      icon.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 64 64">${s.icon}</svg>`)}`;
+    });
     const { w, h, bottom } = HOOD_SIGN;
     const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.5 });
     material.userData.textures = [texture];
@@ -150,13 +162,15 @@ export function buildHoodSigns() {
     board.name = `park-hood-sign-${id}`;
     board.position.set(x, bottom + h / 2, z);
     board.rotation.set(0, signAngle(x, z, USUAL_CAMERA), 0);
-    group.add(board); boards.push(board);
+    board.userData = { id, up: 1 }; group.add(board); boards.push(board);
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, bottom + 0.2, 0.32), new THREE.MeshLambertMaterial({ color: WOOD }));
     post.position.set(x, (bottom + 0.2) / 2, z); group.add(post);
   }
-  const update = (camera) => {
+  /** near: the areas somebody is in. Their big sign has done its job and folds away, so nobody walks behind it. */
+  const update = (camera, near = [], dt = 1) => {
     for (const board of boards) {
-      const { x, z } = board.position, big = signScale(x, z, camera);
+      const u = board.userData, to = near.includes(u.id) ? 0 : 1; u.up = to > u.up ? Math.min(to, u.up + dt * 3) : Math.max(to, u.up - dt * 3); board.visible = u.up > 0.01;
+      const { x, z } = board.position, big = Math.max(0.01, signScale(x, z, camera) * u.up * u.up * (3 - 2 * u.up));
       board.rotation.set(0, signAngle(x, z, camera), 0); board.scale.setScalar(big); board.position.y = HOOD_SIGN.bottom + HOOD_SIGN.h / 2 * big;
     }
   };

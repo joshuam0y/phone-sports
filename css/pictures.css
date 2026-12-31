@@ -25,3 +25,5 @@
 #choices .pictures .more { justify-content:center; font-size:18px; }
 #maker[data-pictures] #choices { height:min(47dvh,430px); }
 @media (orientation:landscape) and (max-height:520px) { #maker[data-pictures] #choices { height:auto; } #choices .pictures { grid-template-columns:repeat(6,1fr); gap:6px; } #choices .pictures h3 { display:none; } #choices .pictures button { font-size:12px; padding:2px 2px 4px; } #choices .pictures .more { font-size:14px; } }
+/* The word on the jump button is big; the little person above it shows what it does. */
+#jump { align-content:center; gap:1px; } #jump svg { width:42%; height:42%; margin-top:-8%; } #jump b { font-size:clamp(17px,calc(var(--stick)*.125),27px); line-height:1; letter-spacing:.03em; }
