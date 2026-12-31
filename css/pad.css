@@ -156,6 +156,10 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 #runPad[data-done] :is(#rpStick,#rpJump) { opacity:.35; }
 #runPad[data-roll] #rpStick { opacity:.12; } #runPad[data-now] #rpJump b { animation:rp-roll .9s ease-in-out infinite; } #runPad[data-roll]:not([data-now]) #rpJump { opacity:.45; }
 @keyframes rp-roll { 50% { transform:scale(1.07); } } @media (prefers-reduced-motion:reduce) { #runPad[data-now] #rpJump b { animation:none; } }
+#rpUse { position:absolute; z-index:1; left:50%; transform:translateX(-50%); display:grid; justify-items:center; gap:2px; margin:0; padding:10px 26px 14px; border:6px solid var(--deep); border-radius:28px; color:#3a1330; background:linear-gradient(#ffd9ea,#ff8fbd); box-shadow:0 7px 0 #a63a72; font:inherit; animation:rp-gift .35s ease-out; }
+#rpUse[hidden] { display:none; } #rpUse:active { transform:translateX(-50%) translateY(5px); box-shadow:0 2px 0 #a63a72; } #rpUse small { font-size:clamp(15px,4.2svmin,19px); font-weight:800; white-space:nowrap; } #rpUse b { font-size:clamp(25px,7.4svmin,38px); line-height:1.05; white-space:nowrap; }
+@keyframes rp-gift { from { scale:.6; } 70% { scale:1.08; } }
+@media (orientation:portrait) { #rpUse { bottom:calc(min(44vw,40svh,210px) + 9svh + 72px); min-width:58vw; } } @media (orientation:landscape) { #rpUse { bottom:max(16px,env(safe-area-inset-bottom)); } }
 @media (orientation:portrait) { #rpStick, #rpJump { align-content:end; padding-bottom:9svh; } }
 @media (orientation:landscape) { #rpWord { position:absolute; left:26%; right:26%; top:max(14px,env(safe-area-inset-top)); } #rpRing { --s:min(34vw,54svh,220px); } #rpJump b { width:min(34vw,58svh,230px); } }
 

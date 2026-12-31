@@ -439,7 +439,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('acTable').onclick = () => { table.back(); paint(); };
 
   // ---------- obstacle race: a stick and JUMP ----------
-  const runner = createRunPad({ make, sound, leave: () => paint(), menu: endMenu, run: (x, y, j, k) => stream({ t: 'run', x: round(x), y: round(y), j, k }) });
+  const runner = createRunPad({ make, sound, leave: () => paint(), menu: endMenu, run: (x, y, j, k, u) => stream({ t: 'run', x: round(x), y: round(y), j, k, ...(u && { u }) }) });
   $('acButtons').after(make('<button type="button" id="acRun" class="big" hidden>Back to the race</button>'));
   $('acRun').onclick = () => { runner.back(); paint(); };
 

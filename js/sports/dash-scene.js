@@ -5,6 +5,7 @@ import { paintSky, painted } from './scenery.js';
 import { CSS } from './pane-ui.js';
 import { R, VIEW, isTaken, laneOf, walkAt, worthOf } from './dash-core.js';
 import { shift, TILE } from './runner-core.js';
+import { JET, jetAt } from './dash-items.js';
 
 const LOOK = {
   pier: { sky: [[0, '#3fa9d8'], [0.45, '#8fd8e6'], [0.62, '#ffd9cf'], [1, '#ffd9cf']], fog: 0xbfe3ea, light: { sky: 0xffffff, ground: 0xe6b8c8, ambient: 2.2, sun: 0xfff0d2, power: 2 }, floor: ['#ffe6cf', '#ffd0bd'], trim: '#25bcc0', under: '#a9769b', mover: '#7ee0d2', shelf: '#ffb3c8', tile: '#d9c6f5', spring: '#ff86b4', coin: '#ffc83d', boost: '#ff6fa9', wave: '#22b3c6' },
@@ -69,25 +70,33 @@ export function createDashScene(canvas, { players, level, world }) {
     : [[new THREE.SphereGeometry(0.6, 20, 14).scale(1, 0.85, 1).translate(0, 0.62, 0), '#ff9f7a'], [new THREE.SphereGeometry(0.42, 16, 10).scale(1, 0.5, 1).translate(0, 1.02, 0), '#ffe0b8'], ...[-1, 1].flatMap((s) => [[box(0.36, 0.2, 0.1, s * 0.22, 0.72, 0.56), '#2f2154'], [new THREE.SphereGeometry(0.17, 10, 8).scale(1.4, 0.8, 1.2).translate(s * 0.28, 0.12, 0.1), '#25bcc0']]), [box(0.14, 0.06, 0.1, 0, 0.75, 0.58), '#2f2154']]; // a peach with sunglasses
   const walkers = level.walkers.map((w) => { const m = st.solid(body.map(([g, c]) => [g.clone(), c])); m.position.set(w.z, w.y, 0.3); return { w, m, flat: 0 }; }); body.forEach(([g]) => g.dispose());
 
+  // ---- gifts, water jets, peels and balloons
+  const gift = (k) => [[roundedBox(0.86 * k, 0.8 * k, 0.86 * k, 0.09 * k, 2), night ? '#ff6fb5' : '#ff7fb0'], [box(0.2 * k, 0.84 * k, 0.9 * k, 0, 0, 0), '#fff3c4'], [box(0.9 * k, 0.84 * k, 0.2 * k, 0, 0, 0), '#fff3c4'], ...[-1, 1].map((s) => [at(new THREE.TorusGeometry(0.17 * k, 0.06 * k, 8, 14), s * 0.17 * k, 0.54 * k, 0, 0, 0, s * 0.5), '#ffd93d'])];
+  const gifts = level.boxes.map((b) => { const m = st.solid(gift(1)); m.position.set(b.z, b.y, 0.4); return { b, m, gone: 0 }; });
+  const water3 = new THREE.MeshBasicMaterial({ color: night ? '#9fe9ff' : '#e6fbff', transparent: true, opacity: 0.72, depthWrite: false }), jets = level.jets.map((j) => { st.solid([[cyl(0.78, 0.86, 0.1, j.z, j.y + 0.04, 0.2, 22), '#8d7bd0'], [cyl(0.56, 0.56, 0.05, j.z, j.y + 0.1, 0.2, 20), '#2c2458']]); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.42, 1, 14, 1).translate(0, 0.5, 0), water3); m.position.set(j.z, j.y + 0.1, 0.2); scene.add(m); return { j, m, h: 0 }; });
+  const skin = () => { const m = st.solid([0, 1, 2, 3].map((i) => [new THREE.SphereGeometry(0.3, 10, 6).scale(1.5, 0.28, 0.5).translate(0.32, 0.06, 0).rotateY(i * Math.PI / 2 + 0.4), i % 2 ? '#ffe14d' : '#ffd21f']).concat([[cyl(0.08, 0.12, 0.3, 0, 0.2, 0, 8), '#ffe14d']])); m.visible = false; return m; }, skins = Array.from({ length: 8 }, skin);
+  const flying = Array.from({ length: 6 }, () => { const m = st.solid([[new THREE.SphereGeometry(0.34, 16, 12), '#39c6ff'], [new THREE.ConeGeometry(0.12, 0.16, 8).translate(0, 0.38, 0), '#1f9fe0']]); m.visible = false; return m; });
+
   // ---- the people
   const shade = new THREE.CircleGeometry(0.46, 20).rotateX(-Math.PI / 2), ball = new THREE.SphereGeometry(1.25, 24, 16);
   const tag = (name, color) => { const map = painted(256, 64, (g) => { g.font = `800 38px ${FONT}`; const w = Math.min(244, g.measureText(name).width + 34); g.fillStyle = '#1c1530d0'; g.beginPath(); g.roundRect(128 - w / 2, 4, w, 56, 28); g.fill(); g.lineWidth = 5; g.strokeStyle = color; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 34, 226); }), mat = new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }); mat.userData.textures = [map]; const s = new THREE.Sprite(mat); s.renderOrder = 40; s.scale.set(2.5, 0.62, 1); scene.add(s); return s; };
   const cast = players.map((p, i) => {
     const c = createCharacter(p.avatar, p.color); scene.add(c.group); const flatMat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
     const under = new THREE.Mesh(shade, flatMat({ color: '#2a1a4a', opacity: 0.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })), bubble = new THREE.Mesh(ball, flatMat({ color: '#d9f7ff', opacity: 0.32 })), rim = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.3, 36), flatMat({ color: p.color, opacity: 0.95 })); scene.add(under, bubble, rim); bubble.renderOrder = 20; rim.renderOrder = 21;
-    return { i, c, under, bubble, rim, tag: tag(p.name.slice(0, 12), p.color), look: JSON.stringify(p.avatar), turn: 1.2, leg: r() * 6, squash: 0, row: null, x: 0, y: 0 };
+    return { i, c, under, bubble, rim, tag: tag(p.name.slice(0, 12), p.color), held: st.solid(gift(0.42)), look: JSON.stringify(p.avatar), turn: 1.2, leg: r() * 6, squash: 0, row: null, x: 0, y: 0 };
   });
   function person(m, row, t, dt) {
     const { c } = m, x = m.x = row[R.z], y = m.y = row[R.y], z = laneOf(m.i), v = row[R.vz], out = row[R.out] > 0.5; m.row = row;
     const look = JSON.stringify(players[m.i].avatar); if (look !== m.look) { m.look = look; c.setAvatar(players[m.i].avatar); }
     const want = row[R.done] || out ? 0 : v > 0.4 ? 1.25 : v < -0.4 ? -1.25 : m.turn > 0 ? 0.9 : -0.9; m.turn += (want - m.turn) * damp(12, dt); m.squash = Math.max(0, m.squash - dt * 5);
-    c.group.position.set(x, y, z); c.group.rotation.set(0, m.turn, 0); c.group.scale.set(1 + m.squash * 0.12, 1 - m.squash * 0.16, 1 + m.squash * 0.12); const star = row[R.star] > 0.5; c.group.visible = !(row[R.safe] > 0.5 && !out && !star && Math.sin(st.time * 26) > 0.5);
+    c.group.position.set(x, y, z); c.group.rotation.set(0, m.turn, 0); c.group.scale.set(1 + m.squash * 0.12, 1 - m.squash * 0.16, 1 + m.squash * 0.12); const star = row[R.star] > 0.5, wear = Math.round(row[R.wear]), fast = wear % 2 === 1, pull = wear > 1; c.group.visible = !(row[R.safe] > 0.5 && !out && !star && !fast && Math.sin(st.time * 26) > 0.5);
     if (row[R.done]) pose(c, { right: [-0.5, 1.5 + Math.sin(t * 9) * 0.12, 0.1], left: [0.5, 1.5 - Math.sin(t * 9) * 0.12, 0.1], lift: Math.abs(Math.sin(t * 5)) * 0.25, head: [-0.12, 0] });
     else if (out) pose(c, { right: [-0.6, 1.3, 0.2], left: [0.6, 1.3, 0.2], legs: [[0.4, -0.2], [-0.2, 0.2]], drop: 0 });
     else if (row[R.air] > 0.5) { const up = row[R.vy] > 0; pose(c, { lean: 0.12, right: up ? [-0.42, 1.45, 0.3] : [-0.62, 1.2, 0.1], left: up ? [0.42, 1.2, 0.25] : [0.62, 1.2, 0.1], legs: up ? [[0.95, -0.05], [-0.45, 0.05]] : [[0.45, -0.1], [-0.15, 0.1]], drop: 0, head: [-0.1, 0] }); }
     else if (Math.abs(v) > 0.5) { m.leg += dt * clamp(Math.abs(v) / 6.4, 0.45, 1.25); runPose(c, m.leg, 1); }
     else pose(c, { lean: 0.05 + Math.sin(t * 2 + m.i) * 0.02, right: [-0.44, 0.66, 0.14], left: [0.44, 0.66, 0.14] });
-    m.bubble.visible = out; m.rim.visible = out || star; m.rim.material.color.set(star ? ['#ffd93d', '#ff5aa5', '#39f0e2', '#b98bff'][Math.floor(t * 9 + m.i) % 4] : players[m.i].color); if (star && Math.random() < dt * 40) st.fx.emit(1, { x: x - 0.4, y: y + 0.3 + Math.random() * 1.2, z }, { colors: ['#ffd93d', '#ff86b4', '#9fe6dc', '#fff'], speed: 0.6, up: 1, size: 0.2, life: 0.6, gravity: 0 }); m.bubble.position.set(x, y + 0.9, z); m.rim.position.set(x, y + 0.9, z + 0.1); m.tag.position.set(x, y + (out ? 2.7 : 2.4) + (m.i % 3) * 0.12, z);
+    m.held.visible = row[R.item] > 0.5 && !out && !row[R.done]; m.held.position.set(x - 0.75, y + 1.75 + Math.sin(t * 4 + m.i) * 0.06, z + 0.3); m.held.rotation.y = t * 2;
+    m.bubble.visible = out; m.rim.visible = out || star || pull; m.rim.scale.setScalar(pull && !star && !out ? 1.15 + Math.sin(t * 8) * 0.12 : 1); if (fast && Math.random() < dt * 60) st.fx.emit(1, { x: x - 0.3, y: y + 0.15, z }, { colors: ['#ffd36b', '#ff7a5c', '#fff3c4'], speed: 1.4, up: 0.4, size: 0.24, life: 0.4, gravity: -1 }); m.rim.material.color.set(star ? ['#ffd93d', '#ff5aa5', '#39f0e2', '#b98bff'][Math.floor(t * 9 + m.i) % 4] : players[m.i].color); if (star && Math.random() < dt * 40) st.fx.emit(1, { x: x - 0.4, y: y + 0.3 + Math.random() * 1.2, z }, { colors: ['#ffd93d', '#ff86b4', '#9fe6dc', '#fff'], speed: 0.6, up: 1, size: 0.2, life: 0.6, gravity: 0 }); m.bubble.position.set(x, y + 0.9, z); m.rim.position.set(x, y + 0.9, z + 0.1); m.tag.position.set(x, y + (out ? 2.7 : 2.4) + (m.i % 3) * 0.12, z);
   }
 
   // ---- words, camera
@@ -114,6 +123,11 @@ export function createDashScene(canvas, { players, level, world }) {
       if (kind === 'big') { st.fx.emit(16, point(m, 1.3), { colors: ['#fff3c4', L.coin, '#fff'], speed: 4, up: 4, size: 0.18, life: 0.6 }); flash('+5'); }
       if (kind === 'star') { flash('Super star!'); st.fx.emit(40, point(m, 1.3), { colors: ['#ffd93d', '#ff5aa5', '#39f0e2', '#fff'], speed: 6, up: 5, size: 0.22, life: 1, gravity: 5 }); }
       if (kind === 'bounce' || kind === 'boing') { m.squash = 1; st.fx.ring(point(m), 2, '#fff0f6', 0.4); if (kind === 'boing') { const w = walkers.reduce((a, b) => (Math.abs(b.m.position.x - m.x) < Math.abs(a.m.position.x - m.x) ? b : a)); w.flat = 1; } }
+      if (kind === 'box') { const q = gifts.reduce((a, b) => (Math.abs(b.b.z - m.x) < Math.abs(a.b.z - m.x) ? b : a)); q.gone = 0.55; st.fx.emit(18, { x: q.b.z, y: q.b.y, z: 0.4 }, { colors: ['#ff7fb0', '#fff3c4', '#ffd93d', '#9fe6dc'], speed: 4, up: 3, size: 0.17, life: 0.6 }); }
+      if (kind === 'splat') st.fx.emit(34, point(m, 1.1), { colors: ['#39c6ff', '#e6fbff', '#9fe9ff'], speed: 5, up: 4, size: 0.24, life: 0.8, gravity: 12 });
+      if (kind === 'slip') st.fx.emit(12, point(m, 0.3), { colors: ['#ffe14d', '#fff'], speed: 4, up: 3, size: 0.16, life: 0.5 });
+      if (kind === 'swap') { for (const q of cast) if (q.row && !q.row[R.out]) st.fx.ring(point(q), 2.2, '#b98bff', 0.5); flash('Swap!'); }
+      if (kind === 'jet') { m.squash = 1; st.fx.emit(16, point(m), { colors: ['#e6fbff', '#9fe9ff'], speed: 3, up: 7, size: 0.2, life: 0.6, gravity: 12 }); }
       if (kind === 'hit') st.fx.emit(12, point(m, 0.9), { colors: ['#ffd36b', '#fff', '#ff8f7a'], speed: 4, up: 4, size: 0.16, life: 0.5 });
       if (kind === 'splash') st.fx.emit(20, point(m, 1), { colors: ['#e8fbff', '#9fe6dc', '#7fdbe6'], speed: 3, up: 7, size: 0.24, life: 0.8, gravity: 14 });
       if (kind === 'pop') st.fx.emit(16, point(m, 0.9), { colors: ['#ffffff', '#d9f7ff'], speed: 4, up: 1.5, size: 0.14, life: 0.45 });
@@ -127,12 +141,16 @@ export function createDashScene(canvas, { players, level, world }) {
       for (const q of walkers) { const x = walkAt(q.w, f.t), way = walkAt(q.w, f.t + 0.05) > x ? 1 : -1; q.flat = Math.max(0, q.flat - dt * 2.4); q.m.position.set(x, q.w.y + Math.abs(Math.sin(T * 7)) * 0.07, 0.3); q.m.rotation.set(0, way * 0.5, Math.sin(T * 7) * 0.07); q.m.scale.set(1 + q.flat * 0.3, 1 - q.flat * 0.55, 1 + q.flat * 0.3); }
       level.coins.forEach((c, n) => { O.position.set(c.z, c.y + Math.sin(T * 3 + n) * 0.06, 0.4); O.rotation.set(0, T * 2.6 + n * 0.4, 0); O.scale.setScalar(isTaken(f.coins, n) ? 0 : c.big ? 1.9 : 1); O.updateMatrix(); coins.setMatrixAt(n, O.matrix); }); coins.instanceMatrix.needsUpdate = true;
       stars.forEach((m, n) => { m.visible = Math.floor(f.stars / 2 ** n) % 2 === 0; m.rotation.y = T * 2.4; m.scale.setScalar(1 + Math.sin(T * 5) * 0.08); });
+      for (const q of gifts) { q.gone = Math.max(0, q.gone - dt); q.m.visible = !q.gone; q.m.position.y = q.b.y + Math.sin(T * 2.6 + q.b.z) * 0.1; q.m.rotation.y = T * 1.3 + q.b.z; }
+      for (const q of jets) { const want = jetAt(q.j, f.t) * JET.tall * 1.25; q.h += (want - q.h) * damp(want > q.h ? 16 : 9, dt); q.m.visible = q.h > 0.08; q.m.scale.set(1 + Math.sin(T * 23) * 0.06, Math.max(0.05, q.h), 1); if (want > 2 && Math.abs(q.j.z - (cam?.x ?? 0)) < 20 && Math.random() < dt * 30) st.fx.emit(1, { x: q.j.z, y: q.j.y + q.h, z: 0.3 }, { colors: ['#ffffff', '#c9f3ff'], speed: 2.4, up: 2.4, size: 0.2, life: 0.5, gravity: 12 }); }
+      skins.forEach((m, i) => { const p = f.peels[i]; m.visible = Boolean(p); if (p) { m.position.set(p[0], p[1], 0.5); m.rotation.y = i; } });
+      flying.forEach((m, i) => { const s = f.shots[i], a = s && f.r[Math.round(s[0])], b = s && f.r[Math.round(s[1])]; m.visible = Boolean(a && b); if (m.visible) { const u = clamp(s[2], 0, 1); m.position.set(a[R.z] + (b[R.z] - a[R.z]) * u, a[R.y] + 1.6 + (b[R.y] - a[R.y] - 0.5) * u + Math.sin(u * Math.PI) * 1.8, 0.8); m.rotation.z = u * 8; } });
       wave.visible = f.ph !== 'intro' && f.t > 1; wave.position.set(f.wave - 1.6 + Math.sin(T * 2.1) * 0.25, (cam?.y ?? 0) - 1.6 + Math.sin(T * 1.7) * 0.25, 0); wave.rotation.z = Math.sin(T * 1.3) * 0.02;
-      let best = -1; for (const row of f.r) { const m = cast[Math.round(row[0])]; if (!m) continue; best = Math.max(best, row[R.cp]); person(m, row, T, dt); const on = f.on[m.i] || row[R.done]; if (!on) m.c.group.visible = m.bubble.visible = m.rim.visible = false; m.tag.visible = m.c.group.visible && cast.length > 1; const y = row[R.out] > 0.5 || !on ? null : world.under(0, m.x, m.y + 0.45, f.t); m.under.visible = Boolean(y); if (y) m.under.position.set(m.x, y.y + 0.03, laneOf(m.i)); }
+      let best = -1; for (const row of f.r) { const m = cast[Math.round(row[0])]; if (!m) continue; best = Math.max(best, row[R.cp]); person(m, row, T, dt); const on = f.on[m.i] || row[R.done]; if (!on) m.c.group.visible = m.bubble.visible = m.rim.visible = m.held.visible = false; m.tag.visible = m.c.group.visible && cast.length > 1; const y = row[R.out] > 0.5 || !on ? null : world.under(0, m.x, m.y + 0.45, f.t); m.under.visible = Boolean(y); if (y) m.under.position.set(m.x, y.y + 0.03, laneOf(m.i)); }
       for (const q of flags) q.m.material.color.set(q.i <= best ? '#ff6fa9' : '#9d94b8');
       follow(f, dt, mine); renderer.render(scene, camera);
       const s = Math.max(0, Math.floor(f.t)), n = level.coins.reduce((a, c, i) => a + (isTaken(f.coins, i) ? worthOf(c) : 0), 0); say(clock, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); say(many, `${n} of ${total}`); rows.forEach((e, i) => say(e, String(f.r[i]?.[R.coins] ?? 0)));
-      say(count, f.ph === 'intro' && f.count > 0 && f.count <= 3 ? String(f.count) : ''); say(hint, f.ph === 'intro' ? 'Run! A big wave is coming' : ''); say(late, f.ph === 'race' && f.left >= 0 && f.left < 23 && f.r.some((row) => !row[R.done] && f.on[Math.round(row[0])]) ? `${Math.ceil(f.left)} seconds left` : '');
+      say(count, f.ph === 'intro' && f.count > 0 && f.count <= 3 ? String(f.count) : ''); say(hint, f.ph === 'intro' ? 'Run from the wave! Boxes hold surprises' : ''); say(late, f.ph === 'race' && f.left >= 0 && f.left < 23 && f.r.some((row) => !row[R.done] && f.on[Math.round(row[0])]) ? `${Math.ceil(f.left)} seconds left` : '');
     },
     resize,
     dispose() { ui.remove(); cast.forEach((m) => m.c.dispose()); coins.dispose(); glow.dispose(); sky(); st.dispose(); },

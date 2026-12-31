@@ -200,7 +200,7 @@ export const LESSONS = {
 
 LESSONS.karate = { ...LESSONS.box, title: 'Martial arts', teaches: 'box', steps: ['Stand it up in your fist, like a flashlight. Clear a big space.', 'Hold it still in front of your chest to block.', 'Forward is a punch, across is a chop, up is a kick.'] };
 LESSONS.snow = { ...LESSONS.steer, title: 'Riding a board', teaches: 'steer', steps: ['Turn the phone sideways and hold both ends, like a wheel.', 'Tilt right to go right, left to go left. You slide by yourself.', 'Tap anywhere to jump. Tap again in the air for a trick.'] };
-LESSONS.dash = { ...LESSONS.run, teaches: 'run', steps: ['Hold the phone sideways or upright, as you like.', 'Left thumb on the stick: push it right to run.', 'Right thumb on JUMP. Hold it longer to jump higher.'] };
+LESSONS.dash = { ...LESSONS.run, teaches: 'run', steps: ['Left thumb on the stick: push it right to run.', 'Right thumb on JUMP. Hold it longer to jump higher.', 'Run into a gift box, then tap the big pink button to use it.'] };
 
 /** Which lessons a sport needs, in order. The home run derby has no pitching. */
 export function lessonsFor(sportId, mode) {
@@ -210,7 +210,7 @@ export function lessonsFor(sportId, mode) {
   if (sportId === 'basketball') return ['one', 'two', 'mates'].includes(mode) ? ['shoot', 'hoops'] : ['shoot'];
   if (sportId === 'volleyball') return ['volley'];
   if (sportId === 'dash') return ['dash'];
-  if (sportId === 'snow') return ['snow'];
+  if (sportId === 'snow' || sportId === 'wake') return ['snow'];
   if (sportId === 'karate') return ['karate'];
   return [sport.inputs[0] ?? 'golf'];
 }

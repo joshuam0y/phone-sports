@@ -2,7 +2,7 @@
 export const GROUPS = [
   { id: 'nets', name: 'Nets & rackets', color: '#0f8f96', sports: ['tennis', 'pickleball', 'badminton', 'tabletennis', 'volleyball'] },
   { id: 'aim', name: 'Aim & fight', color: '#7a4fd0', sports: ['boxing', 'karate', 'sword', 'archery', 'hunting', 'fishing'] },
-  { id: 'run', name: 'Race & jump', color: '#2f7fd6', sports: ['track', 'snow', 'karts', 'race', 'dash', 'tower'] },
+  { id: 'run', name: 'Race & jump', color: '#2f7fd6', sports: ['track', 'snow', 'wake', 'karts', 'race', 'dash', 'tower'] },
   { id: 'party', name: 'Party fun', color: '#d8447f', sports: ['party', 'board', 'airhockey', 'darts', 'bowling'] },
   { id: 'ball', name: 'Ball games', color: '#e0703f', sports: ['basketball', 'golf', 'frisbee', 'baseball'] },
 ];

@@ -12,7 +12,7 @@ export const TRACK_OF = {
   golf: 'golf', tennis: 'tennis', pickleball: 'pickleball', badminton: 'badminton', tabletennis: 'tabletennis',
   baseball: 'baseball', bowling: 'bowling', basketball: 'basketball', darts: 'darts', boxing: 'boxing', karate: 'karate',
   archery: 'archery', sword: 'sword', karts: null,
-  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', race: 'race', snow: 'snow', tower: 'tower', dash: 'dash', party: 'party', board: 'board', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
+  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', race: 'race', snow: 'snow', wake: 'wake', tower: 'tower', dash: 'dash', party: 'party', board: 'board', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
 };
 export function registerTrack(sport, track) { TRACK_OF[sport] = track ?? null; }
 /** The track for a sport, 'lobby' for the plaza, or null. */
@@ -167,7 +167,7 @@ export function intensityOf(sport, s, mode) {
       if (over || s.sudden || Math.max(0, ...nums(s.score)) >= 6 || s.late) return 2;
       return closeRace(s.score, 1) && nums(s.score).some((x) => x > 1) ? 1 : 0;
     }
-    case 'dash': case 'race': case 'snow': { const left = Number(s.left); return over || ph === 'over' || left >= 0 ? 2 : Number(s.t) > 25 && ph === 'race' ? 1 : 0; }
+    case 'dash': case 'race': case 'wake': case 'snow': { const left = Number(s.left); return over || ph === 'over' || left >= 0 ? 2 : Number(s.t) > 25 && ph === 'race' ? 1 : 0; }
     case 'board': return over || ph === 'over' ? 2 : ph === 'race' && Number(s.leg) % 2 ? (Number(s.left) < 10 ? 2 : 1) : 0;
     case 'party': return over || ph === 'over' ? 2 : ph === 'race' && Number(s.left) < 10 ? 2 : ph === 'race' ? 1 : 0;
     case 'tower': return over || ph === 'over' || ph === 'race' && Number(s.t) > 40 ? 2 : ph === 'race' && Number(s.t) > 18 ? 1 : 0;
@@ -338,6 +338,11 @@ export const TRACKS = {
     chords: [ch(40, 56, 59, 64), ch(47, 59, 63, 66), ch(49, 56, 61, 64), ch(45, 57, 61, 64), ch(40, 56, 59, 64), ch(44, 56, 59, 63), ch(45, 57, 61, 64), ch(47, 59, 63, 66)],
     melody: tune([64, 66, 68, 71, 73, 76, 78, 80, 83, 85], '5 . 3 5 . 7 8 - 7 . 5 3 - . . . 6 . 3 6 . 7 6 - . 3 . 1 3 - . . 4 . 5 7 . 5 4 - 2 . 4 5 - . . . 7 - 5 . 4 . 2 4 5 - 4 . 2 - . .'),
     band: { drums: 'disco', bass: 'pulse', lead: 'glow', chord: 'arp' } },
+  wake: { // across the bay behind the cable, spray in the sun
+    bpm: 128, bars: 8, mood: 'sun and spray',
+    chords: [ch(41, 57, 60, 65), ch(50, 57, 62, 65), ch(46, 58, 62, 65), ch(48, 60, 64, 67), ch(41, 57, 60, 65), ch(45, 57, 60, 64), ch(46, 58, 62, 65), ch(48, 60, 64, 67)],
+    melody: tune([65, 67, 69, 72, 74, 77, 79, 81, 84, 86], '2 . 3 5 . 7 5 - 4 . 5 7 - 5 . . 4 5 . 4 . 5 7 - 6 . 3 . 1 - . . 2 . 3 5 . 7 8 - 7 . 3 2 . 3 7 - 5 . 4 5 . 7 5 - 6 . 3 1 - 3 . .'),
+    band: { drums: 'disco', bass: 'octave', lead: 'marimba', chord: 'arp' } },
   tower: { // floor after floor, and the sea is right behind
     bpm: 132, bars: 8, mood: 'up and up',
     chords: [ch(45, 57, 60, 64), ch(41, 57, 60, 65), ch(48, 55, 60, 64), ch(43, 59, 62, 67), ch(45, 57, 60, 64), ch(41, 57, 60, 65), ch(50, 57, 62, 65), ch(40, 56, 59, 64)],

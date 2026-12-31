@@ -1,10 +1,10 @@
-// The snow mountain of the park: made of snow in the middle of summer, right behind the spot of Snow & Wakeboard, with somebody going down it.
+// The snow mountain of the park: made of snow in the middle of summer, right behind the spot of Ski & Snowboard, with somebody going down it.
 import * as THREE from '../vendor/three.module.js';
 import { mergeColored } from './scene-util.js';
 
 export const HILL = { far: 13, r: 10.5, h: 10 }; // metres from the spot to its middle, how wide and how high
 /** Where it stands for this park, or null. */
-export const hillOf = (spots) => { const s = spots.find((q) => q.id === 'snow'); return s ? { x: s.x + s.out[0] * HILL.far, z: s.z + s.out[1] * HILL.far, turn: s.turn } : null; };
+export const hillOf = (spots) => { const s = spots.find((q) => q.id === 'snow'); if (!s) return null; const L = Math.hypot(s.x, s.z); return { x: s.x + s.x / L * HILL.far, z: s.z + s.z / L * HILL.far, turn: Math.atan2(-s.x, -s.z) }; }; // straight behind it, seen from the middle of the park
 const high = (q) => HILL.h * Math.max(0, 1 - q) ** 1.15 + (q < 1 ? 0.25 : 0);
 
 export function buildHill(scene, spots) {

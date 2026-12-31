@@ -1,11 +1,11 @@
-// Snow & Wakeboard: tilt the phone to lean, JUMP to hop, eight down one slope or across the bay. See docs/SPORTS.md.
+// Ski & Snowboard, and Wakeboarding (the course on the water): tilt the phone to lean, JUMP to hop, eight down one slope or across the bay. See docs/SPORTS.md.
 import { createSnow, MODES, R, nth } from './snow-core.js';
 import { createSnowScene } from './snow-scene.js';
 import { createRaceNear } from './race-near.js';
 import { playout } from '../playout.js';
 import { createShell } from './shell.js';
 
-export const SPORTS = [{ id: 'snow', name: 'Snow & Wakeboard', controller: 'steer', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
+export const SPORTS = [['snow', 'Ski & Snowboard'], ['wake', 'Wakeboard']].map(([id, name]) => ({ id, name, controller: 'steer', minPlayers: 1, maxPlayers: 8, modes: MODES.filter((m) => (m.id === 'wake') === (id === 'wake')).map((m) => ({ ...m })) }));
 
 export function createSport({ mode, canvas, players, options = {}, level = options.level, gear = options.gear, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lead = () => 0 }) {
   const g = createSnow({ mode, players, level, gear, random }), scene = createSnowScene(canvas, { players: g.players, racers: g.racers, course: g.course, gear: g.gear });
@@ -13,7 +13,7 @@ export function createSport({ mode, canvas, players, options = {}, level = optio
   const view = { get stage() { return scene.stage; }, event: (...a) => scene.event(...a), resize: () => scene.resize(), dispose: () => scene.dispose(), render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(own?.length ? { ...f, view: own } : f, dt); } };
   const nearby = watching ? createRaceNear({ g, lead }) : null, tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), person = (who) => who !== null && who < g.players.length;
   return createShell({
-    id: 'snow', g, view, watching, send, toast, sound, plain: ['t', 'left'], lists: ['r'], whole: true, rows: { r: 19, own: 23, view: 0 },
+    id: mode === 'wake' ? 'wake' : 'snow', g, view, watching, send, toast, sound, plain: ['t', 'left'], lists: ['r'], whole: true, rows: { r: 19, own: 23, view: 0 },
     near: (pid, msg) => nearby.tell(pid, msg, performance.now() - playout.lag + lead(pid) * 1000), ahead: (f, list, dt) => nearby.show(f, list, playout.time, dt),
     react(kind, text, who) {
       if (kind === 'count') tone(440, 0.22, { type: 'triangle', gain: 0.3 });

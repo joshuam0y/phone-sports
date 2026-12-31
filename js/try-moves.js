@@ -90,7 +90,7 @@ const BY_SPORT = {
   bowling: () => ['bowl'], darts: () => ['dart'], archery: () => ['bow'],
   basketball: (m) => (m === 'one' ? ['pump', 'hoopsShoot', 'steal', 'rise'] : ['two', 'mates'].includes(m) ? ['pump', 'hoopsShoot', 'steal', 'rise', 'pass'] : ['jumpShot', 'shoot']),
   boxing: () => ['punch', 'hook', 'uppercut', 'guard', 'shake'], karate: () => ['punch', 'chop', 'kick', 'hold'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),
-  karts: () => ['wide', 'left', 'right', 'drift', 'item', 'flip'], snow: () => ['wide', 'left', 'right', 'trick'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'],
+  karts: () => ['wide', 'left', 'right', 'drift', 'item', 'flip'], snow: () => ['wide', 'left', 'right', 'trick'], wake: () => ['wide', 'left', 'right', 'trick'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'],
   race: RUN, tower: RUN, dash: RUN, party: RUN, board: RUN, frisbee: () => ['disc', 'bend'],
   fishing: () => ['cast', 'yank', 'lean', 'reel'],
   track: (m) => (['100', '200', '400', 'relay'].includes(m) ? ['run'] : m === 'shot' ? ['hurl'] : m === 'discus' ? ['whirl', 'hurl'] : m === 'javelin' ? ['run', 'hurl'] : ['meet', 'hept'].includes(m) ? ['run', 'hop', 'hurl'] : ['run', 'hop']),

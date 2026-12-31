@@ -21,8 +21,9 @@ const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; 
 
 /** The five areas (js/groups.js), each two or three spots round its own middle, open toward the fountain, so the way in is clear.
  * at: the middle. back: the direction of the game in the middle of the horseshoe, in degrees from straight back. Games not named here (new ones) join the area with the most room. */
-const PLACES = { aim: [[-15.1, -0.4], -80], nets: [[-13.3, -13.3], -44], run: [[0, -17.8], -21], party: [[13.2, -13.2], 11], ball: [[15.1, -0.4], 80] };
-export const HOODS = GROUPS.map((g) => ({ ...g, at: PLACES[g.id][0], back: PLACES[g.id][1] }));
+const PLACES = { aim: [[-15.1, -0.4], -80], nets: [[-14.3, -12.8], -44], run: [[-0.5, -18.5], -30, 7], party: [[13.2, -13.2], 11], ball: [[15.1, -0.4], 80] };
+const RING = 5.4; // metres from the middle of an area to a game; wider where there are four
+export const HOODS = GROUPS.map((g) => ({ ...g, at: PLACES[g.id][0], back: PLACES[g.id][1], ring: PLACES[g.id][2] ?? RING }));
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
 export const SOON = [
   { id: 'track', name: 'Track & Field', color: '#c2410c' },
@@ -32,7 +33,7 @@ export const SOON = [
 export const BENCHES = [[-10, 9.5], [12, 9.5]];
 export const hoodOf = (id) => HOODS.find((h) => h.sports.includes(id))?.id ?? null;
 
-const RING = 5.4, STEP = 75 * Math.PI / 180, WIDE = 170 * Math.PI / 180; // metres from the middle of an area to a game, and how far round from one to the next
+const STEP = 75 * Math.PI / 180, WIDE = 170 * Math.PI / 180; // how far round from one game to the next
 const r2 = (v) => Math.round(v * 100) / 100;
 
 /** Every spot of the park for these sports: [{id, hood, x, z, turn, out, soon}], plus the ready-made spots for sports not out yet.
@@ -45,7 +46,7 @@ export function planPark(sportIds) {
   return HOODS.flatMap((h) => groups[h.id].map((id, i, list) => {
     const a = h.back * Math.PI / 180 + Math.min(STEP, WIDE / Math.max(1, list.length - 1)) * (i - (list.length - 1) / 2), out = [Math.sin(a), -Math.cos(a)];
     const soon = !sportIds.includes(id), info = SOON.find((s) => s.id === id);
-    return { id, hood: h.id, x: r2(h.at[0] + out[0] * RING), z: r2(h.at[1] + out[1] * RING), out, turn: Math.atan2(-out[0], -out[1]), soon, ...(soon && info ? { name: info.name, color: info.color } : familyOf(id) ? { name: familyOf(id).name } : {}) };
+    return { id, hood: h.id, x: r2(h.at[0] + out[0] * h.ring), z: r2(h.at[1] + out[1] * h.ring), out, turn: Math.atan2(-out[0], -out[1]), soon, ...(soon && info ? { name: info.name, color: info.color } : familyOf(id) ? { name: familyOf(id).name } : {}) };
   }));
 }
 
@@ -90,6 +91,7 @@ export function solidsOf(spots) {
       case 'karate': for (const a of [-1, 1]) post(a * 1.2, -2.3); wall(-0.55, -1.5, 0.55, -1.5, 0.25); break;
       case 'boxing': for (const a of [-1, 1]) post(a * 1.9, -2.4); break;
       case 'sword': post(0, -2.1, 0.6); break;
+      case 'wake': wall(-1.2, -2.2, -0.5, -2.2, 0.15); wall(0.35, -2.1, 1.35, -2.1, 0.4); break;
       case 'snow': wall(-0.95, -2.2, 1.15, -2.2, 0.2); break;
       case 'karts': post(-0.2, -1.95, 0.8); post(1.35, -2.3, 0.08); break;
       case 'frisbee': post(0.3, -2.1, 0.45); break;

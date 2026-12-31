@@ -14,7 +14,7 @@ const WIDE = 5, HOP = { near: 3, far: 3.8 };
  * gap(length): nothing, with an arc of coins over it. slide(amp, period): a board that goes to and fro. lift(rise, period). spring(rise). tiles(n): they fall a moment after you.
  */
 function build(draw) {
-  const pieces = [], coins = [], walkers = [], checks = [], stars = []; let z = -8, y = 0;
+  const pieces = [], coins = [], walkers = [], checks = [], stars = [], boxes = [], jets = []; let z = -8, y = 0, boxAt = -2, jetAt = 22;
   const put = (d, more = {}) => { const p = { x: 0, y, z: z + d / 2, w: WIDE, d, h: 0.6, look: 'floor', ...more }; pieces.push(p); return p; };
   const row = (from, to, up = 0.9, step = 1.5) => { const n = Math.max(1, Math.floor((to - from) / step)); for (let i = 0; i <= n; i++) coins.push({ z: from + (to - from) * i / n, y: y + up }); };
   const b = {
@@ -24,6 +24,9 @@ function build(draw) {
       for (let i = 0; i < walk; i++) { const part = d / walk, amp = Math.min(3, part / 2 - 1.6); walkers.push({ z: z + part * (i + 0.5) + 0.8, y, amp, period: 3.4 + amp + i * 0.5, phase: i * 0.37 }); }
       if (shelf) { put(5, { y: y + 2.3, z: z + d * 0.55, h: 0.35, look: 'shelf' }); row(z + d * 0.55 - 1.6, z + d * 0.55 + 1.6, 3.2, 1.1); coins.push({ z: z + d * 0.55, y: y + 4.1, big: true }); }
       if (star) stars.push({ z: z + d * 0.5, y: y + 1.3 });
+      // gifts and water jets find their places by themselves: about every 24 and 40 metres, where there is room
+      if (d >= 12 && !star && z - boxAt > 22) { boxAt = z; boxes.push({ z: z + d * (shelf ? 0.2 : 0.5), y: y + 1.2 }); }
+      if (d >= 14 && !walk && !shelf && !check && !star && z - jetAt > 34) { jetAt = z; jets.push({ z: z + d * 0.78, y, phase: jets.length * 0.37 % 1 }); coins.push({ z: z + d * 0.78, y: y + 4.6, big: true }); }
       if (check) checks.push({ x: 0, y, z: z + 2.2 });
       z += d; return b;
     },
@@ -35,7 +38,7 @@ function build(draw) {
     tiles(n) { for (let i = 0; i < n; i++) { put(2.4, { look: 'tile', tile: true, h: 0.35 }); coins.push({ z: z + 1.2, y: y + 1 }); z += 2.6; } return b; },
   };
   draw(b); const last = pieces.at(-1);
-  return { pieces, coins, walkers, checks, stars, flag: z - 9, end: z, last };
+  return { pieces, coins, walkers, checks, stars, boxes, jets, flag: z - 9, end: z, last };
 }
 
 const DRAW = {

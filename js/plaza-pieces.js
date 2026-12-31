@@ -121,6 +121,11 @@ export const PIECES = {
       for (const s of [0.55, 0.85]) { add(at(roundedBox(0.17, 2, 0.06, 0.03, 2), s, 1, -2.2, -0.1), '#2fb4c4'); add(at(box(0.16, 0.34, 0.09), s, 0.85, -2.16, -0.1), WHITE); } for (const s of [0.3, 1.12]) { add(rod(0.025, 1.3, s, 0.65, -2.1, -0.1), '#5b6577'); add(ball(0.05).translate(s, 1.3, -2.16), '#ffd23f'); }
       for (const [x, z, k] of [[-1.5, -2.3, 0.42], [1.55, -2.4, 0.36], [0, -2.6, 0.5]]) add(ball(k).scale(1.5, 0.6, 1).translate(x, 0.08, z), WHITE); },
   },
+  wake: { // a pool of its own with a board on the jetty, a ramp and a buoy; the sea is right behind
+    paint(c) { circle(c, 0, -0.7, 2.75, '#fff3e8'); circle(c, 0, -0.7, 2.55, '#18aeb4'); circle(c, 0, -0.7, 2.2, '#3fd0d2'); c.strokeStyle = '#c9fbf6'; c.lineWidth = 0.11; for (const [z, w] of [[-1.5, 1.2], [-0.6, 1.7], [0.3, 1.4], [1, 0.8]]) { c.beginPath(); for (let x = -w; x <= w; x += 0.1) c.lineTo(x, z + Math.sin(x * 4.5) * 0.12); c.stroke(); } },
+    build(add) { add(at(new THREE.CapsuleGeometry(0.27, 1.3, 6, 14).scale(1, 1, 0.2), -0.85, 1.05, -2.2, -0.1, 0, 0.1), '#ffd23f'); add(at(new THREE.CapsuleGeometry(0.15, 1.1, 6, 12).scale(1, 1, 0.24), -0.85, 1.05, -2.17, -0.1, 0, 0.1), '#ff5c9e'); for (const y of [0.78, 1.32]) add(at(box(0.5, 0.13, 0.15), -0.85 + (1.05 - y) * 0.1, y, -2.12, -0.1), WHITE); for (let i = 0; i < 4; i++) add(box(0.36, 0.1, 0.9, -1.4 + i * 0.4, 0.1, -2.2), i % 2 ? '#ffe3cf' : '#fff8f4');
+      add(at(roundedBox(1.1, 0.12, 1.5, 0.05, 2), 0.85, 0.45, -1.9, 0.5), '#ff86b4'); add(box(0.95, 0.72, 0.2, 0.85, 0.36, -2.5), WHITE); add(at(box(0.2, 0.05, 1.45), 0.85, 0.52, -1.88, 0.5), WHITE); for (const [x, z] of [[-1.7, 0.2], [1.8, -0.4]]) { add(ball(0.2).translate(x, 0.14, z), '#ff7a5c'); add(rod(0.03, 0.4, x, 0.4, z), WHITE); } },
+  },
   tower: { // a small pink hotel with floors sticking out, and the sea round its feet
     paint(c) { circle(c, 0, -0.6, 2.3, '#18aeb4'); circle(c, 0, -0.6, 1.9, '#6ff0e6'); circle(c, 0, -0.6, 1.4, '#c9a2ff'); },
     build(add) { add(roundedBox(1.3, 2.3, 0.8, 0.16, 2).translate(0, 1.15, -2.2), '#ff9fc4'); for (let i = 0; i < 3; i++) { add(box(1.05, 0.12, 0.7, i % 2 ? 0.5 : -0.5, 0.55 + i * 0.72, -1.75), i === 2 ? '#8f5ae0' : WHITE); add(box(0.3, 0.32, 0.04, i % 2 ? -0.35 : 0.35, 0.65 + i * 0.68, -1.79), '#fff1a8'); }

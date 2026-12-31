@@ -16,7 +16,7 @@ test('the park has five neighbourhoods, the same as in the menu, each a short st
   const hood = (id) => spots.find((s) => s.id === id)?.hood;
   for (const h of HOODS) for (const id of h.sports) assert.equal(hood(spotOf(id)), h.id, id);
   for (const f of FAMILIES) { assert.equal(spots.filter((s) => f.sports.includes(s.id)).length, 1, `${f.name} is one spot`); assert.equal(spots.find((s) => s.id === f.sports[0]).name, f.name); }
-  assert.ok(spots.length <= 14 && spots.every((s) => Math.hypot(s.x, s.z) < 26), 'a small park');
+  assert.ok(spots.length <= 15 /* the water got a spot of its own */ && spots.every((s) => Math.hypot(s.x, s.z) < 26), 'a small park');
   assert.equal(hood('volleyball'), 'nets'); assert.equal(hood('boxing'), 'aim'); assert.equal(hood('karts'), 'run'); assert.equal(hood('golf'), 'ball');
   for (const h of HOODS) assert.ok(spots.filter((s) => s.hood === h.id).length <= 6, 'few games in one area');
   for (const id of ['track', 'hunting']) {

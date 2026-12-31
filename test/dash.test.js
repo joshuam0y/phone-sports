@@ -1,8 +1,9 @@
 // The side-scroller: both levels can be finished, nobody gets stuck, one picture for the group, and the bubble.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDash, stepBody, MODES, ROOM, TIMES, VIEW, BOUNCE, isTaken, walkAt, worthOf, WAVE } from '../js/sports/dash-core.js';
+import { createDash, stepBody, MODES, ROOM, TIMES, VIEW, BOUNCE, isTaken, walkAt, worthOf, WAVE, R } from '../js/sports/dash-core.js';
 import { STEP, DID } from '../js/sports/runner-core.js';
+import { ITEMS, FOR, JET, LIFTED, jetAt } from '../js/sports/dash-items.js';
 import { createRaceNear } from '../js/sports/race-near.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: '#f08' }));
@@ -77,5 +78,32 @@ test('the wave: it never stays far behind, catches who stands still, and starts 
 });
 test('a star makes everybody who runs fast and safe for a while, and coins come by themselves', () => {
   const g = start('pier', 2), [a, b] = g.runners, c = g.level.stars[0]; for (const r of [a, b]) Object.assign(r, { z: c.z - 0.5, y: c.y - 1.3, last: c.y - 1.3, vy: 0 }); g.update(STEP);
-  assert.ok(a.star > 5 && b.star > 5 && a.pace > 1); assert.equal(g.frame().r[0].length, 16); assert.equal(g.frame().stars, 1); g.input('p0', { t: 'run', x: 0, y: 0, j: false, k: 0 }); for (let i = 0; i < 60 * (TIMES.STAR + 0.2); i++) { g.wave = -99; g.update(STEP); } assert.ok(a.star === 0 && a.pace === 1);
+  assert.ok(a.star > 5 && b.star > 5 && a.pace > 1); assert.equal(g.frame().r[0].length, Object.keys(R).length + 1); assert.equal(g.frame().stars, 1); g.input('p0', { t: 'run', x: 0, y: 0, j: false, k: 0 }); for (let i = 0; i < 60 * (TIMES.STAR + 0.2); i++) { g.wave = -99; g.update(STEP); } assert.ok(a.star === 0 && a.pace === 1);
+});
+
+/** Two or more on the long first floor, side by side, with something in the hand. */
+const armed = (item, zs = [10, 14]) => { const g = start('pier', zs.length); g.wave = -99; if (item !== 'magnet') g.level.coins.forEach((_, n) => g.taken.add(n)); zs.forEach((z, i) => { Object.assign(g.runners[i], { z, y: 0, last: 0, ground: 0, safe: 0, vz: 0, box: 99 }); g.players[i].coins = 10; }); g.runners[0].item = ITEMS.findIndex((q) => q?.id === item); return g; };
+const press = (g, i = 0, more = {}) => { g.input(`p${i}`, { t: 'run', x: 0, y: 0, j: false, k: 0, u: (g.players[i].inp.u ?? 0) + 1, ...more }); g.update(STEP); }, wait = (g, s) => { for (let i = 0; i < s * 60; i++) { g.wave = -99; g.update(STEP); } };
+test('gifts: running through a box puts one thing in the hand, once for each box, and the button plays it', () => {
+  for (const { id } of MODES) { const g = start(id); assert.ok(g.level.boxes.length >= 7, `${id} ${g.level.boxes.length}`); assert.ok(g.level.jets.length >= 3, `${id} ${g.level.jets.length}`); }
+  const g = start('pier', 2), r = g.runners[0], b = g.level.boxes[0]; Object.assign(r, { z: b.z - 0.5, y: b.y - 1.2, last: b.y - 1.2 }); Object.assign(g.runners[1], { z: b.z - 3, y: b.y - 1.2, last: b.y - 1.2 }); g.update(STEP); const had = r.item; assert.ok(ITEMS[had]); wait(g, 0.5); assert.equal(r.item, had);
+  assert.equal(Math.round(g.frame().r[0][R.item]), had); press(g); wait(g, 0.1); assert.equal(r.item, 0, 'used, and the same box gives no second one');
+  const solo = start('pier'); for (let i = 0; i < 20; i++) { Object.assign(solo.runners[0], { item: 0, box: -1, z: b.z, y: b.y - 1.2, out: 0 }); solo.wave = -99; solo.update(STEP); assert.ok(['rocket', 'magnet'].includes(ITEMS[solo.runners[0].item].id), 'alone there is nobody to throw at'); }
+});
+test('a balloon stops whoever is ahead for a moment and three of their coins change hands; a star or shoes keep you dry', () => {
+  const g = armed('balloon', [10, 14, 6]); press(g); wait(g, FOR.fly + 0.05); assert.ok(g.runners[1].stun > 0); assert.deepEqual(g.players.map((p) => p.coins), [13, 7, 10]); wait(g, 2); assert.ok(g.runners[1].stun === 0 && !g.runners[1].out);
+  const h = armed('balloon'); h.runners[1].star = 3; press(h); wait(h, FOR.fly + 0.05); assert.equal(h.players[1].coins, 10); assert.equal(h.runners[1].stun, 0);
+});
+test('a peel lies where it was dropped, trips the next one but not its owner, and is gone after that', () => {
+  const g = armed('peel', [14, 8]); press(g); assert.equal(g.frame().peels.length, 1); wait(g, 0.3); assert.equal(g.runners[0].stun, 0); Object.assign(g.runners[1], { z: g.frame().peels[0][0] }); g.update(STEP);
+  assert.ok(g.runners[1].stun > 0); assert.equal(g.frame().peels.length, 0); assert.deepEqual(g.players.map((p) => p.coins), [13, 7]);
+});
+test('swap trades places with the first one; shoes are fast and safe; the magnet pulls coins', () => {
+  const g = armed('swap', [8, 15]); press(g); assert.ok(Math.abs(g.runners[0].z - 15) < 0.5 && Math.abs(g.runners[1].z - 8) < 0.5);
+  const s = armed('rocket'); press(s); assert.ok(s.runners[0].pace > 1.3 && s.runners[0].safe > 0); assert.equal(s.frame().r[0][R.wear], 1); wait(s, FOR.rocket + 0.1); assert.equal(s.runners[0].pace, 1);
+  const m = armed('magnet', [3, 9]), c = m.level.coins[0]; Object.assign(m.runners[0], { z: c.z - 2.5 }); press(m); assert.equal(m.frame().r[0][R.wear], 2); m.update(STEP); assert.ok(m.taken.has(0));
+});
+test('a water jet lifts whoever stands on it while it is on, gently enough to come down on the same floor', () => {
+  const g = start('pier'), j = g.level.jets[0]; let t = 40; while (jetAt(j, t) !== 1) t += STEP; const r = g.runners[0]; Object.assign(r, { z: j.z, y: j.y, last: j.y, vz: 0, vy: 0, ground: g.world.under(0, j.z, j.y + 0.1, t).p.id });
+  stepBody(r, { x: 0, hold: false, n: r.seen }, g.world, g.level, t); assert.ok(r.did & LIFTED); let top = 0; for (let i = 1; i < 100; i++) { stepBody(r, { x: 0, hold: false, n: r.seen }, g.world, g.level, t + JET.on + i * STEP); top = Math.max(top, r.y - j.y); assert.ok(!(r.did & DID.fall)); } assert.ok(top > 3 && top < 5, String(top)); assert.ok(r.ground >= 0);
 });
