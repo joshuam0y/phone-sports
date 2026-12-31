@@ -11,7 +11,8 @@ const PAUSE = 0.9;     // the first cheer comes before the replay
 const AFTER = 0.75;    // seconds shown after the great moment itself (the pins are down, the ball has landed)
 
 // on(...event): is this worth a replay? from(...event): the moment it is about. lead, tail: seconds shown before and
-// after that moment. speed(s): how fast, s seconds after the moment. camera(frame, s): {eye, look, fov}, or null for the usual one.
+// after that moment. speed(s): how fast, s seconds after the moment. camera(frame, s, view): {eye, look, fov}, or null for the usual one.
+// view(frames): optional, asked once as a replay starts, with all it will show as [{f, s}]; camera gets the answer.
 export const PLANS = {
   bowling: {
     on: (kind) => kind === 'strike', from: (kind) => kind === 'crash', lead: 0.5, tail: 0.95, speed: (s) => (s < 0.95 ? 0.5 : 1.8),
@@ -98,7 +99,7 @@ export function attachReplays({ sport, module, file, sound }) {
   const drop = function (key, v) { return ['c', 'avatar', 'random'].includes(key) || (key === 'events' && this === state) || v === Infinity ? undefined : v; };
   const tape = createTape(), draw = view.render, tell = view.event, stage = view.stage, shoot = stage?.shot;
   // plan.mark(...event): a name for the moment it is about, for a replay that waits until play has stopped; then on(...event) comes with that name as its words.
-  let clock = 0, anchor = 0, run = null, saved = null, seenByHost = false, marks = {};
+  let clock = 0, anchor = 0, run = null, saved = null, seenByHost = false, marks = {}, angle;
 
   view.render = (a, b) => {
     clock += (state ? a : b) || 0;
@@ -120,7 +121,8 @@ export function attachReplays({ sport, module, file, sound }) {
       draw.call(view, dt || 1e-4);
       return;
     }
-    const cam = plan.camera?.(f, s);
+    if (first) { angle = undefined; if (plan.view) { const all = []; for (let u = 0; u <= run.left; u += 0.1) all.push({ f: tape.at(t + u), s: s + u }); angle = plan.view(all); } }
+    const cam = plan.camera?.(f, s, angle);
     if (cam && stage) stage.shot = () => shoot.call(stage, cam.eye, cam.look, first || cam.cut ? 0 : 7, real, cam.fov);
     draw.call(view, f, dt);
   }

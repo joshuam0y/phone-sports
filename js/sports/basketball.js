@@ -154,12 +154,37 @@ export function createSport({ mode, canvas, players, end, court, send = () => {}
   });
 }
 
+/** Where a replay can be watched from, the nicest first: which side, how much farther out, how much higher. */
+const ANGLES = [0, 0.8, 1.6].flatMap((up) => [1, 1.3, 1.6].flatMap((out) => [1, -1].map((side) => ({ side, out, up }))));
+function eyeOf(f, s, { side, out, up }) {
+  const [x, , z] = f.ball ?? [0, 3, 1];
+  if (z > 3.4) return [x * 0.6 + side * 3.4 * out, 1.7 + up, z + 2.6 * out];
+  return [side * 2.7 * out, 1.5 + up + Math.min(1.5, Math.max(0, s)), Math.max(2.4, z * 0.7 + 1.8) * out];
+}
+/** 1 when somebody on the court is right in front of the camera, or between it and the ball. */
+function inTheWay(f, eye) {
+  const to = (f.ball ?? [0, 3, 1]).slice(0, 3).map((v, i) => v - eye[i]), far = Math.hypot(...to) || 1;
+  return (f.k ?? []).some((q) => q[7] && [1.8, 1.35, 0.9].some((high) => { // the hat, the shoulders, the hips
+    const d = [q[1] - eye[0], high + q[6] - eye[1], q[2] - eye[2]], near = Math.hypot(...d), along = (d[0] * to[0] + d[1] * to[1] + d[2] * to[2]) / far;
+    return near < 1.7 || (along > 0 && along < far - 0.6 && near * near - along * along < 0.12);
+  })) ? 1 : 0;
+}
+
 /** A dunk or the last basket once more, from beside the hoop. See js/replay.js. */
 export const replay = {
   on: (kind) => kind === 'encore', from: (kind) => kind === 'shot' || kind === 'rise' || kind === 'cross', mark: (kind) => (kind === 'block' || kind === 'ankles' ? kind : null), lead: 0.35, tail: 1.5, speed: (s) => (s < 0.2 ? 0.8 : 0.45),
-  camera: (f, s) => {
-    const [x, y, z] = f.ball ?? [0, 3, 1];
-    if (z > 3.4) return { eye: [x * 0.6 + 3.4, 1.7, z + 2.6], look: [x, Math.max(1.2, y * 0.8), z], fov: 46, cut: s < 0 }; // far from the hoop: beside the two of them
-    return { eye: [2.7, 1.5 + Math.min(1.5, Math.max(0, s)), Math.max(2.4, z * 0.7 + 1.8)], look: [x * 0.6, Math.max(1.6, y * 0.85), z * 0.6], fov: 48, cut: s < 0 };
+  /** Chosen once for each replay, from all its frames: the angle where the fewest players stand in the picture. */
+  view(frames) {
+    let best = ANGLES[0], least = Infinity;
+    for (const [i, angle] of ANGLES.entries()) {
+      const cost = i * 0.004 + frames.reduce((n, { f, s }) => n + inTheWay(f, eyeOf(f, s, angle)), 0) / (frames.length || 1);
+      if (cost < least) { least = cost; best = angle; }
+    }
+    return best;
+  },
+  camera: (f, s, angle = ANGLES[0]) => {
+    const [x, y, z] = f.ball ?? [0, 3, 1], eye = eyeOf(f, s, angle);
+    if (z > 3.4) return { eye, look: [x, Math.max(1.2, y * 0.8), z], fov: 46, cut: s < 0 }; // far from the hoop: beside the two of them
+    return { eye, look: [x * 0.6, Math.max(1.6, y * 0.85), z * 0.6], fov: 48, cut: s < 0 };
   },
 };

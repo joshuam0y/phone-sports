@@ -140,7 +140,7 @@ It answers `true` (they are in: `g.players` has them now), `false` (not at this 
   by name (`A & B` is a team); `result().lowWins: true` when a lower number is better (needed for the solo tour; with a winner row it is noticed).
 - `result().headline: true`: the result card shows the title as it is; without it a win for the computer reads "You lost to ...".
 - **Replays** (`js/replay.js`): needs `view: {render(frame, dt), event(kind, ...), stage?}` on the sport object. Plans for bowling, baseball and the racket sports are in `PLANS`; a new sport
-  exports `replay = {on(...event), from(...event), lead, tail, speed(s), camera?(frame, s)}` next to `createSport` (`state: true` when its view draws straight from `debug`, the match). The match is not updated while a replay is on, so nothing can get out of step.
+  exports `replay = {on(...event), from(...event), lead, tail, speed(s), camera?(frame, s, view), view?(frames)}` next to `createSport` (`state: true` when its view draws straight from `debug`, the match). The match is not updated while a replay is on, so nothing can get out of step.
 - **Sound** (`js/sound.js`): `tone`, `noise` (long and bright = a cheering crowd), `cheer(level)`, `event(name)`, `music(on)` (`js/music.js`, only in the plaza), `ambience(name)`. Muting is remembered.
 
 Phone -> host: `{t:'move',x,y}` `{t:'jump'}` `{t:'emote',name}` (lobby); `{t:'tour',act:'plan'|'toggle'|'surprise'|'stop',sport}` and `{t:'start'}` = the lobby's big button (leader); `{t:'skip'}` (replay); `{t:'mute',on}` (leader).
