@@ -198,6 +198,7 @@ export const LESSONS = {
   },
 };
 
+LESSONS.snow = { ...LESSONS.steer, title: 'Riding a board', teaches: 'steer', steps: ['Turn the phone sideways and hold both ends, like a wheel.', 'Tilt right to go right, left to go left. You slide by yourself.', 'Tap anywhere to jump. Tap again in the air for a trick.'] };
 LESSONS.dash = { ...LESSONS.run, teaches: 'run', steps: ['Hold the phone sideways or upright, as you like.', 'Left thumb on the stick: push it right to run.', 'Right thumb on JUMP. Hold it longer to jump higher.'] };
 
 /** Which lessons a sport needs, in order. The home run derby has no pitching. */
@@ -208,6 +209,7 @@ export function lessonsFor(sportId, mode) {
   if (sportId === 'basketball') return ['one', 'two', 'mates'].includes(mode) ? ['shoot', 'hoops'] : ['shoot'];
   if (sportId === 'volleyball') return ['volley'];
   if (sportId === 'dash') return ['dash'];
+  if (sportId === 'snow') return ['snow'];
   return [sport.inputs[0] ?? 'golf'];
 }
 

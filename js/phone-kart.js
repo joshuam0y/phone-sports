@@ -13,7 +13,11 @@ function saveLook(v) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(v)); 
 const SEND_MS = 30, STILL_MS = 400; // steering is told when it changes, and now and then anyway
 
 /** button(id): pressed. steer(x): tell the big screen. sound: {tone}. who(): the player's {avatar, color}. */
-export function createKartPad({ make, button, steer, sound, leave, who, leads }) {
+export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, leave, who, leads }) {
+  // On the snow there is one button, JUMP, over the whole phone. It is counted, so that a lost message is no lost jump.
+  let slope = false, jumps = 0, leaning = 0;
+  const button = (id) => { if (!slope) return tell1(id); if (id === 'drift' || id === 'flip') ride(leaning, ++jumps); };
+  const steer = (x, lean) => { leaning = x; if (slope) ride(x, jumps); else turn1(x, lean); };
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
     <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a turn</small></span></button>
     <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><small id="kartFlipHint">Flick phone toward you to flip!</small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
@@ -157,14 +161,15 @@ export function createKartPad({ make, button, steer, sound, leave, who, leads })
         paintGarage();
         return;
       }
+      slope = Boolean(play?.slope); pad.dataset.slope = String(slope);
       if (pad.hidden) lying = performance.now();
       pad.hidden = false;
       const held = play.buttons?.find((b) => b.id === 'item');
       item.style.display = play.buttons?.some((b) => b.id === 'noitem') ? 'none' : ''; // a time trial has none
       item.dataset.off = String(!held); set(word, held ? 'Use' : 'Item'); set(more, held ? String(held.label).slice(0, 30) : 'drive into a box');
       const n = held && ART[held.pic] ? held.pic : 0; if (pic.dataset.n !== String(n)) { pic.dataset.n = String(n); pic.innerHTML = n ? `<svg viewBox="0 0 64 64">${ART[n]}</svg>` : ''; } // our own drawing
-      const d = String(play.buttons?.find((b) => b.id === 'drift')?.label ?? 'Drift').slice(0, 12), now = d !== 'Drift';
-      set(slide, d); set(how, d === 'Boost!' || d === 'Big boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a turn');
+      const d = String(play.buttons?.find((b) => b.id === 'drift')?.label ?? 'Drift').slice(0, 12), now = slope ? d === 'TRICK' : d !== 'Drift';
+      set(slide, d); set(how, slope ? d === 'TRICK' ? 'tap again' : 'tap anywhere' : d === 'Boost!' || d === 'Big boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a turn');
       light(item, Boolean(held), 660, 1320); light(drift, now, 520, 1040);
       set(place, String(play.status ?? '').slice(0, 40)); pad.dataset.tip = String(play.prompt ?? '').slice(0, 60);
     },

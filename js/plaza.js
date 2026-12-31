@@ -89,6 +89,7 @@ export function solidsOf(spots) {
       case 'archery': post(-0.65, -2.35); post(0.65, -2.35); break;
       case 'boxing': for (const a of [-1, 1]) post(a * 1.9, -2.4); break;
       case 'sword': post(0, -2.1, 0.6); break;
+      case 'snow': wall(-0.95, -2.2, 1.15, -2.2, 0.2); break;
       case 'karts': post(-0.2, -1.95, 0.8); post(1.35, -2.3, 0.08); break;
       case 'frisbee': post(0.3, -2.1, 0.45); break;
       case 'board': post(-0.75, -2.1, 0.5); post(0.75, -2.1, 0.5); break;

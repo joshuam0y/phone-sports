@@ -11,6 +11,7 @@ import { pieceFor, buildBowlingPins } from './plaza-pieces.js';
 import { AREA_COLOR, buildSigns, buildHoodSigns } from './plaza-signs.js';
 import { createDrillScene } from './plaza-drills-scene.js';
 import { Character } from './scene-character.js';
+import { buildHill, hillOf } from './plaza-snow.js';
 import { buildSky, HORIZON, roundGeometry } from './scene-world.js';
 import { Particles } from './scene-fx.js';
 import { dayLook } from './daytime.js';
@@ -136,7 +137,7 @@ export function createPlazaScene(view, plazaSpots) {
   solid(parts);
   const bowlingPins = bowlingPinParts ? solid(bowlingPinParts) : null;
   const drills = createDrillScene(scene, spots, (hide) => { if (bowlingPins) bowlingPins.visible = !hide; });
-  const yard = buildYard(scene, solid);
+  const yard = buildYard(scene, solid), hill = buildHill(scene, spots), hillAt = hillOf(spots);
   const water = new THREE.MeshPhongMaterial({ color: '#59c3ee', specular: 0xffffff, shininess: 80, emissive: 0x0c4a66 });
   const basins = [[2.07, 0.47], [1.05, 1.56], [0.48, 2.25]].map(([q, y]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 36).rotateX(-Math.PI / 2).translate(0, y, 0), water); scene.add(m); return m; });
   const DROPS = 96, drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#e4f8ff' }), DROPS);
@@ -157,7 +158,7 @@ export function createPlazaScene(view, plazaSpots) {
   const near = [[], []], wood = [[], []];
   for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (i / 45 - 0.5) * 4.3, q = 1.24 + r() * 0.28; near[i % 3 === 1 && Math.abs(i - 22) > 9 ? 1 : 0].push([Math.cos(a) * 30 * q, Math.max(-46, Math.sin(a) * 26 * (q + 0.16)), i % 3 ? 4.2 + r() * 1.6 : 8 + r() * 3]); }
   for (let i = 0; i < 190; i++) { const a = r() * 6.283, d = 65 + r() * 55; if (Math.sin(a) > 0.55 || Math.sin(a) * d < -44) continue; wood[r() < 0.5 ? 0 : 1].push([Math.cos(a) * d * 1.15, Math.sin(a) * d, 6 + r() * 6]); }
-  for (const list of near) for (let i = list.length - 1; i >= 0; i--) if (HOODS.some((h) => Math.hypot(list[i][0] - h.at[0], list[i][1] - h.at[1]) < 11)) list.splice(i, 1); // none in the middle of an area
+  for (const list of near) for (let i = list.length - 1; i >= 0; i--) if (HOODS.some((h) => Math.hypot(list[i][0] - h.at[0], list[i][1] - h.at[1]) < 11) || hillAt && (Math.hypot(list[i][0] - hillAt.x, list[i][1] - hillAt.z) < 13 || Math.abs(list[i][0] - hillAt.x) < 7 && list[i][1] > hillAt.z && list[i][1] < 0)) list.splice(i, 1); // none in the middle of an area, on the snow mountain or in front of it
   const pine = palmGeometry(), round = roundGeometry();
   scatter(pine, near[0], true); scatter(round, near[1], true); scatter(pine, wood[0], false); scatter(round, wood[1], false);
   const bloom = [[new THREE.IcosahedronGeometry(0.07, 0).translate(0, 0.32, 0), '#ffc21a'], [new THREE.CylinderGeometry(0.012, 0.016, 0.3, 4).translate(0, 0.15, 0), '#3f8f35']];
@@ -294,7 +295,7 @@ export function createPlazaScene(view, plazaSpots) {
       o.position.set(Math.cos(j.a) * x, y, Math.sin(j.a) * x); o.rotation.set(0, 0, 0); o.scale.setScalar(1.1 - u * 0.3); o.updateMatrix(); drops.setMatrixAt(i, o.matrix);
     }
     drops.instanceMatrix.needsUpdate = true;
-    yard.update(look, list, time, dt);
+    yard.update(look, list, time, dt); hill.update(time);
     drills.update(practice, dt || 0, Boolean(ceremony));
     for (const p of list) { // the Confetti move
       if (p.emote === 'cheer' && !tossed.has(p.id)) { tossed.add(p.id); if (!ceremony) fx.emit(70, { x: p.x, y: (p.h || 0) + 2, z: p.z }, { colors: CONFETTI, speed: 2.2, up: 6, size: 0.12, life: 2.6, gravity: 4.6, drag: 1.1, flat: 0.25, delay: 0.25 }); }

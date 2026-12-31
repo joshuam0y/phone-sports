@@ -60,7 +60,7 @@ const BY_SPORT = {
   bowling: () => ['bowl'], darts: () => ['dart'], archery: () => ['bow'],
   basketball: (m) => (['one', 'two', 'mates'].includes(m) ? ['pump', 'hoopsShoot', 'steal'] : ['jumpShot', 'shoot']),
   boxing: () => ['punch', 'guard'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),
-  karts: () => ['left', 'right'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'], race: () => ['runJump'], tower: () => ['runJump'], dash: () => ['runJump'], party: () => ['runJump'], board: () => ['runJump'], frisbee: () => ['disc'],
+  karts: () => ['left', 'right'], snow: () => ['left', 'right'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'], race: () => ['runJump'], tower: () => ['runJump'], dash: () => ['runJump'], party: () => ['runJump'], board: () => ['runJump'], frisbee: () => ['disc'],
   fishing: () => ['cast', 'yank', 'reel'],
   track: (m) => (['100', '200', '400', 'relay'].includes(m) ? ['run'] : m === 'shot' ? ['hurl'] : ['javelin', 'discus'].includes(m) ? ['run', 'hurl'] : ['run', 'hop']),
 };

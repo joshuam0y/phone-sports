@@ -158,3 +158,6 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 @keyframes rp-roll { 50% { transform:scale(1.07); } } @media (prefers-reduced-motion:reduce) { #runPad[data-now] #rpJump b { animation:none; } }
 @media (orientation:portrait) { #rpStick, #rpJump { align-content:end; padding-bottom:9svh; } }
 @media (orientation:landscape) { #rpWord { position:absolute; left:26%; right:26%; top:max(14px,env(safe-area-inset-top)); } #rpRing { --s:min(34vw,54svh,220px); } #rpJump b { width:min(34vw,58svh,230px); } }
+
+/* on the snow: one button over the whole phone, the place and the menu above it */
+#kartPad[data-slope=true] > button[data-id=item], #kartPad[data-slope=true] #kartFlipHint { display:none; } #kartPad[data-slope=true] > button[data-id=drift] b { font-size:min(22vw,22vh,110px); } #kartPad[data-slope=true] > button[data-id=drift] small { font-size:24px; }

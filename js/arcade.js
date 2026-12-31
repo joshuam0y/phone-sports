@@ -31,7 +31,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   }
   // Where the phone points and whether it guards, told many times a second.
   if (msg?.t === 'aim') return inputs.some((k) => ['dart', 'bow', 'point', 'hunt', 'throw', 'disc'].includes(k)) ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
-  if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }) } : null;
+  if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }), ...(Number.isInteger(msg.k) && msg.k >= 0 && { k: msg.k }) } : null;
   if (msg?.t === 'slide') return inputs.includes('slide') ? { t: 'slide', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null; // the thumb on an air hockey paddle
   if (msg?.t === 'run') return inputs.includes('run') ? { t: 'run', x: between(msg.x, -1, 1), y: between(msg.y, -1, 1), j: msg.j === true, ...(Number.isInteger(msg.k) && msg.k >= 0 && msg.k < 1e6 && { k: msg.k }) } : null; // the stick and JUMP
   if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1), ...(Number.isFinite(msg.tilt) && { tilt: between(msg.tilt, -1, 1) }) } : null;
@@ -536,9 +536,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   const playOf = (seat) => {
-    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, run, hoops, pad, leap } = match.sport.phoneState(seat.pid);
+    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, run, hoops, slope, pad, leap } = match.sport.phoneState(seat.pid);
     const replay = Boolean(match.replays?.active); // it plays to the end, unless somebody skips it
-    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(run && !replay && { run }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
+    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(run && !replay && { run }), ...(slope && !replay && { slope }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
   };
 
   /** True when the message was for the menu or a sport, and golf must not see it. */

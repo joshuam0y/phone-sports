@@ -63,6 +63,10 @@ export const CATALOG = [
     modes: KART_TRACKS.map(([id, name]) => ({ id, name })),
     options: [{ id: 'way', name: 'Play', ask: 'What do we play?', choices: KART_WAYS.map(([id, name]) => ({ id, name })) }],
     icon: '<path d="M8 40q2-10 14-11l6-9h11l4 10 13 3q5 2 4 9v3H8z" fill="#ffd23f"/><path d="M29 29l3-6h5l2 6z" fill="#7a1548"/><path d="M4 26h13" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/><path d="M3 34h8" stroke="#fffdf3" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="47" r="10" fill="#26324a"/><circle cx="19" cy="47" r="4" fill="#fffdf3"/><circle cx="48" cy="47" r="10" fill="#26324a"/><circle cx="48" cy="47" r="4" fill="#fffdf3"/>' },
+  { id: 'snow', name: 'Snow & Wakeboard', blurb: 'Tilt your phone to ride. Down a mountain or across the bay, with jumps and tricks.', color: '#2f6fc0', file: 'snow', inputs: ['steer'],
+    modes: [{ id: 'pine', name: 'Powder Peak' }, { id: 'neon', name: 'Neon Night' }, { id: 'wake', name: 'Wakeboard Bay' }],
+    options: [{ id: 'gear', name: 'Ride', ask: 'Board or skis?', choices: [{ id: 'board', name: 'Board' }, { id: 'ski', name: 'Skis' }] }, { id: 'level', name: 'Computers', ask: 'How fast are the computers?', choices: [{ id: 'normal', name: 'Normal' }, { id: 'easy', name: 'Easy' }, { id: 'hard', name: 'Hard' }] }],
+    icon: '<path d="M2 58L26 14l12 20 7-9 17 33z" fill="#fffdf3"/><path d="M26 14l-9 17 7 5 5-6 6 4 3 0z" fill="#9fd4f5"/><path d="M12 48q14 10 38-4" stroke="#ff86b4" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="51" cy="12" r="7" fill="#ffd23f"/>' },
   { id: 'dash', name: 'Team Dash', blurb: 'Run, jump and grab coins together, all the way to the flag.', color: '#8a3f9c', file: 'dash', inputs: ['run'],
     modes: [{ id: 'pier', name: 'Beach Pier' }, { id: 'roofs', name: 'Neon Rooftops' }],
     icon: '<path d="M3 48h26v12H3zM41 40h20v20H41z" fill="#ff86b4"/><path d="M3 48h26M41 40h20" stroke="#fffdf3" stroke-width="5"/><g fill="#ffd23f" stroke="#fffdf3" stroke-width="3"><circle cx="27" cy="22" r="6"/><circle cx="40" cy="14" r="6"/><circle cx="53" cy="20" r="6"/></g><circle cx="14" cy="31" r="8" fill="#3fd0cf"/><path d="M8 41h12" stroke="#3fd0cf" stroke-width="7" stroke-linecap="round"/>' },
@@ -130,7 +134,7 @@ export function groupMode(sportId, players) {
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee', 'dash', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'boxing'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee', 'dash', 'snow', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'boxing'].includes(sportId);
 
 // What a group may vote on. A sport may say `fit` itself: { least, most: how many people a mode is fun with (not named: everybody), together: modes with all on one side, so nobody can win a tournament round }.
 const LEVELS = ['easy', 'normal', 'hard']; // against the computer, with everybody on one side
@@ -194,6 +198,7 @@ export const HOLD = {
   sword: 'Hold the bottom edge like a sword, top toward the screen. Make sure you have two big steps of space and don’t let go!',
   track: 'Hold it in one hand, like a relay baton, top pointing up. Pump your arm as if you were running. Flick up to jump or throw. Don’t let go!',
   steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
+  snow: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to ride. Tap to jump.',
   disc: 'Hold it flat, screen up, top pointing at the screen, like a frisbee. Tilt it left or right to bend your line, then flick it sideways. Don’t let go!',
   slide: 'Lay your phone flat in your hand, screen up. Slide your thumb to move your paddle. Lift it, and the paddle guards your goal.',
   dash: 'Hold your phone sideways or upright, as you like. Push the stick right to run, right thumb on JUMP.',
@@ -203,4 +208,4 @@ export const HOLD = {
   hunt: 'Point your phone at the screen. Tap it to shoot.',
   box: 'Hold tight! Use a strap or a grippy case and make sure you have two big steps of space all around. Stand the phone up in your fist, like a flashlight, in front of your chest. Keep still to guard. Punch forward, sideways or up.',
 };
-export const holdFor = (sport) => HOLD[sport?.id === 'volleyball' ? 'volley' : sport?.inputs[0] ?? 'golf'];
+export const holdFor = (sport) => HOLD[sport?.id === 'snow' ? 'snow' : sport?.id === 'volleyball' ? 'volley' : sport?.inputs[0] ?? 'golf'];

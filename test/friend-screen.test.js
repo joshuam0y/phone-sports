@@ -8,7 +8,7 @@ import { rng } from '../js/scene-util.js';
 import { CATALOG } from '../js/catalog.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: '#ff5a36', connected: true, avatar: {}, handed: 'right' }));
-const FILES = { basketball: ['basketball', 'createBasketball'], darts: ['darts', 'createDarts'], boxing: ['boxing', 'createBoxing'], sword: ['sword', 'createSword'], archery: ['archery', 'createArchery'], karts: ['kart', 'createKarts'], donkey: ['donkey', 'createDonkey'], fishing: ['outdoors', 'createOutdoors'], hunting: ['hunt', 'createHunt'], track: ['track', 'createTrack'], airhockey: ['airhockey', 'createAirHockey'], race: ['race', 'createRace'], tower: ['tower', 'createTower'], dash: ['dash', 'createDash'], party: ['party', 'createParty'], frisbee: ['frisbee', 'createFrisbee'] };
+const FILES = { basketball: ['basketball', 'createBasketball'], darts: ['darts', 'createDarts'], boxing: ['boxing', 'createBoxing'], sword: ['sword', 'createSword'], archery: ['archery', 'createArchery'], karts: ['kart', 'createKarts'], donkey: ['donkey', 'createDonkey'], fishing: ['outdoors', 'createOutdoors'], hunting: ['hunt', 'createHunt'], track: ['track', 'createTrack'], airhockey: ['airhockey', 'createAirHockey'], race: ['race', 'createRace'], snow: ['snow', 'createSnow'], tower: ['tower', 'createTower'], dash: ['dash', 'createDash'], party: ['party', 'createParty'], frisbee: ['frisbee', 'createFrisbee'] };
 const shape = (source, key) => { const m = new RegExp(`\\b${key}: (\\{[^}]*\\})`).exec(source); return m ? Function(`return ${m[1]}`)() : {}; };
 
 for (const def of CATALOG) {

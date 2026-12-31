@@ -111,6 +111,12 @@ export const PIECES = {
     build(add) { add(box(0.95, 0.45, 0.9, -1.1, 0.22, -2), '#ff9fc4'); add(box(0.95, 0.1, 0.9, -1.1, 0.5, -2), WHITE); add(box(0.95, 1, 0.9, 1.1, 0.5, -2), '#18aeb4'); add(box(0.95, 0.1, 0.9, 1.1, 1.05, -2), WHITE);
       add(rod(0.05, 1.7, 1.3, 1.95, -2.1), WHITE); add(box(0.75, 0.48, 0.05, 0.92, 2.5, -2.1), '#ff5c9e'); },
   },
+  snow: { // a board and skis in the snow; the mountain itself stands behind (plaza-snow.js)
+    paint(c) { circle(c, 0, -0.5, 2.4, '#dfe8ff'); circle(c, 0, -0.5, 2.1, '#ffffff'); c.strokeStyle = '#b9c8f2'; c.lineWidth = 0.07; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 0.2, 1.4); c.bezierCurveTo(s * 0.2 + 0.9, 0.6, s * 0.2 - 0.9, -0.6, s * 0.2, -1.9); c.stroke(); } },
+    build(add) { add(at(new THREE.CapsuleGeometry(0.24, 1.35, 6, 14).scale(1, 1, 0.22), -0.75, 1, -2.2, -0.1, 0, 0.12), '#ff5c9e'); add(at(box(0.44, 0.12, 0.13), -0.72, 1.3, -2.16, -0.1), WHITE); add(at(box(0.44, 0.12, 0.13), -0.78, 0.75, -2.12, -0.1), WHITE);
+      for (const s of [0.55, 0.85]) { add(at(roundedBox(0.17, 2, 0.06, 0.03, 2), s, 1, -2.2, -0.1), '#2fb4c4'); add(at(box(0.16, 0.34, 0.09), s, 0.85, -2.16, -0.1), WHITE); } for (const s of [0.3, 1.12]) { add(rod(0.025, 1.3, s, 0.65, -2.1, -0.1), '#5b6577'); add(ball(0.05).translate(s, 1.3, -2.16), '#ffd23f'); }
+      for (const [x, z, k] of [[-1.5, -2.3, 0.42], [1.55, -2.4, 0.36], [0, -2.6, 0.5]]) add(ball(k).scale(1.5, 0.6, 1).translate(x, 0.08, z), WHITE); },
+  },
   tower: { // a small pink hotel with floors sticking out, and the sea round its feet
     paint(c) { circle(c, 0, -0.6, 2.3, '#18aeb4'); circle(c, 0, -0.6, 1.9, '#6ff0e6'); circle(c, 0, -0.6, 1.4, '#c9a2ff'); },
     build(add) { add(roundedBox(1.3, 2.3, 0.8, 0.16, 2).translate(0, 1.15, -2.2), '#ff9fc4'); for (let i = 0; i < 3; i++) { add(box(1.05, 0.12, 0.7, i % 2 ? 0.5 : -0.5, 0.55 + i * 0.72, -1.75), i === 2 ? '#8f5ae0' : WHITE); add(box(0.3, 0.32, 0.04, i % 2 ? -0.35 : 0.35, 0.65 + i * 0.68, -1.79), '#fff1a8'); }

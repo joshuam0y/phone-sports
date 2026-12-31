@@ -17,7 +17,7 @@ export function createRaceNear({ g, lead }) {
     const u = Math.max(0, Math.min(1, (until - ms(p.clock)) / 1000 / STEP)), r = p.r; return [r.px + (r.x - r.px) * u, r.py + (r.y - r.py) * u, r.pz + (r.z - r.pz) * u];
   }
   return {
-    tell(pid, msg, at) { if (msg.t !== 'run') return; const p = of(pid); p.told.push({ at, msg }); if (p.told.length > 90) p.told.shift(); },
+    tell(pid, msg, at) { if (msg.t !== 'run' && msg.t !== 'steer') return; const p = of(pid); p.told.push({ at, msg }); if (p.told.length > 90) p.told.shift(); },
     show(f, list, time, dt) {
       const last = list.at(-1), mine = f.ph === 'race' && last?.s.ph === 'race' && Number.isFinite(time) ? g.players.flatMap((q, i) => (lead(q.id) > 0 && !f.r[i]?.[R.done] && !last.s.r[i]?.[R.done] ? [i] : [])) : [];
       const want = mine.length ? Math.max(...mine.map((i) => lead(g.players[i].id))) : 0, rate = Math.abs(want - ahead) > 0.06 ? SLEW : GENTLE;
