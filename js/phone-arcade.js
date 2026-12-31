@@ -579,7 +579,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   }
 
   // ---------- from the big screen ----------
-  function feel(kind, advice) {
+  function feel(kind, advice, row = 0) {
     if (Object.hasOwn(SHOUTS, kind)) { const [word, color, ms, buzz, note] = SHOUTS[kind]; shout(word, color, ms); navigator.vibrate?.(buzz); sound.tone(...note); return; }
     if (kind === 'warn') { navigator.vibrate?.([60, 60, 60]); sound.tone(420, 330, 0.25, 0.2); return; } // the words are on the screen already
     if (!Object.hasOwn(FEEL, kind)) return;
@@ -587,6 +587,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     say(typeof advice === 'string' && advice ? advice.slice(0, 90) : kind === 'hit' && play?.detect === 'bowl' ? 'Good roll!' : play?.detect === 'sword' ? DUEL[kind] : words);
     if (play?.detect === 'sword') navigator.vibrate?.(kind === 'hit' ? 40 : kind === 'good' ? [30, 40, 60] : kind === 'miss' ? [90, 50, 90] : 160); // Android only
     if (kind === 'hit') sound.whack(0.7);
+    if (row > 1) navigator.vibrate?.(Array.from({ length: Math.min(row, 5) * 2 - 1 }, (_, i) => (i % 2 ? 40 : 35))); // good timing in a row: one buzz for each
     if (kind === 'good') { sound.tone(660, 990, 0.14, 0.3); sound.tone(990, 1320, 0.2, 0.25, 0.12); }
     if (kind === 'miss') sound.tone(260, 130, 0.18, 0.25);
     if (kind === 'bad') sound.tone(300, 180, 0.3, 0.2);
@@ -617,7 +618,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     message(msg) {
       switch (msg.t) {
         case 'echo': send({ t: 'echo', at: msg.at }); return true;
-        case 'feel': if (sport) feel(msg.kind, msg.say); return true;
+        case 'feel': if (sport) feel(msg.kind, msg.say, Number(msg.row) || 0); return true;
         case 'sport': {
           if (!sport) return true;
           const mine = play?.yourTurn;

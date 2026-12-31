@@ -1,4 +1,5 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
+import { withRow } from './knack.js';
 import { ofHere } from '../whose.js';
 import { intensityOf } from '../venue-music.js';
 import { armOf } from '../arm-live.js';
@@ -43,9 +44,10 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
     scene.event(e);
     if (e.type === 'hit') { HIT[sportId](e.q); if (e.kind === 'smash') noise(0.22, 700, 0.5); if (e.label === 'Jump smash!') { noise(0.3, 420, 0.7); tone(660, 0.2, { type: 'triangle', to: 1320, gain: 0.2 }); } if (e.label === 'Perfect!') tone(1320, 0.14, { gain: 0.08, delay: 0.03 }); }
     if (e.type === 'bounce') { if (sportId === 'tabletennis') tone(1950, 0.03, { type: 'triangle', to: 1700, gain: 0.22 }); else if (sportId === 'badminton') noise(0.05, 500, 0.3); else tone(sportId === 'tennis' ? 190 : 420, 0.07, { to: 90, gain: 0.2 }); }
+    if (e.type === 'hit' && e.row) tone(660 * 1.122 ** Math.min(e.row, 8), 0.16, { gain: 0.1, delay: 0.04 }); // higher with every one in a row
     if (e.type === 'net' || e.type === 'cord') noise(0.12, 420, 0.5);
     if (e.type === 'whiff') noise(0.16, 900, 0.18);
-    if (e.type === 'feel' && !watching) send(e.id2, { t: 'feel', kind: e.kind });
+    if (e.type === 'feel' && !watching) send(e.id2, { t: 'feel', kind: e.kind, ...(e.say && { say: withRow(e.say, e.row), row: e.row }) });
     if (e.type === 'fault' || e.type === 'let') { toast(e.type === 'let' ? 'Let! Serve again' : 'Fault! Second serve', 1100); tone(300, 0.2, { type: 'square', gain: 0.05, to: 220 }); }
     if (e.type === 'point') {
       const loud = Math.min(1, 0.4 + e.shots * 0.05);
