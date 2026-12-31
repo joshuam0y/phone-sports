@@ -23,7 +23,7 @@ const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; 
 export const HOODS = [
   { id: 'beach', name: 'Beach & courts', at: [-25.8, 1.2], back: -53, sports: ['badminton', 'tabletennis', 'volleyball', 'tennis', 'pickleball'] },
   { id: 'aim', name: 'Aim & fight', at: [-14.5, -21.2], back: -32, sports: ['boxing', 'archery', 'hunting', 'darts', 'sword'] },
-  { id: 'party', name: 'Party corner', at: [14.5, -21.2], back: 28, sports: ['track', 'fishing', 'karts', 'race', 'airhockey', 'donkey'] },
+  { id: 'party', name: 'Party corner', at: [14.5, -21.2], back: 25, sports: ['track', 'fishing', 'karts', 'race', 'airhockey', 'donkey'] },
   { id: 'ball', name: 'Ball park', at: [25.8, 1.2], back: 53, sports: ['basketball', 'golf', 'baseball', 'frisbee', 'bowling'] },
 ];
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
