@@ -483,7 +483,7 @@ function endPractice() {
 
 // The first to join leads. A leader who loses connection has a while to come back.
 function checkLeader() {
-  const here = (id) => phones.has(id) && !phones.get(id).link.stranger && game.players.some((p) => p.id === id);
+  const here = (id) => phones.has(id) && !phones.get(id).link?.stranger && game.players.some((p) => p.id === id);
   if (leader && here(leader)) { leaderGoneAt = 0; return false; }
   if (leader && !leaderGoneAt) leaderGoneAt = Date.now();
   if (leader && Date.now() - leaderGoneAt < LEADER_WAIT) return false;
