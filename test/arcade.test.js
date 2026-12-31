@@ -8,6 +8,7 @@ import { MODES as BASEBALL } from '../js/sports/baseball-core.js';
 import { MODES as BOWLING } from '../js/sports/bowling-core.js';
 import { MODES as BASKETBALL } from '../js/sports/basketball-core.js';
 import { MODES as DARTS } from '../js/sports/darts-core.js';
+import { MODES as KARATE } from '../js/sports/karate-core.js';
 import { MODES as BOXING } from '../js/sports/boxing-core.js';
 import { MODES as SWORD } from '../js/sports/sword-core.js';
 import { MODES as KARTS } from '../js/sports/kart-tracks.js';
@@ -26,7 +27,7 @@ import { MODES as AIRHOCKEY } from '../js/sports/airhockey-core.js';
 
 test('the menu matches the sport modules', () => {
   const modes = Object.fromEntries(CATALOG.map((s) => [s.id, s.modes]));
-  assert.equal(CATALOG.length, 25);
+  assert.equal(CATALOG.length, 26);
   assert.equal(modes.donkey, undefined, 'Pin the Tail was taken out');
   for (const id of Object.keys(SPORT)) {
     assert.deepEqual(modes[id], RALLY_MODES.map(({ id: m, name }) => ({ id: m, name })));
@@ -34,7 +35,7 @@ test('the menu matches the sport modules', () => {
   }
   assert.deepEqual(modes.baseball, BASEBALL);
   assert.deepEqual(modes.bowling, BOWLING);
-  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, sword: SWORD, archery: ARCHERY, karts: KARTS, fishing: FISHING[0].modes, hunting: HUNTING, airhockey: AIRHOCKEY, race: RACE, snow: SNOW, tower: TOWER, dash: DASH, party: PARTY, board: BOARD, frisbee: FRISBEE, volleyball: VOLLEYBALL })) assert.deepEqual(modes[id], list);
+  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, karate: KARATE, sword: SWORD, archery: ARCHERY, karts: KARTS, fishing: FISHING[0].modes, hunting: HUNTING, airhockey: AIRHOCKEY, race: RACE, snow: SNOW, tower: TOWER, dash: DASH, party: PARTY, board: BOARD, frisbee: FRISBEE, volleyball: VOLLEYBALL })) assert.deepEqual(modes[id], list);
   for (const s of CATALOG) {
     assert.ok(holdFor(s));
     for (const kind of s.inputs) { assert.ok(TUNING[kind]); assert.ok(HOLD[kind]); }

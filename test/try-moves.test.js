@@ -16,7 +16,7 @@ const DO = {
   hit: STROKES.tennis.forehand, serveOver: STROKES.tennis['simple serve'], serveUnder: STROKES.pickleball['underhand serve'], serveVolley: STROKES.tennis['simple serve'], spike: STROKES.tennis['simple serve'],
   jump: up, jumpShot: up, shoot: SHOTS['set shot'], hoopsShoot: upAndOver, pump: { start: chest, keys: pumps(5, 460, 28) }, steal: { start: chest, keys: [[170, { rot: 60, trunk: 12, x: -0.12 }], [350, { ...chest, trunk: 0, x: 0 }]] },
   bat: { start: { elev: 60, elbow: 100, rot: 0 }, keys: [[450, { trunk: -50, plane: 60, elev: 70, elbow: 95 }], [300, { trunk: 55, plane: 0, elev: 80, rot: 45, elbow: 40, flex: [15, 0.25, 0.9] }], [500, { trunk: 0 }]] },
-  pitch: STROKES.tennis['simple serve'], punch: PUNCHES.jab, guard: { start: PUNCHES.jab.start, keys: [[2500, {}]] },
+  pitch: STROKES.tennis['simple serve'], punch: PUNCHES.jab, chop: PUNCHES.hook, kick: PUNCHES.uppercut ?? PUNCHES.upper, guard: { start: PUNCHES.jab.start, keys: [[2500, {}]] },
   slash: { start: sword, keys: [[560, { elev: 85, elbow: 115, grip: 75 }], [300, { elev: 50, elbow: 20, grip: 20 }], [480, sword]] },
   disc: { start: flat, keys: [[380, { rot: 65, trunk: 12, flex: 25 }], [230, { rot: -15, trunk: -12, elbow: 60, flex: [-25, 0.3, 1] }], [600, flat]] },
   run: { start: hold, keys: pumps(7, 420, 45).map(([ms, to]) => [ms, { elbow: to.elbow - 12 }]) }, hop: { start: hold, keys: [[250, { elbow: 100 }], [160, { elev: 80, elbow: 40 }], [400, hold]] },

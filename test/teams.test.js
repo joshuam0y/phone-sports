@@ -85,8 +85,8 @@ test('a spot with more than one game: friends vote on which one, somebody alone 
   settle(v, 3); assert.equal(v.frame().sport, 'tabletennis'); assert.equal(v.frame().step, 'side'); settle(v, 0);
   while (!v.result) settle(v, 0);
   assert.equal(v.result.sport, 'tabletennis'); assert.equal(v.result.options, undefined, 'the court of another game does not come along');
-  const one = createVote({ start: 'mode', sport: 'archery', options: {}, alone: true, random: () => 0.3 }); one.setVoters(['a']);
+  const one = createVote({ start: 'mode', sport: 'hunting', options: {}, alone: true, random: () => 0.3 }); one.setVoters(['a']);
   one.tap('a', one.ballot, 1); for (let i = 0; i < 400 && !one.result; i++) one.tick(1 / 30);
-  assert.equal(one.result.sport, 'darts'); assert.ok(one.result.mode);
+  assert.equal(one.result.sport, 'fishing'); assert.ok(one.result.mode);
   assert.ok(createVote({ start: 'mode', sport: 'basketball', options: {} }), 'a game with its own spot is asked as before');
 });

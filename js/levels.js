@@ -14,6 +14,7 @@ const GOALS = {
   volleyball: [['Perfect hits', 3, 2, count('perfect hit')], ['Points won', 2, 1, (n) => `win ${many(n, 'point')} yourself`], ['Best streak', 3, 1, (n) => `${n} perfect hits in a row`], ['Aces', 1, 1, count('ace')], ['Blocks', 1, 1, count('block')]],
   baseball: [['Home runs', 1, 1, count('home run')], WIN], bowling: [['Strikes', 1, 1, count('strike')], ['Spares', 1, 1, count('spare')]],
   basketball: [['Shots in', 5, 2, (n) => `get ${n} shots in`], ['Swishes', 2, 1, count('swish', 'swishes')], ['Dunks', 1, 1, count('dunk')]], darts: [['Bullseyes', 1, 1, count('bullseye')], ['Triples', 1, 1, count('triple')]],
+  karate: [['On time', 12, 6, (n) => `${n} moves on time`], ['Boards', 8, 4, (n) => `break ${n} boards`], WIN],
   boxing: [['Landed', 10, 4, (n) => `land ${n} punches`], ['Counters', 1, 1, count('counter')], WIN], sword: [['Hits', 5, 2, count('hit')], ['Blocks', 3, 1, count('block')], WIN],
   archery: [['Bullseyes', 1, 1, count('bullseye')], ['On target', 5, 1, (n) => `${many(n, 'arrow')} on target`]], karts: [['Boosts', 3, 2, count('boost')], ['Racers hit', 2, 1, (n) => `hit ${many(n, 'racer')}`], ['Flips', 1, 1, count('flip')], WIN],
   snow: [['Gates', 6, 3, (n) => `ride through ${n} gates`], ['Tricks', 1, 1, count('trick')], WIN], dash: [['Coins', 20, 10, (n) => `grab ${n} coins`], WIN], board: [['Coins', 30, 5, (n) => `collect ${n} coins in one game`], ['Chests', 1, 1, count('chest')], WIN], tower: [['Highest', 20, 5, (n) => `climb ${n} m`], WIN], donkey: [['Bullseyes', 1, 1, count('bullseye')], WIN],

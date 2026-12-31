@@ -10,7 +10,7 @@ const RATE = 22050;
 /** sport id -> track id, or null for no music of ours (the lobby tune, or the sport's own). */
 export const TRACK_OF = {
   golf: 'golf', tennis: 'tennis', pickleball: 'pickleball', badminton: 'badminton', tabletennis: 'tabletennis',
-  baseball: 'baseball', bowling: 'bowling', basketball: 'basketball', darts: 'darts', boxing: 'boxing',
+  baseball: 'baseball', bowling: 'bowling', basketball: 'basketball', darts: 'darts', boxing: 'boxing', karate: 'karate',
   archery: 'archery', sword: 'sword', karts: null,
   track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', race: 'race', snow: 'snow', tower: 'tower', dash: 'dash', party: 'party', board: 'board', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
 };
@@ -134,6 +134,7 @@ export function intensityOf(sport, s, mode) {
       if (round >= last) return 2;
       return round >= last - 1 || (closeRace(s.score, mode === '301' ? 20 : 15) && nums(s.score).some((x) => x > 0)) ? 1 : 0;
     }
+    case 'karate': return over || Number(s.belt) >= 2 || ph === 'smash' ? 2 : Number(s.belt) === 1 || (ph === 'play' && Number(s.clock) > 25) ? 1 : 0;
     case 'boxing': {
       if (over) return 2;
       const bout = Number(s.bout) || 0, left = Number(s.left);
@@ -281,6 +282,12 @@ export const TRACKS = {
       [16, 83, 0.5], [16.5, 81, 0.5], [17, 79, 0.5], [17.5, 76, 0.5], [18, 79, 1], [19, 83, 1], [20, 84, 0.5], [20.5, 83, 0.5], [21, 81, 1], [22, 79, 2],
       [24, 76, 0.5], [24.5, 72, 0.5], [25, 76, 0.5], [25.5, 79, 0.5], [26, 81, 1], [27, 79, 1], [28, 78, 1], [29, 74, 1], [30, 79, 2]],
     band: { drums: 'light', bass: 'oompah', lead: 'whistle', chord: 'stab' } },
+  karate: { // evening on the roof, five notes and a steady drum
+    bpm: 104, bars: 8, mood: 'calm and sharp',
+    chords: [ch(45, 57, 60, 64), ch(45, 57, 60, 64), ch(41, 57, 60, 65), ch(43, 55, 59, 62), ch(45, 57, 60, 64), ch(48, 55, 60, 64), ch(41, 57, 60, 65), ch(40, 55, 59, 64)],
+    melody: [[0, 69, 1.5], [1.5, 72, 0.5], [2, 74, 2], [4, 76, 1], [5, 74, 1], [6, 72, 2], [8, 69, 1.5], [9.5, 67, 0.5], [10, 69, 2], [12, 67, 1], [13, 64, 1], [14, 67, 2],
+      [16, 69, 1.5], [17.5, 72, 0.5], [18, 76, 2], [20, 79, 1], [21, 76, 1], [22, 74, 2], [24, 72, 1], [25, 74, 1], [26, 72, 1], [27, 69, 1], [28, 67, 1], [29, 64, 1], [30, 67, 2]],
+    band: { drums: 'disco', bass: 'pulse', lead: 'glow', chord: 'arp' } },
   boxing: { // big drums in the big top
     bpm: 112, bars: 8, mood: 'big drums',
     chords: [ch(38, 50, 53, 57), ch(38, 50, 53, 57), ch(34, 50, 53, 58), ch(36, 48, 52, 55), ch(38, 50, 53, 57), ch(41, 53, 57, 60), ch(34, 50, 53, 58), ch(33, 52, 57, 61)],

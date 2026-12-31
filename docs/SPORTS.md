@@ -91,6 +91,9 @@ Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
 `frisbee-core.js`, `frisbee.js`, `frisbee-scene.js`, detector `js/motion-disc.js`. Everybody throws at the same time. `flyAt` is the one law of flight, used for the disc and for the dotted line: straight along `face`, bent to the side of the tilt, pushed by the wind.
 Rings: three rounds of 30 seconds, each further ring of one throw counts once more. Disc golf: four holes (three from six people on), `lineFrom` faces a little beside the basket or past a tree in the way, so the tilt matters; `tiltFor` is the right tilt. Any normal flick goes the right distance; after 16 seconds a disc flies by itself, so nobody holds the others up.
 
+## Martial Arts
+`karate-core.js`, `karate-scene.js`, `karate.js`. The phone is the fist of boxing (`detect: 'box'`): straight = punch, across = chop, up = kick, guard = block. Everybody plays at once. `notes` in the frame are `[id, at, kind]` on the match's own `clock`; a move is judged by `clock - lag`, so somebody far away is not late (`players[].far` makes the core wait for them). Two modes: `belts` (three rounds, boards after each) and `last` (three hearts, faster and faster).
+
 ## Snow & Wakeboard
 `snow-core.js` (one engine for three courses in `SLOPES`: two mountains and a bay, where a cable pulls; courses are laid out by a seed), `snow-scene.js`, `snow.js`. The phone is the wheel of the karts with one button: `phoneState` says `slope: true`, and `phone-kart.js` sends `{t:'steer', x, k}`, k = how often JUMP was pressed. In the air the same button is a trick. A friend's own racer runs ahead with `race-near.js`, so the first fifteen numbers of a row are those of the obstacle race. The mountain in the park is `plaza-snow.js`.
 

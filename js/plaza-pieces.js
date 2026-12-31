@@ -79,6 +79,10 @@ export const PIECES = {
     paint(c) { rect(c, 0, -0.4, 4.4, 4.8, '#22307a'); rect(c, 0, -0.4, 4, 4.4, '#e9eef6'); circle(c, 0, 0, 0.8, '#ffd23f'); circle(c, 0, 0, 0.65, '#e9eef6'); },
     build(add) { for (const s of [-1, 1]) { add(rod(0.09, 1.5, s * 1.9, 0.75, -2.4), s > 0 ? '#e8432e' : '#2878e0'); for (const [i, y] of [0.55, 0.92, 1.3].entries()) { add(box(0.05, 0.05, 1.6, s * 1.9, y, -1.6), ['#e8432e', WHITE, '#2878e0'][i]); } } for (const [i, y] of [0.55, 0.92, 1.3].entries()) add(box(3.8, 0.05, 0.05, 0, y, -2.4), ['#e8432e', WHITE, '#2878e0'][i]); for (const s of [-1, 1]) { add(ball(0.3, 1, 0.95, 1.1).translate(s * 0.42, 0.55, -1.9), '#e8432e'); add(at(new THREE.CylinderGeometry(0.2, 0.22, 0.24, 14), s * 0.42, 0.2, -1.9), WHITE); } },
   },
+  karate: { // a gate, and boards over two blocks
+    paint(c) { circle(c, 0, -0.4, 2.3, '#8a63d8'); circle(c, 0, -0.4, 2.1, '#d9c6f4'); c.strokeStyle = '#b79be6'; c.lineWidth = 0.06; for (const v of [-1.2, 0, 1.2]) { c.beginPath(); c.moveTo(v, -2.1); c.lineTo(v, 1.3); c.stroke(); c.beginPath(); c.moveTo(-1.7, v - 0.4); c.lineTo(1.7, v - 0.4); c.stroke(); } },
+    build(add) { for (const s of [-1, 1]) { add(rod(0.1, 2.3, s * 1.2, 1.15, -2.3), '#ff5c9e'); add(roundedBox(0.2, 0.42, 0.5, 0.04, 2).translate(s * 0.4, 0.21, -1.5), '#22b8c4'); } add(box(2.9, 0.18, 0.22, 0, 1.95, -2.3), '#ff5c9e'); add(roundedBox(3.3, 0.2, 0.36, 0.06, 2).translate(0, 2.4, -2.3), '#4b2c78'); for (let i = 0; i < 5; i++) add(box(1.1, 0.06, 0.46, 0, 0.46 + i * 0.075, -1.5), i % 2 ? '#ffc79a' : '#ffa870'); },
+  },
   sword: {
     paint(c) { circle(c, 0, -0.4, 2.3, '#2fa7c4'); circle(c, 0, -0.4, 2, '#f0d9ac'); circle(c, 0, -0.4, 1.1, '#1fb5a8'); circle(c, 0, -0.4, 0.85, '#fff3da'); },
     build(add) { add(ball(0.62, 1, 0.62, 0.9).translate(0, 0.22, -2.1), '#8d97a8'); // two swords stuck in a rock

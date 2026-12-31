@@ -52,6 +52,9 @@ export const CATALOG = [
   { id: 'boxing', name: 'Boxing', blurb: 'Three short rounds, against the computer or a friend.', color: '#5b2f8f', file: 'boxing', inputs: ['box'], crowd: { 2: 'versus' }, tour: { 2: 'versus', 3: 'versus', 4: 'versus' },
     modes: [{ id: 'computer', name: 'Against the computer' }, { id: 'versus', name: 'Against each other' }],
     icon: '<path d="M14 40V22Q14 6 32 6h6q17 0 17 18 0 10-9 16z" fill="#ff5a36"/><path d="M14 20q-9 0-9 9 0 10 13 10l12-6" fill="#ff7d5c" stroke="#4a1f5a" stroke-width="3"/><rect x="14" y="42" width="31" height="16" rx="5" fill="#fffdf3"/><path d="M22 50h15" stroke="#5b2f8f" stroke-width="4" stroke-linecap="round"/>' },
+  { id: 'karate', name: 'Martial Arts', blurb: 'Follow the master: punch, chop, kick, block. Then break the boards. Everybody at once.', color: '#7a3f96', file: 'karate', inputs: ['box'],
+    modes: [{ id: 'belts', name: 'Belt test' }, { id: 'last', name: 'Last one standing' }],
+    icon: '<circle cx="33" cy="12" r="8" fill="#ffdfc4"/><path d="M27 22l12 2-3 16-12-3z" fill="#fffdf3"/><path d="M24 36l13 3-1 5-13-3z" fill="#2b1b4d"/><path d="M36 26L58 18" stroke="#fffdf3" stroke-width="6" stroke-linecap="round"/><path d="M27 25L12 32" stroke="#fffdf3" stroke-width="6" stroke-linecap="round"/><path d="M33 43l18 12M25 41L14 59" stroke="#ff86b4" stroke-width="7" stroke-linecap="round"/>' },
   { id: 'sword', name: 'Swordplay', blurb: 'Your phone is the sword. Swing to slash, hold still to block.', color: '#1f6f8b', file: 'sword', inputs: ['sword'], crowd: { 2: 'fight', 3: 'melee' }, tour: { 1: 'slice', 2: 'fight', 3: 'melee', 4: 'melee', 5: 'slice', 6: 'slice', 7: 'slice', 8: 'slice' },
     options: [{ id: 'arena', name: 'Arena', ask: 'Where do you fight?', any: true, modes: ['fight'], choices: ARENAS.map(({ id, name }) => ({ id, name })) }],
     modes: [{ id: 'duel', name: 'Splash duel' }, { id: 'fight', name: 'Fight' }, { id: 'crowd', name: 'Beat the crowd' }, { id: 'slice', name: 'Slice it' }, { id: 'melee', name: 'Free for all' }],
@@ -134,7 +137,7 @@ export function groupMode(sportId, players) {
 }
 
 /** Sports where friends may pick too: every mode is a different place or event that works for everybody. Without a choice it is groupMode. */
-export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee', 'dash', 'snow', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'boxing'].includes(sportId);
+export const friendsPick = (sportId) => ['golf', 'hunting', 'track', 'volleyball', 'sword', 'airhockey', 'basketball', 'baseball', 'frisbee', 'dash', 'snow', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'boxing', 'karate'].includes(sportId);
 
 // What a group may vote on. A sport may say `fit` itself: { least, most: how many people a mode is fun with (not named: everybody), together: modes with all on one side, so nobody can win a tournament round }.
 const LEVELS = ['easy', 'normal', 'hard']; // against the computer, with everybody on one side
@@ -198,6 +201,7 @@ export const HOLD = {
   sword: 'Hold the bottom edge like a sword, top toward the screen. Make sure you have two big steps of space and don’t let go!',
   track: 'Hold it in one hand, like a relay baton, top pointing up. Pump your arm as if you were running. Flick up to jump or throw. Don’t let go!',
   steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
+  karate: 'Hold tight! Use a strap or a grippy case and make sure you have two big steps of space all around. Stand the phone up in your fist, like a flashlight. Forward is a punch, across is a chop, up is a kick. Keep still to block.',
   snow: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to ride. Tap to jump.',
   disc: 'Hold it flat, screen up, top pointing at the screen, like a frisbee. Tilt it left or right to bend your line, then flick it sideways. Don’t let go!',
   slide: 'Lay your phone flat in your hand, screen up. Slide your thumb to move your paddle. Lift it, and the paddle guards your goal.',
@@ -208,4 +212,4 @@ export const HOLD = {
   hunt: 'Point your phone at the screen. Tap it to shoot.',
   box: 'Hold tight! Use a strap or a grippy case and make sure you have two big steps of space all around. Stand the phone up in your fist, like a flashlight, in front of your chest. Keep still to guard. Punch forward, sideways or up.',
 };
-export const holdFor = (sport) => HOLD[sport?.id === 'snow' ? 'snow' : sport?.id === 'volleyball' ? 'volley' : sport?.inputs[0] ?? 'golf'];
+export const holdFor = (sport) => HOLD[['snow', 'karate'].includes(sport?.id) ? sport.id : sport?.id === 'volleyball' ? 'volley' : sport?.inputs[0] ?? 'golf'];
