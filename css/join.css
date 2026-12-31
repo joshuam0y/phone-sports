@@ -12,3 +12,11 @@
 #hostAsk div { display:grid; grid-template-columns:1fr 1.25fr; gap:12px; } #hostAsk button { min-height:68px; padding:6px 8px; font-size:22px; }
 :is(#joined,#hostAsk)[hidden] { display:none; }
 #seats li.out { opacity:.85; }
+
+/* ---------- small phones ---------- */
+@media (orientation:landscape) and (max-width:680px) { #bar { gap:8px; } #tools { gap:6px; } #tools button { padding:4px 10px; font-size:14px; } #bar #myName { font-size:17px; } #bar span { font-size:14px; } }
+@media (orientation:landscape) and (max-height:350px) { #partyPad { padding-top:58px; } #partyPad[data-fire] #ppRing { width:72svh; } #ppBig { font-size:44px; } }
+@media (max-width:350px) { #menuTiles button { padding:6px 8px; gap:7px; font-size:15px; } #menuTiles b { font-size:15px; letter-spacing:-.01em; } }
+@media (orientation:landscape) and (max-height:350px) { #chat #chatLog { height:16vh; } #quick button { min-height:44px; } #chatForm input, #chatForm button { min-height:46px; height:46px; } #chat { gap:8px; } }
+/* names to guess stay in one piece */
+#arcade[data-waits] #acButtons button[data-group="guess"] { font-size:clamp(16px,5.2vw,30px); } @media (orientation:landscape) { #arcade[data-waits] #acButtons button[data-group="guess"] { font-size:clamp(15px,2.6vw,28px); } }
