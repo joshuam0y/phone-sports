@@ -39,7 +39,7 @@ export const CATALOG = [
   { id: 'basketball', name: 'Basketball', blurb: 'The three point contest, or a real game: 1 on 1 and 2 on 2.', color: '#b8431f', file: 'basketball', inputs: ['shoot'],
     options: [
       { id: 'end', name: 'Game length', ask: 'How does the game end?', modes: ['one', 'two'], choices: [{ id: '21', name: 'First to 21', target: 21, time: 180 }, { id: '11', name: 'First to 11', target: 11, time: 180 }, { id: '3min', name: '3 minutes', target: 0, time: 180 }, { id: '5min', name: '5 minutes', target: 0, time: 300 }] },
-      { id: 'court', name: 'Court', ask: 'Which court?', any: true, choices: [{ id: 'sunset', name: 'Sunset street' }, { id: 'gym', name: 'The old gym' }, { id: 'beach', name: 'Beach court' }, { id: 'roof', name: 'Rooftop at night' }] },
+      { id: 'court', name: 'Court', ask: 'Which court?', any: true, choices: [{ id: 'sunset', name: 'Sunset street' }, { id: 'gym', name: 'The old gym' }, { id: 'beach', name: 'Beach court' }, { id: 'roof', name: 'Rooftop at night' }, { id: 'pool', name: 'Hotel pool' }] },
     ],
     modes: [{ id: 'racks', name: 'Three point contest' }, { id: 'one', name: '1 on 1' }, { id: 'two', name: '2 on 2' }],
     icon: '<circle cx="32" cy="32" r="26" fill="#ff9a3d"/><path d="M6 32h52M32 6v52M13 14q15 18 0 36M51 14q-15 18 0 36" fill="none" stroke="#5c2412" stroke-width="4"/>' },
