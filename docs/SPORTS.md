@@ -96,6 +96,8 @@ Rings: three rounds of 30 seconds, each further ring of one throw counts once mo
 
 `tower-core.js`, `tower-scene.js`, `tower.js`: the tower climb. What games with the stick share: `runner-match.js` (eight runners, input, frames, friends' computers) and `runner-stage.js` (people, shadows, panes, words, sounds). A friend's computer builds the same tower from `frame().seed`.
 
+`party-core.js` (the roof, the order, the points), one file for each small game (`party-tiles.js`, `party-coins.js`, `party-tag.js`, `party-potato.js`; a new one goes into `GAMES` and the catalog), `party-scene.js`, `party.js`: the party games.
+
 `airhockey-core.js` (table, pucks, paddles, computers, teams), `airhockey.js`, `airhockey-scene.js`, and on the phone `phone-slide.js`: `phoneState().rink = {side, color, big, status}` opens the thumb pad.
 One against one with two people, two a side from three on; with more than four the rest wait on the bench and change in every 15 seconds and after each goal. A paddle nobody holds guards its goal by itself. First to 7 or the lead after 3 minutes; the last 45 seconds have two pucks, and a tie is settled by the next goal.
 

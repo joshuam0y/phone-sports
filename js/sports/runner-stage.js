@@ -51,7 +51,7 @@ export function createRunnerStage(canvas, { players, racers, sky, fov = 52, far 
   function resize() { st.resize(); if (panes.length > 3) renderer.setPixelRatio(renderer.getPixelRatio() * (panes.length > 4 ? 0.8 : 0.88)); W = canvas.clientWidth || canvas.width || 1280; H = canvas.clientHeight || canvas.height || 720; ui.style.cssText = `left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;right:auto;bottom:auto;width:${W}px;height:${H}px`; const own = getComputedStyle(canvas); if (own.position === 'fixed') ui.style.position = 'fixed'; if (own.zIndex !== 'auto') ui.style.zIndex = own.zIndex; }
   resize();
   return {
-    st, scene, camera, cast, say, note, late, get panes() { return panes; },
+    st, scene, camera, cast, say, note, late, ui, el, get panes() { return panes; },
     /** Big words in the pane of one runner, or in all. */
     flash(k, text, color = C.GOLD) { for (const p of panes) if (k === null || p.k === k) { p.big.textContent = text; p.big.style.color = color; p.big.classList.remove('go'); void p.big.offsetWidth; p.big.classList.add('go'); } },
     /** rows: [name, words, colour, a person?], or null. */

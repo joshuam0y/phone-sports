@@ -4,7 +4,7 @@ import { tune, LEVELS, TRACKS, TRACK_OF, intensityOf, mixFor, registerTrack, tra
 import { CATALOG } from '../js/catalog.js';
 
 test('every sport has its own venue track, and karts keep their own music', () => {
-  const sports = ['golf', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'baseball', 'bowling', 'basketball', 'darts', 'boxing', 'archery', 'sword', 'track', 'volleyball', 'airhockey', 'race', 'tower', 'frisbee', 'donkey', 'fishing', 'hunting'];
+  const sports = ['golf', 'tennis', 'pickleball', 'badminton', 'tabletennis', 'baseball', 'bowling', 'basketball', 'darts', 'boxing', 'archery', 'sword', 'track', 'volleyball', 'airhockey', 'race', 'tower', 'party', 'frisbee', 'donkey', 'fishing', 'hunting'];
   assert.deepEqual([...sports, 'karts'].sort(), CATALOG.map((c) => c.id).sort());
   const tracks = sports.map((s) => trackFor(s));
   assert.deepEqual(tracks, sports);
