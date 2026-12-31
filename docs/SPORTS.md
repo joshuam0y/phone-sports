@@ -91,9 +91,13 @@ Host -> watcher: `snap` gains `menu` and `arcade:{n,id,mode,over,players,snap}`.
 `frisbee-core.js`, `frisbee.js`, `frisbee-scene.js`, detector `js/motion-disc.js`. Everybody throws at the same time. `flyAt` is the one law of flight, used for the disc and for the dotted line: straight along `face`, bent to the side of the tilt, pushed by the wind.
 Rings: three rounds of 30 seconds, each further ring of one throw counts once more. Disc golf: four holes (three from six people on), `lineFrom` faces a little beside the basket or past a tree in the way, so the tilt matters; `tiltFor` is the right tilt. Any normal flick goes the right distance; after 16 seconds a disc flies by itself, so nobody holds the others up.
 
-## Air hockey
+## Obstacle race
 `runner-core.js` (how a person runs and jumps, for every game with the stick and JUMP), `runner-brain.js` (a computer that finds its own way on any course), `race-courses.js` (courses as data), `race-core.js`, `race-near.js`, `race-scene.js`, `race.js`, and on the phone `phone-run.js`: `phoneState().run = {color, big, status, done}` opens the stick and JUMP.
 
+## Team Dash
+`dash-levels.js` (levels as short lists of stretches, left to right), `dash-core.js` (one picture for the group: `focus`; who falls or is left behind floats back in a bubble; coins, creatures), `dash-scene.js` (3D from the side), `dash.js`. The moves are those of `runner-core.js`, the way ahead is its z. The first fourteen numbers of a row are those of the race, so `race-near.js` serves both.
+
+## Air hockey
 `airhockey-core.js` (table, pucks, paddles, computers, teams), `airhockey.js`, `airhockey-scene.js`, and on the phone `phone-slide.js`: `phoneState().rink = {side, color, big, status}` opens the thumb pad.
 One against one with two people, two a side from three on; with more than four the rest wait on the bench and change in every 15 seconds and after each goal. A paddle nobody holds guards its goal by itself. First to 7 or the lead after 3 minutes; the last 45 seconds have two pucks, and a tie is settled by the next goal.
 

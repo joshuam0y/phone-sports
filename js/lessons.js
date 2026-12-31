@@ -198,6 +198,8 @@ export const LESSONS = {
   },
 };
 
+LESSONS.dash = { ...LESSONS.run, teaches: 'run', steps: ['Hold the phone sideways or upright, as you like.', 'Left thumb on the stick: push it right to run.', 'Right thumb on JUMP. Hold it longer to jump higher.'] };
+
 /** Which lessons a sport needs, in order. The home run derby has no pitching. */
 export function lessonsFor(sportId, mode) {
   const sport = sportById(sportId);
@@ -205,6 +207,7 @@ export function lessonsFor(sportId, mode) {
   if (sportId === 'baseball') return mode === 'derby' ? ['bat'] : ['bat', 'throw'];
   if (sportId === 'basketball') return mode === 'one' || mode === 'two' ? ['shoot', 'hoops'] : ['shoot'];
   if (sportId === 'volleyball') return ['volley'];
+  if (sportId === 'dash') return ['dash'];
   return [sport.inputs[0] ?? 'golf'];
 }
 
