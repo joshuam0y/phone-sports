@@ -4,13 +4,13 @@ import { stepPeople } from './crowd.js';
 import { createPlayground, groundAt, keepInside, YARD } from './playground.js';
 import { CLAPS, EMOTES, KNOWN, isPair } from './moves.js';
 import { PARK } from './plaza-size.js';
-import { PITCH } from './playground.js';
+import { PITCH, SPLASH } from './playground.js';
 import { GROUPS, familyOf, spotOf } from './groups.js';
 
 export { PARK };
 
 export { EMOTES };
-export const FOUNTAIN = 2.5;                 // radius nobody can enter
+export const FOUNTAIN = SPLASH.r;                 // radius nobody can enter
 const RADIUS = 0.42;
 const SPEED = 7;
 export const REACH = 1.75;      // this close to the middle of a spot counts as standing on it
@@ -250,7 +250,7 @@ export function createPlaza(sportIds, options) {
     meet(now, events);
     yard.update(people, dt, events);
     for (const p of people.values()) {
-      push(p, 0, 0, FOUNTAIN + RADIUS);
+      push(p, SPLASH.x, SPLASH.z, FOUNTAIN + RADIUS);
       for (const o of solids) bump(p, o);
       keepInside(p);
       if (p.emote && !p.pair && (now >= p.emoteEnd || Math.hypot(...p.stick) > STICK && now - p.stickAt < 600)) p.emote = null;

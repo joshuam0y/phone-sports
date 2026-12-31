@@ -3,9 +3,10 @@
 import * as THREE from '../vendor/three.module.js';
 import { FONT } from './fonts.js';
 import { mergeColored } from './scene-util.js';
+import { PITCH, SPLASH } from './playground.js';
 
 const PINK = '#ff5aa5', AQUA = '#39f0e2', PEACH = '#ffb46a', VIOLET = '#b98bff', TUBES = [PINK, AQUA, PEACH, VIOLET];
-/** The floor: rings of tiles between the fountain and the first ways. [radius, tiles] */
+/** The floor: rings of tiles between the fountain and the pool's edge, round SPLASH. [radius, tiles] */
 const RINGS = [[3.1, 26], [3.85, 32], [4.6, 38]], DEEP = 0.7;
 export const TILES = RINGS.flatMap(([q, n], ring) => Array.from({ length: n }, (_, k) => { const a = (k + (ring % 2) / 2) / n * Math.PI * 2; return { ring, a, x: Math.sin(a) * q, z: Math.cos(a) * q, w: Math.PI * 2 * q / n - 0.07 }; }));
 /** How bright a tile is, 0..1: a slow wave goes round, and it is full on under a foot. */
@@ -21,15 +22,16 @@ export function buildNeon(scene, { lamps, r }) {
   // two tubes along the promenade and one round the dance floor
   const tubes = [], bar = (x0, z0, x1, z1, c) => { const len = Math.hypot(x1 - x0, z1 - z0); tubes.push([new THREE.BoxGeometry(len, 0.05, 0.1).rotateY(Math.atan2(-(z1 - z0), x1 - x0)).translate((x0 + x1) / 2, 0.04, (z0 + z1) / 2), c]); };
   const side = (dx, dz, from, to, half, c) => { for (const s of [-1, 1]) bar(dx * from - dz * half * s, dz * from + dx * half * s, dx * to - dz * half * s, dz * to + dx * half * s, c); };
-  side(0, 1, 5.6, 26, 2.32, AQUA); tubes.push([flat(new THREE.RingGeometry(5.02, 5.14, 72)).translate(0, 0.036, 0), PINK]);
-  // strings of lights from the top of the fountain to the lamps
-  for (const [x, z] of lamps) for (let i = 1; i < 16; i++) { const u = i / 16; tubes.push([new THREE.SphereGeometry(0.085, 8, 6).translate(x * u, 3.3 - 0.2 * u - Math.sin(u * Math.PI) * 0.75, z * u), TUBES[i % 4]]); }
+  side(0, 1, 5.6, 26, 2.32, AQUA); tubes.push([flat(new THREE.RingGeometry(5.02, 5.14, 72)).translate(SPLASH.x, 0.036, SPLASH.z), PINK]);
+  { const { x0, x1, z0, z1 } = PITCH, m = (x0 + x1) / 2; for (const [a, b, c] of [[x0, m, PINK], [m, x1, AQUA]]) for (const z of [z0 - 0.35, z1 + 0.35]) bar(a, z, b, z, c); }
+  // strings of lights from lamp to lamp round the pitch, open to the front
+  for (const [a, b] of [[2, 0], [0, 1], [1, 3]]) { const [x0, z0] = lamps[a], [x1, z1] = lamps[b], n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.7); for (let i = 1; i < n; i++) { const u = i / n; tubes.push([new THREE.SphereGeometry(0.085, 8, 6).translate(x0 + (x1 - x0) * u, 3.1 - Math.sin(u * Math.PI) * 0.7, z0 + (z1 - z0) * u), TUBES[i % 4]]); } }
   const neon = new THREE.Mesh(mergeColored(tubes, false), new THREE.MeshBasicMaterial({ vertexColors: true })); scene.add(neon);
 
   // the dance floor
   const floor = new THREE.InstancedMesh(flat(new THREE.PlaneGeometry(1, 1)), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), TILES.length);
   const o = new THREE.Object3D(), color = new THREE.Color(), dark = new THREE.Color('#2b1b5a'), hues = [PINK, AQUA, VIOLET, '#5a8bff'].map((c) => new THREE.Color(c)); floor.frustumCulled = false; floor.renderOrder = 1;
-  TILES.forEach((t, i) => { o.position.set(t.x, 0.03, t.z); o.rotation.set(0, t.a, 0); o.scale.set(t.w, 1, DEEP); o.updateMatrix(); floor.setMatrixAt(i, o.matrix); floor.setColorAt(i, dark); }); scene.add(floor);
+  TILES.forEach((t, i) => { o.position.set(SPLASH.x + t.x, 0.03, SPLASH.z + t.z); o.rotation.set(0, t.a, 0); o.scale.set(t.w, 1, DEEP); o.updateMatrix(); floor.setMatrixAt(i, o.matrix); floor.setColorAt(i, dark); }); scene.add(floor);
 
   // the sun that never quite goes down
   const face = paper(256, 256, (c) => {
@@ -66,7 +68,7 @@ export function buildNeon(scene, { lamps, r }) {
     /** k: 0 day, 1 night. */
     lights(k) { lit = k; neon.material.color.setScalar(0.78 + k * 0.42); sun.material.opacity = 0.45 + k * 0.55; },
     update(time, dt, people, quiet = false) {
-      if ((beat -= dt) <= 0) { beat = 0.05; TILES.forEach((t, i) => { color.copy(dark).lerp(hues[(i + t.ring + Math.floor(time * 0.5)) % 4], glowOf(t, time, people)); floor.setColorAt(i, color); }); floor.instanceColor.needsUpdate = true; }
+      if ((beat -= dt) <= 0) { beat = 0.05; const near = people.map((p) => ({ x: p.x - SPLASH.x, z: p.z - SPLASH.z, h: p.h })); TILES.forEach((t, i) => { color.copy(dark).lerp(hues[(i + t.ring + Math.floor(time * 0.5)) % 4], glowOf(t, time, near)); floor.setColorAt(i, color); }); floor.instanceColor.needsUpdate = true; }
       ship.position.set(-46 + (time * 1.5 + 30) % 100, 14.5 + Math.sin(time * 0.4) * 0.5, -66); ship.rotation.z = Math.sin(time * 0.3) * 0.03;
       sparks(dt); if (quiet || lit < 0.4) return;
       if ((next -= dt) <= 0) { burst = (burst + 1) % 3; next = burst ? 0.5 : 4 + r() * 4; fire(-34 + r() * 84, 14 + r() * 6, -84, TUBES[Math.floor(r() * 4)], 7 + r() * 3); } // three in a row, then a rest

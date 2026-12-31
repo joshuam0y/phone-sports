@@ -226,3 +226,30 @@ test('volleyball: easy, normal and hard are clearly different', () => {
   const lead = (mode) => { let d = 0; for (let s = 1; s <= 20; s++) { const m = play({ mode, seed: s, skill: 0.34 }); d += m.score[0] - m.score[1]; } return d / 20; };
   const [easy, normal, hard] = ['easy', 'normal', 'hard'].map(lead); assert.ok(easy > normal + 1.2 && normal > hard + 2, [easy, normal, hard].join());
 });
+
+test('at most three a side, as many as came; everybody gets every job about as often, and nobody waits long', () => {
+  const { createMatch, step, swing, leap } = V;
+  const seats = (n, mode = 'versus') => createMatch({ mode, players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` })), random: () => 0.5 });
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8].map((n) => seats(n).size), [2, 2, 2, 3, 3, 3, 3]); assert.deepEqual([1, 2, 3, 4].map((n) => seats(n, 'normal').size), [2, 2, 3, 3]);
+  for (const [mode, n] of [['versus', 6], ['versus', 8], ['normal', 4]]) {
+    const sum = {}, off = {}; let time = 0;
+    for (let g = 0; g < 5; g++) {
+      let s = g * 71 + 5; const random = () => (s = (s * 16807) % 2147483647) / 2147483647, m = createMatch({ mode, random, players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` })) });
+      for (let i = 0; i < 36000 && m.phase !== 'over'; i++) {
+        step(m, 1 / 60); const k = m.contact;
+        for (const t of [0, 1]) assert.equal(m.players.filter((p) => p.team === t && !p.off).length, m.size);
+        for (const p of m.players) {
+          if (!p.human) continue; if (p.off) { off[p.id] = (off[p.id] ?? 0) + 1 / 60; assert.ok(k?.seat !== p.seat && m.blocker !== p.seat && (m.phase !== 'serve' || m.server !== p.seat), 'who waits has nothing to do'); }
+          if (m.phase === 'serve' && m.server === p.seat && m.time - m.phaseAt > 1) swing(m, p.id, { power: 0.6, go: 'down' });
+          if (m.phase === 'rally' && k?.seat === p.seat && !k.hit && k.reach) { if (k.kind === 'spike' && m.time > k.t - 0.45 && m.time - p.leapAt > 1) leap(m, p.id); if (m.time >= k.t + (random() - 0.5) * 0.06) swing(m, p.id, { power: 0.7, go: 'on' }); }
+        }
+      }
+      assert.equal(m.phase, 'over'); time += m.time; for (const p of m.players) if (p.human) for (const [k, v] of Object.entries(p.did)) (sum[p.id] ??= {})[k] = (sum[p.id][k] ?? 0) + v;
+    }
+    for (const side of [0, 1]) for (const job of ['set', 'spike', 'block', 'bump']) {
+      const list = Object.entries(sum).filter(([id]) => (mode === 'versus' ? Number(id.slice(1)) % 2 : 0) === side).map(([, q]) => q[job]); if (!list.length) continue;
+      assert.ok(Math.min(...list) > Math.max(...list) * 0.6, `${mode} ${n} ${job}: ${list}`);
+    }
+    if (n !== 6) for (const v of Object.values(off)) assert.ok(v / time < 0.42, `waits ${v / time}`);
+  }
+});

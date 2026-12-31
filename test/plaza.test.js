@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { SPLASH } from '../js/playground.js';
 import assert from 'node:assert/strict';
 import { EMOTES, FOUNTAIN, PARK, cleanPeople, createPlaza, layout } from '../js/plaza.js';
 import { CATALOG } from '../js/catalog.js';
@@ -25,7 +26,7 @@ test('nobody leaves the park or stands in the fountain, whatever the stick does'
     run(p, 8, (now) => {
       who.forEach((id, i) => p.move(id, Math.cos(a / 12 * 6.283 + i + now / 3000) * 9, Math.sin(a / 12 * 6.283 + i + now / 3000) * 9, now));
       if (now % 900 < 17) p.jump('a');
-      for (const id of who) { const s = p.person(id); assert.ok(Math.hypot(s.x / PARK.rx, s.z / PARK.rz) <= 1.001 && Math.hypot(s.x, s.z) > FOUNTAIN, JSON.stringify(s)); }
+      for (const id of who) { const s = p.person(id); assert.ok(Math.hypot(s.x / PARK.rx, s.z / PARK.rz) <= 1.001 && Math.hypot(s.x - SPLASH.x, s.z - SPLASH.z) > FOUNTAIN, JSON.stringify(s)); }
     });
   }
 });

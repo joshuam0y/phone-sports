@@ -5,7 +5,7 @@ import { CATALOG } from './catalog.js';
 import { PARK, WINGS } from './plaza-size.js';
 import { HOODS, HOOD_GATES, BENCHES, LAMPS, areasNear, cameraGroup } from './plaza.js';
 import { CLAPS, isPair } from './moves.js';
-import { groundAt } from './playground.js';
+import { BLOCKS, FLOOR, PITCH, SPLASH, groundAt } from './playground.js';
 import { buildYard, paintYard } from './playground-scene.js';
 import { pieceFor, buildBowlingPins } from './plaza-pieces.js';
 import { AREA_COLOR, buildSigns, buildHoodSigns } from './plaza-signs.js';
@@ -36,7 +36,10 @@ function paintGround(spots) {
   c.fillStyle = '#fbd9cd'; c.fillRect(MAP.x, MAP.z, MAP.w, MAP.d); // pink sand, raked
   c.lineWidth = 0.1; c.strokeStyle = '#f6c9bd'; for (let z = MAP.z; z < MAP.z + MAP.d; z += 0.7) { c.beginPath(); for (let x = MAP.x; x <= MAP.x + MAP.w; x += 1) c.lineTo(x, z + Math.sin(x * 0.55 + z * 0.3) * 0.22); c.stroke(); }
   for (let i = 0; i < 1500; i++) { c.fillStyle = r() < 0.5 ? '#ffb3c440' : '#ffe6ea70'; c.beginPath(); c.ellipse(MAP.x + r() * MAP.w, MAP.z + r() * MAP.d, 0.1 + r() * 0.3, 0.05 + r() * 0.12, 0, 0, 7); c.fill(); }
-  // paving: four wide paths from the fountain, a promenade, and a short path to every sport
+  // the lawn: mint, with darker mown stripes and a soft edge into the sand
+  c.save(); c.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, k = 1 + Math.sin(a * 7) * 0.018 + Math.sin(a * 11 + 1) * 0.012, e = (v) => Math.sign(v) * Math.abs(v) ** 0.62; c.lineTo(e(Math.cos(a)) * 27.4 * k, -8 + e(Math.sin(a)) * 18.4 * k); } c.closePath(); c.fillStyle = '#a4e3cd'; c.fill(); c.lineWidth = 0.5; c.strokeStyle = '#fff6ee'; c.stroke(); c.clip();
+  c.fillStyle = '#96dbc4'; for (let x = -34; x < 40; x += 4.4) { c.beginPath(); c.moveTo(x, 12); c.lineTo(x + 2.2, 12); c.lineTo(x + 8.2, -30); c.lineTo(x + 6, -30); c.fill(); } c.restore();
+  // paving: four wide paths from the pitch, a promenade, and a short path to every sport
   const edge = '#e9b9a4', stone = '#fff3e8', WAVE = '#86d3cd';
   const roads = (width, color) => {
     c.strokeStyle = color; c.fillStyle = color; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -99,7 +102,7 @@ export function createPlazaScene(view, plazaSpots) {
   const solid = (parts, cast = true, flat = true) => { const m = new THREE.Mesh(mergeColored(parts, flat), paint); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
 
   const r = rng(11), far = [[new THREE.PlaneGeometry(900, 420).rotateX(-Math.PI / 2).translate(0, -0.05, 160), '#fbd9cd']];
-  solid(far, false, false); const shore = buildShore(scene, rng(21)), rain = buildRain(scene, rng(5)), luck = Math.random();
+  const sand = paint.clone(), beyond = new THREE.Mesh(mergeColored(far, false), sand); beyond.receiveShadow = true; scene.add(beyond); const shore = buildShore(scene, rng(21)), rain = buildRain(scene, rng(5)), luck = Math.random();
 
   // ---- set pieces, benches, lamps, bunting: one mesh
   const parts = [], add = (g, c) => parts.push([g, c]);
@@ -135,16 +138,16 @@ export function createPlazaScene(view, plazaSpots) {
   // fountain
   const stone = '#efe6d2', shade = '#cfc3a8';
   const lathe = (list, n = 40) => new THREE.LatheGeometry(list.map(([x, y]) => new THREE.Vector2(x, y)), n);
-  add(lathe([[0, 0.1], [2.05, 0.1], [2.05, 0.62], [2.42, 0.62], [2.5, 0.52], [2.44, 0.1], [2.56, 0]]), stone);
-  add(lathe([[0.001, 0.1], [0.42, 0.1], [0.26, 0.5], [0.24, 1.15], [1.1, 1.5], [1.18, 1.62], [1.02, 1.6], [0.001, 1.4]], 30), stone);
-  add(lathe([[0.18, 1.4], [0.12, 1.95], [0.52, 2.2], [0.56, 2.28], [0.46, 2.27], [0.001, 2.15]], 24), shade);
+  add(lathe([[0, 0.1], [2.05, 0.1], [2.05, 0.62], [2.42, 0.62], [2.5, 0.52], [2.44, 0.1], [2.56, 0]]).translate(SPLASH.x, 0, SPLASH.z), stone);
+  add(lathe([[0.001, 0.1], [0.42, 0.1], [0.26, 0.5], [0.24, 1.15], [1.1, 1.5], [1.18, 1.62], [1.02, 1.6], [0.001, 1.4]], 30).translate(SPLASH.x, 0, SPLASH.z), stone);
+  add(lathe([[0.18, 1.4], [0.12, 1.95], [0.52, 2.2], [0.56, 2.28], [0.46, 2.27], [0.001, 2.15]], 24).translate(SPLASH.x, 0, SPLASH.z), shade);
   solid(parts);
   const bowlingPins = bowlingPinParts ? solid(bowlingPinParts) : null;
   const drills = createDrillScene(scene, spots, (hide) => { if (bowlingPins) bowlingPins.visible = !hide; });
   const yard = buildYard(scene, solid), hill = buildHill(scene, spots), hillAt = hillOf(spots);
   const neon = buildNeon(scene, { lamps: LAMPS, r: rng(9) }), day = new THREE.Color(1.16, 1.15, 1.2), dusk = new THREE.Color('#9fa6e0');
   const water = new THREE.MeshPhongMaterial({ color: '#59c3ee', specular: 0xffffff, shininess: 80, emissive: 0x0c4a66 });
-  const basins = [[2.07, 0.47], [1.05, 1.56], [0.48, 2.25]].map(([q, y]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 36).rotateX(-Math.PI / 2).translate(0, y, 0), water); scene.add(m); return m; });
+  const basins = [[2.07, 0.47], [1.05, 1.56], [0.48, 2.25]].map(([q, y]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 36).rotateX(-Math.PI / 2).translate(SPLASH.x, y, SPLASH.z), water); scene.add(m); return m; });
   const DROPS = 96, drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#e4f8ff' }), DROPS);
   drops.frustumCulled = false; scene.add(drops);
   const jets = Array.from({ length: DROPS }, (_, i) => ({ ring: i % 3, a: r() * 6.283, off: r(), k: 0.9 + r() * 0.2 }));
@@ -200,7 +203,7 @@ export function createPlazaScene(view, plazaSpots) {
     const L = real.lit < 0.6 ? dayLook(down) : real, num = (c) => parseInt(c.slice(1), 16);
     sky.userData.theme({ horizon: num(L.sky[0]), sky: [num(L.sky[1]), num(L.sky[2])], glow: num(L.glow), stars: L.stars, cloud: L.cloud.map(num) });
     scene.fog.color.set(L.fog); hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2]; sun.color.set(L.sun[0]); sun.intensity = L.sun[1];
-    shore.lights(L.lit); neon.lights(L.lit); ground.color.copy(day).lerp(dusk, L.lit); bulbs.material.color.setScalar(0.8 + L.lit * 0.6); halos.material.opacity = L.lit * 0.42; halos.visible = L.lit > 0.05;
+    shore.lights(L.lit); neon.lights(L.lit); ground.color.copy(day).lerp(dusk, L.lit); sand.color.copy(ground.color); bulbs.material.color.setScalar(0.8 + L.lit * 0.6); halos.material.opacity = L.lit * 0.42; halos.visible = L.lit > 0.05;
   }
   // ---- people
   const people = new Map();
@@ -237,7 +240,7 @@ export function createPlazaScene(view, plazaSpots) {
   function frameView(list, insets, ceremony, dt) {
     const el = view.canvas, W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight;
     const free = { w: Math.max(200, W - insets.left - insets.right), h: Math.max(160, H - insets.top - insets.bottom) };
-    let x0, x1, z0, z1, pitch, head = 2.6, show = 0;
+    let x0, x1, z0, z1, pitch, head = 2.6, show = 0, yard0 = 0;
     if (ceremony) { const wide = Math.max(0, ceremony.length - 4) * 0.6; [x0, x1, z0, z1, pitch] = [-4.6 - wide, 4.9 + wide, 3.4, 5.6, 0.2]; }
     else if (!list.length) { const a = Math.sin(time * 0.12) * 2; [x0, x1, z0, z1, pitch] = [-13 + a, 13 + a, -8, 15, 0.56]; } else {
       const framed = cameraGroup(list).map((i) => list[i]);
@@ -245,8 +248,9 @@ export function createPlazaScene(view, plazaSpots) {
       x0 = Math.min(...xs) - 4; x1 = Math.max(...xs) + 4; z0 = Math.min(...zs) - 4; z1 = Math.max(...zs) + 1.6;
       const mx = clamp((x0 + x1) / 2, -38, 38), mz = clamp((z0 + z1) / 2, -29, 21), tall = Math.max(0, ...list.map((p) => p.h));
       head = Math.max(2.6, tall + 2.2);
-      // Around the fountain the games behind count too: people stand low in the picture and all the areas with their signs fit. In the playground, or among the games, only people count.
+      // Around the pitch the games behind count too: people stand low in the picture and all the areas with their signs fit. In the playground, or among the games, only people count.
       show = clamp((mz + 9) / 7, 0, 1) * clamp((13 - mz) / 6, 0, 1) * (wide > 10 ? 1 : 0.5);
+      yard0 = clamp((mz - 13) / 4, 0, 1); // in the yard: people low in the picture, the park behind them, no empty sand in front
       x0 = Math.min(x0, mx * (1 - 0.6 * show) - wide - 10.6 * show); x1 = Math.max(x1, mx * (1 - 0.6 * show) + wide + 8.4 * show); z0 = Math.min(z0, mz - 4 - 12 * show); z1 = Math.max(z1, mz + 3 - 0.6 * show); head += 2.4 * show;
       pitch = 0.2 + 0.12 * show; // low enough to see the beach and the sky behind the park
     }
@@ -266,7 +270,7 @@ export function createPlazaScene(view, plazaSpots) {
       dist = clamp(dist * need, 6, ceremony ? 90 : MAX_DIST);
     }
     const shiftX = (left + right) / 2 * W / 2 - (insets.left + free.w / 2 - W / 2), slack = Math.max(0, free.h - (high - low) * H / 2 - 24) / 2;
-    const shiftY = -(low + high) / 2 * H / 2 - (insets.top + free.h / 2 - H / 2) - slack * 0.85 * show; // what is left over shows sky, not the grass in front
+    const shiftY = -(low + high) / 2 * H / 2 - (insets.top + free.h / 2 - H / 2) - slack * 0.85 * Math.max(show, yard0); // what is left over shows sky, not the grass in front
     cam.x += (cx - cam.x) * k; cam.z += (cz - cam.z) * k; cam.dist += (dist - cam.dist) * k; cam.pitch = (cam.pitch ?? pitch) + (pitch - (cam.pitch ?? pitch)) * k;
     cam.shiftX += (shiftX - cam.shiftX) * k; cam.shiftY += (shiftY - cam.shiftY) * k;
     first = false;
@@ -302,7 +306,7 @@ export function createPlazaScene(view, plazaSpots) {
       const j = jets[i], u = (time * 0.9 * j.k + j.off) % 1; let x, y;
       if (j.ring === 0) { x = u * 0.42; y = 2.3 + 3.4 * u * 0.62 - 4.9 * u * u * 0.62; } // up from the top bowl
       else if (j.ring === 1) { x = 0.5 + u * 0.36; y = 2.26 - u * u * 0.75; } else { x = 1.12 + u * 0.5; y = 1.6 - u * u * 1.12; }
-      o.position.set(Math.cos(j.a) * x, y, Math.sin(j.a) * x); o.rotation.set(0, 0, 0); o.scale.setScalar(1.1 - u * 0.3); o.updateMatrix(); drops.setMatrixAt(i, o.matrix);
+      o.position.set(SPLASH.x + Math.cos(j.a) * x, y, SPLASH.z + Math.sin(j.a) * x); o.rotation.set(0, 0, 0); o.scale.setScalar(1.1 - u * 0.3); o.updateMatrix(); drops.setMatrixAt(i, o.matrix);
     }
     drops.instanceMatrix.needsUpdate = true;
     yard.update(look, list, time, dt); neon.update(time, dt, list, Boolean(ceremony)); hill.update(time);
@@ -349,8 +353,9 @@ export function createPlazaScene(view, plazaSpots) {
   /** Something happened in the playground: show it. */
   function event(e) {
     const c = people.get(e.by), p = c?.group.position;
-    if (e.t === 'goal') for (const z of [16.8, 21]) fx.emit(45, { x: e.side ? -4.4 : -17.6, y: 0.4, z }, { colors: CONFETTI, speed: 3, up: 9, size: 0.14, life: 2.4, gravity: 5, drag: 1.1, flat: 0.25 });
-    else if (e.t === 'bell') { yard.ring(); fx.emit(70, { x: 9.3, y: 5, z: 16.4 }, { colors: CONFETTI, speed: 3, up: 7, size: 0.13, life: 2.6, gravity: 5, drag: 1.1, flat: 0.25 }); } else if (e.t === 'bounce' && p) yard.dip(p.x, p.z);
+    if (e.t === 'goal') for (const k of [-2.2, 2.2]) fx.emit(45, { x: e.side ? PITCH.x1 : PITCH.x0, y: 0.4, z: (PITCH.z0 + PITCH.z1) / 2 + k }, { colors: CONFETTI, speed: 3, up: 9, size: 0.14, life: 2.4, gravity: 5, drag: 1.1, flat: 0.25 });
+    else if (e.t === 'bell') { const t = BLOCKS.at(-1); yard.ring(); fx.emit(70, { x: (t.x0 + t.x1) / 2, y: 5, z: 16.4 }, { colors: CONFETTI, speed: 3, up: 7, size: 0.13, life: 2.6, gravity: 5, drag: 1.1, flat: 0.25 }); } else if (e.t === 'bounce' && p) yard.dip(p.x, p.z);
+    else if (e.t === 'painted') fx.emit(90, { x: FLOOR.x0 + FLOOR.n * FLOOR.s / 2, y: 0.4, z: FLOOR.z0 + FLOOR.m * FLOOR.s / 2 }, { colors: CONFETTI, speed: 4, up: 8, size: 0.14, life: 2.4, gravity: 5, drag: 1.1, flat: 0.25 });
     else if (e.t === 'over') burst(0.8);
   }
   return { update, above, spotAt, burst, event, dispose, debug: { scene, camera, people } };

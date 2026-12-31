@@ -76,15 +76,15 @@ test('people bump into the soccer goal posts and slide around them instead of wa
   }
   // direct check: push toward one post from the field, never end up on the far side of it
   const p = createPlaza(ids); p.setMembers(['a']); let now = 0;
-  const [px, pz] = [PITCH.x0, mid + PITCH.goal];
-  const go = (x, z, secs) => { for (let i = 0; i < secs * 60; i++) { const me = p.person('a'); const dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz) || 1; p.move('a', dx / d, -dz / d, now); p.update(1 / 60, now); now += 1000 / 60; } };
+  const [px, pz] = [PITCH.x0, mid + PITCH.goal]; let nearest = Infinity;
+  const go = (x, z, secs) => { for (let i = 0; i < secs * 60; i++) { const me = p.person('a'); const dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz) || 1; p.move('a', dx / d, -dz / d, now); p.update(1 / 60, now); now += 1000 / 60; const q = p.person('a'); nearest = Math.min(nearest, Math.hypot(q.x - px, q.z - pz)); } };
   go(0, 9, 4); go(px + 2, pz, 3);
   const before = p.person('a');
   assert.ok(before.x > px, 'starts on the field side');
   go(px - 3, pz, 3);
   const after = p.person('a');
   assert.ok(Math.hypot(after.x - px, after.z - pz) >= 0.5, `not inside the post: ${JSON.stringify(after)}`);
-  assert.ok(after.x > px - 0.1 || Math.abs(after.z - pz) > 0.5, 'did not pass through the post');
+  assert.ok(nearest >= 0.5, `passed through the post: ${nearest}`); // at no moment, on whichever side they end up
 });
 
 test('the camera frames everybody, however far apart they are', () => {

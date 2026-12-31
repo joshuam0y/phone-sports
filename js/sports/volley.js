@@ -74,7 +74,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
       const k = m.contact, at = here(), seatOf = (q) => Number(q.id.slice(1)), awake = [m.phase === 'serve' ? m.players[m.server] : k?.reach ? m.players[k.seat] : null, m.phase === 'rally' ? m.players[m.blocker] : null].filter((q) => q?.human && !q.bot);
       const p = ofHere(awake, at, seatOf)[0] ?? null, words = p ? wordsFor(m, p) : '', several = ofHere(people, at, seatOf).length > 1; // never the words for a friend at another screen
       return {
-        title: 'Sand Volleyball', info: `${m.together ? `${{ easy: 'Easy', normal: 'Normal', hard: 'Hard' }[m.mode] ?? 'Normal'} · ` : ''}First to ${RULES.target}, win by 2${m.phase === 'rally' && m.hits > 6 ? ` · ${m.hits} hits` : ''}`,
+        title: 'Sand Volleyball', info: `${m.together ? `${{ easy: 'Easy', normal: 'Normal', hard: 'Hard' }[m.mode] ?? 'Normal'} · ` : ''}${m.size} on ${m.size}, first to ${RULES.target}${m.phase === 'rally' && m.hits > 6 ? ` · ${m.hits} hits` : ''}`,
         scores: [0, 1].map((t) => ({ name: teamName(m, t), color: color(t), text: String(m.score[t]), active: m.players[m.server].team === t, off: m.players.filter((q) => q.team === t).every((q) => q.human && q.bot) })),
         prompt: m.winner !== null ? ending() : m.phase === 'point' ? m.message : p ? (several ? `${p.name}: ${words}` : words) : m.phase === 'serve' ? `${m.players[m.server].name} serves` : '',
       };

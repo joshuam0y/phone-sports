@@ -125,7 +125,8 @@ const lobby = createLobby({
   jumped: () => sound.event('jump'),
   happened(e) {
     if (e.t === 'clap') { sound.event('bump'); for (const id of e.pair) phones.get(id)?.link.send({ t: 'bump' }); return; } // a high five
-    const name = { goal: 'goal', bell: 'bell', bounce: 'boing', kick: 'kick', step: 'step' }[e.t];
+    if (e.t === 'note') { sound.event('note', { n: e.n }); return; }
+    const name = { goal: 'goal', bell: 'bell', painted: 'bell', bounce: 'boing', kick: 'kick', step: 'step', paint: 'step' }[e.t];
     if (name) sound.event(name);
     if (['goal', 'bell'].includes(e.t)) phones.get(e.who ?? e.by)?.link.send({ t: 'bump' });
   },

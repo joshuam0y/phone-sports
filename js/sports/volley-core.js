@@ -9,6 +9,9 @@ export const COURT = { W: 8, L: 14, net: 2.25, r: 0.16 };
 export const MODES = [
   { id: 'easy', name: 'Same team: easy' }, { id: 'normal', name: 'Same team: normal' }, { id: 'hard', name: 'Same team: hard' }, { id: 'versus', name: 'Against each other' },
 ];
+/** So many a side at most; whoever is over stands beside the court for one point at a time. */
+export const MOST = 3;
+const ROW = 2; // so many serves in a row, then somebody else of the side has a go
 export const RULES = { target: 7, cap: 11, pause: 2.1 };
 const G = 8.2, RUN = 5.6, BOTS = [['Sandy', '#e39a00'], ['Shelly', '#19b5b1'], ['Finn', '#8a44cf'], ['Coral', '#f27ab0'], ['Reef', '#2f9a4e'], ['Dune', '#8d95a3'], ['Marlin', '#3b6fe0']];
 // run: share of a person's speed. err: misses an easy ball; dig: misses a real spike; power, jump, block: how often or how much.
@@ -63,20 +66,20 @@ export const statsOf = (m) => tallies(m.players.filter((p) => p.human), [
   ['Balls saved', (p) => percent(got(p, 'bumps'), got(p, 'bumps') + got(p, 'bumpsMissed'))], ['Dives', 'digs'], ['Sets', 'sets'],
   ['Spikes scored', (p) => percent(got(p, 'kills'), got(p, 'spikes'))], ['Blocks', 'blocks'], ['Best streak', (p) => (got(p, 'perfectRow') > 1 ? got(p, 'perfectRow') : '')]]);
 const emit = (m, type, data = {}) => { note(m, type, data); m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
-const team = (m, t) => m.players.filter((p) => p.team === t);
+const side = (m, t) => m.players.filter((p) => p.team === t), team = (m, t) => m.players.filter((p) => p.team === t && !p.off); // everybody of a side; those of them on the sand
 const levelOf = (m, p) => p.v;
 const active = (p) => p.human && !p.bot;
 
 export function createMatch({ mode = 'normal', players, random = Math.random }) {
   const people = players.slice(0, 8), versus = people.length > 1 && (mode === 'versus' || people.length > 4);
-  const size = Math.max(2, Math.ceil(versus ? people.length / 2 : people.length)), sides = [[], []];
+  const each = Math.ceil(versus ? people.length / 2 : people.length), size = clamp(each, 2, MOST), sides = [[], []]; // two or three a side, as many as came; the rest take turns
   people.forEach((p, i) => sides[versus ? i % 2 : 0].push(p));
   let bot = 0; const all = [];
-  for (let t = 0; t < 2; t++) for (let slot = 0; slot < size; slot++) {
+  for (let t = 0; t < 2; t++) for (let slot = 0; slot < Math.max(size, sides[t].length); slot++) {
     const p = sides[t][slot], b = p ? null : BOTS[bot++ % BOTS.length], seat = all.length;
-    all.push({ seat, team: t, slot, id: p ? p.id : `bot${bot}`, name: p?.name ?? b[0], color: p ? p.color ?? '#ff5a36' : b[1], avatar: p?.avatar ?? null, human: !!p, bot: !p || p.connected === false, left: p?.handed === 'left', x: 0, z: 0, vx: 0, vz: 0, leapAt: -9, act: null, actAt: -9 });
+    all.push({ seat, team: t, slot, id: p ? p.id : `bot${bot}`, name: p?.name ?? b[0], color: p ? p.color ?? '#ff5a36' : b[1], avatar: p?.avatar ?? null, human: !!p, bot: !p || p.connected === false, left: p?.handed === 'left', x: 0, z: 0, vx: 0, vz: 0, leapAt: -9, act: null, actAt: -9, off: slot >= size, stay: slot >= size ? 0 : slot, did: { bump: 0, set: 0, spike: 0, block: 0, serve: 0 } });
   }
-  const m = { mode, versus, together: !versus, level: { ...(LEVEL[mode] ?? LEVEL.normal), ...(!versus && people.length > 1 && FRIENDS[mode]) }, size, players: all, random, time: 0, phase: 'serve', phaseAt: 0, score: [0, 0], server: 0, turns: [0, 0], winner: null, pointTo: null, message: '', ball: null, ballId: 0, contact: null, touches: 0, lastSeat: -1, blocker: -1, hits: 0, events: [], eventId: 0 };
+  const m = { mode, versus, together: !versus, level: { ...(LEVEL[mode] ?? LEVEL.normal), ...(!versus && people.length > 1 && FRIENDS[mode]) }, size, players: all, random, time: 0, phase: 'serve', phaseAt: 0, score: [0, 0], server: 0, turns: [0, 0], winner: null, pointTo: null, message: '', ball: null, ballId: 0, contact: null, touches: 0, lastSeat: -1, blocker: -1, hits: 0, events: [], eventId: 0, swaps: 9, row: 0 };
   const skills = skillsFor(all.length, random); for (const p of all) p.v = beachPlayer({ ...m.level, ...(m.together && p.team === 0 ? MATE : null) }, skills[p.seat], random);
   for (const p of all) [p.x, p.z] = home(m, p);
   toServe(m, 0); const s = all[m.server]; [s.x, s.z] = target(m, s);
@@ -91,7 +94,8 @@ const legs = (m, p) => RUN * (p.bot ? levelOf(m, p).run : 1) * (1 - 0.6 * heat(m
 
 // ---------- where people stand ----------
 function home(m, p) {
-  const s = sideOf(p.team), spots = m.size === 2 ? [[-1.9, 4.3], [1.9, 4.3]] : m.size === 3 ? [[-2.2, 4.8], [2.2, 4.8], [0, 2.4]] : [[-2.1, 5], [2.1, 5], [-2.1, 2], [2.1, 2]];
+  const s = sideOf(p.team); if (p.off) return [s * (COURT.W / 2 + 1.3), s * 3.4];
+  const spots = m.size === 2 ? [[-1.9, 4.3], [1.9, 4.3]] : [[-2.2, 4.8], [2.2, 4.8], [0, 2.4]];
   const [x, z] = spots[p.slot]; return [s * x, s * z];
 }
 function target(m, p) {
@@ -155,9 +159,10 @@ function hang(m, b, u, p, w = 1) { const far = (p.late ?? 0) > FAR ? p.late + 0.
 /** How long after the right moment a person's swing is still waited for. */
 const waitOf = (m, p, w) => m.level.window * w * (1 + HELP.window * helpOf(p)) * 0.7 + Math.max(0.12, (p.late ?? 0) + 0.03);
 /** Who plays the next ball, and when. Nobody close enough: it falls. */
+const SHARE = { bump: 0.12, set: 0.6, spike: 0.6, block: 1.2 }; // seconds, or metres for a block, that one time more counts
 function plan(m, side, kind, hard = 0) {
   const b = m.ball, u = downAt(b, HIGH[kind]), c = at(b, u);
-  const order = team(m, side).filter((p) => p.seat !== m.lastSeat || m.touches === 0).map((p) => ({ p, need: needs(m, p, c.x, c.z) - (active(p) ? (kind === 'spike' ? 0.6 : 0.3) : 0) })).sort((a, z) => a.need - z.need);
+  const order = team(m, side).filter((p) => p.seat !== m.lastSeat || m.touches === 0).map((p) => ({ p, need: needs(m, p, c.x, c.z) - (active(p) ? (kind === 'spike' ? 0.6 : 0.3) : 0) + turn(m, p, kind) })).sort((a, z) => a.need - z.need);
   const pick = order.find(({ p }) => needs(m, p, c.x, c.z) <= u) ?? null;
   if (!pick && kind === 'bump') {
     const d = downAt(b, DIVE.high), low = at(b, d), who = team(m, side).filter(active).map((q) => ({ q, need: needs(m, q, low.x, low.z) })).sort((a, z) => a.need - z.need)[0];
@@ -168,7 +173,12 @@ function plan(m, side, kind, hard = 0) {
   const l = levelOf(m, p), k = { seat: p.seat, t: b.t0 + u, x: c.x, y: c.y, z: c.z, kind, reach: Boolean(pick), help: helpOf(p), hit: null, miss: false };
   if (p.bot) { k.miss = m.random() < (kind === 'bump' ? lerp(l.err, l.dig, hard) : l.err * 0.6); if (kind === 'spike' && m.random() < l.jump) k.leap = k.t - 0.4; }
   else if (k.reach) hang(m, b, u, p);
-  m.contact = k;
+  p.did[kind]++; m.contact = k;
+}
+/** Everybody sets, spikes and blocks about as often: who did it more than the others of their side lets them go first, where there is time to. */
+function turn(m, p, kind) {
+  if (!active(p)) return 0;
+  return Math.min(1.8, (p.did[kind] - Math.min(...team(m, p.team).filter(active).map((q) => q.did[kind]))) * SHARE[kind]);
 }
 
 // ---------- the touches ----------
@@ -214,9 +224,10 @@ function netted(m, p, from) {
 }
 /** Somebody goes to the net against a coming spike: a person, if there is one to choose. */
 function guard(m, side, x) {
-  const list = team(m, side).filter((p) => p.seat !== m.server || m.hits > 3).sort((a, b) => active(b) - active(a) || Math.abs(a.x - x) + Math.abs(a.z) - Math.abs(b.x - x) - Math.abs(b.z));
+  const list = team(m, side).filter((p) => p.seat !== m.server || m.hits > 3).sort((a, b) => active(b) - active(a) || Math.abs(a.x - x) + Math.abs(a.z) + turn(m, a, 'block') - Math.abs(b.x - x) - Math.abs(b.z) - turn(m, b, 'block'));
   // Two on a side take turns, so that nobody has to do both all the time.
   const p = m.size === 2 && list.length > 1 ? list[m.hits % 4 < 2 ? 0 : 1] : list[0];
+  if (p) p.did.block++;
   m.blocker = p?.seat ?? -1; m.blockX = x;
 }
 function tryBlock(m, b, from) {
@@ -236,11 +247,22 @@ function resolveBlock(m) {
 }
 
 function toServe(m, side) {
-  const list = team(m, side); m.server = list[m.turns[side]++ % list.length].seat; m.players[m.server].setup = null;
+  const list = team(m, side); m.server = (m.players.some((p) => p.off && p.team === side) ? [...list].sort((a, b) => a.did.serve - b.did.serve)[0] : list[m.turns[side] % list.length]).seat; m.turns[side]++; m.players[m.server].setup = null;
   m.phase = 'serve'; m.phaseAt = m.time; m.ball = m.contact = null; m.blocker = -1; m.touches = 0; m.lastSeat = -1; m.hits = 0; m.pointTo = null;
 }
+/** After a point: three on a side move on one place, so that each stands at the net in turn, and whoever waited longest comes in. */
+function rotate(m) {
+  for (const t of [0, 1]) {
+    const on = team(m, t), waits = side(m, t).filter((p) => p.off && active(p)).sort((a, b) => a.stay - b.stay)[0];
+    if (waits) {
+      const out = on.filter((p) => p.seat !== m.server).sort((a, b) => active(a) - active(b) || a.stay - b.stay)[0];
+      if (out) { waits.off = false; out.off = true; [waits.slot, out.slot] = [out.slot, waits.slot]; waits.stay = out.stay = ++m.swaps; const least = Math.min; for (const k of Object.keys(waits.did)) if (k !== 'serve') waits.did[k] = Math.max(waits.did[k], least(...on.filter((q) => q !== out).map((q) => q.did[k])) - 1); emit(m, 'swap', { seat: waits.seat }); }
+    }
+    if (m.size > 2) for (const p of team(m, t)) p.slot = (p.slot + 1) % m.size;
+  }
+}
 function serve(m, p, power, spin = 0) {
-  const up = leapHeight(p, m.time), air = up > 0.12, s = sideOf(p.team), from = { x: p.x - s * (p.left ? -1 : 1) * 0.1, y: air ? 1.95 + up : 1.7, z: p.z - s * 0.45 }; p.setup = null; act(m, p, 'serve'); m.phase = 'rally'; m.phaseAt = m.time;
+  const up = leapHeight(p, m.time), air = up > 0.12, s = sideOf(p.team), from = { x: p.x - s * (p.left ? -1 : 1) * 0.1, y: air ? 1.95 + up : 1.7, z: p.z - s * 0.45 }; p.setup = null; p.did.serve++; act(m, p, 'serve'); m.phase = 'rally'; m.phaseAt = m.time;
   const to = overTo(m, p.team, lerp(0.42, 0.86, clamp(power, 0, 1)), clamp(gauss(m) * (spin ? 0.8 : 1.8) + spin * 2.6, -3.3, 3.3));
   fly(m, from, to, lerp(1.95, 1.4, clamp(power, 0, 1)) * (air ? 0.82 : 1) * ease(m, 1 - p.team, to), { over: true });
   crossOver(m, 1 - p.team, (air ? 0.2 : 0.08) + 0.25 * clamp(power, 0, 1));
@@ -347,7 +369,7 @@ function tick(m, dt) {
     return;
   }
   if (m.phase === 'point') {
-    if (since > RULES.pause) { if (m.winner !== null) { m.phase = 'over'; m.phaseAt = m.time; } else if (m.players[m.server].team === m.pointTo) { const s = m.server; toServe(m, m.pointTo); m.server = s; m.turns[m.pointTo]--; } else toServe(m, m.pointTo); }
+    if (since > RULES.pause) { if (m.winner !== null) { m.phase = 'over'; m.phaseAt = m.time; } else if (m.players[m.server].team === m.pointTo && ++m.row < ROW) { const s = m.server; toServe(m, m.pointTo); m.server = s; m.turns[m.pointTo]--; } else { m.row = 0; toServe(m, m.pointTo); } if (m.phase === 'serve') rotate(m); }
     return;
   }
   if (k) {
@@ -381,23 +403,24 @@ function tick(m, dt) {
 // ---------- words ----------
 export const wordsFor = (m, p) => {
   const k = m.contact;
+  if (p.off && m.phase !== 'point' && m.phase !== 'over') return 'You’re in on the next point';
   if (m.phase === 'serve') return m.server === p.seat ? 'Your serve: swing!' : 'Get ready';
   if (m.phase !== 'rally') return m.phase === 'point' ? (m.pointTo === p.team ? 'Your point!' : 'Their point') : 'Good game!';
   if (k?.seat === p.seat && k.reach) return WORDS[k.dive ? 'dive' : k.kind];
   return m.blocker === p.seat ? WORDS.block : 'Get ready';
 };
-export const teamName = (m, t) => { const people = team(m, t).filter((p) => p.human); return people.length ? people.map((p) => p.name).join(' & ') : t === 0 ? 'Team Sun' : 'Team Sea'; };
+export const teamName = (m, t) => { const people = side(m, t).filter((p) => p.human); return people.length ? people.map((p) => p.name).join(' & ') : t === 0 ? 'Team Sun' : 'Team Sea'; };
 
 // ---------- watching screens ----------
 const r3 = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches', 'tossed'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt', 'slowK', 'hot', 'win'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive', 'help'];
 const some = (o, keys) => o && Object.fromEntries(keys.map((f) => [f, r3(o[f])]));
 export const pack = (m) => ({ t: r3(m.time), ...some(m, KEEP), score: [...m.score], ball: some(m.ball, FLIGHT), k: some(m.contact, CONTACT) && { ...some(m.contact, CONTACT), hit: Boolean(m.contact.hit) },
-  p: m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, r3(p.leapAt), p.act, r3(p.actAt)]), ev: m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel') });
+  p: m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, r3(p.leapAt), p.act, r3(p.actAt), +p.off]), ev: m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel') });
 export function unpack(m, s) {
   for (const key of KEEP) m[key] = s[key];
   m.score = [...s.score]; m.ball = s.ball; m.contact = s.k;
-  s.p.forEach((a, i) => { const p = m.players[i]; if (p) { [p.nx, p.nz, p.vx, p.vz] = a; p.bot = Boolean(a[4]); [, , , , , p.leapAt, p.act, p.actAt] = a; } });
+  s.p.forEach((a, i) => { const p = m.players[i]; if (p) { [p.nx, p.nz, p.vx, p.vz] = a; p.bot = Boolean(a[4]); [, , , , , p.leapAt, p.act, p.actAt] = a; p.off = Boolean(a[8]); } });
   for (const e of s.ev) if (e.id > m.eventId) { m.eventId = e.id; m.events.push(e); }
   if (m.events.length > 40) m.events.splice(0, m.events.length - 40);
 }

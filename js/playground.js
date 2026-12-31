@@ -2,15 +2,23 @@
 // People are the ones from js/plaza.js: {r: x, f: -z, h: height of the feet, vr, vf, vh, on}.
 import { PARK, WINGS } from './plaza-size.js';
 
-export const YARD = { x0: -19, x1: 19, z0: 11.4, z1: 27.4 };
+export const YARD = { x0: -27, x1: 27, z0: 11.4, z1: 27.4 };
 export const GATE = { half: 2.5, z0: 6, z1: 14 };       // the way from the park into the yard
-export const PITCH = { x0: -17.6, x1: -4.4, z0: 13.2, z1: 24.6, goal: 2.3, depth: 1.1 }; // goal: half the width of the mouth
-const box = (x, z, w, d, h) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
+export const PITCH = { x0: -9.8, x1: 9.8, z0: -5.8, z1: 4.6, goal: 1.8, depth: 1.1 }; // the heart of the park, all the games round it; goal: half the width of the mouth
+const MID = [(PITCH.x0 + PITCH.x1) / 2, (PITCH.z0 + PITCH.z1) / 2];
+/** The splash fountain with its dance floor. */
+export const SPLASH = { x: -9.5, z: 19.4, r: 2.5 };
+/** Run over it and it takes your colour; when it is full, whoever has the most tiles wins and it starts again. */
+export const FLOOR = { x0: 4.4, z0: 18.6, n: 6, m: 5, s: 1.3 };
+/** A piano to walk on: one key after the other. */
+export const PIANO = { x0: -25.6, z0: 17.2, n: 8, w: 1.05, d: 3.4 };
+const EAST = 8.6; // the climb stands at the side, so that it hides nobody
+const box = (x, z, w, d, h) => ({ x0: x + EAST - w / 2, x1: x + EAST + w / 2, z0: z - d / 2, z1: z + d / 2, h });
 /** The climb, in order; the last one is the tower with the bell. */
 export const BLOCKS = [box(7.6, 24.6, 2.1, 2.1, 0.55), box(10.6, 24.6, 1.9, 1.9, 1.1), box(13.6, 24.4, 1.9, 1.9, 1.6), box(16.7, 21.6, 1.2, 5.4, 1.95), box(16.4, 16.4, 1.9, 1.9, 2.4), box(13.1, 16.2, 1.8, 1.8, 2.85), box(9.3, 16.4, 3, 3, 3.3)];
-export const SLIDE = { x0: 3.4, x1: 7.8, z0: 15.6, z1: 17.2, h: 3.3 }; // high at x1, down to the grass at x0
-export const TRAMPOLINES = [{ x: 9.6, z: 20.6, r: 1.55, h: 0.3 }, { x: 13.2, z: 20.4, r: 1.35, h: 0.3 }];
-export const START = { x: 5, z: 24.6, r: 1.05 };
+export const SLIDE = { x0: 3.4 + EAST, x1: 7.8 + EAST, z0: 15.6, z1: 17.2, h: 3.3 }; // high at x1, down to the grass at x0
+export const TRAMPOLINES = [{ x: 5.6, z: 14.8, r: 1.6, h: 0.3 }, { x: 9.4, z: 14.6, r: 1.4, h: 0.3 }];
+export const START = { x: 5 + EAST, z: 24.6, r: 1.05 };
 export const BALL = 0.46;
 const RADIUS = 0.42, STEP = 0.32, SHOW = 6;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -43,9 +51,10 @@ export function keepInside(p) {
 }
 
 export function createPlayground() {
-  const ball = { x: -11, z: 18.9, y: BALL, vx: 0, vz: 0, vy: 0, last: null, wait: 0 };
+  const ball = { x: MID[0], z: MID[1], y: BALL, vx: 0, vz: 0, vy: 0, last: null, wait: 0 };
   const score = [0, 0];       // left goal, right goal
   const runs = new Map();     // person -> {t, step}
+  const tiles = Array(FLOOR.n * FLOOR.m).fill(null), keys = new Map(); let dry = 0, since = 0; // tiles: who ran over each one last; keys: person -> the key they stand on
   let result = null;          // {words, by, left}
   let best = null;            // {id, t}: the fastest climb while this screen is open
 
@@ -72,7 +81,7 @@ export function createPlayground() {
     if (toward > 1) { ball.last = id; events.push({ t: 'kick', by: id }); }
   }
   function rollBall(dt, events) {
-    if (ball.wait > 0) { if ((ball.wait -= dt) <= 0) Object.assign(ball, { x: -11, z: 18.9, y: 3.4, vx: 0, vz: 0, vy: 0, last: null }); return; }
+    if (ball.wait > 0) { if ((ball.wait -= dt) <= 0) Object.assign(ball, { x: MID[0], z: MID[1], y: 3.4, vx: 0, vz: 0, vy: 0, last: null }); return; }
     const speed = Math.hypot(ball.vx, ball.vz), most = 15;
     if (speed > most) { ball.vx *= most / speed; ball.vz *= most / speed; }
     const drag = Math.exp(-dt * (ball.y > BALL + 0.02 ? 0.25 : 0.95));
@@ -89,6 +98,26 @@ export function createPlayground() {
         say('GOAL!', ball.last, 2.6); events.push({ t: 'goal', by: ball.last, side }); return;
       }
       if (inside < BALL && !mouth) { ball.x = line + sign * BALL; ball.vx = sign * Math.abs(ball.vx) * 0.75; }
+    }
+  }
+
+  const tileAt = (x, z) => { const i = Math.floor((x - FLOOR.x0) / FLOOR.s), k = Math.floor((z - FLOOR.z0) / FLOOR.s); return i < 0 || k < 0 || i >= FLOOR.n || k >= FLOOR.m ? -1 : k * FLOOR.n + i; };
+  const keyAt = (x, z) => (z < PIANO.z0 || z > PIANO.z0 + PIANO.d ? -1 : ((i) => (i < 0 || i >= PIANO.n ? -1 : i))(Math.floor((x - PIANO.x0) / PIANO.w)));
+  function toys(list, dt, events) {
+    if (dry > 0 && (dry -= dt) <= 0) tiles.fill(null);
+    for (const [id, p] of list) {
+      const x = p.r, z = -p.f, key = p.on ? keyAt(x, z) : -1, tile = p.on && dry <= 0 ? tileAt(x, z) : -1;
+      if (key !== (keys.get(id) ?? -1)) { keys.set(id, key); if (key >= 0) events.push({ t: 'note', by: id, n: key }); }
+      if (tile >= 0 && tiles[tile] !== id) {
+        if (tiles.every((v) => v === null)) since = 0;
+        tiles[tile] = id; events.push({ t: 'paint', by: id });
+      }
+    }
+    since += dt; const there = new Set(list.map(([id]) => id)); for (const id of keys.keys()) if (!there.has(id)) keys.delete(id);
+    if (dry <= 0 && tiles.every((v) => v !== null)) {
+      const count = new Map(); for (const v of tiles) count.set(v, (count.get(v) ?? 0) + 1);
+      const [[who, n]] = [...count].sort((a, b) => b[1] - a[1]); dry = 4;
+      say(count.size > 1 ? `painted the most: ${n} of ${tiles.length} tiles!` : `painted the whole floor in ${since.toFixed(1)} seconds!`, who, 4); events.push({ t: 'painted', by: who });
     }
   }
 
@@ -119,7 +148,7 @@ export function createPlayground() {
       }
     }
     for (const id of runs.keys()) if (!people.has(id)) runs.delete(id);
-    rollBall(dt, events);
+    rollBall(dt, events); toys(list, dt, events);
 
     if (result && (result.left -= dt) <= 0) result = null;
     return events;
@@ -128,13 +157,14 @@ export function createPlayground() {
   const r2 = (v) => Math.round(v * 100) / 100;
   return {
     update, ball, score,
-    get calm() { return !result && ball.wait <= 0 && Math.hypot(ball.vx, ball.vz) < 0.05 && ball.y <= BALL; },
+    get calm() { return !result && dry <= 0 && ball.wait <= 0 && Math.hypot(ball.vx, ball.vz) < 0.05 && ball.y <= BALL; },
     /** What a screen draws. as: turns an id into the public one. */
     look(as = (id) => id) {
       const run = [...runs].map(([id, r]) => [as(id), Math.round(r.t * 10) / 10]).filter(([id, t]) => id && t > 0.4);
       return {
         ball: [r2(ball.x), r2(ball.y), r2(ball.z)], score: [...score],
         result: result && { words: result.words, by: result.by && as(result.by) }, runs: run, best: best && { by: as(best.id), t: best.t },
+        tiles: tiles.map((v) => (v && as(v)) || null), keys: [...new Set([...keys.values()].filter((k) => k >= 0))],
       };
     },
   };
@@ -148,6 +178,7 @@ export function cleanLook(raw) {
   return {
     ball: spot(raw.ball), score: [0, 1].map((i) => num(raw.score?.[i], 0, 999)), runs: pairs(raw.runs),
     result: raw.result && typeof raw.result.words === 'string' ? { words: raw.result.words.slice(0, 70), by: who(raw.result.by) } : null,
+    tiles: Array.from({ length: FLOOR.n * FLOOR.m }, (_, i) => who(raw.tiles?.[i])), keys: (Array.isArray(raw.keys) ? raw.keys : []).filter((k) => Number.isInteger(k) && k >= 0 && k < PIANO.n).slice(0, 8),
     best: raw.best && who(raw.best.by) ? { by: who(raw.best.by), t: num(raw.best.t, 0, 99) } : null,
   };
 }

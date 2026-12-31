@@ -176,7 +176,7 @@ export function hit(club, power) {
 }
 
 const fanfare = (notes, step, gain = 0.2) => notes.forEach((f, i) => { tone(f, 0.4, { type: 'triangle', gain, delay: i * step }); tone(f * 2, 0.25, { gain: gain * 0.3, delay: i * step }); });
-export function event(name) {
+export function event(name, { n = 0 } = {}) {
   if (!ready() || muted) return;
   switch (name) {
     case 'bounce': tone(150, 0.09, { to: 62, gain: 0.3 }); puff(0.05, 900, 0.16); break;
@@ -193,6 +193,7 @@ export function event(name) {
     case 'boing': tone(180, 0.28, { to: 560, gain: 0.2 }); break;
     case 'kick': tone(170, 0.1, { to: 70, gain: 0.3 }); puff(0.04, 1100, 0.2); break;
     case 'step': tone(660, 0.09, { type: 'triangle', to: 780, gain: 0.16 }); break;
+    case 'note': { const f = 523.25 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12][n] / 12); tone(f, 0.7, { type: 'triangle', gain: 0.24 }); tone(f * 2, 0.35, { gain: 0.07 }); break; } // the piano in the park
     case 'whistle': tone(2300, 0.16, { type: 'triangle', gain: 0.12 }); tone(2300, 0.42, { type: 'triangle', to: 2150, gain: 0.12, delay: 0.22 }); break;
     case 'pistol': // a starter's gun: a dry crack with some weight, then the stands throw it back three times
       puff(0.045, 2400, 1.7, { q: 0.5, attack: 0.0006, type: 'highpass' }); puff(0.15, 950, 1, { q: 0.4, attack: 0.001, to: 380 });
