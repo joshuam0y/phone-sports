@@ -313,3 +313,6 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 .ball-timing p { display:flex; justify-content:space-between; margin:0; font-size:clamp(13px,1.1vw,18px); }
 #arcade #acButtons:has([data-how]) { grid-template-columns:1fr 1fr; gap:10px; } #arcade #acButtons:has([data-how]) button { min-height:clamp(60px,10.5svh,84px); font-size:21px; padding:4px 6px; } #acButtons [data-how] small { display:block; margin-top:3px; font-size:15px; font-weight:600; }
 #acButtons [data-how][aria-pressed=true] { background:#ffc36b; color:#2b1b4d; ; box-shadow:0 0 0 4px var(--ink); }
+
+/* Karts: whose picture this is stands below the item, never in front of it, and goes once everybody knows. */
+.kart-ui ~ .ac-here, #arcadeHud:has(~ .kart-ui) .ac-here, body:has(.kart-ui) .ac-here { top:15.5vh; } body:has(.kart-ui) .ac-here[data-short] { display:none; }

@@ -13,3 +13,9 @@ test('the limiter allows a burst, then slows down', () => {
   assert.equal(allow(101200), true);
   assert.equal(allow(101300), false);
 });
+
+test('who only watches cheers once in a while', async () => {
+  const { createLimiter, FAN } = await import('../js/chat.js'), may = createLimiter(FAN); let n = 0;
+  for (let t = 10000; t < 40000; t += 100) if (may(t)) n++;
+  assert.ok(n >= 4 && n <= 6, `${n} in half a minute`);
+});

@@ -132,3 +132,10 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
   #play[data-lobby] #grip { grid-column:2; grid-row:1/span 5; align-self:start; height:calc(100svh - 28px); min-height:0; }
   #play[data-lobby] #walk { --stick:min(50cqw,100cqh - 96px,210px); margin:auto 0 8px; }
 }
+
+/* Karts: the little screen in the middle stays in the middle, however much it says and whichever way the phone is held. */
+#kartMid { position:relative; } #kartMid > div { position:absolute; left:50%; top:50%; translate:-50% -50%; box-sizing:border-box; width:196px; gap:7px; }
+#kartPad:is([data-side=left],[data-side=right]) #kartMid { height:212px; flex-basis:212px; } #kartPad:not([data-side=left],[data-side=right]) #kartMid { flex-basis:200px; }
+#watchCheer button:disabled { opacity:.45; }
+/* Lining up: a phone that points at the X. */
+#lineUp > i { transition:scale .2s; } #lineUp[data-aim=true] > i { scale:1.08; } #lineUp[data-aim=true] h2 { color:#8ff8f0; }

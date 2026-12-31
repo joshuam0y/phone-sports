@@ -1,7 +1,7 @@
 // "Sit out" switches on the phone, and the plain screen shown while watching.
 import { NOBODY_PLAYING } from './sitout.js';
 import { KART_TRACKS } from './catalog.js';
-import { REACTIONS } from './chat.js';
+import { REACTIONS, FAN } from './chat.js';
 import { waitWords } from './join-phone.js';
 
 const $ = (id) => document.getElementById(id);
@@ -93,7 +93,7 @@ export function createPhoneSitOut({ send, refresh }) {
   const follow = people('watchWho', 'Watch', (p) => send({ t: 'watch', seat: p.seat, name: p.name }));
   const guess = people('watchGuess', 'Who will win?', (p) => send({ t: 'guess', seat: p.seat, name: p.name }));
   const cheer = make('div', 'watchCheer'); cheer.setAttribute('role', 'group'); cheer.setAttribute('aria-label', 'Cheer');
-  for (const r of REACTIONS) { const b = make('button', '', r); b.type = 'button'; b.onclick = () => send({ t: 'react', text: r }); cheer.append(b); }
+  for (const r of REACTIONS) { const b = make('button', '', r); b.type = 'button'; b.onclick = () => { send({ t: 'react', text: r }); for (const o of cheer.children) o.disabled = true; setTimeout(() => { for (const o of cheer.children) o.disabled = false; }, FAN.every); }; cheer.append(b); }
   const walk = make('div', 'watchWalk');
   for (const [text, label, x] of [['◀\uFE0E', 'Walk left', -1], ['Jump', 'Jump', 0], ['▶\uFE0E', 'Walk right', 1]]) {
     const b = make('button', '', text); b.type = 'button'; b.setAttribute('aria-label', label); walk.append(b);

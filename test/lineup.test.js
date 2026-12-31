@@ -55,6 +55,11 @@ test('line up: point and hold still for a second is all; reading, moving and tre
   assert.ok(done > 4500 && done < 5500, 'already pointing: it just takes a moment longer');
 });
 
+test('line up: a phone that is still being read is never taken for one that points, however still it is held', async () => {
+  const { StillWatch } = await import('../js/line-up.js'), at = (deg, ms) => { const w = new StillWatch(), a = deg * Math.PI / 180; for (let t = 0; t < ms; t += 16) if (w.push({ t, rx: 0, ry: 0, rz: 0, gx: 0, gy: -9.8 * Math.sin(a), gz: -9.8 * Math.cos(a) })) return t; return null; };
+  assert.equal(at(60, 12000), null); assert.ok(at(60, 20000) > 15000, 'but nobody is stuck for ever'); assert.ok(at(20, 8000) < 5500);
+});
+
 test('the lesson says which way the screen faces', async () => {
   const { faceWords } = await import('../js/lesson-sheet.js'), { LESSONS } = await import('../js/lessons.js');
   assert.equal(faceWords(LESSONS.racket), 'Screen faces you'); assert.equal(faceWords(LESSONS.dart), 'Screen faces up'); assert.equal(faceWords(LESSONS.golf), 'Screen faces away from you');

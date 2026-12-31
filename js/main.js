@@ -26,7 +26,7 @@ import { PLANS, createRun, createTape } from './replay.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
 import { playout } from './playout.js';
 import { cleanAvatar } from './avatar.js';
-import { REACTIONS, cleanText, createLimiter } from './chat.js';
+import { REACTIONS, cleanText, createLimiter, FAN } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
 import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, voiceNet, voiceNetOf, SCREEN } from './voice-screen.js';
@@ -257,7 +257,7 @@ function onPhone(link) {
       }
       player.handed = msg.handed === 'left' ? 'left' : 'right';
       const previous = phones.get(id);
-      phones.set(id, { link, at: String(msg.at ?? '').slice(0, 4), lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayDress: previous?.mayDress ?? createLimiter() });
+      phones.set(id, { link, at: String(msg.at ?? '').slice(0, 4), lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayCheer: previous?.mayCheer ?? createLimiter(FAN), mayDress: previous?.mayDress ?? createLimiter() });
       if (previous && previous.link !== link) previous.link.close();
       link.send({ t: 'you', color: player.color, name: player.name, version: VERSION, in: hadSeat || arcade.seatOf(id) ? 'back' : 'new' });
       if (!hadSeat && !moving && !arcade.seatOf(id)) { // somebody new: a chime, and what happens next for them
@@ -391,6 +391,9 @@ function handleInput(id, msg, link) {
       const react = msg.t === 'react';
       const body = react ? REACTIONS.find((r) => r === msg.text) : cleanText(msg.text);
       if (!player || !body || !phones.get(id)?.mayChat(performance.now())) return;
+      // Who only watches cheers now and then: one word every few seconds, and not all of them at once.
+      const fan = arcade.active ? !arcade.seatOf(id) : game.phase !== 'lobby' && Boolean(player.golfOut);
+      if (fan && !(phones.get(id).mayCheer(performance.now()) && fansMay(performance.now()))) return;
       const line = { t: msg.t, name: player.name, color: player.color, text: body };
       showChat({ ...line, who: id });
       for (const p of phones.values()) p.link.send(line);
@@ -793,7 +796,7 @@ function toast(text, ms = 2200) {
   toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
 }
 
-const bubbles = createBubbles($('bubbles'));
+const bubbles = createBubbles($('bubbles')), fansMay = createLimiter({ burst: 2, every: 2000 });
 /** Where somebody's head is right now; null when they are not in the picture. */
 function headOf(id) {
   if (arcade.active) return fanRow.above(id, stands.fans());
@@ -801,7 +804,7 @@ function headOf(id) {
   return at && { ...at, up: lobby.open ? at.up : $('nameTag').hidden ? 0 : $('nameTag').offsetHeight };
 }
 function showChat({ t, name, color, text, who }) {
-  if (who && headOf(who)) return bubbles.say(who, text, color, performance.now(), t === 'react'); // over their head; everybody else in the corner
+  if (who && headOf(who)) return bubbles.say(who, text, color, performance.now(), t === 'react' && !arcade.active); // over their head; everybody else in the corner
   if (t === 'react') {
     const node = el('span', text);
     node.append(el('small', name));
