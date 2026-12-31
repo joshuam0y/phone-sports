@@ -71,7 +71,7 @@ export const CATALOG = [
     modes: [{ id: 'pine', name: 'Powder Peak' }, { id: 'neon', name: 'Neon Night' }, { id: 'wake', name: 'Wakeboard Bay' }],
     options: [{ id: 'gear', name: 'Ride', ask: 'Board or skis?', always: true, choices: [{ id: 'board', name: 'Board' }, { id: 'ski', name: 'Skis' }] }, { id: 'level', name: 'Computers', ask: 'How fast are the computers?', choices: [{ id: 'normal', name: 'Normal' }, { id: 'easy', name: 'Easy' }, { id: 'hard', name: 'Hard' }] }],
     icon: '<path d="M2 58L26 14l12 20 7-9 17 33z" fill="#fffdf3"/><path d="M26 14l-9 17 7 5 5-6 6 4 3 0z" fill="#9fd4f5"/><path d="M12 48q14 10 38-4" stroke="#ff86b4" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="51" cy="12" r="7" fill="#ffd23f"/>' },
-  { id: 'dash', name: 'Team Dash', blurb: 'Run, jump and grab coins together, all the way to the flag.', color: '#8a3f9c', file: 'dash', inputs: ['run'],
+  { id: 'dash', name: 'Team Dash', blurb: 'Outrun the big wave! Jump, grab coins and stars, all the way to the flag.', color: '#8a3f9c', file: 'dash', inputs: ['run'],
     modes: [{ id: 'pier', name: 'Beach Pier' }, { id: 'roofs', name: 'Neon Rooftops' }],
     icon: '<path d="M3 48h26v12H3zM41 40h20v20H41z" fill="#ff86b4"/><path d="M3 48h26M41 40h20" stroke="#fffdf3" stroke-width="5"/><g fill="#ffd23f" stroke="#fffdf3" stroke-width="3"><circle cx="27" cy="22" r="6"/><circle cx="40" cy="14" r="6"/><circle cx="53" cy="20" r="6"/></g><circle cx="14" cy="31" r="8" fill="#3fd0cf"/><path d="M8 41h12" stroke="#3fd0cf" stroke-width="7" stroke-linecap="round"/>' },
   { id: 'race', name: 'Obstacle Race', blurb: 'Run, jump and dodge your way to the flag. An easy course and a hard one.', color: '#2a7f9c', file: 'race', inputs: ['run'],

@@ -1,7 +1,7 @@
 // The side-scroller: both levels can be finished, nobody gets stuck, one picture for the group, and the bubble.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDash, stepBody, MODES, ROOM, TIMES, VIEW, BOUNCE, isTaken, walkAt } from '../js/sports/dash-core.js';
+import { createDash, stepBody, MODES, ROOM, TIMES, VIEW, BOUNCE, isTaken, walkAt, worthOf, WAVE } from '../js/sports/dash-core.js';
 import { STEP, DID } from '../js/sports/runner-core.js';
 import { createRaceNear } from '../js/sports/race-near.js';
 
@@ -53,7 +53,7 @@ test('a creature is bounced on from above and bumps from the side', () => {
 });
 test('coins belong to everybody once and to the one who took them; who comes late is in at once; who leaves holds nobody up', () => {
   const g = start('roofs', 2), go = pilot(g); while (g.clock < 6) { go(); g.update(STEP); }
-  assert.ok(g.players[0].coins > 0); assert.equal(g.players.reduce((n, p) => n + p.coins, 0), g.taken.size);
+  assert.ok(g.players[0].coins > 0); assert.equal(g.players.reduce((n, p) => n + p.coins, 0), [...g.taken].reduce((n, i) => n + worthOf(g.level.coins[i]), 0));
   const f = JSON.parse(JSON.stringify(g.frame())); g.level.coins.forEach((_, n) => assert.equal(isTaken(f.coins, n), g.taken.has(n))); assert.ok(f.coins.every((v) => v < 1e6));
   assert.equal(g.join({ id: 'p2', name: 'Late', color: '#0ff' }), true); assert.equal(g.frame().r.length, 3); for (let i = 0; i < 60 * 6; i++) { go(); g.update(STEP); } assert.ok(g.players[2] && g.runners[2].z > 10);
   g.setConnected('p1', false); g.setConnected('p2', false); while (g.phase === 'race') { go(); g.update(STEP); } assert.ok(g.runners[0].done && g.clock < TIMES.CAP);
@@ -69,4 +69,13 @@ test('a friend at another computer sees their own runner at once', () => {
     if (i > 60) { const seen = near.show(list.at(-1).s, list, now, STEP); assert.ok(Number.isFinite(seen.r[1][3])); if (!host.runners[1].out) worst = Math.max(worst, Math.abs(seen.r[1][3] - host.runners[1].z)); }
   }
   assert.ok(worst < 5, `${worst}`);
+});
+
+test('the wave: it never stays far behind, catches who stands still, and starts again behind the last flag', () => {
+  const g = start('pier'); let caught = 0; while (g.clock < 25) { const was = g.runners[0].out; g.update(STEP); if (!was && g.runners[0].out) caught++; }
+  assert.ok(caught >= 1, 'who stands still is caught'); const d = start('pier', 2), go = pilot(d); while (d.clock < 12) { go(); d.update(STEP); if (d.clock > TIMES.WAVE + 0.1 && d.front()) assert.ok(d.front().z - d.wave <= WAVE.far + 0.5); }
+});
+test('a star makes everybody who runs fast and safe for a while, and coins come by themselves', () => {
+  const g = start('pier', 2), [a, b] = g.runners, c = g.level.stars[0]; for (const r of [a, b]) Object.assign(r, { z: c.z - 0.5, y: c.y - 1.3, last: c.y - 1.3, vy: 0 }); g.update(STEP);
+  assert.ok(a.star > 5 && b.star > 5 && a.pace > 1); assert.equal(g.frame().r[0].length, 16); assert.equal(g.frame().stars, 1); g.input('p0', { t: 'run', x: 0, y: 0, j: false, k: 0 }); for (let i = 0; i < 60 * (TIMES.STAR + 0.2); i++) { g.wave = -99; g.update(STEP); } assert.ok(a.star === 0 && a.pace === 1);
 });

@@ -3,12 +3,12 @@
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, damp, mergeColored, roundedBox, pose, runPose, rng, FONT } from './baseball-kit.js';
 import { paintSky, painted } from './scenery.js';
 import { CSS } from './pane-ui.js';
-import { R, VIEW, isTaken, laneOf, walkAt } from './dash-core.js';
+import { R, VIEW, isTaken, laneOf, walkAt, worthOf } from './dash-core.js';
 import { shift, TILE } from './runner-core.js';
 
 const LOOK = {
-  pier: { sky: [[0, '#3fa9d8'], [0.45, '#8fd8e6'], [0.62, '#ffd9cf'], [1, '#ffd9cf']], fog: 0xbfe3ea, light: { sky: 0xffffff, ground: 0xe6b8c8, ambient: 2.2, sun: 0xfff0d2, power: 2 }, floor: ['#ffe6cf', '#ffd0bd'], trim: '#25bcc0', under: '#a9769b', mover: '#7ee0d2', shelf: '#ffb3c8', tile: '#d9c6f5', spring: '#ff86b4', coin: '#ffc83d' },
-  roofs: { sky: [[0, '#140f38'], [0.4, '#3a1f6b'], [0.6, '#8c2f7e'], [0.7, '#e0608c'], [1, '#e0608c']], fog: 0x4a2470, light: { sky: 0xc9b8ff, ground: 0x7a3f8c, ambient: 1.9, sun: 0xff9fd0, power: 1.3 }, floor: ['#4a3f86', '#573f8a'], trim: '#ff5fae', under: '#2a2154', mover: '#2fc4c9', shelf: '#7a55c7', tile: '#9a7fe0', spring: '#ff86b4', coin: '#ffe07a' },
+  pier: { sky: [[0, '#3fa9d8'], [0.45, '#8fd8e6'], [0.62, '#ffd9cf'], [1, '#ffd9cf']], fog: 0xbfe3ea, light: { sky: 0xffffff, ground: 0xe6b8c8, ambient: 2.2, sun: 0xfff0d2, power: 2 }, floor: ['#ffe6cf', '#ffd0bd'], trim: '#25bcc0', under: '#a9769b', mover: '#7ee0d2', shelf: '#ffb3c8', tile: '#d9c6f5', spring: '#ff86b4', coin: '#ffc83d', boost: '#ff6fa9', wave: '#22b3c6' },
+  roofs: { sky: [[0, '#140f38'], [0.4, '#3a1f6b'], [0.6, '#8c2f7e'], [0.7, '#e0608c'], [1, '#e0608c']], fog: 0x4a2470, light: { sky: 0xc9b8ff, ground: 0x7a3f8c, ambient: 1.9, sun: 0xff9fd0, power: 1.3 }, floor: ['#4a3f86', '#573f8a'], trim: '#ff5fae', under: '#2a2154', mover: '#2fc4c9', shelf: '#7a55c7', tile: '#9a7fe0', spring: '#ff86b4', coin: '#ffe07a', boost: '#22b8c4', wave: '#7a55e0' },
 };
 const LINE = `.dash-ui .sum{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;gap:26px;align-items:center;padding:8px 26px;border-radius:99px;background:#1c1530c0;font-size:clamp(24px,4.6vh,50px);white-space:nowrap} .dash-ui .sum i{display:inline-block;width:.8em;height:.8em;margin-right:.3em;border-radius:50%;background:#ffd36b;box-shadow:inset 0 0 0 .13em #fff3c4;vertical-align:-.08em} .dash-ui .each{position:absolute;left:18px;top:18px;display:grid;gap:5px;font-size:clamp(17px,2.7vh,30px)} .dash-ui .each span{display:flex;gap:.6em;justify-content:space-between;padding:.12em .8em;border-radius:99px;background:#1c1530c0;box-shadow:inset .4em 0 0 var(--c)} .dash-ui .hint{position:absolute;left:0;right:0;bottom:8%;text-align:center;font-size:clamp(26px,5vh,54px)}`;
 
@@ -22,6 +22,7 @@ export function createDashScene(canvas, { players, level, world }) {
   const slab = (p) => { const top = p.look === 'floor' ? L.floor[p.id % 2] : L[p.look], b = [[roundedBox(p.d, p.h, p.w, Math.min(0.14, p.h / 3), 2).translate(0, -p.h / 2, 0), top]];
     if (p.look === 'mover') b.push([box(p.d - 0.4, 0.12, 0.1, 0, -p.h / 2, p.w / 2), '#ffffff'], [box(p.d * 0.5, 0.3, p.w * 0.5, 0, -p.h - 0.1, 0), L.under]);
     if (p.look === 'tile') b.push([box(p.d * 0.6, 0.04, p.w * 0.6, 0, 0.012, 0), '#f4ecff']);
+    if (p.look === 'boost') for (let x = -p.d / 2 + 0.7; x < p.d / 2 - 0.4; x += 1.2) for (const s of [-1, 1]) b.push([box(1, 0.05, 0.3, 0, 0, 0).rotateY(s * 0.75).translate(x, 0.03, s * 0.36), '#fff6d8']);
     if (p.look === 'spring') b.push([cyl(0.8, 0.95, 0.24, 0, 0, 0, 22), '#fff0f6'], [cyl(0.55, 0.55, 0.08, 0, 0.13, 0, 22), '#ff5f8f']);
     return b; };
   const moving = [], tiles = [];
@@ -58,6 +59,12 @@ export function createDashScene(canvas, { players, level, world }) {
 
   // ---- coins, creatures
   const O = new THREE.Object3D(), coins = new THREE.InstancedMesh(mergeColored([[at(cyl(0.34, 0.34, 0.1, 0, 0, 0, 20), 0, 0, 0, Math.PI / 2), L.coin], [at(cyl(0.2, 0.2, 0.13, 0, 0, 0, 16), 0, 0, 0, Math.PI / 2), '#fff3c4']]), night ? glow : st.paint, level.coins.length); coins.frustumCulled = false; scene.add(coins);
+  const shine = new THREE.Shape(); for (let i = 0; i < 10; i++) { const q = i % 2 ? 0.34 : 0.78, a = i * Math.PI / 5; shine[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); } shine.closePath();
+  const stars = level.stars.map((c) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shine, { depth: 0.18, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2 }).translate(0, 0, -0.09), new THREE.MeshBasicMaterial({ color: '#ffd93d' })); m.position.set(c.z, c.y, 0.4); scene.add(m); return m; });
+  // the wave: a tall curl with foam on its lip, water behind it
+  const curl = new THREE.Shape(); curl.moveTo(-60, -14); curl.lineTo(-60, 5.4); curl.lineTo(-6, 5.6); curl.bezierCurveTo(-3.4, 6.2, -0.6, 7, 1.5, 5); curl.bezierCurveTo(2.3, 4.2, 2.2, 3.4, 1.7, 3); curl.bezierCurveTo(1.4, 4.2, -0.4, 4.9, -1.6, 3.4); curl.bezierCurveTo(-2.7, 1.8, -1.6, -2, 0.4, -3.4); curl.lineTo(0.4, -14);
+  const foam = []; for (let k = 0; k < 40; k++) { const u = k / 39, x = u < 0.55 ? -9 + u / 0.55 * 9 : 0 + Math.sin((u - 0.55) * 3.4) * 1.9, y = u < 0.55 ? 5.6 + u * 1.4 : 6.2 - (u - 0.55) ** 2 * 15; for (const z of [-3.5, -1.2, 1.2, 3.6]) foam.push([new THREE.IcosahedronGeometry(0.34 + r() * 0.36, 1).translate(x + r() * 0.4, y + r() * 0.3, z + (r() - 0.5) * 2), r() > 0.3 ? '#ffffff' : '#d5f6fa']); }
+  const wave = new THREE.Group(); wave.add(new THREE.Mesh(new THREE.ExtrudeGeometry(curl, { depth: 9, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -5), new THREE.MeshPhongMaterial({ color: L.wave, emissive: L.wave, emissiveIntensity: 0.28, transparent: true, opacity: 0.93, shininess: 90, side: THREE.DoubleSide })), new THREE.Mesh(mergeColored(foam), night ? glow : st.paint)); wave.visible = false; scene.add(wave);
   const body = night ? [[roundedBox(1.35, 0.8, 0.7, 0.16, 3).translate(0, 0.62, 0), '#ff6fa9'], ...[-1, 1].flatMap((s) => [[at(cyl(0.25, 0.25, 0.08, 0, 0, 0, 18), s * 0.36, 0.62, 0.36, Math.PI / 2), '#2a2154'], [at(cyl(0.1, 0.1, 0.12, 0, 0, 0, 12), s * 0.36, 0.62, 0.38, Math.PI / 2), '#7ff0ea'], [box(0.3, 0.2, 0.44, s * 0.34, 0.1, 0.04), '#ffd36b']]), [box(0.9, 0.08, 0.1, 0, 1.16, 0), '#ffd36b']] // a loudspeaker out for a walk
     : [[new THREE.SphereGeometry(0.6, 20, 14).scale(1, 0.85, 1).translate(0, 0.62, 0), '#ff9f7a'], [new THREE.SphereGeometry(0.42, 16, 10).scale(1, 0.5, 1).translate(0, 1.02, 0), '#ffe0b8'], ...[-1, 1].flatMap((s) => [[box(0.36, 0.2, 0.1, s * 0.22, 0.72, 0.56), '#2f2154'], [new THREE.SphereGeometry(0.17, 10, 8).scale(1.4, 0.8, 1.2).translate(s * 0.28, 0.12, 0.1), '#25bcc0']]), [box(0.14, 0.06, 0.1, 0, 0.75, 0.58), '#2f2154']]; // a peach with sunglasses
   const walkers = level.walkers.map((w) => { const m = st.solid(body.map(([g, c]) => [g.clone(), c])); m.position.set(w.z, w.y, 0.3); return { w, m, flat: 0 }; }); body.forEach(([g]) => g.dispose());
@@ -74,13 +81,13 @@ export function createDashScene(canvas, { players, level, world }) {
     const { c } = m, x = m.x = row[R.z], y = m.y = row[R.y], z = laneOf(m.i), v = row[R.vz], out = row[R.out] > 0.5; m.row = row;
     const look = JSON.stringify(players[m.i].avatar); if (look !== m.look) { m.look = look; c.setAvatar(players[m.i].avatar); }
     const want = row[R.done] || out ? 0 : v > 0.4 ? 1.25 : v < -0.4 ? -1.25 : m.turn > 0 ? 0.9 : -0.9; m.turn += (want - m.turn) * damp(12, dt); m.squash = Math.max(0, m.squash - dt * 5);
-    c.group.position.set(x, y, z); c.group.rotation.set(0, m.turn, 0); c.group.scale.set(1 + m.squash * 0.12, 1 - m.squash * 0.16, 1 + m.squash * 0.12); c.group.visible = !(row[R.safe] > 0.5 && !out && Math.sin(st.time * 26) > 0.5);
+    c.group.position.set(x, y, z); c.group.rotation.set(0, m.turn, 0); c.group.scale.set(1 + m.squash * 0.12, 1 - m.squash * 0.16, 1 + m.squash * 0.12); const star = row[R.star] > 0.5; c.group.visible = !(row[R.safe] > 0.5 && !out && !star && Math.sin(st.time * 26) > 0.5);
     if (row[R.done]) pose(c, { right: [-0.5, 1.5 + Math.sin(t * 9) * 0.12, 0.1], left: [0.5, 1.5 - Math.sin(t * 9) * 0.12, 0.1], lift: Math.abs(Math.sin(t * 5)) * 0.25, head: [-0.12, 0] });
     else if (out) pose(c, { right: [-0.6, 1.3, 0.2], left: [0.6, 1.3, 0.2], legs: [[0.4, -0.2], [-0.2, 0.2]], drop: 0 });
     else if (row[R.air] > 0.5) { const up = row[R.vy] > 0; pose(c, { lean: 0.12, right: up ? [-0.42, 1.45, 0.3] : [-0.62, 1.2, 0.1], left: up ? [0.42, 1.2, 0.25] : [0.62, 1.2, 0.1], legs: up ? [[0.95, -0.05], [-0.45, 0.05]] : [[0.45, -0.1], [-0.15, 0.1]], drop: 0, head: [-0.1, 0] }); }
     else if (Math.abs(v) > 0.5) { m.leg += dt * clamp(Math.abs(v) / 6.4, 0.45, 1.25); runPose(c, m.leg, 1); }
     else pose(c, { lean: 0.05 + Math.sin(t * 2 + m.i) * 0.02, right: [-0.44, 0.66, 0.14], left: [0.44, 0.66, 0.14] });
-    m.bubble.visible = m.rim.visible = out; m.bubble.position.set(x, y + 0.9, z); m.rim.position.set(x, y + 0.9, z + 0.1); m.tag.position.set(x, y + (out ? 2.7 : 2.4) + (m.i % 3) * 0.12, z);
+    m.bubble.visible = out; m.rim.visible = out || star; m.rim.material.color.set(star ? ['#ffd93d', '#ff5aa5', '#39f0e2', '#b98bff'][Math.floor(t * 9 + m.i) % 4] : players[m.i].color); if (star && Math.random() < dt * 40) st.fx.emit(1, { x: x - 0.4, y: y + 0.3 + Math.random() * 1.2, z }, { colors: ['#ffd93d', '#ff86b4', '#9fe6dc', '#fff'], speed: 0.6, up: 1, size: 0.2, life: 0.6, gravity: 0 }); m.bubble.position.set(x, y + 0.9, z); m.rim.position.set(x, y + 0.9, z + 0.1); m.tag.position.set(x, y + (out ? 2.7 : 2.4) + (m.i % 3) * 0.12, z);
   }
 
   // ---- words, camera
@@ -88,7 +95,7 @@ export function createDashScene(canvas, { players, level, world }) {
   const el = (cls, parent = ui, name = 'div') => { const e = document.createElement(name); e.className = cls; parent.append(e); return e; }, count = el('count t'), late = el('late t'), hint = el('hint t'), sum = el('sum'), clock = el('', sum, 'span'), all = el('', sum, 'span'), icon = el('', all, 'i'), many = el('', all, 'b'), each = el('each'), big = el('big t'); icon.ariaHidden = 'true';
   const rows = players.length > 1 ? players.map((p) => { const e = el('', each, 'span'), b = document.createElement('b'), n = document.createElement('b'); b.textContent = p.name.slice(0, 12); e.style.setProperty('--c', p.color); e.append(b, n); return n; }) : [];
   const say = (e, v) => { if (e.textContent !== v) e.textContent = v; }, flash = (v) => { big.textContent = v; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go'); };
-  let cam = null, H = 1, W = 1;
+  const total = level.coins.reduce((n, c) => n + worthOf(c), 0); let cam = null, H = 1, W = 1;
   function resize() { st.resize(); W = canvas.clientWidth || canvas.width || 1280; H = canvas.clientHeight || canvas.height || 720; ui.style.cssText = `left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;right:auto;bottom:auto;width:${W}px;height:${H}px;--u:${clamp(Math.min(H / 760, W / 900), 0.42, 1.25)}px`; const own = getComputedStyle(canvas); if (own.position === 'fixed') ui.style.position = 'fixed'; if (own.zIndex !== 'auto') ui.style.zIndex = own.zIndex; }
   resize();
   function follow(f, dt, mine) {
@@ -104,6 +111,8 @@ export function createDashScene(canvas, { players, level, world }) {
     event(kind, text, who) {
       if (kind === 'go') flash('GO!'); if (kind === 'check') flash('Checkpoint!'); const m = cast[who]; if (!m) return;
       if (kind === 'coin') st.fx.emit(5, point(m, 1.1), { colors: ['#fff3c4', L.coin], speed: 2, up: 2.4, size: 0.13, life: 0.4 });
+      if (kind === 'big') { st.fx.emit(16, point(m, 1.3), { colors: ['#fff3c4', L.coin, '#fff'], speed: 4, up: 4, size: 0.18, life: 0.6 }); flash('+5'); }
+      if (kind === 'star') { flash('Super star!'); st.fx.emit(40, point(m, 1.3), { colors: ['#ffd93d', '#ff5aa5', '#39f0e2', '#fff'], speed: 6, up: 5, size: 0.22, life: 1, gravity: 5 }); }
       if (kind === 'bounce' || kind === 'boing') { m.squash = 1; st.fx.ring(point(m), 2, '#fff0f6', 0.4); if (kind === 'boing') { const w = walkers.reduce((a, b) => (Math.abs(b.m.position.x - m.x) < Math.abs(a.m.position.x - m.x) ? b : a)); w.flat = 1; } }
       if (kind === 'hit') st.fx.emit(12, point(m, 0.9), { colors: ['#ffd36b', '#fff', '#ff8f7a'], speed: 4, up: 4, size: 0.16, life: 0.5 });
       if (kind === 'splash') st.fx.emit(20, point(m, 1), { colors: ['#e8fbff', '#9fe6dc', '#7fdbe6'], speed: 3, up: 7, size: 0.24, life: 0.8, gravity: 14 });
@@ -116,12 +125,14 @@ export function createDashScene(canvas, { players, level, world }) {
       for (const { p, m } of moving) { shift(p, f.t, Q); m.position.set(p.z + Q.z, p.y + Q.y, 0); }
       const down = new Map(f.tiles); for (const { p, m } of tiles) { const a = down.has(p.id) ? f.t - down.get(p.id) : 99, fall = a > TILE.shake && a < TILE.back; m.visible = !fall || a < TILE.shake + 1; m.position.set(p.z + (a < TILE.shake ? Math.sin(a * 70) * 0.05 : 0), p.y - (fall ? (a - TILE.shake) ** 2 * 14 : 0), 0); }
       for (const q of walkers) { const x = walkAt(q.w, f.t), way = walkAt(q.w, f.t + 0.05) > x ? 1 : -1; q.flat = Math.max(0, q.flat - dt * 2.4); q.m.position.set(x, q.w.y + Math.abs(Math.sin(T * 7)) * 0.07, 0.3); q.m.rotation.set(0, way * 0.5, Math.sin(T * 7) * 0.07); q.m.scale.set(1 + q.flat * 0.3, 1 - q.flat * 0.55, 1 + q.flat * 0.3); }
-      level.coins.forEach((c, n) => { O.position.set(c.z, c.y + Math.sin(T * 3 + n) * 0.06, 0.4); O.rotation.set(0, T * 2.6 + n * 0.4, 0); O.scale.setScalar(isTaken(f.coins, n) ? 0 : 1); O.updateMatrix(); coins.setMatrixAt(n, O.matrix); }); coins.instanceMatrix.needsUpdate = true;
+      level.coins.forEach((c, n) => { O.position.set(c.z, c.y + Math.sin(T * 3 + n) * 0.06, 0.4); O.rotation.set(0, T * 2.6 + n * 0.4, 0); O.scale.setScalar(isTaken(f.coins, n) ? 0 : c.big ? 1.9 : 1); O.updateMatrix(); coins.setMatrixAt(n, O.matrix); }); coins.instanceMatrix.needsUpdate = true;
+      stars.forEach((m, n) => { m.visible = Math.floor(f.stars / 2 ** n) % 2 === 0; m.rotation.y = T * 2.4; m.scale.setScalar(1 + Math.sin(T * 5) * 0.08); });
+      wave.visible = f.ph !== 'intro' && f.t > 1; wave.position.set(f.wave - 1.6 + Math.sin(T * 2.1) * 0.25, (cam?.y ?? 0) - 1.6 + Math.sin(T * 1.7) * 0.25, 0); wave.rotation.z = Math.sin(T * 1.3) * 0.02;
       let best = -1; for (const row of f.r) { const m = cast[Math.round(row[0])]; if (!m) continue; best = Math.max(best, row[R.cp]); person(m, row, T, dt); const on = f.on[m.i] || row[R.done]; if (!on) m.c.group.visible = m.bubble.visible = m.rim.visible = false; m.tag.visible = m.c.group.visible && cast.length > 1; const y = row[R.out] > 0.5 || !on ? null : world.under(0, m.x, m.y + 0.45, f.t); m.under.visible = Boolean(y); if (y) m.under.position.set(m.x, y.y + 0.03, laneOf(m.i)); }
       for (const q of flags) q.m.material.color.set(q.i <= best ? '#ff6fa9' : '#9d94b8');
       follow(f, dt, mine); renderer.render(scene, camera);
-      const s = Math.max(0, Math.floor(f.t)), n = f.r.reduce((a, row) => a + row[R.coins], 0); say(clock, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); say(many, `${n} of ${level.coins.length}`); rows.forEach((e, i) => say(e, String(f.r[i]?.[R.coins] ?? 0)));
-      say(count, f.ph === 'intro' && f.count > 0 && f.count <= 3 ? String(f.count) : ''); say(hint, f.ph === 'intro' ? 'Run to the flag together' : ''); say(late, f.ph === 'race' && f.left >= 0 && f.left < 23 && f.r.some((row) => !row[R.done] && f.on[Math.round(row[0])]) ? `${Math.ceil(f.left)} seconds left` : '');
+      const s = Math.max(0, Math.floor(f.t)), n = level.coins.reduce((a, c, i) => a + (isTaken(f.coins, i) ? worthOf(c) : 0), 0); say(clock, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); say(many, `${n} of ${total}`); rows.forEach((e, i) => say(e, String(f.r[i]?.[R.coins] ?? 0)));
+      say(count, f.ph === 'intro' && f.count > 0 && f.count <= 3 ? String(f.count) : ''); say(hint, f.ph === 'intro' ? 'Run! A big wave is coming' : ''); say(late, f.ph === 'race' && f.left >= 0 && f.left < 23 && f.r.some((row) => !row[R.done] && f.on[Math.round(row[0])]) ? `${Math.ceil(f.left)} seconds left` : '');
     },
     resize,
     dispose() { ui.remove(); cast.forEach((m) => m.c.dispose()); coins.dispose(); glow.dispose(); sky(); st.dispose(); },
