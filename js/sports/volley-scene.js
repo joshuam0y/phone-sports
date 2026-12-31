@@ -1,6 +1,7 @@
 // Draws beach volleyball: the beach, the players, the ball and the rings that show when and where to play it.
 import * as THREE from '../../vendor/three.module.js';
 import { COURT, ballPos, serveHold, winning, windowOf } from './volley-core.js';
+import { withRow } from './knack.js';
 import { VolleyPlayer } from './volley-players.js';
 import { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, light } from './rally-venues.js';
 import { randomAvatar } from '../avatar.js';
@@ -133,11 +134,11 @@ export function createVolleyScene(canvas, match, here = () => null) {
       people[i].update(p, { time: match.time, dt, contact: match.contact?.seat === i && match.contact.reach ? match.contact : null, serving: match.phase === 'serve' && match.server === i, toss, blocking: match.phase === 'rally' && match.blocker === i, mood });
     });
   }
-  const COLORS = { 'What a dig!': '#ffd23f', 'Perfect!': '#7dff8f', 'Perfect spike!': '#7dff8f', 'Spike!': '#ffd23f', 'Soft spike!': '#7fd4ff', 'Power spike!': '#ff8ac6', 'Soft serve!': '#7fd4ff', 'Good serve!': '#ffd23f', 'Power serve!': '#ff8ac6', 'Jump serve!': '#ff8ac6', 'Block!': '#ff9ad5', 'Missed it!': '#ffb14d', 'A bit late': '#ffb14d', 'A bit early': '#7fd4ff' };
+  const COLORS = { 'What a dig!': '#ffd23f', 'Perfect!': '#7dff8f', 'Perfect spike!': '#7dff8f', 'Spike!': '#ffd23f', 'Line spike!': '#ffd23f', 'Soft spike!': '#7fd4ff', 'Power spike!': '#ff8ac6', 'Soft serve!': '#7fd4ff', 'Good serve!': '#ffd23f', 'Power serve!': '#ff8ac6', 'Jump serve!': '#ff8ac6', 'Block!': '#ff9ad5', 'Missed it!': '#ffb14d', 'A bit late': '#ffb14d', 'A bit early': '#7fd4ff' };
   return {
     root: scene, resize,
     event(e) {
-      if ((e.type === 'hit' || e.type === 'whiff') && e.label && (match.players[e.seat].human || e.kind === 'block')) pop(e.label, COLORS[e.label] ?? '#ffffff', e.x, e.y + 0.7, e.z);
+      if ((e.type === 'hit' || e.type === 'whiff') && e.label && (match.players[e.seat].human || e.kind === 'block')) pop(withRow(e.label, e.row), e.row ? '#ffd23f' : COLORS[e.label] ?? '#ffffff', e.x, e.y + 0.7, e.z);
       if (e.type === 'hit' && e.step === 'hard') shake = 1;
       if (e.type === 'sand') { puff.position.set(e.x, 0.04, e.z); puff.userData.age = 0; puff.visible = true; for (const g of grains) { const a = Math.random() * TAU, v = 0.6 + Math.random() * 1.8; g.p.set(e.x, 0.05, e.z); g.v.set(Math.cos(a) * v, 1.5 + Math.random() * 2.2, Math.sin(a) * v); g.age = 0; } }
       if (e.type === 'point') joy = e.over ? 1.6 : clamp(0.45 + e.hits * 0.05, 0, 1);

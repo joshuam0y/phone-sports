@@ -1,5 +1,6 @@
 // Sand volleyball. See docs/SPORTS.md.
 import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, tossing, worthReplay, pack, unpack, wordsFor, teamName, reading, LEAP } from './volley-core.js';
+import { withRow } from './knack.js';
 import { ofHere } from '../whose.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
@@ -26,10 +27,11 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   function onEvent(e) {
     view.event(worthReplay(m, e) ? { ...e, great: true } : e);
     if (e.type === 'hit') { HIT[e.kind]?.(); if (e.step === 'hard') { noise(0.24, 420, 1); tone(120, 0.26, { to: 45, gain: 0.5 }); } }
+    if (e.type === 'hit' && e.row) tone(660 * 1.122 ** Math.min(e.row, 8), 0.16, { gain: 0.1, delay: 0.04 }); // higher with every one in a row
     if (e.type === 'net') noise(0.14, 420, 0.5);
     if (e.type === 'sand') noise(0.2, 380, 0.55);
     if (e.type === 'whiff') noise(0.16, 900, 0.18);
-    if (e.type === 'feel' && !watching) send(e.id2, { t: 'feel', kind: e.kind, ...(e.say && { say: e.say }) });
+    if (e.type === 'feel' && !watching) send(e.id2, { t: 'feel', kind: e.kind, ...(e.say && { say: withRow(e.say, e.row), row: e.row }) });
     if (e.type === 'point') {
       const loud = Math.min(1, 0.4 + e.hits * 0.05), lost = !people.some((p) => p.team === e.team); noise(1.1, 1500, 0.28 * loud); noise(0.7, 2600, 0.18 * loud);
       if (e.over) (lost ? [523, 440, 349] : [523, 659, 784, 1047]).forEach((f, i) => tone(f, 0.35, { type: 'triangle', gain: 0.2, delay: i * 0.12 }));

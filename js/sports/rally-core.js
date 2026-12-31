@@ -4,6 +4,7 @@
 // Air drag is linear, so a flight has a closed form: the whole future of a shot is known when it is hit.
 // That makes lag compensation, watching screens and "where will it be?" questions simple.
 import { add, most, got, percent, tallies } from '../tally.js';
+import { HELP, missed, hit as counts, helpOf, fire } from './knack.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -175,7 +176,7 @@ function note(m, type, e) {
   if (type === 'point' && e.shots) for (const q of m.players) most(real(q), 'long', e.shots);
 }
 /** people: everybody in the match, also those who are not on the court right now. */
-export const statsOf = (people) => tallies(people, [['Aces', 'aces'], ['Serves in', (p) => percent(got(p, 'serves') - got(p, 'faults'), got(p, 'serves'))], ['Balls hit back', 'returns'], ['Winners', 'winners'], ['Smashes', 'smashes'], ['Jump smashes', 'jumps'], ['Swings missed', 'missed'], ['Out or net', 'errors'], ['Longest rally', 'long']]);
+export const statsOf = (people) => tallies(people, [['Perfect hits', 'perfect'], ['Aces', 'aces'], ['Serves in', (p) => percent(got(p, 'serves') - got(p, 'faults'), got(p, 'serves'))], ['Balls hit back', 'returns'], ['Winners', 'winners'], ['Smashes', 'smashes'], ['Jump smashes', 'jumps'], ['Swings missed', 'missed'], ['Out or net', 'errors'], ['Longest rally', 'long']]);
 const emit = (m, type, data = {}) => { note(m, type, data); m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
 const seatOf = (team, place) => team + 2 * place;
 const gauss = (m) => Math.sqrt(-2 * Math.log(1 - m.random())) * Math.cos(2 * Math.PI * m.random());
@@ -327,7 +328,7 @@ function planReceive(m) {
   for (const p of m.players) { const h = home(m, p); p.tx = h.x; p.tz = h.z; }
   if (m.contact) {
     const p = m.players[m.contact.seat], k = m.contact;
-    k.t = shot.t0 + k.u; p.tx = k.fx; p.tz = k.fz;
+    k.t = shot.t0 + k.u; k.help = helpOf(p); p.tx = k.fx; p.tz = k.fz;
     readyReceiver(m, p);
   } else if (!dead) { // run after a winner anyway
     const p = pool.reduce((a, b) => (Math.abs(b.x - firstBounce.x) < Math.abs(a.x - firstBounce.x) ? b : a)), s = sideOf(team);
@@ -349,14 +350,15 @@ function readyReceiver(m, p) {
 
 /** Long rallies heat up: 0 for the first shots, 1 after about eleven. Faster balls, a tighter window, more mistakes. */
 export const heat = (m) => clamp((m.shots - 2) / 9, 0, 1.3) * m.warm;
-export const windowOf = (m) => m.window * (1 - 0.5 * heat(m));
+export const windowOf = (m) => m.window * (1 - 0.5 * heat(m)) * (1 + HELP.window * (m.contact?.help ?? 0));
 
 // ---- hitting --------------------------------------------------------------
-function launch(m, p, from, { lx, lz, T, spin = 0, curve = 0, dump = false, assist = true, plan, label, q = 1, kind = 'drive', leap = false }) {
+function launch(m, p, from, { lx, lz, T, spin = 0, curve = 0, dump = false, assist = true, plan, label, q = 1, kind = 'drive', leap = false, row = 0 }) {
   const { c } = m, s = sideOf(p.team), air = { g: c.g * (1 + 0.3 * spin), k: c.k, ax: 0 };
   // lx, lz: target in the opponents' half, lx as seen by the hitter.
   const to = { x: s * lx, y: c.top + c.r, z: -s * lz };
   air.ax = curve * s;
+  if (m.sportId === 'badminton') T *= 1 + HELP.slow * helpOf(m.players.filter((q) => q.team !== p.team).sort((a, b) => Math.hypot(a.x - to.x, a.z - to.z) - Math.hypot(b.x - to.x, b.z - to.z))[0]); // slower for somebody who keeps missing
   let first;
   if (dump) first = aimSeg(from, { x: from.x * 0.6 + to.x * 0.4, y: c.top + c.net * (0.35 + 0.4 * m.random()), z: 0 }, Math.max(0.25, T * 0.45), air);
   else {
@@ -374,7 +376,7 @@ function launch(m, p, from, { lx, lz, T, spin = 0, curve = 0, dump = false, assi
   judge(m);
   m.shots++; m.pending = null; m.lastHit = { seat: p.seat, q };
   if (serve) { m.phase = 'rally'; m.phaseAt = m.time; }
-  emit(m, 'hit', { seat: p.seat, q: +q.toFixed(2), kind, label, serve, human: !p.bot, x: from.x, y: from.y, z: from.z });
+  emit(m, 'hit', { seat: p.seat, q: +q.toFixed(2), kind, label, serve, human: !p.bot, ...(row > 1 && { row }), x: from.x, y: from.y, z: from.z });
   planReceive(m);
 }
 /** Decide in advance whether the ball will land in. */
@@ -469,6 +471,9 @@ function humanHit(m, p, msg, err) {
   else if (pw < 0.4 && lift < 0.2) { kind = 'drop'; depth = c.kitchen ? 0.24 : 0.36; T = lerp(c.fast, c.slow, 0.35); }
   if (weak) { kind = 'lob'; T = c.slow * 1.15; depth = 0.62; } else if (clean && kind === 'drive') T *= 0.94;
   T *= 1 - 0.18 * heat(m);
+  // Badminton: good timing in a row makes the next shots stronger, and a shot unlike the last one is harder to read.
+  const flying = m.sportId === 'badminton', perfect = Math.abs(e) < 0.24 && !weak, row = flying ? counts(p, perfect ? 'perfect' : match && Math.abs(e) < 0.65 ? 'good' : 'poor') : 0, fresh = flying && p.shotWas && p.shotWas !== kind;
+  p.shotWas = kind; if (kind === 'smash' || kind === 'drive') T *= 1 - 0.14 * fire(p);
   if (kind !== 'smash') T *= spin > 0 ? 1 - 0.07 * spin : 1 - 0.14 * spin;
   let lz = depth * c.L / 2;
   const tired = Math.max(0, m.shots - 20) * 0.05; // even flawless players make a mistake in the end
@@ -477,16 +482,18 @@ function humanHit(m, p, msg, err) {
   lx += gauss(m) * noise * 0.5; lz += gauss(m) * noise * 0.7;
   if (pw > 1.02) lz += c.L * 0.03 * (1 - q);
   const dump = q < 0.38 && m.random() < (0.38 - q) * 1.1;
-  const label = weak ? (k.fore ? 'Forehand side!' : 'Backhand side!') : clean && kind === 'drive' && Math.abs(e) < 0.24 ? 'Great backhand!' : Math.abs(e) < 0.24 ? (kind === 'smash' ? 'Smash!' : 'Perfect!') : e < -0.62 ? 'Early' : e > 0.62 ? 'Late' : kind === 'smash' ? 'Smash!' : 'Good';
-  launch(m, p, from, { lx, lz, T, spin, curve: clamp(aim, -1, 1) * -Math.max(0, -spin) * 1.2, dump, q, kind, leap: leaping, label: leaping && !dump ? 'Jump smash!' : label });
-  emit(m, 'feel', { id2: p.id, kind: q > 0.85 ? 'good' : 'hit' });
+  const named = flying && !weak && Math.abs(e) <= 0.62 && !dump ? { drop: perfect ? 'Perfect drop!' : 'Drop shot!', lob: perfect ? 'Perfect lob!' : 'High lob!' }[kind] : null;
+  const label = named ? named : weak ? (k.fore ? 'Forehand side!' : 'Backhand side!') : clean && kind === 'drive' && Math.abs(e) < 0.24 ? 'Great backhand!' : Math.abs(e) < 0.24 ? (kind === 'smash' ? 'Smash!' : 'Perfect!') : e < -0.62 ? 'Early' : e > 0.62 ? 'Late' : kind === 'smash' ? 'Smash!' : 'Good';
+  launch(m, p, from, { lx, lz, T, spin, curve: clamp(aim, -1, 1) * -Math.max(0, -spin) * 1.2, dump, q, kind, leap: leaping, row: perfect && !dump ? row : 0, label: leaping && !dump ? 'Jump smash!' : label });
+  m.shot.tricky = 0.12 * fire(p) + (fresh ? 0.06 : 0);
+  emit(m, 'feel', { id2: p.id, kind: q > 0.85 ? 'good' : 'hit', ...(flying && !dump && { say: leaping ? 'Jump smash!' : label, row: perfect ? row : 0 }) });
 }
 
 function botHit(m, p) {
   const { c, contact: k, level: v } = m, s = sideOf(p.team), from = shotPos(m.shot, m.time), half = m.width / 2;
   const hard = clamp(k.stress, 0, 1.1), pace = clamp(v.pace + gauss(m) * 0.18, 0, 1);
   const fast = m.shot.leap ? 0.22 : m.shot.kind === 'smash' ? 0.12 : 0;
-  const miss = m.random() < v.err + v.stress * hard * hard + fast * (1 - v.pace) + v.tire * heat(m);
+  const miss = m.random() < v.err + v.stress * hard * hard + fast * (1 - v.pace) + (m.shot.tricky ?? 0) + v.tire * heat(m);
   const how = m.random();
   if (miss && how < 0.25) { m.contact = null; p.swing = { t: m.time, at: m.time + 0.05, side: k.side, high: k.high }; emit(m, 'whiff', { seat: p.seat }); return; }
   // Aim for the open side, more precisely at higher levels.
@@ -622,6 +629,8 @@ export function awardPoint(m, team, reason = '') {
   m.stats.rallies.push(m.shots); m.stats.reasons[reason] = (m.stats.reasons[reason] || 0) + 1;
   const served = m.server % 2;
   m.previousServer = m.server;
+  const k = m.contact, late = k && m.shot?.team === team ? m.players[k.seat] : null; // they could have had this one
+  if (m.sportId === 'badminton' && late?.human && !late.bot) missed(late, m.mode === 'hard');
   m.score[team]++; m.total[team]++; m.serveNo = 1;
   let text = '';
   const [a, b] = [m.score[team], m.score[other(team)]];
@@ -800,7 +809,7 @@ export function pack(m) {
   s.right = [...m.right]; s.score = [...m.score]; s.games = [...m.games];
   s.shot = h && { id: h.id, t0: r3(h.t0), by: h.by, team: h.team, serve: h.serve, kind: h.kind, good: h.good, landing: h.landing, sa: r3(h.slowAt), sf: r3(h.slowFor), sk: r3(h.slowK ?? SLOW),
     segs: h.segs.map((g) => SEG.map((f) => r3(g[f]))), ev: h.events.slice(0, 4).map((e) => [r3(e.u), e.type, r3(e.x), r3(e.y), r3(e.z)]) };
-  s.k = k && [k.seat, r3(k.t), r3(k.x), r3(k.y), r3(k.z), k.side, +k.fore, +k.high];
+  s.k = k && [k.seat, r3(k.t), r3(k.x), r3(k.y), r3(k.z), k.side, +k.fore, +k.high, r3(k.help ?? 0)];
   s.p = m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, p.swing ? r3(p.swing.t) : -9, p.swing ? r3(p.swing.at) : -9, p.swing?.side || 1, +!!p.swing?.high + 2 * !!p.swing?.under, r3(p.leapAt ?? -9)]);
   s.ev = m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel');
   return s;
@@ -809,7 +818,7 @@ export function unpack(m, s) {
   for (const key of [...KEEP, 'right']) m[key] = s[key];
   const h = s.shot;
   m.shot = h && { ...h, slowAt: h.sa, slowFor: h.sf, slowK: h.sk, segs: h.segs.map((g) => Object.fromEntries(SEG.map((f, i) => [f, g[i]]))), events: h.ev.map(([u, type, x, y, z]) => ({ u, type, x, y, z })) };
-  m.contact = s.k && { seat: s.k[0], t: s.k[1], x: s.k[2], y: s.k[3], z: s.k[4], side: s.k[5], fore: !!s.k[6], high: !!s.k[7] };
+  m.contact = s.k && { seat: s.k[0], t: s.k[1], x: s.k[2], y: s.k[3], z: s.k[4], side: s.k[5], fore: !!s.k[6], high: !!s.k[7], help: s.k[8] ?? 0 };
   s.p.forEach((a, i) => { const p = m.players[i]; if (p) { [p.nx, p.nz, p.vx, p.vz] = a; p.bot = !!a[4]; p.swing = a[6] > -9 ? { t: a[5], at: a[6], side: a[7], high: a[8] === 1, under: a[8] === 2 } : null; p.leapAt = a[9] ?? -9; } });
   for (const e of s.ev) if (e.id > m.eventId) { m.eventId = e.id; m.events.push(e); }
   if (m.events.length > 40) m.events.splice(0, m.events.length - 40);

@@ -7,6 +7,7 @@ import { farParts, fliesWords, mph, stopsWords } from './units.js';
 import { swingWords } from './advice.js';
 import { AVATAR_OPTIONS, CATEGORIES, COLOR_PARTS, cleanAvatar, randomAvatar } from './avatar.js';
 import { joinAsPhone, cleanCode } from './net.js';
+import { createLevels, showLevel } from './levels.js';
 import { createPhoneArcade } from './phone-arcade.js';
 import { createMoves } from './phone-moves.js';
 import { createPictures } from './maker-pictures.js';
@@ -42,6 +43,7 @@ const store = {
   get(key) { try { return localStorage.getItem(`phone-golf-${key}`); } catch { return null; } },
   set(key, value) { try { localStorage.setItem(`phone-golf-${key}`, value); } catch { /* private browsing */ } },
 };
+const golfLevels = createLevels(store);
 function phoneId() {
   let id = store.get('id');
   if (!id) {
@@ -776,6 +778,7 @@ function refresh() {
           : phase === 'flight' ? 'In the air' : phase === 'gameOver' ? 'Final scores' : phase === 'holeOver' ? (quick ? 'That was the last shot' : 'Hole complete') : 'Shot done';
   paintGolf(mine && phase === 'ready');
   $('message').textContent = over ? text(state.message) : '';
+  showLevel($('golfLevel'), golfLevels(phase === 'gameOver' && state.round ? { sport: 'golf', n: 0, won: state.round.won === true, stats: Array.isArray(state.round.stats) ? state.round.stats : null } : null));
   const clubsOn = mine || (practice && lobby);
   $('clubs').hidden = $('aim').hidden = !clubsOn;
   if (clubsOn) paintClubs();

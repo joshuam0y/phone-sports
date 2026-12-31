@@ -347,3 +347,7 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 @media (max-height:620px) { .cup-board { gap:1.4vh; padding:2vh 3vw 7vh; } .cup-board footer { min-height:2.6em; } .cup-match { padding:.25em .8em .35em; } .cup-match li { line-height:1.3; } .cup-round { gap:1vh; } .cup-clock.clock { font-size:1.1em; margin-top:.4vh; } }
 /* Paused: one person against computers, from the button on their phone. */
 #arcadeHud[data-paused]::after { content:"Paused"; position:fixed; inset:0; z-index:9; display:grid; place-items:center; font:900 clamp(56px,14vh,170px)/1 var(--display); color:#fff; background:#1a1238b8; text-shadow:0 .06em 0 #2b1b4d; } #arcadeHud[data-paused] .ac-prompt { visibility:hidden; }
+/* The level on the result page: how far it is to the next one, and one goal. */
+.level { display:grid; gap:7px; margin:0; font-size:19px; line-height:1.2; text-align:center; } .level[hidden] { display:none; } .level b { font-size:24px; }
+.level i { height:10px; border-radius:5px; background:#7f8c9940; overflow:hidden; } .level i::before { content:''; display:block; height:100%; border-radius:5px; background:linear-gradient(90deg, #ff8ac6, #12b5a6); width:calc(100% * var(--to)); animation:levelUp 1.2s ease-out .3s backwards; }
+@keyframes levelUp { from { width:calc(100% * var(--from)); } }

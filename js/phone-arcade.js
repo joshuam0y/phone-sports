@@ -1,5 +1,6 @@
 // The phone's side of every sport except golf: choosing a sport, and the play screen that listens for
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
+import { createLevels, showLevel } from './levels.js';
 import { createShout, SHOUTS } from './phone-shout.js';
 import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, optionsFor, friendsPick, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
@@ -62,6 +63,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   let state = null;       // the last full state message
   let sport = null;       // state.sport while a match runs
   let play = null;        // what the sport wants from this phone
+  const levels = createLevels(store);
   let hand = store.get('handed') === 'left' ? 'left' : 'right';
   let last = '';          // the outcome of the last swing, in words
   let lastAt = -Infinity;
@@ -73,7 +75,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p></div>
     <div id="acButtons" role="group" aria-label="Choices"></div>
     <button type="button" id="acSkip" class="quiet" hidden>Skip replay</button>
-    <div id="acOver" hidden><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p><dl id="acStats" hidden></dl></div>
+    <div id="acOver" hidden><p id="acLevel" class="level" hidden></p><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p><dl id="acStats" hidden></dl></div>
     <button type="button" id="acHold" hidden><b>Hold</b><i aria-hidden="true"></i><small>swing, then let go</small></button>
     <div id="acGrip"><div><i id="acIcon" aria-hidden="true"></i><p id="acLast"></p><p id="acHow"></p></div></div></section>`);
   $('board').after(panel);
@@ -554,6 +556,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     hoops.paint(court); panel.toggleAttribute('data-hoops', Boolean(court));
     $('acOver').hidden = !sport.over;
     paintStats(sport.over ? sport.stats : null);
+    showLevel($('acLevel'), levels(sport.over && sport.playing ? { sport: sport.id, n: sport.n, won: sport.won === true, stats: Array.isArray(sport.stats) ? sport.stats : null } : null));
     $('acSkip').hidden = sport.over || !play?.replay;
     $('acMenu').hidden = !state?.leading;
     $('acAgain').hidden = !state?.leading || Boolean(state.tour);
@@ -579,7 +582,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   }
 
   // ---------- from the big screen ----------
-  function feel(kind, advice) {
+  function feel(kind, advice, row = 0) {
     if (Object.hasOwn(SHOUTS, kind)) { const [word, color, ms, buzz, note] = SHOUTS[kind]; shout(word, color, ms); navigator.vibrate?.(buzz); sound.tone(...note); return; }
     if (kind === 'warn') { navigator.vibrate?.([60, 60, 60]); sound.tone(420, 330, 0.25, 0.2); return; } // the words are on the screen already
     if (!Object.hasOwn(FEEL, kind)) return;
@@ -587,6 +590,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     say(typeof advice === 'string' && advice ? advice.slice(0, 90) : kind === 'hit' && play?.detect === 'bowl' ? 'Good roll!' : play?.detect === 'sword' ? DUEL[kind] : words);
     if (play?.detect === 'sword') navigator.vibrate?.(kind === 'hit' ? 40 : kind === 'good' ? [30, 40, 60] : kind === 'miss' ? [90, 50, 90] : 160); // Android only
     if (kind === 'hit') sound.whack(0.7);
+    if (row > 1) navigator.vibrate?.(Array.from({ length: Math.min(row, 5) * 2 - 1 }, (_, i) => (i % 2 ? 40 : 35))); // good timing in a row: one buzz for each
     if (kind === 'good') { sound.tone(660, 990, 0.14, 0.3); sound.tone(990, 1320, 0.2, 0.25, 0.12); }
     if (kind === 'miss') sound.tone(260, 130, 0.18, 0.25);
     if (kind === 'bad') sound.tone(300, 180, 0.3, 0.2);
@@ -617,7 +621,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     message(msg) {
       switch (msg.t) {
         case 'echo': send({ t: 'echo', at: msg.at }); return true;
-        case 'feel': if (sport) feel(msg.kind, msg.say); return true;
+        case 'feel': if (sport) feel(msg.kind, msg.say, Number(msg.row) || 0); return true;
         case 'sport': {
           if (!sport) return true;
           const mine = play?.yourTurn;

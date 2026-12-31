@@ -1,6 +1,7 @@
 // Draws a rally match: court, players, ball and the cues that show when and where to swing.
 import * as THREE from '../../vendor/three.module.js';
 import { SPORT, ballPos, tossTime, TOSS, windowOf } from './rally-core.js';
+import { withRow } from './knack.js';
 import { buildVenue } from './rally-venues.js';
 import { RacketPlayer } from './rally-players.js';
 import { randomAvatar } from '../avatar.js';
@@ -182,13 +183,13 @@ export function createRallyScene(canvas, match, { view = null, here = () => null
     for (const m of [target, closing, halo]) m.position.set(x, y, z);
   }
 
-  const COLORS = { 'Perfect!': '#7dff8f', 'Smash!': '#ffd23f', Good: '#ffffff', Early: '#7fd4ff', Late: '#ffb14d', 'Too early': '#7fd4ff', 'Too late': '#ffb14d' };
+  const COLORS = { 'Perfect!': '#7dff8f', 'Perfect drop!': '#7dff8f', 'Perfect lob!': '#7dff8f', 'Drop shot!': '#7fd4ff', 'High lob!': '#7fd4ff', 'Smash!': '#ffd23f', Good: '#ffffff', Early: '#7fd4ff', Late: '#ffb14d', 'Too early': '#7fd4ff', 'Too late': '#ffb14d' };
   return {
     /** Visual side of a match event. */
     event(e) {
       if (e.type === 'hit') {
         const a = people[e.seat]; a.setHit(e.x, e.y, e.z); a.hitFor = match.players[e.seat].swing?.at;
-        if (e.label) pop(e.label, COLORS[e.label] || '#ffffff', e.x, e.y + (c.top ? 0.35 : 0.8), e.z);
+        if (e.label) pop(withRow(e.label, e.row), e.row ? '#ffd23f' : COLORS[e.label] || '#ffffff', e.x, e.y + (c.top ? 0.35 : 0.8), e.z);
       }
       if (e.type === 'whiff' && e.label) pop(e.label, COLORS[e.label], e.x, e.y + (c.top ? 0.35 : 0.8), e.z);
       if (e.type === 'bounce') { dust.position.set(e.x, e.y - c.r + 0.03, e.z); dust.userData.age = 0; dust.visible = true; }

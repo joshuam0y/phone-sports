@@ -2,6 +2,7 @@
 // Team 0 plays at z > 0. Players run by themselves; people bump, set, spike, block and serve, one thing at a time.
 import { clamp, lerp } from '../scene-util.js';
 import { add, got, percent, tallies } from '../tally.js';
+import { HELP, missed, hit as counts, helpOf, fire } from './knack.js';
 
 export const COURT = { W: 8, L: 14, net: 2.25, r: 0.16 };
 export const MODES = [
@@ -20,7 +21,7 @@ const FRIENDS = { easy: { err: 0.22, power: 0.22 }, hard: { dig: 0.12, block: 0.
 const MATE = { run: 1, err: 0.02, dig: 0.4, power: 0.6, jump: 0.7, block: 0.1, clever: 0.5, serve: 0.6, leaps: 0.2 }; // a computer on a person's side
 /** How hard a swing was, in three steps that the screen, the phone and the ball all agree on. */
 export const stepOf = (power) => (power < 0.5 ? 'soft' : power < 0.8 ? 'normal' : 'hard');
-const SPIKES = { soft: 'Soft spike!', normal: 'Spike!', hard: 'Power spike!' }, SERVES = { soft: 'Soft serve!', normal: 'Good serve!', hard: 'Power serve!' };
+const SPIKES = { soft: 'Soft spike!', normal: 'Spike!', hard: 'Power spike!' }, LINE = 0.6, SERVES = { soft: 'Soft serve!', normal: 'Good serve!', hard: 'Power serve!' };
 /** Heights where the ball is played. */
 const HIGH = { bump: 1.0, set: 2.1, spike: 2.95 };
 /** A person whose ball is just out of reach dives for it: this much later in time still counts, this much faster on the way, and the ball is taken this low. */
@@ -56,10 +57,10 @@ function note(m, type, e) {
   }
 }
 export const statsOf = (m) => tallies(m.players.filter((p) => p.human), [
-  ['Points won', (p) => got(p, 'aces') + got(p, 'kills') + got(p, 'stuffs')], ['Aces', 'aces'],
+  ['Perfect hits', 'perfect'], ['Points won', (p) => got(p, 'aces') + got(p, 'kills') + got(p, 'stuffs')], ['Aces', 'aces'],
   ['Serves in', (p) => percent(got(p, 'serves') - got(p, 'servesLost'), got(p, 'serves'))],
   ['Balls saved', (p) => percent(got(p, 'bumps'), got(p, 'bumps') + got(p, 'bumpsMissed'))], ['Dives', 'digs'], ['Sets', 'sets'],
-  ['Spikes scored', (p) => percent(got(p, 'kills'), got(p, 'spikes'))], ['Blocks', 'blocks']]);
+  ['Spikes scored', (p) => percent(got(p, 'kills'), got(p, 'spikes'))], ['Blocks', 'blocks'], ['Best streak', (p) => (got(p, 'perfectRow') > 1 ? got(p, 'perfectRow') : '')]]);
 const emit = (m, type, data = {}) => { note(m, type, data); m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
 const team = (m, t) => m.players.filter((p) => p.team === t);
 const levelOf = (m, p) => (m.together && p.team === 0 ? MATE : m.level);
@@ -125,6 +126,11 @@ export function serveHold(m, up = 0) {
   const p = m.players[m.server], s = sideOf(p.team), h = s * (p.left ? -1 : 1), air = leapHeight(p, m.time);
   return { x: p.x - h * lerp(0.8, 0.22, up), y: lerp(1.5, 2.55, up) + air, z: p.z - s * lerp(0.22, 0.3, up) };
 }
+/** Somebody who keeps missing gets the ball a little slower: how much longer it is on its way to there. */
+function ease(m, side, to) {
+  const near = team(m, side).filter((p) => p.seat !== m.lastSeat || m.touches === 0).sort((a, b) => Math.hypot(a.x - to.x, a.z - to.z) - Math.hypot(b.x - to.x, b.z - to.z))[0];
+  return 1 + HELP.slow * helpOf(near);
+}
 /** Sends the ball from here to there in T seconds; it falls on after that. */
 function fly(m, from, to, T, { over = false } = {}) {
   let b;
@@ -145,7 +151,7 @@ const downAt = (b, y) => (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * G * (b.
 /** From u seconds on it hangs, long enough for a late swing. Somebody far away is heard later still, so a low ball waits longer for them. */
 function hang(m, b, u, p, w = 1) { const far = (p.late ?? 0) > FAR ? p.late + 0.07 : 0; b.slowAt = b.t0 + u; b.slowK = clamp((b.end - u - 0.015) / (Math.max(waitOf(m, p, w), far) + 0.02), 0.02, HANG); }
 /** How long after the right moment a person's swing is still waited for. */
-const waitOf = (m, p, w) => m.level.window * w * 0.7 + Math.max(0.12, (p.late ?? 0) + 0.03);
+const waitOf = (m, p, w) => m.level.window * w * (1 + HELP.window * helpOf(p)) * 0.7 + Math.max(0.12, (p.late ?? 0) + 0.03);
 /** Who plays the next ball, and when. Nobody close enough: it falls. */
 function plan(m, side, kind, hard = 0) {
   const b = m.ball, u = downAt(b, HIGH[kind]), c = at(b, u);
@@ -153,11 +159,11 @@ function plan(m, side, kind, hard = 0) {
   const pick = order.find(({ p }) => needs(m, p, c.x, c.z) <= u) ?? null;
   if (!pick && kind === 'bump') {
     const d = downAt(b, DIVE.high), low = at(b, d), who = team(m, side).filter(active).map((q) => ({ q, need: needs(m, q, low.x, low.z) })).sort((a, z) => a.need - z.need)[0];
-    if (who && who.need <= d + (m.versus ? DIVE.versus : DIVE.more) * (1 - heat(m))) { hang(m, b, d, who.q, 0.75); m.contact = { seat: who.q.seat, t: b.t0 + d, x: low.x, y: low.y, z: low.z, kind, reach: true, dive: true, hit: null, miss: false }; return; }
+    if (who && who.need <= d + (m.versus ? DIVE.versus : DIVE.more) * (1 - heat(m))) { hang(m, b, d, who.q, 0.75); m.contact = { seat: who.q.seat, t: b.t0 + d, x: low.x, y: low.y, z: low.z, kind, reach: true, dive: true, help: helpOf(who.q), hit: null, miss: false }; return; }
   }
   const p = (pick ?? order[0])?.p;
   if (!p) return;
-  const l = levelOf(m, p), k = { seat: p.seat, t: b.t0 + u, x: c.x, y: c.y, z: c.z, kind, reach: Boolean(pick), hit: null, miss: false };
+  const l = levelOf(m, p), k = { seat: p.seat, t: b.t0 + u, x: c.x, y: c.y, z: c.z, kind, reach: Boolean(pick), help: helpOf(p), hit: null, miss: false };
   if (p.bot) { k.miss = m.random() < (kind === 'bump' ? lerp(l.err, l.dig, hard) : l.err * 0.6); if (kind === 'spike' && m.random() < l.jump) k.leap = k.t - 0.4; }
   else if (k.reach) hang(m, b, u, p);
   m.contact = k;
@@ -173,7 +179,7 @@ function openLane(m, side, deep) {
 }
 function act(m, p, kind) { p.act = kind; p.actAt = m.time; }
 
-function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '', aim = 0, step = null }) {
+function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '', aim = 0, step = null, row = 0 }) {
   const s = sideOf(p.team), from = ballPos(m), other = 1 - p.team;
   act(m, p, m.contact?.dive ? 'dive' : kind); if (m.touches === 0) m.blocker = -1;
   m.touches++; m.lastSeat = p.seat;
@@ -186,17 +192,19 @@ function touch(m, p, kind, { q, power = 0.7, leaping = false, e = 0, label = '',
     plan(m, p.team, 'spike'); guard(m, other, x);
   } else if (leaping) {
     // Soft drops short, normal goes deep, hard is so fast that hardly anybody digs it. Bad timing costs a part of the power.
-    const force = clamp(power, 0, 1) * lerp(0.6, 1, q), deep = step === 'soft' ? lerp(0.3, 0.44, m.random()) : lerp(0.52, 0.84, m.random());
+    const force = Math.min(1.25, clamp(power, 0, 1) * lerp(0.6, 1, q) + (step === 'soft' ? 0 : 0.25 * fire(p))), deep = step === 'soft' ? lerp(0.3, 0.44, m.random()) : lerp(0.52, 0.84, m.random());
     const lx = aim ? aim * 3.3 : Math.abs(e) < 0.3 ? openLane(m, p.team, deep) : Math.sign(e) * lerp(0.8, 3.3, Math.abs(e)) * (p.left ? -1 : 1); // early is across the body, for either hand
     if (q < 0.4 && m.random() < 0.3) return netted(m, p, from);
-    const b = fly(m, from, overTo(m, p.team, deep, lx + gauss(m) * (1 - q)), lerp(1, 0.5, force) * (1 - 0.35 * heat(m)), { over: true });
-    b.hot = +force.toFixed(2); b.mine = active(p);
-    crossOver(m, other, clamp(0.25 + force * 0.8, 0, 1)); b.aim = aim * s; tryBlock(m, b, from);
+    const to = overTo(m, p.team, deep, lx + gauss(m) * (1 - q)), b = fly(m, from, to, lerp(1, 0.5, force) * (1 - 0.35 * heat(m)) * ease(m, other, to), { over: true });
+    b.hot = +Math.min(1, force).toFixed(2); b.mine = active(p);
+    crossOver(m, other, clamp(0.25 + force * 0.8 + surprise(m, p, step), 0, 1)); b.aim = aim * s; tryBlock(m, b, from);
   } else {
     fly(m, from, overTo(m, p.team, lerp(0.55, 0.85, m.random()), gauss(m) * 2.2 + e), 1.5, { over: true }); crossOver(m, other, 0.05);
   }
-  emit(m, 'hit', { seat: p.seat, dive: p.act === 'dive', kind: kind === 'spike' && !leaping ? 'over' : kind, q: +q.toFixed(2), label, ...(step && { step }), x: from.x, y: from.y, z: from.z });
+  emit(m, 'hit', { seat: p.seat, dive: p.act === 'dive', kind: kind === 'spike' && !leaping ? 'over' : kind, q: +q.toFixed(2), label, ...(step && { step }), ...(row > 1 && { row }), x: from.x, y: from.y, z: from.z });
 }
+/** The same spike again is expected; another one is harder to dig. */
+function surprise(m, p, step) { const was = p.spiked; p.spiked = step; return active(p) && was && was !== step ? 0.15 : 0; }
 function crossOver(m, side, hard) { m.touches = 0; m.lastSeat = -1; plan(m, side, 'bump', hard); }
 function netted(m, p, from) {
   const s = sideOf(p.team); fly(m, from, { x: from.x, y: 1.6, z: s * 0.2 }, 0.22); m.ball.vz *= 0.25; m.ball.net = true;
@@ -231,7 +239,8 @@ function toServe(m, side) {
 }
 function serve(m, p, power, spin = 0) {
   const up = leapHeight(p, m.time), air = up > 0.12, s = sideOf(p.team), from = { x: p.x - s * (p.left ? -1 : 1) * 0.1, y: air ? 1.95 + up : 1.7, z: p.z - s * 0.45 }; p.setup = null; act(m, p, 'serve'); m.phase = 'rally'; m.phaseAt = m.time;
-  fly(m, from, overTo(m, p.team, lerp(0.42, 0.86, clamp(power, 0, 1)), clamp(gauss(m) * (spin ? 0.8 : 1.8) + spin * 2.6, -3.3, 3.3)), lerp(1.95, 1.4, clamp(power, 0, 1)) * (air ? 0.82 : 1), { over: true });
+  const to = overTo(m, p.team, lerp(0.42, 0.86, clamp(power, 0, 1)), clamp(gauss(m) * (spin ? 0.8 : 1.8) + spin * 2.6, -3.3, 3.3));
+  fly(m, from, to, lerp(1.95, 1.4, clamp(power, 0, 1)) * (air ? 0.82 : 1) * ease(m, 1 - p.team, to), { over: true });
   crossOver(m, 1 - p.team, (air ? 0.2 : 0.08) + 0.25 * clamp(power, 0, 1));
   emit(m, 'hit', { seat: p.seat, kind: 'serve', q: clamp(power, 0, 1), label: air ? 'Jump serve!' : SERVES[stepOf(power)], step: stepOf(power), x: from.x, y: from.y, z: from.z });
   if (active(p)) emit(m, 'feel', { id2: p.id, kind: power >= 0.8 ? 'good' : 'hit', say: air ? 'Jump serve!' : SERVES[stepOf(power)] });
@@ -246,7 +255,7 @@ function award(m, side, reason) {
 // ---------- people ----------
 const personOf = (m, id) => m.players.find((p) => p.human && !p.bot && p.id === id);
 const heard = (m, lagSec) => m.time - clamp(+lagSec || 0, 0, 0.5);
-export const windowOf = (m) => m.level.window * (m.contact?.dive ? 0.75 : 1); // a dive leaves less time
+export const windowOf = (m) => m.level.window * (m.contact?.dive ? 0.75 : 1) * (1 + HELP.window * (m.contact?.help ?? 0)); // a dive leaves less time
 
 /** What a swing at `ts` is, without doing anything: 'serve', 'setup' (the arm on its way), 'early', 'hit', or null. Also for a friend's screen. */
 export function reading(m, p, msg, ts) {
@@ -280,7 +289,7 @@ export function swing(m, id, msg = {}, lagSec = 0) {
   if (k.hit && (Math.abs(err) >= Math.abs(k.hit.e) * W || (k.kind === 'spike' && power < k.hit.power * 0.8))) return null;
   const e = clamp(err / W, -1, 1), leaping = k.kind === 'spike' && jumped > LEAP.first - Math.max(0, err) && jumped < LEAP.counts;
   const q = clamp(1 - 0.6 * e * e, 0.2, 1), good = Math.abs(e) < 0.3;
-  const step = leaping ? stepOf(power) : null, label = k.kind === 'spike' ? (leaping ? (good && step === 'normal' ? 'Perfect spike!' : SPIKES[step]) : 'Over!') : k.dive ? 'What a save!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
+  const step = leaping ? stepOf(power) : null, label = k.kind === 'spike' ? (leaping ? (good && step === 'normal' ? 'Perfect spike!' : step === 'normal' && Math.abs(p.leapAim ?? 0) >= LINE ? 'Line spike!' : SPIKES[step]) : 'Over!') : k.dive ? 'What a save!' : good ? 'Perfect!' : e < 0 ? 'A bit early' : 'A bit late';
   k.hit = { at: m.time, q, power, e, leaping, label, step, aim: leaping ? p.leapAim ?? 0 : 0 }; // turned to at the jump: the swing itself twists the arm
   if (m.time >= k.t) play(m);
   return 'hit';
@@ -304,7 +313,9 @@ export function leap(m, id, lagSec = 0, turn = 0, soft = false) {
 }
 function play(m) {
   const k = m.contact, p = m.players[k.seat], h = k.hit;
-  touch(m, p, k.kind, h); if (p.human) emit(m, 'feel', { id2: p.id, kind: h.q > 0.8 ? 'good' : 'hit', say: h.label });
+  if (h.saved) missed(p, m.mode === 'hard'); else h.row = counts(p, Math.abs(h.e) < 0.3 ? 'perfect' : Math.abs(h.e) < 0.65 ? 'good' : 'poor');
+  const row = Math.abs(h.e) < 0.3 ? h.row ?? 0 : 0; // said only when it grows
+  touch(m, p, k.kind, { ...h, row }); if (p.human) emit(m, 'feel', { id2: p.id, kind: h.q > 0.8 ? 'good' : 'hit', say: h.label, row });
 }
 
 export function step(m, dt) {
@@ -349,7 +360,8 @@ function tick(m, dt) {
       }
     } else if (k.hit && m.time >= k.t) { play(m); return; }
     else if (k.reach && m.time > k.t + waitOf(m, p, k.dive ? 0.75 : 1)) {
-      if (m.mode === 'easy' && k.kind !== 'spike') { k.hit = { q: 0.35, power: 0.4, e: 0, leaping: false, label: 'Saved!' }; play(m); return; } // easy: the body gets in the way
+      if (m.mode === 'easy' && k.kind !== 'spike') { k.hit = { q: 0.35, power: 0.4, e: 0, leaping: false, label: 'Saved!', saved: true }; play(m); return; } // easy: the body gets in the way
+      missed(p, m.mode === 'hard');
       const b = m.ball; b.t0 = m.time - along(b, m.time); b.slowAt = null; m.contact = null;
       emit(m, 'whiff', { seat: k.seat, kind: k.kind, label: 'Missed it!', x: k.x, y: k.y, z: k.z });
     } else if (!k.reach && m.time > k.t) { act(m, p, 'dive'); m.contact = null; }
@@ -376,7 +388,7 @@ export const teamName = (m, t) => { const people = team(m, t).filter((p) => p.hu
 
 // ---------- watching screens ----------
 const r3 = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
-const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches', 'tossed'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt', 'slowK', 'hot', 'win'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive'];
+const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches', 'tossed'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt', 'slowK', 'hot', 'win'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive', 'help'];
 const some = (o, keys) => o && Object.fromEntries(keys.map((f) => [f, r3(o[f])]));
 export const pack = (m) => ({ t: r3(m.time), ...some(m, KEEP), score: [...m.score], ball: some(m.ball, FLIGHT), k: some(m.contact, CONTACT) && { ...some(m.contact, CONTACT), hit: Boolean(m.contact.hit) },
   p: m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, r3(p.leapAt), p.act, r3(p.actAt)]), ev: m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel') });
