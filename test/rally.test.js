@@ -309,3 +309,26 @@ test('a computer that wins is never announced as if the player had won', async (
   assert.match(pointCall(friends, 1, 'Winner'), /^Winner for (Josh|Moos)!$/);
   assert.match(endWords(friends), /^(Josh|Moos) wins!$/);
 });
+
+test('tennis: the phone says how long ago the hand was fastest, so an even swing goes straight and an early one across, for either hand and end', async () => {
+  const R = await import('../js/sports/rally-core.js'), { MotionDetector } = await import('../js/motion.js'), { STROKES, act, random } = await import('./arm-model.js'), { cleanInput } = await import('../js/arcade.js'), { rng } = await import('../js/scene-util.js');
+  for (const handed of ['right', 'left']) for (const name of ['forehand', 'backhand']) for (let i = 0; i < 4; i++) { // told within 12 ms of the truth, whatever the detector waited
+    const s = STROKES.tennis[name], p = act(s, random(i + 3), { left: handed === 'left' }), d = new MotionDetector({ kind: 'racket', sport: 'tennis', handed }); d.expect(null, s.side); let at = null;
+    for (const x of p.samples) { const e = d.push(x); if (e && !e.setup) at ??= x.t - 5000 - cleanInput({ ...e, ago: d.ago }, ['racket']).ago; }
+    assert.ok(Math.abs(at - p.hit.at) < 12, `${handed} ${name}: ${at - p.hit.at}`);
+  }
+  for (const handed of ['right', 'left']) for (const seat of [0, 1]) {
+    const land = (e) => {
+      const me = { id: 'p0', name: 'A', connected: true, handed }, you = { id: 'p1', name: 'B', connected: true }, m = R.createMatch({ sportId: 'tennis', mode: 'versus', players: seat ? [you, me] : [me, you], random: rng(5) });
+      m.server = 1 - seat; m.receiver = seat; for (let i = 0; i < 4000; i++) {
+        R.step(m, 1 / 120); if (m.phase === 'serve' && m.server === 1 - seat && Math.abs((R.tossTime(m) ?? 9) - 0.72) < 0.01) R.swing(m, 'p1', { side: 'over', power: 0.6 }, 0);
+        const k = m.contact; if (k?.seat !== seat || m.phase !== 'rally' || m.time < k.t + e * R.windowOf(m) + 0.025) continue;
+        const id = m.shot.id, s = seat ? -1 : 1, base = R.shotPos(m.shot, k.t).x * s * 0.3; R.swing(m, 'p0', { side: k.high ? 'over' : k.fore ? 'fore' : 'back', power: 0.7 }, 0.025);
+        while (m.shot.id === id) R.step(m, 1 / 120); return { x: m.shot.events.find((x) => x.type === 'bounce').x * s - base, across: -k.side };
+      }
+      return assert.fail('no ball');
+    };
+    const early = land(-0.45), even = land(0), late = land(0.45);
+    assert.ok(Math.abs(even.x) < 0.3, `${even.x}`); assert.ok(early.x * early.across > 1 && late.x * late.across < -1, `${handed} ${seat}: ${early.x} ${late.x}`);
+  }
+});

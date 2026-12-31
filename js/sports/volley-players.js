@@ -19,7 +19,7 @@ const POSES = {
   spike: (h) => ({ main: [h * 0.12, 1.92, 0.35], off: [-h * 0.3, 1.1, 0.25], lean: 0.12, low: 0, turn: -h * 0.2, look: -0.2 }),
   after: (h) => ({ main: [-h * 0.12, 0.8, 0.5], off: [-h * 0.42, 0.95, 0.1], lean: 0.35, low: 0.1, turn: -h * 0.45 }),
   block: (h) => ({ main: [h * 0.24, 1.96, 0.26], off: [-h * 0.24, 1.96, 0.26], lean: 0, low: 0, look: -0.2 }),
-  toss: (h) => ({ main: [h * 0.45, 1.45, -0.25], off: [-h * 0.12, 1.02, 0.45], lean: 0.02, low: 0, turn: h * 0.35 }),
+  toss: (h) => ({ main: [h * 0.45, 1.45, -0.25], off: [-h * 0.72, 1.36, 0.2], lean: 0.02, low: 0, turn: h * 0.35 }),
   dive: (h) => ({ main: [h * 0.12, 0.95, 0.75], off: [-h * 0.12, 0.95, 0.75], lean: 1.0, low: 0.75 }),
   joy: (h, t) => ({ main: [h * 0.45, 1.85 + Math.sin(t * 13) * 0.08, 0.08], off: [-h * 0.45, 1.85 - Math.sin(t * 13) * 0.08, 0.08], lean: 0, low: 0 }),
   sad: (h) => ({ main: [h * 0.36, 0.6, 0.12], off: [-h * 0.36, 0.6, 0.12], lean: 0.32, low: 0.05, look: 0.35 }),
@@ -37,7 +37,7 @@ export class VolleyPlayer {
     this.phase = p.seat * 1.7; this.run = 0; this.cur = null; this.yaw = p.team === 0 ? Math.PI : 0;
   }
   /** contact: what this player is about to do, or null. blocking: waiting at the net. mood: 1 cheer, -1 sad. */
-  update(p, { time, dt, contact = null, serving = false, blocking = false, mood = 0 }) {
+  update(p, { time, dt, contact = null, serving = false, toss = 0, blocking = false, mood = 0 }) {
     const c = this.char, s = p.team === 0 ? 1 : -1, h = p.left ? 1 : -1, speed = Math.hypot(p.vx, p.vz), since = time - p.actAt, up = leapHeight(p, time);
     this.run += (clamp(speed / 4, 0, 1) - this.run) * damp(12, dt); this.phase += dt * (4 + speed * 2.6);
     const st = Math.sin(this.phase), run = this.run;
@@ -47,7 +47,7 @@ export class VolleyPlayer {
     this.by = (this.by ?? 0) + ((live && !mood ? bodyTurn(live, -h) : 0) - (this.by ?? 0)) * damp(26, dt);
     if (live) { goal.main = armPose(seenFrom(live, this.by * 0.65), -h).pos; goal.turn = -this.by * 0.35; goal.low += Math.max(0, -live.y - 0.2) * 0.3; sharp = 45; }
     if (blocking) goal = blend(goal, POSES.block(h), up > 0.05 ? 1 : live ? 0 : 0.55);
-    if (serving) goal = live ? { ...goal, off: POSES.toss(h).off } : POSES.toss(h);
+    if (serving) { goal = live ? { ...goal, off: POSES.toss(h).off } : POSES.toss(h); goal.off = between(goal.off, [-h * 0.3, 1.9, 0.3], toss); } // the free hand holds the ball, then follows it up
     if (contact) { const k = smooth(0.5, 0.15, contact.t - time); goal = blend(goal, contact.dive ? POSES.dive(h) : POSES[`${contact.kind}0`](h), live && contact.kind === 'spike' ? k * 0.5 : k); }
     if (since < 0.55 && p.act) {
       const hit = { bump: 'bump', set: 'set', spike: 'spike', serve: 'spike', block: 'block', dive: 'dive' }[p.act], out = smooth(0.32, 0.55, since), swung = p.act === 'spike' || p.act === 'serve';

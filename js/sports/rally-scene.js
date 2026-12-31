@@ -125,10 +125,12 @@ export function createRallyScene(canvas, match, { view = null, here = () => null
     const { shot, contact: k } = match, live = match.phase === 'rally' && shot;
     const land = live && shot.events.filter((e) => e.type === 'bounce')[shot.landing || 0], u = live ? match.time - shot.t0 : 0;
     const person = live && match.players[1 - shot.team === 0 ? 0 : 1] && match.players.some((p) => p.team !== shot.team && p.human && !p.bot);
-    const show = !!land && u < land.u && person && shot.events[0].type !== 'net';
+    // A person's own shot is marked too, in their colour: early and late swings are how they aim, so they see at once where it goes.
+    const by = live && match.players[shot.by], own = !!(by?.human && !by.bot);
+    const show = !!land && u < land.u && (person || own) && shot.events[0].type !== 'net';
     mark.visible = dot.visible = show;
     if (show) {
-      const col = shot.good ? 0xffffff : 0xff4d4d, s = 1 + 0.9 * (1 - clamp(u / land.u, 0, 1));
+      const col = !shot.good ? 0xff4d4d : own ? by.color : 0xffffff, s = (own && !c.top ? 1.5 : 1) + 0.9 * (1 - clamp(u / land.u, 0, 1));
       for (const m of [mark, dot]) { m.position.set(land.x, land.y - c.r + 0.035, land.z); m.material.color.set(col); } mark.scale.setScalar(s);
     }
     const p = k && match.players[k.seat], on = !!(live && p?.human && !p.bot && !(p.swing && p.swing.t >= shot.t0 && Math.abs(p.swing.at - k.t) < 0.4));

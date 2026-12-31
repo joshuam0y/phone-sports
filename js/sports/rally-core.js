@@ -455,7 +455,8 @@ function humanHit(m, p, msg, err) {
   const q = clamp(1 - 0.62 * e * e - (match ? (clean ? -0.05 : 0) : 0.13) - Math.max(0, k.stress - 0.75) * 0.5, 0.05, 1);
   const pw = clamp(+msg.power || 0, 0.15, 1.1) * (match ? 1 : 0.9), lift = clamp(+msg.lift || 0, -1, 1), spin = clamp(+msg.spin || 0, -1, 1);
   // Early pulls the ball across the body; late sends it the other way.
-  const aim = k.side * Math.sign(e) * Math.abs(e) ** 0.8;
+  // An overhead goes by the hand that hits it, whichever side of the head the ball came down on.
+  const aim = (k.high ? (p.left ? -1 : 1) : k.side) * Math.sign(e) * Math.abs(e) ** 0.8;
   let lx = clamp(s * from.x * 0.3, -half * 0.4, half * 0.4) + aim * half * 0.8;
   lx = clamp(lx, -half * 0.92, half * 0.92);
   let depth = lerp(0.52, 0.84, Math.min(1, pw)) + 0.05 * lift, T = lerp(c.slow, c.fast, Math.min(1, pw) * (0.6 + 0.4 * q)), kind = 'drive';

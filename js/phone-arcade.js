@@ -275,7 +275,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     const active = ready();
     const event = active?.push(AIMS.includes(active?.kind) && orientation ? { ...s, orientation } : s);
     if (event && holding !== null) { holding = null; paintHold(); } // threw it with the thumb still down
-    if (active?.leapt?.() && play?.leap) { send({ t: 'leap' }); say(play.stroke === 'under' ? 'Up!' : 'Jump!'); navigator.vibrate?.(20); }
+    const up = active?.leapt?.();
+    if (up === 'soft' && play?.leap) send({ t: 'leap', soft: true }); // a jump only if the ball is near, which the big screen knows
+    else if (up && play?.leap) { send({ t: 'leap' }); say(play.stroke === 'under' ? 'Up!' : 'Jump!'); navigator.vibrate?.(20); }
     if (event) swung(event);
     drifted();
     if (detector?.kind === 'steer') pad.moved(detector, performance.now());
@@ -323,7 +325,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   function swung(event) {
     if (event.t !== 'racket' && event.t !== 'bat' && !play?.yourTurn) { aiming(null); return; } // warming up
     aimed = false; // the shot ends the aim
-    const msg = { ...Object.fromEntries(Object.entries(event).map(([k, v]) => [k, round(v)])), seq: nextSeq() };
+    const msg = { ...Object.fromEntries(Object.entries(event).map(([k, v]) => [k, round(v)])), ...(event.t === 'racket' && detector?.ago > 0 && { ago: Math.round(detector.ago) }), seq: nextSeq() };
     send(msg);
     if (event.setup) return; // only getting ready on the other side
     const power = event.power ?? 0.6;

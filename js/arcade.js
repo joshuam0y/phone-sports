@@ -33,7 +33,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1), ...(Number.isFinite(msg.tilt) && { tilt: between(msg.tilt, -1, 1) }) } : null;
   if (msg?.t === 'hunt') return inputs.includes('hunt') ? { t: 'hunt', x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null;
   if (msg?.t === 'cast' || msg?.t === 'jerk') return inputs.includes('rod') && Number.isFinite(msg.power) ? { t: msg.t, power: between(msg.power, 0, 1.1) } : null;
-  if (msg?.t === 'leap') return inputs.includes('racket') || inputs.includes('shoot') ? { t: 'leap' } : null;
+  if (msg?.t === 'leap') return inputs.includes('racket') || inputs.includes('shoot') ? { t: 'leap', ...(msg.soft === true && { soft: true }) } : null;
   if (msg?.t === 'guard') return inputs.includes('box') ? { t: 'guard', on: msg.on === true } : null;
   if (msg?.t === 'blade') return inputs.includes('sword') ? { t: 'blade', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1), f: between(msg.f, -1, 1) } : null;
   if (msg?.t === 'bow' && inputs.includes('bow')) return { t: 'bow', ...pointing(msg) };
@@ -41,7 +41,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   if (!inputs.includes(msg?.t) || !Number.isFinite(msg.power)) return null;
   const power = between(msg.power, 0, 1.1), spin = between(msg.spin, -1, 1), lift = between(msg.lift, -1, 1);
   switch (msg.t) {
-    case 'racket': return ['fore', 'back', 'over'].includes(msg.side) ? { t: 'racket', power, side: msg.side, lift, spin } : null;
+    case 'racket': return ['fore', 'back', 'over'].includes(msg.side) ? { t: 'racket', power, side: msg.side, lift, spin, ...(Number.isFinite(msg.ago) && { ago: between(msg.ago, 0, 80) }), ...(['low', 'on', 'down', 'up'].includes(msg.go) && { go: msg.go }) } : null;
     case 'bat': return { t: 'bat', power, lift };
     case 'throw': return { t: 'throw', power, spin, ...(Number.isFinite(msg.x) && Number.isFinite(msg.y) && { x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) }) };
     case 'bowl': return { t: 'bowl', power, spin, angle: between(msg.angle, -1, 1) };
