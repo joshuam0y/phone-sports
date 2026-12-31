@@ -105,7 +105,7 @@ export function createDonkeyScene(canvas, { players }) {
     const kind = f.animal ?? 0;
     if (kind !== shownKind) { shownKind = kind; board.material.map = arts[kind]; board.material.needsUpdate = true; }
     const blind = f.ph === 'spin' || f.ph === 'blind';
-    dark.material.opacity += ((blind ? 0.94 : 0) - dark.material.opacity) * Math.min(1, dt * 6);
+    dark.material.opacity += ((blind ? 1 : 0) - dark.material.opacity) * Math.min(1, dt * 6);
     spin = f.ph === 'spin' ? spin + dt * 5 : 0;
     dark.rotation.z = board.rotation.z = f.ph === 'spin' ? Math.sin(spin) * 0.25 : board.rotation.z * 0.9;
 

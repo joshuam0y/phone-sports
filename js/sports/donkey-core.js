@@ -30,7 +30,7 @@ export function createDonkey(options) {
     for (const p of players) {
       p.stuck = false; // the pin itself stays where the phone points
     }
-    g.event('look', `Round ${g.round}: look at ${g.animal().name}!`); g.go('look');
+    g.event('look', ''); g.go('look');
   }
   function stick(p, auto = false) {
     if (p.stuck) return;
@@ -64,9 +64,9 @@ export function createDonkey(options) {
 
   g.update = (dt) => {
     dt = g.tick(dt);
-    if (g.phase === 'intro') { if (g.time >= TIMES.intro) { g.event('look', `Round ${g.round}: look at ${g.animal().name}!`); g.go('look'); } return; }
+    if (g.phase === 'intro') { if (g.time >= TIMES.intro) { g.event('look', ''); g.go('look'); } return; }
     if (g.phase === 'look' && g.time >= TIMES.look) { g.event('blind', 'Lights off!'); g.go('spin'); }
-    else if (g.phase === 'spin' && g.time >= TIMES.spin) { g.event('go', 'Where does the tail go?'); g.go('blind'); }
+    else if (g.phase === 'spin' && g.time >= TIMES.spin) { g.event('go', ''); g.go('blind'); }
     else if (g.phase === 'blind') blindStep();
     else if (g.phase === 'reveal') {
       const each = players.length > 4 ? TIMES.revealEach * 0.75 : TIMES.revealEach;
@@ -85,6 +85,6 @@ export function createDonkey(options) {
     stuck: players.flatMap((p, i) => p.pins.map((q) => [i, ...q])),
     pts: players.map((p) => p.roundPts ?? 0),
   });
-  begin(); g.go('intro'); g.event('look', `Round 1: look at ${g.animal().name}!`);
+  begin(); g.go('intro'); g.event('look', '');
   return g;
 }
