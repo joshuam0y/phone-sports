@@ -19,6 +19,7 @@ import { NOBODY_PLAYING, activePlayers, nobodyPlaying, golfStep, startGolfRound,
 import { createScene } from './scene.js';
 import { createArcade } from './arcade.js';
 import { groupVotes, sportById } from './catalog.js';
+import { familyOf, spotOf } from './groups.js';
 import { createLobby } from './lobby.js';
 import { popular } from './plaza.js';
 import { createPractice } from './plaza-practice.js';
@@ -159,6 +160,7 @@ const votes = createVoteRoom({
   onRound(sport, mode, options) { party.chosen(sport, mode, options); if (!party.needsVote) toast(party.programme, 5000); start(); },
   onCancel(inTour) { if (inTour) party.stop(); },
 });
+let walked = null;    // the game somebody picked by walking to its spot; from the menu it is null
 let teamOrder = [];   // ids in the order the players were put into teams, see teams.js
 let brief = null;     // the get-ready screen: {n, sport, mode, keys, tip, until, tried and ready: Sets of ids, known: ids that had the lesson before}
 let briefSeen = null; // on a watching screen: what the host said about it
@@ -361,6 +363,7 @@ function handleInput(id, msg, link) {
   if (msg.t === 'try') { if (brief && msg.n === brief.n && moveOf(msg.move) && !sender?.sitOut) { brief.trying.set(id, msg.move); changed(); } return; }
   if (msg.t === 'line' && typeof msg.on === 'boolean') { if (msg.on) liningUp.set(id, performance.now() + 3000); else liningUp.delete(id); paintX(); sendSnapshot(); return; }
   if (votes.input(id, msg, id === leader)) return;
+  if (msg.t === 'pick' && id === leader) walked = null; // chosen in the menu: nothing to ask
   if (msg.t === 'line') { if (brief && !sender?.sitOut) readyCard.dot(sender, msg.x, msg.y); return; }
   if (msg.t === 'notYet') { if (id === leader && brief) { brief = null; changed(); } return; }
   if (brief && ['practice', 'range'].includes(msg.t)) return;
@@ -612,7 +615,8 @@ function start(decided = false) {
   if (cannotStart()) return;
   if (party.needsVote) { const t = party.view(); votes.round(t.sports, t.total); return; }
   if (brief && !mayStart()) return; // everybody tries it first
-  if (!brief && !decided && !party.view() && arcade.menu && groupVotes(sportById(arcade.menu.sport), students().length)) { // friends vote on how to play, or on the track; a battle has a place of its own
+  if (!brief && !decided && !party.view() && arcade.menu && walked === arcade.menu.sport && familyOf(walked) && votes.which(walked)) return;
+  if (!brief && !decided && !party.view() && arcade.menu && (groupVotes(sportById(arcade.menu.sport), students().length) || (students().length > 1 && familyOf(arcade.menu.sport)))) { // friends vote on how to play, or on the track; a battle has a place of its own
     const { sport, options } = arcade.plan();
     if (options?.way !== 'battle' && votes.ways(sport, options)) return;
   }
@@ -1116,7 +1120,7 @@ function frame(now) {
       let moved = false;
       if (!party.view() && !brief && !votes.on) { // the game most people walk to is the one that is picked
         const standing = activePlayers(game.players).filter((p) => p.connected).map((p) => [p.id, lobby.plaza.near(p.id)]), key = standing.map(([, s]) => s).filter(Boolean).sort().join();
-        if (key !== standKey) { standKey = key; const want = popular(standing, leader, arcade.menu.sport); if (want && want !== arcade.menu.sport) arcade.pick(want); }
+        if (key !== standKey) { standKey = key; const want = popular(standing, leader, arcade.menu.sport); if (want) { walked = want; if (want !== spotOf(arcade.menu.sport)) arcade.pick(want); else walked = arcade.menu.sport; } }
       }
       for (const p of game.players) moved = practicing.place(p.id, party.view() ? null : lobby.plaza.near(p.id)) || moved;
       if (practicing.active) {
@@ -1129,7 +1133,7 @@ function frame(now) {
       const key = game.players.map((p) => JSON.stringify(practicing.view(p.id))).join('|');
       if (moved || key !== practiceKey) { practiceKey = key; if (moved) changed(); }
     }
-    lobby.frame(dt, { selected, choosing: !tour, ceremony: trophy ? tour.list.map((p) => ({ ...p, id: realId(p.id) })) : null, relaxed, practicing: watching ? null : practicing });
+    lobby.frame(dt, { selected: selected && spotOf(selected), choosing: !tour, ceremony: trophy ? tour.list.map((p) => ({ ...p, id: realId(p.id) })) : null, relaxed, practicing: watching ? null : practicing });
     keepSending(dt);
     heart.next();
     return;

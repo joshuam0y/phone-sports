@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { spotOf } from '../js/groups.js';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { CATALOG } from '../js/catalog.js';
@@ -64,7 +65,7 @@ function checkFacing(all, camera) {
 test('every park sign faces the shared camera and keeps turning toward it', () => {
   const built = build();
   const initial = signsOf(built);
-  assert.equal(initial.length, CATALOG.length + HOOD_GATES.length + built.spots.filter((s) => !CATALOG.some((q) => q.id === s.id)).length);
+  assert.equal(initial.length, CATALOG.filter((s) => spotOf(s.id) === s.id).length + HOOD_GATES.length + built.spots.filter((s) => !CATALOG.some((q) => q.id === s.id)).length);
   checkFacing(initial, { x: 0, z: 38 });
   for (const camera of [{ x: 0, y: 20, z: 38 }, { x: -30, y: 12, z: 30 }, { x: 32, y: 12, z: 28 }, { x: -10, y: 18, z: -5 }, { x: 20, y: 10, z: 5 }]) {
     built.sports.update(camera); built.hoods.update(camera);

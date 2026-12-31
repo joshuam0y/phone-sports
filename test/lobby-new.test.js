@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FOUNTAIN, HOODS, cameraGroup, createPlaza, planPark, solidsOf } from '../js/plaza.js';
-import { GROUPS } from '../js/groups.js';
+import { FAMILIES, GROUPS, spotOf } from '../js/groups.js';
 import { WINGS } from '../js/plaza-size.js';
 import { PITCH } from '../js/playground.js';
 import { CATALOG, groupMode } from '../js/catalog.js';
@@ -14,10 +14,12 @@ const inside = (x, z) => WINGS.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && 
 test('the park has five neighbourhoods, the same as in the menu, each a short straight walk from the fountain', () => {
   const spots = planPark(ids);
   const hood = (id) => spots.find((s) => s.id === id)?.hood;
-  for (const h of HOODS) for (const id of h.sports) assert.equal(hood(id), h.id, id);
+  for (const h of HOODS) for (const id of h.sports) assert.equal(hood(spotOf(id)), h.id, id);
+  for (const f of FAMILIES) { assert.equal(spots.filter((s) => f.sports.includes(s.id)).length, 1, `${f.name} is one spot`); assert.equal(spots.find((s) => s.id === f.sports[0]).name, f.name); }
+  assert.ok(spots.length <= 14 && spots.every((s) => Math.hypot(s.x, s.z) < 26), 'a small park');
   assert.equal(hood('volleyball'), 'nets'); assert.equal(hood('boxing'), 'aim'); assert.equal(hood('karts'), 'run'); assert.equal(hood('golf'), 'ball');
   for (const h of HOODS) assert.ok(spots.filter((s) => s.hood === h.id).length <= 6, 'few games in one area');
-  for (const id of ['track', 'fishing', 'hunting']) {
+  for (const id of ['track', 'hunting']) {
     const s = spots.find((q) => q.id === id); assert.equal(s.soon, !ids.includes(id));
     assert.equal(planPark(ids.filter((x) => x !== id)).find((q) => q.id === id).soon, true, id + ' coming soon when not in the catalog');
   }

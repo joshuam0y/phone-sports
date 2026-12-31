@@ -41,25 +41,25 @@ function paintGround(spots) {
     c.lineWidth = width;
     for (const h of HOODS) { // one wide way to every area, a round floor there, and a short path to each game
       const [x, z] = h.at;
-      c.lineWidth = width + 1.8; c.beginPath(); c.moveTo(0, 0); c.lineTo(x, z); c.stroke();
+      c.lineWidth = width + 0.8; c.beginPath(); c.moveTo(0, 0); c.lineTo(x, z); c.stroke();
       c.lineWidth = width - 0.4; for (const sp of spots) if (sp.hood === h.id) { c.beginPath(); c.moveTo(x, z); c.lineTo(sp.x, sp.z); c.stroke(); }
-      c.beginPath(); c.arc(x, z, 3.6 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(x, z, 2.6 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
     }
     c.lineWidth = width + 1.4;
     c.beginPath(); c.moveTo(0, 3); c.lineTo(0, 30); c.stroke();
     c.beginPath(); c.arc(0, 0, 4.5 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
   };
   for (const h of HOODS) { // sand under the beach, the area's own colour under the others
-    const [x, z] = h.at, sand = h.id === 'nets', wash = sand ? '#f3dcae' : AREA_COLOR[h.id], g = c.createRadialGradient(x, z, 6, x, z, 13.5);
+    const [x, z] = h.at, sand = h.id === 'nets', wash = sand ? '#f3dcae' : AREA_COLOR[h.id], g = c.createRadialGradient(x, z, 4, x, z, 9);
     g.addColorStop(0, wash + (sand ? 'ff' : '80')); g.addColorStop(0.8, wash + (sand ? 'f0' : '60')); g.addColorStop(1, `${wash}00`);
-    c.fillStyle = g; c.beginPath(); c.arc(x, z, 13.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = g; c.beginPath(); c.arc(x, z, 9, 0, Math.PI * 2); c.fill();
   }
   roads(3.3, edge); roads(3, stone);
   for (const h of HOODS) { // each area has its own colour in the middle, and round every game
     const [x, z] = h.at, color = AREA_COLOR[h.id];
-    c.fillStyle = `${color}66`; c.beginPath(); c.arc(x, z, 3.2, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#ffffffb0'; c.lineWidth = 0.16; c.beginPath(); c.arc(x, z, 2.7, 0, Math.PI * 2); c.stroke();
-    for (const s of spots) if (s.hood === h.id) { c.fillStyle = `${color}40`; c.beginPath(); c.arc(s.x, s.z, 3.3, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = `${color}66`; c.beginPath(); c.arc(x, z, 2.2, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#ffffffb0'; c.lineWidth = 0.16; c.beginPath(); c.arc(x, z, 1.8, 0, Math.PI * 2); c.stroke();
+    for (const s of spots) if (s.hood === h.id) { c.fillStyle = `${color}40`; c.beginPath(); c.arc(s.x, s.z, 2.7, 0, Math.PI * 2); c.fill(); }
   }
   for (const s of spots) { c.save(); c.translate(s.x, s.z); c.rotate(-s.turn); pieceFor(s.id).paint(c, s.color); c.restore(); }
   paintYard(c);
@@ -72,7 +72,7 @@ function paintGround(spots) {
 const TROPHY_ICON = '<circle cx="32" cy="32" r="24" fill="#ffc928"/>';
 /** `view` is what js/scene.js returns. plaza: from js/plaza.js, for the spots. */
 export function createPlazaScene(view, plazaSpots) {
-  const spots = plazaSpots.map((s) => { const sport = CATALOG.find((q) => q.id === s.id); return sport ? { ...s, name: sport.name, color: sport.color, icon: sport.icon } : { ...s, icon: s.icon ?? TROPHY_ICON }; });
+  const spots = plazaSpots.map((s) => { const sport = CATALOG.find((q) => q.id === s.id); return sport ? { ...s, name: s.name ?? sport.name, color: sport.color, icon: sport.icon } : { ...s, icon: s.icon ?? TROPHY_ICON }; });
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(HORIZON, 60, 420);
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 1500);
@@ -155,15 +155,20 @@ export function createPlazaScene(view, plazaSpots) {
     scene.add(m); return m;
   };
   const near = [[], []], wood = [[], []];
-  for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (i / 45 - 0.5) * 4.3, q = 1.24 + r() * 0.28; near[i % 3 === 1 && Math.abs(i - 22) > 9 ? 1 : 0].push([Math.cos(a) * 38 * q, Math.max(-46, Math.sin(a) * 28 * (q + 0.16)), i % 3 ? 4.2 + r() * 1.6 : 8 + r() * 3]); }
+  for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + (i / 45 - 0.5) * 4.3, q = 1.24 + r() * 0.28; near[i % 3 === 1 && Math.abs(i - 22) > 9 ? 1 : 0].push([Math.cos(a) * 30 * q, Math.max(-46, Math.sin(a) * 26 * (q + 0.16)), i % 3 ? 4.2 + r() * 1.6 : 8 + r() * 3]); }
   for (let i = 0; i < 190; i++) { const a = r() * 6.283, d = 65 + r() * 55; if (Math.sin(a) > 0.55 || Math.sin(a) * d < -44) continue; wood[r() < 0.5 ? 0 : 1].push([Math.cos(a) * d * 1.15, Math.sin(a) * d, 6 + r() * 6]); }
-  for (const list of near) for (let i = list.length - 1; i >= 0; i--) if (HOODS.some((h) => Math.hypot(list[i][0] - h.at[0], list[i][1] - h.at[1]) < 15)) list.splice(i, 1); // none in the middle of an area
+  for (const list of near) for (let i = list.length - 1; i >= 0; i--) if (HOODS.some((h) => Math.hypot(list[i][0] - h.at[0], list[i][1] - h.at[1]) < 11)) list.splice(i, 1); // none in the middle of an area
   const pine = palmGeometry(), round = roundGeometry();
   scatter(pine, near[0], true); scatter(round, near[1], true); scatter(pine, wood[0], false); scatter(round, wood[1], false);
   const bloom = [[new THREE.IcosahedronGeometry(0.07, 0).translate(0, 0.32, 0), '#ffc21a'], [new THREE.CylinderGeometry(0.012, 0.016, 0.3, 4).translate(0, 0.15, 0), '#3f8f35']];
   for (let i = 0; i < 5; i++) bloom.push([new THREE.IcosahedronGeometry(0.075, 0).scale(1, 0.5, 1).translate(Math.cos(i * 1.257) * 0.1, 0.31, Math.sin(i * 1.257) * 0.1), '#ffffff']);
   const beds = [];
   for (const [cx, cz, n, q] of [[-12.99, -0.54, 22, 1], [-11.41, -6.22, 22, 1], [-7.02, -10.94, 22, 1], [3.82, -12.43, 22, 1], [7.1, -10.89, 22, 1], [12.55, -3.39, 22, 1]]) for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()); beds.push([cx + Math.cos(a) * d * q * 1.4, cz + Math.sin(a) * d * q * 0.7, 0.8 + r() * 0.5]); }
+  const onPath = (x, z) => { // flowers grow beside the ways, not on them
+    const by = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+    return HOODS.some((h) => by(0, 0, h.at[0], h.at[1]) < 2.6 || Math.hypot(x - h.at[0], z - h.at[1]) < 3.4) || spots.some((s) => Math.hypot(x - s.x, z - s.z) < 3.2) || HOODS.some((h) => spots.some((s) => s.hood === h.id && by(h.at[0], h.at[1], s.x, s.z) < 2));
+  };
+  for (let i = beds.length - 1; i >= 0; i--) if (onPath(beds[i][0], beds[i][1])) beds.splice(i, 1);
   const flowers = scatter(mergeColored(bloom), beds, false), tints = ['#ffffff', '#ff9fc6', '#ffe14d', '#ff7a5c', '#c9a2ff'].map((c) => new THREE.Color(c));
   beds.forEach((_, i) => flowers.setColorAt(i, tints[(i * 7 + (i >> 3)) % 5]));
 
@@ -301,8 +306,8 @@ export function createPlazaScene(view, plazaSpots) {
     sky.userData.update(dt, wind); fx.update(dt, wind);
 
     frameView(list, insets, ceremony, dt);
-    const near = areasNear(list), chosen = spots.find((q) => q.id === selected)?.hood;
-    signs.update(camera.position, chosen ? [...near, chosen] : near, dt); hoodSigns.update(camera.position, near, dt);
+    const near = areasNear(list);
+    signs.update(camera.position, null, dt); hoodSigns.update(camera.position, near, dt);
     sky.position.set(camera.position.x, 0, camera.position.z);
     view.draw(scene, camera, relaxed);
   }

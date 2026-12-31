@@ -33,6 +33,8 @@ export function createVoteRoom({ watching, players, voters, lining = () => [], a
     round,
     /** The host has picked the sport; how to play it, or on which track, is for everybody to say. False when there is nobody to vote with. */
     ways: (sport, options) => voters().length > 1 && open({ start: 'mode', sport, options: options ?? {} }),
+    /** Somebody alone walked to a spot with more than one game: which one? */
+    which: (sport) => voters().length === 1 && open({ start: 'mode', sport, options: {}, alone: true }),
     get on() { return Boolean(watching ? seen : vote); },
     /** True when the message was about the vote, or must not reach anything else while there is one. */
     input(id, msg, leading) {

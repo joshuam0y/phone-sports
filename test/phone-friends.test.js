@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { pickName } from '../js/groups.js';
 import { groupVotes, sportById, nameOf } from '../js/catalog.js';
 
 test('the phone finishes drawing the menu alone and with friends', () => {
@@ -17,7 +18,7 @@ test('the phone finishes drawing the menu alone and with friends', () => {
         return nodes.get(name);
       };
       const context = {
-        $, sportById, groupVotes, nameOf, menu: { sport: id, mode: sport.modes[0].id },
+        $, sportById, groupVotes, nameOf, pickName, menu: { sport: id, mode: sport.modes[0].id },
         state: { phase: 'lobby', leading: true, players, leader: 'Josh' },
         paintTour: () => false, card: { hidden: false, dataset: { sport: id }, style: {}, lastElementChild: {}, querySelector: () => ({}) },
         sheet: {}, text: (v) => v ?? '', iconOf: () => '',

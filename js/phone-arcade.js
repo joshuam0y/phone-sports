@@ -6,6 +6,7 @@ import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, groupVotes, nameOf, optionsF
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
+import { pickName } from './groups.js';
 import { colorOf, createGameMenu, createGrid, pageBefore } from './phone-menu.js';
 import { createTrySheet } from './try-sheet.js';
 import { movesFor } from './try-moves.js';
@@ -180,7 +181,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     }
     card.disabled = !state?.leading;
     card.lastElementChild.hidden = !state?.leading;
-    setText(card.querySelector('b'), s.name);
+    setText(card.querySelector('b'), pickName(s, state?.players));
     setText(card.querySelector('small'), groupVotes(s, state?.players) ? 'Everybody votes how to play' : nameOf(mode, state?.players) ?? s.blurb);
     if ($('pickModes').dataset.sport !== s.id) {
       $('pickModes').dataset.sport = s.id;
@@ -193,7 +194,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     for (const b of $('pickModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
     // The same choice in the settings, so that changing the level never needs the sport list.
     const free = Boolean(state?.leading) && state.phase === 'lobby' && !state.tour;
-    setText($('setGame'), groupVotes(s, state?.players) ? s.name : `${s.name}: ${nameOf(mode, state?.players) ?? ''}`);
+    setText($('setGame'), pickName(s, state?.players) !== s.name || groupVotes(s, state?.players) ? pickName(s, state?.players) : `${s.name}: ${nameOf(mode, state?.players) ?? ''}`);
     if ($('setModes').dataset.sport !== s.id) { $('setModes').dataset.sport = s.id; $('setModes').replaceChildren(...[...$('pickModes').children].map((b) => b.cloneNode(true))); }
     for (const b of $('setModes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === menu.mode));
     // With friends everybody votes on how to play.
@@ -202,7 +203,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     $('setSport').hidden = !free || s.id === 'karts';
     $('pickModes').hidden = !alone;
     setText($('setGameNote'), free ? '' : state?.phase !== 'lobby' ? 'You can change this between games.' : state?.tour ? 'The tournament picks the games.' : `${text(state?.leader) || 'The host'} picks the sport.`);
-    $('start').textContent = text(state?.action?.label) || `Play ${s.name.toLowerCase()}`;
+    $('start').textContent = text(state?.action?.label) || `Play ${pickName(s, state?.players).toLowerCase()}`;
     $('practice').hidden = !lobby ? $('practice').getAttribute('aria-pressed') !== 'true' : s.id !== 'golf' || Boolean(tour); // the driving range is golf's
   }
 

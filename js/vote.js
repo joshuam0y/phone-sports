@@ -1,6 +1,7 @@
 // Everybody votes on what to play: the questions, the cards, who voted for what, pointing, and a fair way out of a tie. Pure: no DOM.
 // js/vote-room.js runs it on the big screen, js/vote-board.js draws it there and js/phone-vote.js on the phones.
-import { CATALOG, SIDE_ASK, iconOf, modesFor, nameOf, optionsFor, sidesOf, sportById } from './catalog.js';
+import { familyOf } from './groups.js';
+import { CATALOG, SIDE_ASK, iconOf, modesFor, nameOf, optionsFor, sidesOf, sportById, usualMode } from './catalog.js';
 
 export const VOTE_TIME = 15;     // seconds for each question
 export const SETTLE = 1;         // everybody voted: a moment to still change your mind
@@ -61,7 +62,7 @@ export function hopPlan(tied, winner) {
  * start: 'what' (one game or a tournament?), 'length', 'mode' (the host picked the sport and maybe a court, the group says how to play it), or 'game' for one round of a tournament (contest).
  * first: how many questions there were before, so that no two have the same number. played: games of this tournament so far. setVoters() has to be told who is here.
  */
-export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG, sport: fixed = null, options: known = null }) {
+export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG, sport: fixed = null, options: known = null, alone = false }) {
   const contest = start === 'game';
   let n = first, open = false, step, cards, ways = null, sport = fixed, mode = null, option = null, options = { ...known }, votes, dots, left, settle, phase, clock, plan, tied, won, result = null, voters = [], lining = false, waited = 0;
 
@@ -70,7 +71,9 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
   }
   const count = () => Math.max(2, voters.length);
   const askGame = () => ask('game', pickGames(CARDS, { players: count(), played, contest, random, catalog }));
-  function begin() { if (start === 'mode') askWay(catalog.find((s) => s.id === sport)); else if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
+  /** The games that share a spot with the one that was picked. */
+  const kin = () => (familyOf(fixed)?.sports ?? []).map((id) => catalog.find((s) => s.id === id)).filter((s) => s && modesFor(s, alone ? 1 : count()).length).map((s) => s.id);
+  function begin() { if (start === 'mode') { if (kin().length > 1) ask('game', kin()); else askWay(catalog.find((s) => s.id === sport)); } else if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
 
   function put(id, card, how) {
     const old = votes.get(id);
@@ -98,7 +101,10 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
     if (step === 'what') { if (card === 'tour') ask('length', LENGTHS.map(String)); else askGame(); return; }
     if (step === 'length') { result = { type: 'tour', total: Number(card) }; return; }
     if (step === 'game') {
-      sport = card; askWay(catalog.find((s) => s.id === card));
+      if (card !== sport) options = {};
+      sport = card;
+      if (alone) { result = { type: 'one', sport, mode: usualMode(sport, 1) }; return; } // how to play is for the menu
+      askWay(catalog.find((s) => s.id === card));
       return;
     }
     if (step === 'side') {

@@ -1,7 +1,7 @@
 // Picking a game on the phone: big round pictures, first the kind of game, then the game.
 // The same grid is used for one game and for the games of a tournament. Styles in css/menu.css.
 import { CATALOG, groupVotes, iconOf, modesFor, nameOf, optionsFor, sportById } from './catalog.js';
-import { GROUPS, groupOf } from './groups.js';
+import { GROUPS, familyOf, groupOf, pickName, spotOf } from './groups.js';
 import { askMode } from './vote.js';
 
 const PICTURES = {
@@ -35,14 +35,14 @@ export const pageName = (page) => (page === 'more' ? MORE.name : spotById(page)?
 
 // The few ways to play that most people want. The rest is behind More; what is chosen always shows.
 const MAIN = { golf: ['any', 'mini', 'pin', 'drive'], track: ['meet', 'hept'], hunting: ['points', 'team', 'draw'], sword: ['duel', 'fight', 'crowd', 'slice'] };
-const VOTED = 'Press Play. Then everybody votes how to play.';
+const VOTED = 'Press Play. Then everybody votes how to play.', WHICH = 'Press Play. Then everybody votes which one.';
 const listsOf = (sport, mode) => optionsFor(sport, mode).filter((o) => o.choices.length > 1).map((o) => o.id);
 /** Every way to play that is good for this many people, and the one that is chosen. */
 const waysFor = (sport, mode, players) => { const fit = modesFor(sport, players).map((m) => m.id); return sport.modes.map((m) => m.id).filter((id) => fit.includes(id) || id === mode); };
 /** What the page of one game asks: {main: modes to show, asks: the questions behind More}. Karts ask for the track before the race. */
 export function questionsFor(sport, mode, players) {
   if (sport.id === 'karts') return { main: [], way: 'way', ask: '', asks: [] };
-  if (players > 1) return { main: [], way: null, ask: groupVotes(sport, players) ? VOTED : sport.blurb, asks: listsOf(sport, mode).filter((id) => sport.options.find((o) => o.id === id).modes === undefined) };
+  if (players > 1) return { main: [], way: null, ask: familyOf(sport.id) ? WHICH : groupVotes(sport, players) ? VOTED : sport.blurb, asks: familyOf(sport.id) ? [] : listsOf(sport, mode).filter((id) => sport.options.find((o) => o.id === id).modes === undefined) };
   const all = sport.modes.length > 1 ? waysFor(sport, mode, players) : [];
   const few = (MAIN[sport.id] ?? all).filter((id) => all.includes(id) && !['versus', 'doubles'].includes(id));
   const main = all.filter((id) => few.includes(id) || id === mode);
@@ -53,7 +53,7 @@ const picture = (icon) => `<svg viewBox="0 0 64 64" aria-hidden="true">${icon}</
 /** Fills box with all pages. onSport(id), onPage(page). Every sport is in it once; the page decides what shows. */
 export function createGrid(box, { onSport, onPage }) {
   const all = pages();
-  let page = 'front';
+  let page = 'front', crowd = false;
   box.classList.add('games');
   for (const [name, list] of Object.entries(all)) for (const { sport: id, open } of list) {
     const what = id ? sportById(id) : open === 'more' ? MORE : spotById(open), b = document.createElement('button'), disc = document.createElement('i'), label = document.createElement('span');
@@ -65,14 +65,16 @@ export function createGrid(box, { onSport, onPage }) {
   const buttons = [...box.children];
   function show(next) {
     page = Object.hasOwn(all, next) ? next : 'front';
-    for (const b of buttons) b.hidden = b.dataset.page !== page;
-    box.dataset.count = all[page].length <= 4 ? 'few' : all[page].length <= 6 ? 'six' : 'many'; box.scrollTop = 0;
+    for (const b of buttons) b.hidden = b.dataset.page !== page || (crowd && Boolean(b.dataset.sport) && spotOf(b.dataset.sport) !== b.dataset.sport);
+    const n = buttons.filter((b) => !b.hidden).length; box.dataset.count = n <= 4 ? 'few' : n <= 6 ? 'six' : 'many'; box.scrollTop = 0;
     onPage?.(page);
   }
   box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.open) show(b.dataset.open); else onSport(b.dataset.sport); });
   show('front');
   return {
     show, get page() { return page; },
+    /** With friends the games of a family are one button: which one it will be is for everybody to say. */
+    together(on) { if (crowd === on) return; crowd = on; for (const b of buttons) if (b.dataset.sport) b.lastElementChild.textContent = pickName(sportById(b.dataset.sport), on ? 2 : 1); show(page); },
     /** chosen: ids in order. numbered: their places are written on them. A button that leads to a chosen one is marked too. */
     mark(chosen, numbered = false) {
       const under = (open) => all[open].reduce((n, e) => n + (e.sport ? Number(chosen.includes(e.sport)) : under(e.open)), 0);
@@ -108,8 +110,8 @@ export function createGameMenu({ make, setText, choose, option, play, closed }) 
     if (sheet.hidden) return;
     const { sport, main, way, ask, asks: list } = now(), people = state?.players ?? 1, games = step === 'games';
     if (!games && !['game', 'more', ...list].includes(step)) step = 'game'; // the list went away with another way to play
-    grid.mark([sport.id]);
-    setText(q('sportsTitle'), games ? pageName(grid.page) || 'What do we play?' : step === 'game' ? sport.name : step === 'more' ? 'More' : askOf(sport, step));
+    grid.together(people > 1); grid.mark([people > 1 ? spotOf(sport.id) : sport.id]);
+    setText(q('sportsTitle'), games ? pageName(grid.page) || 'What do we play?' : step === 'game' ? pickName(sport, people) : step === 'more' ? 'More' : askOf(sport, step));
     q('pickTiles').hidden = !games; q('pickGame').hidden = games;
     q('pickPlay').hidden = step !== 'game'; q('pickPlay').disabled = state?.action?.ready === false;
     if (games) return;

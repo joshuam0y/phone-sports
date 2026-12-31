@@ -81,7 +81,7 @@ export function createPractice(spots) {
       const p = at.get(id);
       if (!p) return null;
       const s = spots.find((q) => q.id === p.sport);
-      return { sport: p.sport, name: s?.name ?? nameOf(p.sport), soon: soon(p.sport), can: Boolean(PRACTICE[p.sport]) && !soon(p.sport), tries: p.tries, good: p.good, words: p.words,
+      return { sport: p.sport, name: s?.soon ? s.name : nameOf(p.sport), soon: soon(p.sport), can: Boolean(PRACTICE[p.sport]) && !soon(p.sport), tries: p.tries, good: p.good, words: p.words,
         ...(p.extra ? { instruction: extraWords(p), ...(p.sport === 'baseball' ? { pitch: p.extra.pitch } : {}) } : {}) };
     },
     /** Timed practice: pitches, rolling balls and the little kart loop. */

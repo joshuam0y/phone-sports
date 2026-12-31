@@ -5,6 +5,7 @@ import { cleanArm, setArm } from './arm-live.js';
 import { wordsHere } from './whose.js';
 import { warm } from './scene-util.js';
 import { showClock } from './clock.js';
+import { familyOf, pickName } from './groups.js';
 import { CATALOG, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, fitting, groupVotes, groupMode, friendsPick, iconOf, modeOf, sidesOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
@@ -200,7 +201,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       now.dataset.key = key;
       now.style.setProperty('--c', sport.color);
       now.innerHTML = iconOf(sport); // our own drawing
-      const mode = groupVotes(sport, people) ? 'Everybody votes how to play' : sport.modes.length > 1 && (menu.mode !== 'normal' || people > 1) ? modeOf(sport, menu.mode, people) : '', words = el('span', '', `Next: ${sport.name}`);
+      const shared = people > 1 && familyOf(sport.id), mode = shared ? 'Everybody votes which one' : groupVotes(sport, people) ? 'Everybody votes how to play' : sport.modes.length > 1 && (menu.mode !== 'normal' || people > 1) ? modeOf(sport, menu.mode, people) : '', words = el('span', '', `Next: ${pickName(sport, people)}`);
       words.append(el('small', '', mode ? `${mode} · walk to a game to pick it` : 'Walk to a game to pick it'));
       now.append(words);
     }

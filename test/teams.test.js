@@ -60,8 +60,8 @@ test('the host picks a game, everybody votes on how to play it; the court is not
   const v = createVote({ start: 'mode', sport: 'basketball', options: {}, random: () => 0.3 }); v.setVoters(['a', 'b']);
   assert.equal(v.frame().step, 'side'); settle(v, 1); const f = v.frame(); assert.equal(f.step, 'mode'); assert.deepEqual(f.cards, ['racks', 'one', 'two', '?']);
   settle(v, 2); assert.equal(v.result.mode, 'two'); assert.equal(v.result.options, undefined);
-  const h = createVote({ start: 'mode', sport: 'hunting', options: {}, random: () => 0.3 }); h.setVoters(['a', 'b']); settle(h, 0); assert.equal(h.result.mode, 'team');
-  const g = createVote({ start: 'mode', sport: 'golf', options: {}, random: () => 0.3 }); g.setVoters(['a', 'b']); assert.equal(g.frame().step, 'mode');
+  const h = createVote({ start: 'mode', sport: 'hunting', options: {}, random: () => 0.3 }); h.setVoters(['a', 'b']); assert.deepEqual(h.frame().cards, ['hunting', 'fishing'], 'one spot, two games'); settle(h, 0); settle(h, 0); assert.equal(h.result.mode, 'team');
+  const g = createVote({ start: 'mode', sport: 'golf', options: {}, random: () => 0.3 }); g.setVoters(['a', 'b']); assert.deepEqual(g.frame().cards, ['golf', 'frisbee']); settle(g, 0); assert.equal(g.frame().step, 'mode');
   assert.ok(groupVotes(sportById('hunting'), 2)); assert.ok(!groupVotes(sportById('hunting'), 1)); assert.ok(!groupVotes(sportById('tower'), 4), 'one way only');
 });
 test('two times ready: the demo has no Skip, and the game waits for everybody to try', () => {
@@ -78,4 +78,15 @@ test('a screen stays on: asked again when the lock is lost, and a silent film wh
   lock.released = true; await heard.visibilitychange(); assert.equal(asked, 2); assert.ok(a.held);
   lock.released = true; refuse = true; await a.look(); assert.ok(!a.held); heard.click(); assert.ok(a.filming);
   want = false; await a.look(); assert.ok(!a.filming);
+});
+test('a spot with more than one game: friends vote on which one, somebody alone picks one', () => {
+  const v = createVote({ start: 'mode', sport: 'tennis', options: { court: 'beach' }, random: () => 0.3 }); v.setVoters(['a', 'b']);
+  assert.equal(v.frame().step, 'game'); assert.deepEqual(v.frame().cards, ['tennis', 'pickleball', 'badminton', 'tabletennis']);
+  settle(v, 3); assert.equal(v.frame().sport, 'tabletennis'); assert.equal(v.frame().step, 'side'); settle(v, 0);
+  while (!v.result) settle(v, 0);
+  assert.equal(v.result.sport, 'tabletennis'); assert.equal(v.result.options, undefined, 'the court of another game does not come along');
+  const one = createVote({ start: 'mode', sport: 'archery', options: {}, alone: true, random: () => 0.3 }); one.setVoters(['a']);
+  one.tap('a', one.ballot, 1); for (let i = 0; i < 400 && !one.result; i++) one.tick(1 / 30);
+  assert.equal(one.result.sport, 'darts'); assert.ok(one.result.mode);
+  assert.ok(createVote({ start: 'mode', sport: 'basketball', options: {} }), 'a game with its own spot is asked as before');
 });
