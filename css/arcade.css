@@ -254,6 +254,11 @@
 .fish-card[data-catch=true] { background:#fff6e0; color:#2b2140; animation:fish-pop .35s ease-out; }
 .fish-card[data-catch=true] span { color:#2b2140; }
 .fish-cards { row-gap:20px; }
+/* From a sofa: big words, a thick meter. */
+.fish-card { --w:min(520px, calc((100vw - 48px) / var(--cols))); padding:12px 18px; border-width:4px; border-radius:22px; }
+.fish-card b { font-size:clamp(17px,2.5vw,40px); } .fish-card span { font-size:clamp(14px,1.75vw,28px); color:#ffd6ea; } .fish-card i { font-size:clamp(36px,5vw,76px); color:#7ff3ee; } .fish-card u { height:12px; border-radius:7px; margin-top:8px; } .fish-card small { font-size:clamp(12px,1.2vw,19px); line-height:1.4; border-radius:12px; }
+.fish-cards[style*="--cols: 4"] .fish-card b, .fish-cards[style*="--cols:4"] .fish-card b { font-size:clamp(15px,1.8vw,28px); } .fish-cards[style*="--cols: 4"] .fish-card span, .fish-cards[style*="--cols:4"] .fish-card span { font-size:clamp(12px,1.35vw,21px); }
+.fish-card[data-leap=true] { background:#ff3f8f; } .fish-card[data-leap=true] span { color:#fff; } .fish-card[data-rare=true] { background:linear-gradient(120deg,#fff3c4,#ffd0e6 55%,#c4f6f2); }
 @keyframes fish-pop { from { transform:scale(.8); } to { transform:scale(1); } }
 .fish-card small:not([hidden]) { position:static; transform:none; align-self:flex-start; flex:none; max-width:30%; margin-top:2px; }
 /* What everybody did: people down, numbers across. Beside the results when there are many people. */

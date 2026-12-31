@@ -53,8 +53,9 @@ function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, 
       if (kind === 'scrape') { noise(0.3, 3200, 0.22); tone(180, 0.2, { type: 'sawtooth', to: 140, gain: 0.05 }); }
       if (kind === 'hit') { tone(620, 0.5, { type: 'triangle', to: 130, gain: 0.3 }); noise(0.18, 700, 0.6); }
       if (kind === 'bump') { tone(120, 0.1, { type: 'triangle', to: 60, gain: 0.35 }); noise(0.05, 600, 0.4); }
+      if (kind === 'double') [620, 830, 1240].forEach((f, i) => tone(f, 0.16, { type: 'triangle', gain: 0.13, delay: i * 0.07 }));
       if (kind === 'flip') { tone(420, 0.22, { type: 'triangle', to: 900, gain: 0.16 }); }
-      if (kind === 'hop' || kind === 'trick') tone(330, 0.12, { type: 'triangle', to: 560, gain: 0.14 });
+      if (kind === 'hop' || kind === 'twist') tone(330, 0.12, { type: 'triangle', to: 560, gain: 0.14 });
       if (kind === 'land') { tone(100, 0.12, { type: 'triangle', to: 50, gain: 0.3 }); noise(0.07, 400, 0.4); }
       if (kind === 'shield') tone(700, 0.18, { to: 1400, gain: 0.14 });
       if (kind === 'ride') [784, 988, 1319, 988, 1319].forEach((f, i) => tone(f, 0.12, { type: 'triangle', gain: 0.16, delay: i * 0.08 }));
@@ -77,7 +78,7 @@ function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, 
       };
     },
     phoneState(p0) {
-      const k = g.karts[g.slotOf(p0.id)], ready = g.charged(k), big = ready && k.charge > DRIFT.lots, hand = !g.players[g.slotOf(p0.id)].driftAuto, jump = k.air && !k.hop && !k.trick, drift = { id: 'drift', label: big && hand ? 'Big boost!' : ready ? 'Boost!' : jump ? 'Trick!' : 'Drift' };
+      const k = g.karts[g.slotOf(p0.id)], ready = g.charged(k), big = ready && k.charge > DRIFT.lots, hand = !g.players[g.slotOf(p0.id)].driftAuto, jump = k.air && !k.hop && !k.twist, drift = { id: 'drift', label: big && hand ? 'Big boost!' : ready ? 'Boost!' : jump ? 'Trick!' : 'Drift' };
       if (battle && g.phase === 'race') return { yourTurn: true, detect: 'steer', status: k.out ? 'Tiny kart' : many(k.hearts, 'heart'),
         prompt: k.gum > 0 ? 'Stuck in gum…' : k.item ? 'Tap Use to throw it!' : k.out ? 'You can still throw things!' : 'Drive into a box', buttons: [drift, { id: 'flip' }, ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name, pic: k.item }] : [])] };
       if (k.done && g.way === 'trial') return { detect: 'steer', prompt: 'Well driven!', status: 'All laps done' };
@@ -87,7 +88,7 @@ function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, 
         return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, driftAuto: p.driftAuto, ready: p.ready, left, taken: g.taken(p0.id), level: g.level }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
       }
       if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', stroke: 'lineup', prompt: 'Hold it how you like. Ready…', status: battle ? many(k.hearts, 'heart') : k.team ? `Team ${TEAMS[k.team].name}` : `${track.laps} laps`, buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : [])] };
-      return { yourTurn: true, detect: 'steer', status: g.way === 'trial' ? `Lap ${k.lap} of ${track.laps}` : `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: k.ride > 0 ? 'The flamingo drives. Enjoy!' : k.gum > 0 ? 'Stuck in gum…' : jump && !k.flip ? 'Flick it toward you: flip!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : []), ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name, pic: k.item }] : [])] };
+      return { yourTurn: true, detect: 'steer', status: g.way === 'trial' ? `Lap ${k.lap} of ${track.laps}` : `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: k.ride > 0 ? 'The flamingo drives. Enjoy!' : k.gum > 0 ? 'Stuck in gum…' : k.air && !k.hop && !k.flip ? 'Flick it toward you: flip!' : k.air && !k.hop && !k.twist ? 'Tap Trick: double!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next bend: turn and tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : []), ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name, pic: k.item }] : [])] };
     },
   });
   const dispose = shell.dispose;

@@ -283,6 +283,66 @@ const NIGHT = [
   }, 44),
 ];
 
+// Flamingo Keys: pink sand islands in a shallow sea. Hop from one to the next, or be brave and fly over one.
+const KEYS = [
+  plant({
+    name: 'Pink Sands', par: 3, seed: 103, hills: 0.2, wind: [0, 3],
+    tee: { x: 0, z: 0 }, cup: { x: -3, z: -116 },
+    bounds: { minX: -75, maxX: 75, minZ: -185, maxZ: 45 },
+    path: [{ x: 0, z: -4 }, { x: 0, z: -9 }], width: 7,
+    green: { x: -2, z: -115, rx: 17, rz: 15, y: 0.6, tilt: 0.005 },
+    water: [], bunkers: [{ x: 21, z: -110, rx: 4.5, rz: 6 }], drop: { x: -2, z: -106 },
+    sea: { level: -1.3, face: 2.2, wobble: 0.6, strips: [], islands: [{ x: 0, z: 4, rx: 27, rz: 21 }, { x: 19, z: -62, rx: 14, rz: 11 }, { x: 0, z: -116, rx: 35, rz: 28 }] },
+  }, 12),
+  plant({
+    name: 'Island Hop', par: 4, seed: 107, hills: 0.3, wind: [0, 4],
+    tee: { x: 0, z: 0 }, cup: { x: 27, z: -288 },
+    bounds: { minX: -85, maxX: 95, minZ: -355, maxZ: 45 },
+    path: [{ x: 0, z: -128 }, { x: -2, z: -196 }], width: 20,
+    green: { x: 26, z: -287, rx: 17, rz: 16, y: 0.7, tilt: 0.005 },
+    water: [], bunkers: [{ x: -23, z: -172, rx: 5, rz: 9 }, { x: 4, z: -284, rx: 4, rz: 6 }], drop: { x: 25, z: -278 },
+    sea: { level: -1.4, face: 2.2, wobble: 0.8, strips: [], islands: [{ x: 0, z: 4, rx: 27, rz: 21 }, { x: -1, z: -162, rx: 38, rz: 54 }, { x: 24, z: -288, rx: 36, rz: 33 }] },
+  }, 18),
+  plant({
+    name: 'Turtle Bay', par: 5, seed: 109, hills: 0.4, wind: [0, 4],
+    tee: { x: 0, z: 0 }, cup: { x: 2, z: -396 },
+    bounds: { minX: -125, maxX: 75, minZ: -460, maxZ: 45 },
+    path: [{ x: 0, z: -25 }, { x: 0, z: -175 }, { x: -52, z: -245 }, { x: -50, z: -318 }, { x: -4, z: -388 }], width: 18,
+    green: { x: 0, z: -394, rx: 17, rz: 15, y: 0.8, tilt: 0.006 },
+    water: [], bunkers: [{ x: 21, z: -172, rx: 5, rz: 9 }, { x: -25, z: -392, rx: 5, rz: 6 }], drop: { x: 0, z: -385 },
+    sea: { level: -1.4, face: 2.2, wobble: 0.9, strips: [{ path: [{ x: 0, z: 10 }, { x: 0, z: -177 }, { x: -52, z: -245 }, { x: -50, z: -318 }, { x: -6, z: -385 }], width: 32 }], islands: [{ x: 0, z: -396, rx: 38, rz: 32 }] },
+  }, 20),
+];
+
+// Ocean Drive: off the roof of a hotel, down to the beach. Wide sand on both sides, swimming pools on the way.
+const OCEAN = [
+  plant({
+    name: 'Rooftop Tee', par: 3, seed: 113, hills: 0.3, wind: [0, 3], lift: { h: 14, from: 7, to: 78 },
+    tee: { x: 0, z: 0 }, cup: { x: 4, z: -148 },
+    bounds: { minX: -65, maxX: 65, minZ: -215, maxZ: 18 },
+    path: [{ x: 0, z: -84 }, { x: 2, z: -140 }], width: 15,
+    green: { x: 2, z: -147, rx: 17, rz: 15, y: 0.6, tilt: 0.005 },
+    water: [{ x: -27, z: -108, rx: 9, rz: 13, level: -0.7 }], bunkers: [{ x: 31, z: -134, rx: 10, rz: 24 }, { x: -29, z: -150, rx: 9, rz: 14 }],
+  }, 26),
+  plant({
+    name: 'Beach Boulevard', par: 4, seed: 127, hills: 0.4, wind: [0, 4],
+    tee: { x: 0, z: 0 }, cup: { x: -3, z: -306 },
+    bounds: { minX: -70, maxX: 70, minZ: -370, maxZ: 18 },
+    path: [{ x: 0, z: -28 }, { x: 0, z: -298 }], width: 19,
+    green: { x: -2, z: -305, rx: 17, rz: 15, y: 0.7, tilt: 0.006 },
+    water: [], bunkers: [{ x: -31, z: -120, rx: 10, rz: 42 }, { x: 31, z: -208, rx: 10, rz: 44 }, { x: -28, z: -292, rx: 8, rz: 18 }],
+  }, 36),
+  plant({
+    name: 'Pool Party', par: 5, seed: 131, hills: 0.4, wind: [0, 4], lift: { h: 8, from: 7, to: 70 },
+    tee: { x: 0, z: 0 }, cup: { x: 33, z: -402 },
+    bounds: { minX: -75, maxX: 100, minZ: -465, maxZ: 18 },
+    path: [{ x: 0, z: -40 }, { x: 0, z: -205 }, { x: 24, z: -300 }, { x: 32, z: -394 }], width: 20,
+    green: { x: 32, z: -401, rx: 17, rz: 15, y: 0.8, tilt: 0.006 },
+    water: [{ x: -17, z: -250, rx: 12, rz: 10, level: -0.7 }, { x: 34, z: -262, rx: 12, rz: 10, level: -0.7 }, { x: 7, z: -346, rx: 12, rz: 11, level: -0.7 }],
+    bunkers: [{ x: 31, z: -170, rx: 9, rz: 32 }, { x: -30, z: -140, rx: 8, rz: 26 }, { x: 60, z: -386, rx: 8, rz: 20 }],
+  }, 42),
+];
+
 // The quick games. only: the one club there is. rings: circles round the flag, in metres. boards: distance signs, in yards. noFlag: nothing to aim at but far away.
 const PIN = [plant({
   name: 'Flamingo Green', par: 3, seed: 61, hills: 0.3, wind: [0, 3], theme: 'lake', rings: [3, 6, 10],
@@ -337,7 +397,7 @@ const MINI = [
   }),
 ];
 
-export const COURSES = { lake: HOLES, adventure: ADVENTURE, canyon: CANYON, snow: SNOW, night: NIGHT };
+export const COURSES = { lake: HOLES, adventure: ADVENTURE, canyon: CANYON, snow: SNOW, night: NIGHT, keys: KEYS, ocean: OCEAN };
 for (const [theme, holes] of Object.entries(COURSES)) for (const h of holes) h.theme = theme; // see themes.js
 /** With mini golf and the quick games, which are no round of golf and never come up as a surprise. */
 export const ALL_COURSES = { ...COURSES, mini: MINI, pin: PIN, drive: DRIVE };

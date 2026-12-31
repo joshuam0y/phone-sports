@@ -36,5 +36,19 @@ export const THEMES = {
     sand: [0x8d5fae, 0xe2b6ee], rock: [0x3a2f7a, 0x6a55b8], bank: 0x7a4ac0, water: [0x3a5ae6, 0x201a7a, 0x9a7bff], edge: 0x35f0e0,
     land: 'flat', trees: ['crystal', 'lantern'], prop: 'city', blades: [0x3a6fae, 0x2f5a9a], blooms: [0x5cf5ff, 0xff7ae6, 0xffe96b], bloomShare: 0.22,
     air: ['#8ff7ff', '#ff9df0', '#fff2a0', '#b9a4ff'], chips: ['#2aa595', '#54f0b8', '#5cf5ff'], leaves: ['#5cf5ff', '#ff7ae6', '#b9a4ff'] },
+  keys: { ...BASE, // pink sand and a shallow turquoise sea at noon
+    horizon: 0xffe3ec, sky: [0x9ff0ee, 0x35b4e0], fog: [220, 1050],
+    ambient: [0xf2fbff, 0xe8b9b4, 1.5], sun: [0xfff6e0, 2.2], shade: 0.1,
+    rough: [0xf9b4c8, 0xffd3de], wild: [0xf5a9c0, 0xffcad8], cut: 0x8fe0c4, fairway: [0x55cda6, 0x7ee2bf], lip: 0xf1a3ba, tee: [0x66d6b2, 0x8be9ca],
+    sand: [0xf3d9b4, 0xfffaf0], rock: [0xf3b3a6, 0xffd9c8], bank: 0xffe6d6, water: [0x5ff0e2, 0x1fb2d8, 0xe2fffb],
+    land: 'flat', trees: ['palm', 'palm'], prop: 'stilts', blades: [0x4fc9b4, 0xff8fbd], blooms: [0xffffff, 0xff5fa8, 0xffb37a], bloomShare: 0.16,
+    chips: ['#ffb9d0', '#ffe0ea', '#6fdcba'], leaves: ['#4fc9a4', '#7fe0c0', '#ffd23f'] },
+  ocean: { ...BASE, // the beach front when the sun goes down and the hotels switch on their lights
+    horizon: 0xffb7a0, sky: [0xff9ac6, 0x7a6fe0], glow: 0xffc27a, fog: [190, 980],
+    ambient: [0xffeaf4, 0xd99ab8, 1.5], sun: [0xffdcc0, 2.1], cloud: [0xffe3ee, 0xc78fd0], shade: 0.12,
+    rough: [0x58c6b2, 0x86dfcc], wild: [0xf4b6b4, 0xffd3c6], cut: 0x86dfcc, fairway: [0x66d9b8, 0x97f0d4], collar: 0x5acdb4, tee: [0x66d4bd, 0x8be6d4], lip: 0xf3b4c0,
+    sand: [0xf6cdb4, 0xfff3e4], rock: [0xe79ab0, 0xffcfc4], bank: 0xffffff, water: [0x4fe6ea, 0x1f9fe0, 0xe4fdff],
+    land: 'flat', trees: ['palm', 'palm'], prop: 'hotels', blades: [0x66d2bc, 0x8fe4d0], blooms: [0xff5fa8, 0xffffff, 0xffb37a], bloomShare: 0.16,
+    air: ['#ffe0ec', '#ffd0b0', '#ffffff', '#d9c2ff'], chips: ['#4fc4a8', '#8fe8d0', '#ffd8c4'], leaves: ['#4fc4a8', '#7fe0c8', '#ff9ac6'] },
 };
 export const themeOf = (hole) => THEMES[hole?.theme] ?? BASE;

@@ -93,7 +93,33 @@ function city(add) {
     for (let y = 5; y < h - 5; y += 5) for (let k = -1; k <= 1; k++) if (r() < 0.55) add(new THREE.PlaneGeometry(w * 0.2, 2).translate(x + k * w * 0.3, y, z + w / 2 + 0.15), r() < 0.7 ? 0xffd98a : c);
   }
 }
-export const PROPS = { club, arch, chalets, city };
+/** Beach houses on legs in the shallow water, on both sides of a pink and white lighthouse on its own little island. */
+function stilts(add) {
+  add(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(24, 3.4, 17), 0xffcbd9);
+  for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(4.3 - (i + 1) * 0.32, 4.3 - i * 0.32, 5, 28).translate(0, 5 + i * 5, 0), i % 2 ? 0xffffff : 0xff6fa8);
+  add(new THREE.CylinderGeometry(3.7, 3.7, 0.7, 28).translate(0, 32.6, 0), 0xffffff); add(new THREE.CylinderGeometry(1.9, 1.9, 3.4, 20).translate(0, 34.4, 0), 0xfff0a6);
+  add(new THREE.SphereGeometry(2.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 36, 0), 0x23b8b8); add(new THREE.SphereGeometry(0.5, 12, 8).translate(0, 38.8, 0), 0xffffff);
+  const home = (x, z, s, wall, top) => {
+    const put = (g, c) => add(g.scale(s, s, s).translate(x, 0, z), c);
+    for (const a of [-4.4, 4.4]) for (const b of [-3, 3]) put(new THREE.CylinderGeometry(0.35, 0.35, 5, 10).translate(a, 2.4, b), 0xffffff);
+    put(box(13, 0.6, 10, 0, 4.9, 0.6), 0xffffff); put(box(9.6, 5, 7, 0, 7.6, 0), wall);
+    put(new THREE.CylinderGeometry(3.9, 3.9, 11, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).rotateX(Math.PI / 2).scale(1, 0.75, 1.05).translate(0, 10, 0), top);
+    for (const k of [-2.9, 2.9]) put(box(1.9, 1.9, 0.2, k, 7.9, 3.55), 0xc9f7ff); put(box(1.8, 3.4, 0.2, 0, 6.9, 3.55), 0xffffff);
+  };
+  home(-46, 4, 1.25, 0x7fe3da, 0xffffff); home(-78, -12, 1.35, 0xffd3a8, 0xff8fb8); home(48, 2, 1.25, 0xffa9c8, 0xffffff); home(82, -14, 1.4, 0xc9b4ff, 0xffffff); home(-112, -26, 1.4, 0xff9fc0, 0x2fc4bf); home(118, -28, 1.4, 0x8fe6d2, 0xff8fb8);
+}
+/** A row of rounded pastel hotels with a stripe of light along every floor. */
+function hotels(add) {
+  const r = rng(21), walls = [0xffb0cc, 0xfff3ea, 0x9fe8de, 0xffcfae, 0xd6c0ff, 0xffffff], lights = [0xff3f9a, 0x20d8e0, 0xffd45e, 0xa06bff], drum = (R, h, x, y, z) => new THREE.CylinderGeometry(R, R, h, 24).translate(x, y, z);
+  for (let i = 0; i < 15; i++) {
+    const x = (i - 7) * 25 + r() * 3, z = -8 - Math.abs(i - 7) * 1.5 - r() * 8, w = 15 + r() * 4, h = 17 + Math.floor(r() * 4) * 4.6 + (i % 4 === 1 ? 10 : 0), wall = walls[i % 6], c = lights[i % 4], q = 4.5;
+    add(box(w - q, h, 12, x, h / 2, z), wall); for (const k of [-1, 1]) add(drum(q, h, x + k * (w / 2 - q / 2), h / 2, z + 6 - q), wall);
+    for (let y = 5; y < h - 2; y += 4.6) { add(box(w - q, 0.4, 0.3, x, y + 2.7, z + 6.15), c); for (const k of [-1, 1]) add(drum(q + 0.12, 0.4, x + k * (w / 2 - q / 2), y + 2.7, z + 6 - q), c); for (let k = -1; k <= 1; k++) add(box(2.1, 2.2, 0.2, x + k * (w - q) * 0.31, y + 0.9, z + 6.05), r() < 0.7 ? 0xfff0b4 : 0x8fdcf0); }
+    add(box(w * 0.34, 7, 3, x, h + 1.5, z + 5), 0xffffff); add(new THREE.CylinderGeometry(w * 0.17, w * 0.17, 3, 20, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(x, h + 5, z + 5), 0xffffff); add(box(0.7, 7.5, 0.3, x, h + 2.4, z + 6.7), c);
+    add(box(w + 1, 0.7, 3.4, x, 3.6, z + 7.6), 0xffffff);
+  }
+}
+export const PROPS = { club, arch, chalets, city, stilts, hotels };
 
 export function wheelGeometry() {
   const parts = [], c = [0x5cf5ff, 0xff7ae6, 0xffe96b, 0xb9a4ff];

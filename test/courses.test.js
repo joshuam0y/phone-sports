@@ -6,7 +6,7 @@ import { CATALOG } from '../js/catalog.js';
 import { stepBall, suggestAim, CLUBS } from '../js/physics.js';
 import * as R from '../js/rules.js';
 
-const NEW = ['canyon', 'snow', 'night'];
+const NEW = ['canyon', 'snow', 'night', 'keys', 'ocean'];
 const each = (f) => { for (const c of NEW) COURSES[c].forEach((h, i) => f(h, `${c} ${i + 1}`)); };
 
 test('every course is on the menu and has three holes and a look', () => {
@@ -14,7 +14,7 @@ test('every course is on the menu and has three holes and a look', () => {
   for (const id of ['pin', 'drive']) assert.ok(CATALOG[0].modes.some((m) => m.id === id) && ALL_COURSES[id].length === 1 && THEMES[ALL_COURSES[id][0].theme]);
   for (const holes of Object.values(COURSES)) assert.equal(holes.length, 3);
   for (const c of NEW) assert.ok(THEMES[c]);
-  assert.equal(new Set(Object.values(COURSES).flat().map((h) => h.name)).size, 15);
+  assert.equal(new Set(Object.values(COURSES).flat().map((h) => h.name)).size, 21);
 });
 
 test('tees, cups, bunkers, drops and trees of the new holes are where they should be', () => each((h, n) => {

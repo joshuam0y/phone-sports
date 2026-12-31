@@ -117,7 +117,7 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
   const mine = spots.slice(first, first + g.players.length).map((n) => [random(), n]).sort((a, b) => a[0] - b[0]).map((n) => n[1]), rest = spots.filter((n) => !mine.includes(n));
   g.karts = g.racers.map((r, i) => {
     const at = track.grid[r.who >= 0 ? mine[i] : rest[i - g.players.length]], p = track.spot(at.s, at.off), bot = i - g.players.length;
-    return { i, who: r.who, x: p.x, y: p.y, z: p.z, dir: p.dir, s: at.s, off: at.off, prog: at.s - L, v: 0, vy: 0, air: false, steer: 0, lean: 0, drift: 0, charge: 0, hop: false, trick: false, flip: false, flipIn: 4 + random() * 6, boost: 0, spin: 0, safe: 0,
+    return { i, who: r.who, x: p.x, y: p.y, z: p.z, dir: p.dir, s: at.s, off: at.off, prog: at.s - L, v: 0, vy: 0, air: false, steer: 0, lean: 0, drift: 0, charge: 0, hop: false, trick: false, flip: false, twist: false, flipIn: 4 + random() * 6, boost: 0, spin: 0, safe: 0,
       big: 0, shield: 0, storm: 0, rod: 0, hook: 0, tug: 0, ride: 0, ducks: 0, swim: 0, gum: 0, item: 0, lap: 1, place: 1, done: 0, bumped: 0, scrape: 0, quiet: 0, early: 0,
       // computers: skill is a share of full speed, lane is where they like to drive, wait is until they use what they hold
       rank: ((N - g.players.length - bot) / Math.max(1, N - g.players.length)), luck: random() * 0.012, lane: 0, laneFor: 0, wait: 2, pal: r.who < 0 && !battle && i >= N - 3, team: 0, hearts: battle ? HEARTS : 0, pts: 0, out: 0, slid: false, idle: 0 };
@@ -128,7 +128,7 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
   /** What both teams have if everybody comes home as they drive now. */
   g.sums = () => g.karts.reduce((n, k) => { if (k.team) n[k.team - 1] += POINTS[k.place - 1] ?? 0; return n; }, [0, 0]);
   // text is shown in big letters across the whole screen: only for what concerns everybody
-  const COUNT = { boost: 'boosts', flip: 'flips', use: 'items', hit: 'spins', trick: 'tricks' };
+  const COUNT = { boost: 'boosts', flip: 'flips', twist: 'flips', use: 'items', hit: 'spins', };
   g.event = (kind, text = '', who = null) => { const k = Object.hasOwn(COUNT, kind) ? g.karts[who] : null; if (k && k.who >= 0 && !k.done && g.phase === 'race') add(g.players[k.who], COUNT[kind]); g.events.push([++g.eventId, kind, text, who]); if (g.events.length > 40) g.events.shift(); };
   const feel = (k, kind, say = '') => { if (k.who >= 0) g.event('feel', say ? `${kind}:${say}` : kind, g.players[k.who].id); };
   g.go = (phase) => { g.phase = phase; g.time = 0; };
@@ -164,13 +164,15 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
   function flip(k) {
     if (g.phase !== 'race' || k.done || k.spin > 0 || k.flip) return;
     if (!k.air || k.hop) { k.flipSoon = g.time + 0.35; return; }
-    k.flip = k.trick = true; k.flipSoon = 0; g.event('flip', '', k.i);
+    k.flip = k.trick = true; k.flipSoon = 0; g.event('flip', '', k.i); both(k);
   }
+  /** A flip and a turn in the same jump: twice the fun and a longer boost. */
+  function both(k) { if (k.flip && k.twist) { g.event('double', '', k.i); feel(k, 'good', 'Double trick!'); } }
   function hop(k) {
     if (g.phase === 'grid') { k.early = g.time; return; }
     if (g.phase !== 'race' || k.spin > 0) return;
     if (k.ride > 0) return; // the flamingo drives
-    if (k.air) { if (!k.trick && !k.hop) { k.trick = true; g.event('trick', '', k.i); } return; }
+    if (k.air) { if (!k.twist && !k.hop) { k.twist = k.trick = true; g.event('twist', '', k.i); both(k); } return; } // in a jump the kart turns once round
     if (k.drift) { release(k); return; }
     if (k.who >= 0 && !g.players[k.who].driftAuto && Math.abs(g.players[k.who].steer) > 0.22 && k.v > 12) { k.drift = Math.sign(g.players[k.who].steer); k.charge = 0; k.slid = true; g.event('hop', '', k.i); return; }
     k.vy = 4.2; k.y += 0.05; k.air = k.hop = true; g.event('hop', '', k.i);
@@ -288,6 +290,10 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
       const u = track.mod(k.s - track.cut.s0 + 30), wall = track.splitAt(k.s), there = wall && (k.off - wall.at) * track.split.side > 0;
       if (there || (!wall && u < 60 && (k.i * 7 + k.lap * 3) % 6 === 0)) want = track.split.side * (u < 22 ? c.w - 1 : c.w + track.cut.extra * 0.55);
     }
+    if (track.secret) { // now and then one of them knows the hidden lane
+      const q = track.secret, u = track.mod(k.s - q.s0 + 30), wall = track.hedgeAt(k.s), there = wall && (k.off - wall.at) * q.side > 0;
+      if (there || (!wall && u < 30 + q.mouth && (k.i * 5 + k.lap * 7) % 13 === 1)) want = q.side * (u < 24 ? c.w - 1 : c.w + 5);
+    }
     const x = c.x + Math.cos(c.dir) * want, z = c.z + Math.sin(c.dir) * want, err = wrapAngle(Math.atan2(x - k.x, k.z - z) - k.dir);
     if (k.item && !k.done && (k.wait -= dt) <= 0) {
       const near = g.karts.some((q) => q !== k && sideTo(k.s, q.s) > 3 && sideTo(k.s, q.s) < 30), chased = g.karts.some((q) => q !== k && sideTo(q.s, k.s) > 3 && sideTo(q.s, k.s) < 20), calm = Math.abs(track.at(k.s + 15).bend) < 0.02;
@@ -308,7 +314,7 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
   }
   /** Off the lip of a big jump. The push is worked out so that everybody, slow or fast, comes down behind the gap. */
   function launch(k, j) {
-    k.fly = k.v = Math.max(k.v, (j.gap + 4) / j.time); k.air = true; k.hop = k.trick = k.flip = false; k.drift = k.charge = 0;
+    k.fly = k.v = Math.max(k.v, (j.gap + 4) / j.time); k.air = true; k.hop = k.trick = k.flip = k.twist = false; k.drift = k.charge = 0;
     const lands = track.ground(track.mod(j.s + k.v * j.time), k.off); k.y = Math.max(k.y, track.ground(j.s, k.off)); // the road behind may lie lower
     k.vy = (lands - k.y) / j.time + DRIVE.gravity * j.time / 2; g.event('launch', '', k.i); if (k.flipSoon > g.time) flip(k);
   }
@@ -322,8 +328,8 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
       }
     }
   }
-  /** The wheel of a kart that a flamingo carries: along the middle of the road. */
-  function carried(k) { const c = track.at(k.s + 14); return clamp(wrapAngle(Math.atan2(c.x - k.x, k.z - c.z) - k.dir) * 2.3, -1, 1); }
+  /** The wheel of a kart that a flamingo carries: along the middle of the road, or of the lane it is in. */
+  function carried(k) { const w = track.wallAt(k.s), c = track.spot(k.s + 14, w && (k.off - w.at) * w.side > 0 ? w.at + w.side * 4.4 : 0); return clamp(wrapAngle(Math.atan2(c.x - k.x, k.z - c.z) - k.dir) * 2.3, -1, 1); }
   /** The fishing line: pulls until the other kart is reached. */
   function reel(k) {
     if (k.rod <= 0) return; const q = g.karts[k.hook];
@@ -374,8 +380,8 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
     const grip = k.air ? 0.45 : 1, pace = clamp(k.v / 9, 0, 1);
     k.idle = Math.abs(k.steer) < 0.06 ? k.idle + dt : 0; // nobody at the wheel gets less of it
     // Near the edge people get a hand: more of the bend, and gently back to the middle. Steering outward on purpose fades it a little.
-    const wall0 = track.splitAt(k.s), hall = Boolean(wall0) && (k.off - wall0.at) * track.split.side > 0; // behind the wall the lane is a road of its own
-    const side = Math.sign(k.off), edge = me && !hall ? clamp((Math.abs(k.off) - c.w + 4.5) / 4.5, 0, 1) : 0, hand = edge * edge * (3 - 2 * edge) * (1 - 0.25 * clamp(k.steer * side - 0.3, 0, 0.7) / 0.7) * (k.idle > 4 ? 0.2 : 1);
+    const wall0 = track.wallAt(k.s), hall = Boolean(wall0) && (k.off - wall0.at) * wall0.side > 0, enter = track.mouthAt(k.s) * k.steer > 0.2; // behind the wall the lane is a road of its own
+    const side = Math.sign(k.off), edge = me && !hall && !enter ? clamp((Math.abs(k.off) - c.w + 4.5) / 4.5, 0, 1) : 0, hand = edge * edge * (3 - 2 * edge) * (1 - 0.25 * clamp(k.steer * side - 0.3, 0, 0.7) / 0.7) * (k.idle > 4 ? 0.2 : 1);
     const guide = k.air || hall ? 0.9 : DRIVE.guide + (0.95 - DRIVE.guide) * hand; // in the air the wheel does little, so the kart follows the road
     if (k.spin <= 0) { k.dir += (steer * DRIVE.turn * grip * pace * tilt.turn + c.bend * k.v * guide) * dt; const lean = wrapAngle(k.dir - c.dir) * side + 0.2; if (hand && lean > 0) k.dir -= side * lean * hand * 4.5 * dt; }
     else k.dir += c.bend * k.v * dt;
@@ -391,9 +397,9 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
       if (k.fly) { const e = track.at(n.s); k.x = e.x + Math.cos(e.dir) * n.off; k.z = e.z + Math.sin(e.dir) * n.off; k.dir = e.dir; } // over a gap there is no fence to scrape along
       else wall(k, n, Math.sign(n.off), dt);
     }
-    // The wall beside a shortcut: solid on both sides.
-    const wall1 = track.splitAt(n.s);
-    if (wall1 && Math.abs(n.off - wall1.at) < wall1.room) { const to = Math.sign(k.off - wall1.at) || -track.split.side; n.off = wall1.at + to * wall1.room; wall(k, n, -to, dt); }
+    // The wall or hedge beside a shortcut: solid on both sides.
+    const wall1 = track.wallAt(n.s);
+    if (wall1 && Math.abs(n.off - wall1.at) < wall1.room) { const to = Math.sign(k.off - wall1.at) || -wall1.side; n.off = wall1.at + to * wall1.room; wall(k, n, -to, dt); }
     // A ramp is solid: up its front and over, or along its side as along a wall. High enough in the air, a kart may still land on it.
     for (const p of track.ramps) {
       const u = sideTo(p.s, n.s), was = Math.abs(k.off), side = Math.sign(k.off), reach = p.w + SIDE;
@@ -408,8 +414,10 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
       if (k.ride > 0 || Math.abs(ds) >= room[0] || Math.abs(d) >= room[1] || k.y - track.ground(h.s, at) > 2 || swingUp(h, g.clock) > SWING.clear) continue;
       const w = track.at(h.s).w; let to = Math.sign(d) || 1;
       if (Math.abs(at + to * room[1]) > w) to = -Math.sign(at); // no room on that side of the road
-      const was = sideTo(h.s, k.s), flat = Math.abs(was) >= room[0] - 0.35 || Math.abs(ds) > Math.abs(d) * room[0] / room[1];
-      if (flat) { n.s = track.mod(h.s + (Math.sign(was) || -1) * room[0]); n.off += to * 6.5 * dt; k.v = Math.min(k.v, 7); } else n.off = at + (Math.sign(d) || 1) * room[1];
+      if (k.pinned > 0 && k.pinTo && Math.abs(at + k.pinTo * room[1]) < w + 1) to = k.pinTo; // it was eased this way already: no going back and forth
+      if (to !== k.pinTo || k.pinned <= 0) k.pinTime = 0; k.pinTo = to; k.pinned = 0.5; k.pinTime += dt;
+      const was = sideTo(h.s, k.s), flat = Math.abs(d) < room[1] - 0.3 && (Math.abs(was) >= room[0] - 0.35 || Math.abs(ds) > Math.abs(d) * room[0] / room[1]); // only a corner in the way: past it
+      if (flat) { n.s = track.mod(h.s + (Math.sign(was) || -1) * room[0]); n.off += to * (6.5 + Math.min(9, 14 * Math.max(0, k.pinTime - 0.35))) * dt; k.v = Math.min(k.v, 7); } else n.off = at + (Math.sign(d) || 1) * room[1];
       const e = track.spot(n.s, n.off); k.x = e.x; k.z = e.z;
       if (g.phase === 'race' && !k.done && k.safe <= 0) { k.slowed = 0.6; k.v *= 0.7; k.safe = 1.4; g.event('bump', '', k.i); feel(k, 'bad', 'Ouch!'); }
     }
@@ -424,13 +432,13 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
       if (k.air) {
         if (k.hop && Math.abs(k.steer) > 0.22 && k.v > 12) { k.drift = Math.sign(k.steer); k.charge = 0; k.slid = true; }
         if (!k.hop) g.event('land', '', k.i);
-        if (k.trick) speedUp(k, 0.9);
+        if (k.trick) speedUp(k, k.flip && k.twist ? 1.5 : 0.9);
       }
-      k.air = k.hop = k.trick = k.flip = false; k.fly = 0; k.y = floor; k.vy = clamp((floor - was) / dt, -6, 9);
+      k.air = k.hop = k.trick = k.flip = k.twist = false; k.fly = 0; k.y = floor; k.vy = clamp((floor - was) / dt, -6, 9);
     } else if (!k.air) { k.air = true; k.drift = k.charge = 0; if (k.flipSoon > g.time) flip(k); }
 
     for (const p of track.pads) { const u = sideTo(p.s, k.s); if (!k.air && u > 0 && u < p.len && Math.abs(k.off - p.off) < p.w + 0.6) { if (k.boost < 0.5) g.event('boost', '', k.i); k.boost = Math.max(k.boost, 0.85); } }
-    k.slowed = Math.max(0, (k.slowed ?? 0) - dt);
+    k.slowed = Math.max(0, (k.slowed ?? 0) - dt); k.pinned = Math.max(0, (k.pinned ?? 0) - dt);
     for (const b of g.boxes) if (b.wait <= 0 && Math.abs(sideTo(k.s, b.s)) < 1.5 && Math.abs(b.off - k.off) < 1.6 && !k.done && k.y - floor < 2.2) { b.wait = battle ? 6 : 3.5; g.event('box', '', k.i); if (!k.item) { draw(k); feel(k, 'good', `${ITEMS[k.item].name}!`); } }
     k.lean += ((k.drift ? k.drift * 0.3 : k.steer * 0.16) - k.lean) * (1 - Math.exp(-dt * 9));
 

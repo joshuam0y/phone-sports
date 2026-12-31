@@ -20,6 +20,8 @@ export const PLACES = {
     light: { sky: '#ffe3f4', ground: '#7fd0d6', ambient: 2.25, sun: '#ffe2c4', power: 2.5, from: [-8, 15, 8] }, floor: ['#ff8fb8', '#ffd3dd', '#2cc4c4', '#fffaf5'], ground: '#ffe6d6', stand: ['#fffaf5', '#7fe0dc'], hoop: ['#ff4f9a', '#fffaf5', '#2cc4c4', '#ff8fb8'], shirts: ['#ff6fa8', '#fffaf5', '#2cc4c4', '#ffb3c6', '#b98bff', '#ffd98a', '#8fd8ee'], build: beach },
   roof: { sky: [[0, '#070b22'], [0.35, '#141a45'], [0.55, '#2c2a6b'], [0.75, '#4b3a86'], [1, '#4b3a86']], fog: ['#1c1c4a', 30, 150],
     light: { sky: '#a9b4ff', ground: '#4a3a7a', ambient: 1.75, sun: '#dfe6ff', power: 2.4, from: [5, 16, 9] }, floor: ['#23264f', '#3b2f7d', '#16182f', '#37f0e0'], ground: '#2b2d4a', stand: ['#2c3060', '#3b4180'], build: roof },
+  pool: { sky: [[0, '#38b6e0'], [0.3, '#7fdcee'], [0.5, '#c9f4f4'], [0.62, '#ffe6ee'], [1, '#ffe6ee']], fog: ['#dff4f6', 70, 280],
+    light: { sky: '#f4fcff', ground: '#f3b9c8', ambient: 2.2, sun: '#fff6e2', power: 2.4, from: [-6, 17, 9] }, floor: ['#4fd0cc', '#8fe6de', '#ff7fb0', '#ffffff'], ground: '#ffe9ee', stand: ['#ffffff', '#ffb3cc'], hoop: ['#ff4f9a', '#fffaf5', '#ffffff', '#ff8fb8'], shirts: ['#ff6fa8', '#fffaf5', '#ffb37a', '#b98bff', '#ffe08a', '#3f8fe0'], build: pool },
 };
 const IDS = choicesOf('basketball', 'court').map((c) => c.id);
 
@@ -92,6 +94,29 @@ function roof(kit) {
   for (const [y, c] of [[1.28, '#ff4fd8'], [3.7, '#37f0e0']]) lit.push([box(20, 0.09, 0.09, 0, y, -4.55), c]); for (const s of [-1, 1]) lit.push([box(0.09, 0.09, 18, s * 10.9, 1.3, 4), s < 0 ? '#37f0e0' : '#ff4fd8']);
   for (const k of [-0.9, 0.9]) for (const j of [-0.9, 0.9]) set.push([cyl(0.08, 0.08, 4, -10.8 + k, 2, -8.6 + j, 6), '#5a4a6a']); set.push([cyl(1.6, 1.6, 2.6, -10.8, 5, -8.6, 18), '#7a4f5f'], [at(new THREE.ConeGeometry(1.8, 1.1, 18), -10.8, 6.85, -8.6), '#4b3148']); set.push([box(2.6, 1.6, 1.6, 10.2, 0.8, -7.6), '#4a4d7a'], [box(1.8, 1.1, 1.4, 7, 0.55, -7.4), '#54588c']);
   lamps(kit, '#4a4f90', '#cfe0ff');
+}
+
+/** Beside the pool of a hotel at noon: floats on the water, parasols, and the hotel with its balconies behind. */
+function pool(kit) {
+  const { set, lit } = kit, slab = (x, z, w, d, y, c) => set.push([at(roundedBox(w, 0.2, d, 0.09), x, y, z), c]);
+  slab(0, -11, 31, 9.4, 0, '#ffffff'); lit.push([box(29.4, 0.1, 7.8, 0, 0.08, -11), '#3fd3e6']); for (let i = 0; i < 26; i++) lit.push([box(1 + i % 3 * 0.7, 0.02, 0.09, -13.6 + (i * 7.3) % 27, 0.14, -14.4 + (i * 2.9) % 6.9), '#c4f8ff']);
+  for (const [x, z, a, b] of [[-6.2, -10.4, '#ff6fa8', '#ffffff'], [-1.4, -12.6, '#ffd45e', '#ffffff'], [9.6, -9.6, '#ff8fb8', '#ffe9ee']]) for (let k = 0; k < 10; k++) set.push([new THREE.TorusGeometry(0.85, 0.3, 10, 5, Math.PI / 5).rotateZ(k * Math.PI / 5).rotateX(-Math.PI / 2).translate(x, 0.26, z), k % 2 ? a : b]);
+  // A big flamingo to float on.
+  { const x = 5.2, z = -11.4, c = '#ff7fb0'; set.push([at(new THREE.SphereGeometry(1, 20, 14).scale(1.7, 0.62, 1.15), x, 0.5, z), c], [at(new THREE.TorusGeometry(0.62, 0.2, 10, 18, Math.PI * 1.05).rotateZ(-Math.PI / 2), x + 1.4, 2.2, z), c], [at(new THREE.CylinderGeometry(0.22, 0.32, 1.1, 12), x + 1.35, 1.1, z), c], [at(new THREE.SphereGeometry(0.34, 14, 10), x + 1.5, 2.85, z), c], [at(new THREE.ConeGeometry(0.16, 0.6, 10).rotateZ(-Math.PI / 2 - 0.5), x + 2, 2.72, z), '#3a3350'], [at(new THREE.SphereGeometry(0.5, 12, 8).scale(1.1, 0.8, 0.7).rotateZ(0.6), x - 1.55, 0.95, z), '#ffb3cc']); }
+  // The hotel: a wide front with round ends, a balcony on every floor and a stripe of colour.
+  for (const [x, w, h, wall, trim] of [[-1, 24, 13.5, '#fff6f0', '#ff6fa8'], [-24, 15, 10, '#ffc4d6', '#2cc4c4'], [21, 14, 11.5, '#bdf0ea', '#ff8f7a']]) {
+    const z = -22 - (x ? 1.5 : 0); set.push([box(w - 4, h, 5, x, h / 2, z), wall]); for (const k of [-1, 1]) set.push([cyl(2.5, 2.5, h, x + k * (w / 2 - 2), h / 2, z, 24), wall]);
+    for (let y = 2.2; y < h - 1; y += 2.3) { set.push([box(w - 4, 0.22, 6, x, y - 0.75, z), '#ffffff'], [box(w - 4, 0.12, 0.1, x, y + 0.02, z + 3), trim]); for (const k of [-1, 1]) set.push([cyl(2.75, 2.75, 0.22, x + k * (w / 2 - 2), y - 0.75, z, 24), '#ffffff']); for (let k = -(w / 2 - 3.2); k <= w / 2 - 3; k += 2.1) set.push([box(1.25, 1.35, 0.08, x + k, y + 0.12, z + 2.53), '#7fd3ea']); }
+    set.push([box(w - 4, 0.5, 5.6, x, h, z), trim], [at(roundedBox(1.1, h * 0.5, 1.4, 0.4), x, h + 0.6, z + 2.6), '#ffffff'], [box(0.3, h * 0.42, 0.1, x, h + 0.7, z + 3.34), trim]);
+  }
+  for (const [x, z, a] of [[-11.8, -5.8, '#ff6fa8'], [-8, -5.9, '#2cc4c4'], [8.2, -5.9, '#ffb37a'], [12, -5.8, '#ff6fa8']]) {
+    set.push([cyl(0.05, 0.05, 2.4, x, 1.2, z, 8), '#ffffff']); for (let k = 0; k < 12; k++) set.push([new THREE.ConeGeometry(1.5, 0.7, 2, 1, false, k * Math.PI / 6, Math.PI / 6).translate(x, 2.5, z), k % 2 ? a : '#fffaf5']);
+    set.push([at(roundedBox(0.7, 0.18, 1.9, 0.08), x + 1.2, 0.42, z), '#ffffff'], [at(roundedBox(0.7, 0.16, 0.9, 0.07).rotateX(0.8), x + 1.2, 0.72, z - 0.95), a]);
+  }
+  for (const [x, z, q] of [[-15.4, -7, 1.15], [15.6, -7, 1.2], [-11.8, 9, 1.1], [11.8, 9.6, 1.1]]) { // palms with a pink stem, as on the beach
+    for (let k = 0; k < 12; k++) set.push([cyl((0.15 - k * 0.004) * q, (0.18 - k * 0.004) * q, 0.52 * q, x, (0.24 + k * 0.46) * q, z, 9), k % 2 ? '#ffd9c8' : '#f5b3b8']);
+    for (let k = 0; k < 8; k++) set.push([new THREE.ConeGeometry(0.34 * q, 2.6 * q, 4).scale(1, 1, 0.25).rotateZ(-Math.PI / 2 - 0.42).translate(1.15 * q, -0.35 * q, 0).rotateY(k / 8 * Math.PI * 2).translate(x, 5.8 * q, z), k % 2 ? '#12a39a' : '#1fbba9']);
+  }
 }
 
 /** place: a number in the list; it may change between two frames (a watching screen hears it late). */

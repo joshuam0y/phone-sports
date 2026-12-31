@@ -15,8 +15,8 @@ export const KART_TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city
 /** What to play with karts: id, name, and one short line about it. The first one is the usual one. */
 export const KART_WAYS = [['race', 'Race', 'Three laps. First one home wins.'], ['battle', 'Battle', 'Hit the others. Keep your hearts.'], ['trial', 'Time trial', 'Race the ghost of the best lap.'], ['teams', 'Teams', 'Two teams. Every place gives points.'], ['prix', 'Grand prix', 'Four tracks in a row. Most points wins.']];
 export const CATALOG = [
-  { id: 'golf', name: 'Golf', blurb: 'Five courses, mini golf, closest to the pin and long drive.', color: '#12795f', file: null, inputs: [], crowd: 'one',
-    modes: [{ id: 'any', name: 'Surprise course' }, { id: 'pin', name: 'Closest to the pin' }, { id: 'drive', name: 'Long drive' }, { id: 'mini', name: 'Mini golf' }, { id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'one', name: 'One hole' }],
+  { id: 'golf', name: 'Golf', blurb: 'Seven courses, mini golf, closest to the pin and long drive.', color: '#12795f', file: null, inputs: [], crowd: 'one',
+    modes: [{ id: 'any', name: 'Surprise course' }, { id: 'pin', name: 'Closest to the pin' }, { id: 'drive', name: 'Long drive' }, { id: 'mini', name: 'Mini golf' }, { id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'keys', name: 'Flamingo Keys' }, { id: 'ocean', name: 'Ocean Drive' }, { id: 'one', name: 'One hole' }],
     icon: '<path d="M4 54q28-20 56 0v10H4z" fill="#8be06a"/><path d="M34 50V8l20 9-20 9" fill="#ff5a36" stroke="#fffdf3" stroke-width="4" stroke-linejoin="round"/><circle cx="19" cy="48" r="5" fill="#fffdf3"/>' },
   { id: 'tennis', name: 'Tennis', blurb: 'Big swings by the sea. First to 2 games.', color: '#1f7f96', file: 'rally', inputs: ['racket'], crowd: 'versus', modes: RALLY,
     icon: '<circle cx="32" cy="32" r="25" fill="#dff53a"/><path d="M13 16q15 16 0 32M51 16q-15 16 0 32" fill="none" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/>' },
@@ -39,7 +39,7 @@ export const CATALOG = [
   { id: 'basketball', name: 'Basketball', blurb: 'The three point contest, or a real game: 1 on 1 and 2 on 2.', color: '#6a48b8', file: 'basketball', inputs: ['shoot'],
     options: [
       { id: 'end', name: 'Game length', ask: 'How does the game end?', modes: ['one', 'two'], choices: [{ id: '21', name: 'First to 21', target: 21, time: 180 }, { id: '11', name: 'First to 11', target: 11, time: 180 }, { id: '3min', name: '3 minutes', target: 0, time: 180 }, { id: '5min', name: '5 minutes', target: 0, time: 300 }] },
-      { id: 'court', name: 'Court', ask: 'Which court?', any: true, choices: [{ id: 'sunset', name: 'Sunset street' }, { id: 'gym', name: 'The old gym' }, { id: 'beach', name: 'Beach court' }, { id: 'roof', name: 'Rooftop at night' }] },
+      { id: 'court', name: 'Court', ask: 'Which court?', any: true, choices: [{ id: 'sunset', name: 'Sunset street' }, { id: 'gym', name: 'The old gym' }, { id: 'beach', name: 'Beach court' }, { id: 'roof', name: 'Rooftop at night' }, { id: 'pool', name: 'Hotel pool' }] },
     ],
     modes: [{ id: 'racks', name: 'Three point contest' }, { id: 'one', name: '1 on 1' }, { id: 'two', name: '2 on 2' }],
     icon: '<circle cx="32" cy="32" r="26" fill="#ff9a3d"/><path d="M6 32h52M32 6v52M13 14q15 18 0 36M51 14q-15 18 0 36" fill="none" stroke="#3a2152" stroke-width="4"/>' },
@@ -69,7 +69,8 @@ export const CATALOG = [
   { id: 'frisbee', name: 'Frisbee', blurb: 'Tilt to bend it, flick to throw. Rings in the park, or disc golf. Everybody at once.', color: '#0f8a5f', file: 'frisbee', inputs: ['disc'],
     modes: [{ id: 'rings', name: 'Ring party' }, { id: 'course', name: 'Disc golf' }],
     icon: '<path d="M6 52Q30 58 56 30" stroke="#fffdf3" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9" fill="none"/><ellipse cx="33" cy="28" rx="25" ry="13" fill="#c93a1c" transform="rotate(-14 33 30)"/><ellipse cx="32" cy="24" rx="25" ry="12" fill="#ff5a36" transform="rotate(-14 32 24)"/><ellipse cx="32" cy="23" rx="15" ry="6.5" fill="none" stroke="#fffdf3" stroke-width="3.5" transform="rotate(-14 32 23)"/>' },
-  { id: 'fishing', name: 'Fishing', blurb: 'Cast from the pier, feel the bite and reel it in. Everybody at once.', color: '#1f7f8c', file: 'outdoors', inputs: ['rod'],
+  { id: 'fishing', name: 'Fishing', blurb: 'Cast, feel the bite and reel it in. Three waters, 18 kinds of fish. Everybody at once.', color: '#1f7f8c', file: 'outdoors', inputs: ['rod'],
+    options: [{ id: 'water', name: 'Water', ask: 'Where do you fish?', any: true, choices: [{ id: 'lagoon', name: 'Sunny lagoon' }, { id: 'pier', name: 'Neon pier' }, { id: 'sea', name: 'The open sea' }] }],
     modes: [{ id: 'fish', name: 'Heaviest catch' }],
     icon: '<path d="M6 44q13-8 26 0t26 0v14H6z" fill="#3f8fc4"/><path d="M12 50L44 12" stroke="#a98bff" stroke-width="4" stroke-linecap="round"/><path d="M44 12q10 10 4 24" stroke="#fffdf3" stroke-width="2" fill="none"/><ellipse cx="46" cy="42" rx="9" ry="5" fill="#ffd23f"/><path d="M37 42l-6-5v10z" fill="#f2a33d"/>' },
   { id: 'hunting', name: 'Hunting', blurb: 'Ride through the woods, shoot what pops up and beat the Goose King. Everybody at once.', color: '#4f3f8f', file: 'hunt', inputs: ['hunt'], tour: { 1: 'points', 2: 'points', 3: 'points', 4: 'points', 5: 'points', 6: 'points', 7: 'points', 8: 'points' },
