@@ -4,7 +4,7 @@
 // so that everybody is where they will be when you get there. Pure: the time is handed in.
 import { DRIVE } from './kart-core.js';
 
-const SLEW = 0.3;         // seconds of the future won or given up in a second, so nobody jumps
+const SLEW = 0.3, GENTLE = 0.06; // seconds of the future won or given up in a second, so nobody jumps; the second one for a small change, which nobody should see
 const STEP = 1 / 60, EASE = 0.14, FAR_OFF = 14; // seconds; metres from which gliding back makes no sense
 const PRESSES = ['drift', 'flip', 'item'], KEEP = 1200, LOST = 700; // ms
 const BALL = 2; // of the things on the road the one that rolls
@@ -44,7 +44,8 @@ export function createKartNear({ g, lead }) {
       let newest = list.at(-1);
       const own = f.ph === 'race' && newest?.s.ph === 'race' && Number.isFinite(time) ? g.players.flatMap((q, i) => (lead(q.id) > 0 && f.k[i] && !f.k[i][16] && !newest.s.k[i]?.[16] ? [i] : [])) : [];
       const want = own.length ? Math.max(...own.map((i) => lead(g.players[i].id))) : 0;
-      ahead = f.ph !== 'race' ? 0 : ahead + Math.max(-SLEW * dt, Math.min(SLEW * dt, want - ahead));
+      const rate = Math.abs(want - ahead) > 0.06 ? SLEW : GENTLE;
+      ahead = f.ph !== 'race' ? 0 : ahead + Math.max(-1, Math.min(1, (want - ahead) / dt / rate || 0)) * rate * dt;
       if (ahead < 0.01) { people.forEach((p) => { p.base = null; }); return f; }
       const until = time + ahead * 1000; newest = list.findLast((q) => q.at <= until) ?? newest; // on a very good line some are of a moment after that
       const k = f.k.map((row, i) => (own.includes(i) || row[16] && f.ph !== 'race' ? row : along(row, i, ahead, calm(i, row[6] * DRIVE.top, dt))));
