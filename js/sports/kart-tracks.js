@@ -108,7 +108,7 @@ function build(id) {
   const near = (x, z, hint = null) => {
     let best = Infinity, b = 0; const mid = hint === null ? 0 : Math.round(mod(hint) / step), from = hint === null ? 0 : mid - 25, to = hint === null ? n - 1 : mid + 25;
     for (let q = from; q <= to; q++) { const i = (q + n) % n, d = (r[i][0] - x) ** 2 + (r[i][1] - z) ** 2; if (d < best) { best = d; b = i; } }
-    const dx = x - r[b][0], dz = z - r[b][1], sd = Math.sin(dirs[b]), cd = Math.cos(dirs[b]), along = Math.max(-2, Math.min(2, dx * sd - dz * cd));
+    const dx = x - r[b][0], dz = z - r[b][1], sd = Math.sin(dirs[b]), cd = Math.cos(dirs[b]), tight = Math.max(0.3, 1 - (dx * cd + dz * sd) * bend[b]), along = Math.max(-2, Math.min(2, (dx * sd - dz * cd) / tight)); // beside a bend a metre there is more or less than one in the middle
     const s = mod(b * step + along), c = at(s), off = (x - c.x) * Math.cos(c.dir) + (z - c.z) * Math.sin(c.dir);
     return { s, off, d: Math.hypot(x - c.x, z - c.z) };
   };
