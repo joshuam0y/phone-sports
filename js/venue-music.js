@@ -12,7 +12,7 @@ export const TRACK_OF = {
   golf: 'golf', tennis: 'tennis', pickleball: 'pickleball', badminton: 'badminton', tabletennis: 'tabletennis',
   baseball: 'baseball', bowling: 'bowling', basketball: 'basketball', darts: 'darts', boxing: 'boxing',
   archery: 'archery', sword: 'sword', karts: null,
-  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', race: 'race', tower: 'tower', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
+  track: 'track', volleyball: 'volleyball', airhockey: 'airhockey', race: 'race', tower: 'tower', dash: 'dash', frisbee: 'frisbee', donkey: 'donkey', fishing: 'fishing', hunting: 'hunting',
 };
 export function registerTrack(sport, track) { TRACK_OF[sport] = track ?? null; }
 /** The track for a sport, 'lobby' for the plaza, or null. */
@@ -166,7 +166,7 @@ export function intensityOf(sport, s, mode) {
       if (over || s.sudden || Math.max(0, ...nums(s.score)) >= 6 || s.late) return 2;
       return closeRace(s.score, 1) && nums(s.score).some((x) => x > 1) ? 1 : 0;
     }
-    case 'race': { const left = Number(s.left); return over || ph === 'over' || left >= 0 ? 2 : Number(s.t) > 25 && ph === 'race' ? 1 : 0; }
+    case 'dash': case 'race': { const left = Number(s.left); return over || ph === 'over' || left >= 0 ? 2 : Number(s.t) > 25 && ph === 'race' ? 1 : 0; }
     case 'tower': return over || ph === 'over' || ph === 'race' && Number(s.t) > 40 ? 2 : ph === 'race' && Number(s.t) > 18 ? 1 : 0;
     case 'karts': {
       if (over || ph === 'over') return 2;
@@ -329,6 +329,11 @@ export const TRACKS = {
     chords: [ch(45, 57, 60, 64), ch(41, 57, 60, 65), ch(48, 55, 60, 64), ch(43, 59, 62, 67), ch(45, 57, 60, 64), ch(41, 57, 60, 65), ch(50, 57, 62, 65), ch(40, 56, 59, 64)],
     melody: tune([69, 71, 72, 74, 76, 77, 79, 81, 83, 84], '0 2 4 . 2 4 7 - 5 . 4 2 - 5 . . 2 4 6 . 4 6 9 - 8 . 6 4 - 3 . . 0 2 4 . 7 - 4 . 5 7 . 5 4 - 2 . 3 5 7 . 5 3 5 - 8 - . 8 6 . 4 .'),
     band: { drums: 'light', bass: 'octave', lead: 'chip', chord: 'arp' } },
+  dash: { // all together, off along the water
+    bpm: 134, bars: 8, mood: 'off we go',
+    chords: [ch(45, 57, 61, 64), ch(42, 57, 61, 66), ch(38, 57, 62, 66), ch(40, 56, 59, 64), ch(45, 57, 61, 64), ch(47, 59, 62, 66), ch(38, 57, 62, 66), ch(40, 56, 62, 64)],
+    melody: tune([69, 71, 73, 76, 78, 81, 83, 85, 88, 90], '3 - 2 . 0 . 2 3 5 - 4 . 3 - . . 4 . 4 3 . 2 0 - 1 . 3 - . 1 3 . 5 - 3 . 2 . 3 5 6 - 5 . 4 - 1 . 4 - 5 . 6 . 4 2 3 - 1 . 3 - . .'),
+    band: { drums: 'disco', bass: 'octave', lead: 'glow', chord: 'strum' } },
   frisbee: { // drifting over the lawn
     bpm: 118, bars: 8, mood: 'floating and easy',
     chords: [ch(38, 57, 62, 66), ch(47, 59, 62, 66), ch(43, 59, 62, 67), ch(45, 57, 61, 64), ch(42, 57, 61, 66), ch(47, 59, 62, 66), ch(40, 55, 59, 64), ch(45, 57, 62, 64)],
