@@ -617,7 +617,7 @@ function start(decided = false) {
   if (brief && !mayStart()) return; // everybody tries it first
   if (!brief && !decided && !party.view() && arcade.menu && walked === arcade.menu.sport && familyOf(walked) && votes.which(walked)) return;
   // Somebody alone is asked too, unless they have just picked it in the menu. Karts have a screen of their own for the tracks.
-  if (!brief && !decided && !party.view() && arcade.menu && arcade.menu.sport !== 'karts' && !arcade.justPicked && soloModes(sportById(arcade.menu.sport)).length > 1 && votes.solo(arcade.menu.sport)) return;
+  if (!brief && !decided && !party.view() && arcade.menu && arcade.menu.sport !== 'karts' && !arcade.justPicked && soloModes(sportById(arcade.menu.sport)).length > 1 && votes.solo(arcade.menu.sport, arcade.plan().options)) return;
   if (!brief && !decided && !party.view() && arcade.menu && (groupVotes(sportById(arcade.menu.sport), students().length) || (students().length > 1 && familyOf(arcade.menu.sport)))) { // friends vote on how to play, or on the track; a battle has a place of its own
     const { sport, options } = arcade.plan();
     if (options?.way !== 'battle' && votes.ways(sport, options)) return;

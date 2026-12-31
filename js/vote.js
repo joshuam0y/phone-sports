@@ -63,7 +63,7 @@ export function hopPlan(tied, winner) {
  * first: how many questions there were before, so that no two have the same number. played: games of this tournament so far. setVoters() has to be told who is here.
  */
 export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG, sport: fixed = null, options: known = null, alone = false, settled = false }) {
-  const contest = start === 'game';
+  const contest = start === 'game', asked = new Set();
   let n = first, open = false, step, cards, ways = null, sport = fixed, mode = null, option = null, options = { ...known }, votes, dots, left, settle, phase, clock, plan, tied, won, result = null, voters = [], lining = false, waited = 0;
 
   function ask(next, list) {
@@ -126,8 +126,9 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
   }
   /** The next list of the sport; where there is only one choice there is nothing to ask. */
   function askOption() {
-    if (!known) for (const o of lists()) { // the host picks a game: only how to play it is asked, so that it starts soon
-      if (Object.hasOwn(options, o.id)) continue;
+    for (const o of lists()) { // the host picks a game: only how to play it is asked, so that it starts soon
+      if (o.always ? asked.has(o.id) : known || Object.hasOwn(options, o.id)) continue;
+      asked.add(o.id);
       const list = cardsFrom(o.choices, random);
       if (list.length > 1) { option = o.id; ask('option', list); return; }
       options[o.id] = list[0];
@@ -240,7 +241,7 @@ export function cardOf(v, i, find = sportById) {
   if (v.step === 'side') return c === 'together' ? { name: 'Together', small: 'One team against the computer', color: '#0f8f96', icon: PICTURE.together, picture: '' } : { name: 'Against each other', small: 'Friend against friend', color: '#b3246b', icon: PICTURE.against, picture: '' };
   if (v.step === 'game') { const s = sportById(c); return { name: s.name, small: '', color: s.color, icon: iconOf(s), picture: '' }; }
   const s = find(v.sport), mode = (v.step === 'option' ? s.options.find((o) => o.id === v.option).choices : s.modes).find((m) => m.id === c), any = !mode || isSurprise(mode);
-  return { name: any ? 'Surprise me' : v.step === 'mode' ? nameOf(mode, v.alone ? 1 : 2) : mode.name, small: '', color: s.color, icon: any ? PICTURE[SURPRISE] : iconOf(s), picture: any ? '' : mode.picture ?? (v.step === 'mode' && s.id === 'karts' ? `assets/tracks/${mode.id}.jpg` : '') };
+  return { name: any ? 'Surprise me' : v.step === 'mode' ? nameOf(mode, v.alone ? 1 : 2) : mode.name, small: '', color: s.color, icon: any ? PICTURE[SURPRISE] : iconOf(s, mode), picture: any ? '' : mode.picture ?? (v.step === 'mode' && s.id === 'karts' ? `assets/tracks/${mode.id}.jpg` : '') };
 }
 /** The line under the question. */
 export function wordsOf(v) {

@@ -120,7 +120,7 @@ export function createGameMenu({ make, setText, choose, option, play, closed }) 
     setText(q('pickWords'), step !== 'game' ? '' : way ? sport.options.find((o) => o.id === way).ask : ask);
     modes.hidden = step !== 'mode' && !(step === 'game' && main.length);
     const ways = waysFor(sport, menu.mode, people);
-    for (const b of modes.children) { b.hidden = !(step === 'mode' ? ways : main).includes(b.dataset.mode); setText(b, nameOf(sport.modes.find((m) => m.id === b.dataset.mode), people) ?? b.textContent); }
+    for (const b of modes.children) { b.hidden = !(step === 'mode' ? ways : main).includes(b.dataset.mode); setText(b.lastElementChild ?? b, nameOf(sport.modes.find((m) => m.id === b.dataset.mode), people) ?? b.textContent); }
     const row = step === 'game' ? way : list.includes(step) && step !== 'mode' ? step : null;
     options.hidden = !row;
     for (const r of options.children) r.hidden = r.dataset.list !== row;

@@ -1,6 +1,7 @@
 // The sports on the menu. Kept apart from the sport modules so that both pages can show the menu
 // without loading a 3D scene. Pure data, no DOM. test/arcade.test.js checks it against the modules.
 import { ARENAS } from './sports/sword-arenas.js';
+import { hangIcons } from './mode-icons.js';
 
 /** Where the net games are played. The first one is each game's own place. */
 const courts = (home, more = [['roof', 'Neon rooftop'], ['pool', 'Palm pool']]) => [{ id: 'court', name: 'Court', ask: 'Where do you play?', any: true, choices: [['home', home], ...more].map(([id, name]) => ({ id, name })) }];
@@ -68,7 +69,7 @@ export const CATALOG = [
     icon: '<path d="M8 40q2-10 14-11l6-9h11l4 10 13 3q5 2 4 9v3H8z" fill="#ffd23f"/><path d="M29 29l3-6h5l2 6z" fill="#7a1548"/><path d="M4 26h13" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/><path d="M3 34h8" stroke="#fffdf3" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="47" r="10" fill="#26324a"/><circle cx="19" cy="47" r="4" fill="#fffdf3"/><circle cx="48" cy="47" r="10" fill="#26324a"/><circle cx="48" cy="47" r="4" fill="#fffdf3"/>' },
   { id: 'snow', name: 'Snow & Wakeboard', blurb: 'Tilt your phone to ride. Down a mountain or across the bay, with jumps and tricks.', color: '#2f6fc0', file: 'snow', inputs: ['steer'],
     modes: [{ id: 'pine', name: 'Powder Peak' }, { id: 'neon', name: 'Neon Night' }, { id: 'wake', name: 'Wakeboard Bay' }],
-    options: [{ id: 'gear', name: 'Ride', ask: 'Board or skis?', choices: [{ id: 'board', name: 'Board' }, { id: 'ski', name: 'Skis' }] }, { id: 'level', name: 'Computers', ask: 'How fast are the computers?', choices: [{ id: 'normal', name: 'Normal' }, { id: 'easy', name: 'Easy' }, { id: 'hard', name: 'Hard' }] }],
+    options: [{ id: 'gear', name: 'Ride', ask: 'Board or skis?', always: true, choices: [{ id: 'board', name: 'Board' }, { id: 'ski', name: 'Skis' }] }, { id: 'level', name: 'Computers', ask: 'How fast are the computers?', choices: [{ id: 'normal', name: 'Normal' }, { id: 'easy', name: 'Easy' }, { id: 'hard', name: 'Hard' }] }],
     icon: '<path d="M2 58L26 14l12 20 7-9 17 33z" fill="#fffdf3"/><path d="M26 14l-9 17 7 5 5-6 6 4 3 0z" fill="#9fd4f5"/><path d="M12 48q14 10 38-4" stroke="#ff86b4" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="51" cy="12" r="7" fill="#ffd23f"/>' },
   { id: 'dash', name: 'Team Dash', blurb: 'Run, jump and grab coins together, all the way to the flag.', color: '#8a3f9c', file: 'dash', inputs: ['run'],
     modes: [{ id: 'pier', name: 'Beach Pier' }, { id: 'roofs', name: 'Neon Rooftops' }],
@@ -107,12 +108,15 @@ export const CATALOG = [
     icon: '<ellipse cx="32" cy="34" rx="27" ry="19" fill="none" stroke="#fffdf3" stroke-width="5"/><ellipse cx="32" cy="34" rx="17" ry="10" fill="none" stroke="#fffdf3" stroke-width="3"/><circle cx="44" cy="14" r="6" fill="#ffd23f"/><path d="M40 20l-8 12 8 4-4 12M32 32l-10 4" stroke="#ffd23f" stroke-width="4" fill="none" stroke-linecap="round"/>' },
 ];
 
+hangIcons(CATALOG); // a picture for every way to play, map and choice
+
 export const sportById = (id) => CATALOG.find((s) => s.id === id);
 /** What a way to play is called: against the computer alone, together with friends. */
 const WITH_FRIENDS = { 'Computer: normal': 'Together', 'Same team: normal': 'Together', '1 on 1': 'Against: 1 on 1', Doubles: 'Against: 2 on 2', '2 on 2': 'Against: 2 on 2', '2 on 2: together': 'Together: 2 on 2' };
 export const nameOf = (mode, players = 1) => (players > 1 && WITH_FRIENDS[mode?.name]) || mode?.name;
 export const modeOf = (sport, mode, players = 1) => nameOf(sport.modes.find((m) => m.id === mode) ?? firstMode(sport), players);
-export const iconOf = (sport) => `<svg viewBox="0 0 64 64" aria-hidden="true">${sport.icon}</svg>`;
+/** pick: a mode or a choice that has a drawing of its own. */
+export const iconOf = (sport, pick = null) => `<svg viewBox="0 0 64 64" aria-hidden="true">${pick?.icon ?? sport.icon}</svg>`;
 
 /** The short mode for this many people, or null when the sport needs none. */
 export function crowdMode(sport, players) {
@@ -167,7 +171,7 @@ export const fitting = (sportId, mode, players) => (mode && (players < 2 || mode
 /**
  * More to choose than the mode: maps, courts, arenas, how long, how it ends. A sport lists them as
  * options: [{ id: 'court', name: 'Court', ask: 'Which court?', modes: ['one'] (only for these; left out: all), choices: [{ id, name, picture (a file, may be left out) }] }].
- * The first choice is the usual one; with any: true it is a different one each game until somebody chooses. The group votes on each list, the host can pick from it, and createSport gets options: { court: 'beach' }.
+ * always: true: asked before every game, also when the host has set it. The first choice is the usual one; with any: true it is a different one each game until somebody chooses. The group votes on each list, the host can pick from it, and createSport gets options: { court: 'beach' }.
  */
 /** One list of a sport, by name. */
 export const choicesOf = (sportId, id) => sportById(sportId).options.find((o) => o.id === id).choices;

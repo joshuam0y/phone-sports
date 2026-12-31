@@ -49,7 +49,7 @@ export function createReadyCard(box, { player, people = () => null }) {
         shown = b.n;
         box.style.setProperty('--c', sport.color);
         const left = make('div', 'rc-show'), stage = make('div', 'rc-stage'), words = make('div', 'rc-words');
-        left.innerHTML = iconOf(sport); // our own drawing
+        left.innerHTML = iconOf(sport, sport.modes?.find((m) => m.id === b.mode)); // our own drawing
         left.append(stage, make('b', 'rc-press', pressFor(sport.id, b.mode)));
         parts = { who: make('div', 'rc-who'), left: make('p', 'rc-left'), stage, now: make('div', 'rc-now'), move: '' };
         parts.now.append(make('small'), make('b'));

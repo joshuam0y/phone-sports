@@ -30,7 +30,7 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
       coach = createCoach(canvas, look()); coach.show(clipOf(id), game.handed === 'left');
     } catch (err) { console.warn(err); if (mine === ticket) { stopCoach(); picture(); } } // no 3D on this phone
   }
-  const picture = () => { stage.innerHTML = go?.state.id === 'wide' ? TURN : iconOf(sportById(game.sport)); }; // our own drawing
+  const picture = () => { stage.innerHTML = go?.state.id === 'wide' ? TURN : iconOf(sportById(game.sport), sportById(game.sport).modes.find((m) => m.id === game.mode)); }; // our own drawing
 
   function paint() {
     if (!go) return;

@@ -200,8 +200,9 @@ test('the clock waits while a phone is being lined up, but not for ever', () => 
 
 test('somebody alone is asked for the map or the level, never for a way that needs a friend', () => {
   const ask = (sport, more = {}) => start(['a'], { start: 'mode', sport, options: {}, alone: true, settled: true, ...more });
-  const v = ask('snow'), f = v.frame(); assert.equal(f.step, 'mode'); assert.deepEqual(f.cards.slice(0, 3), ['pine', 'neon', 'wake']);
-  assert.equal(cleanVote(f).alone, true); all(v, ['a'], 1); run(v, 20); assert.deepEqual([v.result.type, v.result.sport, v.result.mode], ['one', 'snow', 'neon']);
+  const v = ask('snow', { options: { gear: 'board', level: 'hard' } }), f = v.frame(); assert.equal(f.step, 'mode'); assert.deepEqual(f.cards.slice(0, 3), ['pine', 'neon', 'wake']);
+  assert.equal(cleanVote(f).alone, true); all(v, ['a'], 1); next(v); assert.deepEqual([v.frame().step, v.frame().option, v.frame().cards], ['option', 'gear', ['board', 'ski', SURPRISE]]); all(v, ['a'], 1); run(v, 20); assert.deepEqual([v.result.type, v.result.sport, v.result.mode, v.result.options], ['one', 'snow', 'neon', { level: 'hard', gear: 'ski' }]);
   const t = ask('tennis').frame(); assert.equal(t.step, 'mode'); assert.ok(!t.cards.includes('versus')); assert.equal(cardOf(t, t.cards.indexOf('normal')).name, 'Computer: normal');
+  assert.notEqual(cardOf(f, 2).icon, cardOf(f, 0).icon, 'the bay is not a mountain');
   const spot = ask('tennis', { settled: false }); assert.equal(spot.frame().step, 'game'); all(spot, ['a'], 0); next(spot); assert.equal(spot.frame().step, 'mode');
 });

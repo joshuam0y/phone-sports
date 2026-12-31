@@ -154,6 +154,13 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     }
     return tour;
   }
+  /** A button with the drawing of what it picks. */
+  function pictured(what, name) {
+    const b = Object.assign(document.createElement('button'), { type: 'button' });
+    if (what.icon) b.innerHTML = iconOf(what); // our own drawing
+    b.append(Object.assign(document.createElement('span'), { textContent: name }));
+    return b;
+  }
   /** Courts, maps, how long: a row of buttons for every list of the sport. */
   function paintOptions() {
     const lists = optionsFor(sportById(menu.sport), menu.mode).filter((o) => o.choices.length > 1), box = $('pickOptions'), key = lists.map((o) => `${menu.sport}/${o.id}`).join();
@@ -162,7 +169,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       box.dataset.key = key;
       box.replaceChildren(...lists.map((o) => {
         const row = document.createElement('div'), name = Object.assign(document.createElement('b'), { textContent: o.name });
-        row.dataset.list = o.id; row.append(name, ...o.choices.map((c) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: c.name }); b.dataset.list = o.id; b.dataset.choice = c.id; return b; }));
+        row.dataset.list = o.id; row.append(name, ...o.choices.map((c) => { const b = pictured(c, c.name); b.dataset.list = o.id; b.dataset.choice = c.id; return b; }));
         return row;
       }));
     }
@@ -186,7 +193,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     if ($('pickModes').dataset.sport !== s.id) {
       $('pickModes').dataset.sport = s.id;
       $('pickModes').replaceChildren(...s.modes.map((m) => {
-        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.name });
+        const b = pictured(m, m.name);
         b.dataset.mode = m.id;
         return b;
       }));
