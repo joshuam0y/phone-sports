@@ -133,9 +133,9 @@ export { POSES };
 const move = (id, name, seconds, more) => ({ id, name, seconds, ...more });
 /** What the phone shows, one group at a time. */
 export const MOVE_GROUPS = [
-  { id: 'dance', name: 'Dance', moves: [move('dance', 'Party', 6), move('sway', 'Palm tree', 6), move('twirl', 'Twirl', 7.2), move('stomp', 'Stomp clap', 5.7), move('paddle', 'Paddle', 5.7), move('ripple', 'Big wave', 6)] },
+  { id: 'dance', name: 'Dance', moves: [move('dance', 'Party', 6), move('cheer', 'Confetti', 2.4), move('sway', 'Palm tree', 6), move('twirl', 'Twirl', 7.2), move('stomp', 'Stomp clap', 5.7), move('paddle', 'Paddle', 5.7)] },
   { id: 'funny', name: 'Funny', moves: [move('laugh', 'Laugh', 2.8), move('flamingo', 'Flamingo', 6.6), move('jelly', 'Jelly legs', 4.5), move('toy', 'Wind-up toy', 5), move('crab', 'Crab', 5.7), move('sit', 'Sit', Infinity)] },
-  { id: 'sport', name: 'Sport', moves: [move('cheer', 'Cheer', 2.4), move('flex', 'Strong', 3.2), move('trophy', 'Trophy', 4.8), move('airplane', 'Airplane', 5.2), move('strike', 'Yes!', 3.4), move('bow', 'Bow', 2.7)] },
+  { id: 'sport', name: 'Sport', moves: [move('ripple', 'Big wave', 6), move('flex', 'Strong', 3.2), move('trophy', 'Trophy', 4.8), move('airplane', 'Airplane', 5.2), move('strike', 'Yes!', 3.4), move('bow', 'Bow', 2.7)] },
   { id: 'two', name: 'Together', moves: [move('highfive', 'High five', 14, { pair: 2.8, gap: 1.12, ask: 'a high five' }), move('duo', 'Dance for two', 14, { pair: 7.4, gap: 1.1, ask: 'to dance' }), move('hug', 'Hug', 14, { pair: 3.5, gap: 0.76, ask: 'a hug' }), move('wave', 'Wave', 2.6)] },
 ];
 /** Everything somebody can choose. */

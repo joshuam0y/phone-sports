@@ -13,17 +13,16 @@ const inside = (x, z) => WINGS.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && 
 test('the park has four neighbourhoods, each a short straight walk from the fountain', () => {
   const spots = planPark(ids);
   const hood = (id) => spots.find((s) => s.id === id)?.hood;
-  for (const id of ['tennis', 'pickleball', 'badminton', 'tabletennis']) assert.equal(hood(id), 'rackets', id);
-  for (const id of ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'golf']) assert.equal(hood(id), 'games', id);
-  assert.equal(hood('karts'), 'racing');
-  assert.equal(hood('airhockey'), 'track'); assert.equal(hood('frisbee'), 'games');
+  for (const h of HOODS) for (const id of h.sports) assert.equal(hood(id), h.id, id);
+  assert.equal(hood('volleyball'), 'beach'); assert.equal(hood('boxing'), 'aim'); assert.equal(hood('karts'), 'party'); assert.equal(hood('golf'), 'ball');
+  for (const h of HOODS) assert.ok(spots.filter((s) => s.hood === h.id).length <= 6, 'few games in one area');
   for (const id of ['track', 'donkey', 'fishing', 'hunting']) {
-    const s = spots.find((q) => q.id === id); assert.equal(s.hood, 'track'); assert.equal(s.soon, !ids.includes(id));
+    const s = spots.find((q) => q.id === id); assert.equal(s.soon, !ids.includes(id));
     assert.equal(planPark(ids.filter((x) => x !== id)).find((q) => q.id === id).soon, true, id + ' coming soon when not in the catalog');
   }
   assert.equal(planPark([...ids, 'track']).filter((s) => s.id === 'track').length, 1);
   assert.equal(planPark([...ids, 'track']).find((s) => s.id === 'track').soon, false);
-  assert.equal(planPark([...ids, 'newsport']).find((s) => s.id === 'newsport').hood, 'track');
+  assert.equal(planPark([...ids, 'newsport']).find((s) => s.id === 'newsport').soon, false);
   assert.equal(HOODS.length, 4);
   for (const s of spots) {
     assert.ok(inside(s.x, s.z), `${s.id} inside`);

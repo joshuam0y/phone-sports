@@ -18,12 +18,13 @@ const PROP = 0.75;       // size of the obstacle at the back of every spot
 const STICK = 0.15;
 const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; this close is an answer by itself
 
-/** The four neighbourhoods. Sports not named here (new ones) join the back neighbourhood, or the right one when it is full. */
+/** The four areas, each a horseshoe of about five games round its own middle, open toward the fountain, so the way in is clear.
+ * at: the middle. back: the direction of the game in the middle of the horseshoe, in degrees from straight back. Games not named here (new ones) join the area with the most room. */
 export const HOODS = [
-  { id: 'rackets', name: 'Racket sports', sports: ['tennis', 'pickleball', 'badminton', 'tabletennis', 'volleyball'] },
-  { id: 'games', name: 'Balls & targets', sports: ['basketball', 'baseball', 'bowling', 'darts', 'archery', 'boxing', 'sword', 'frisbee', 'golf'] },
-  { id: 'track', name: 'Track & party games', sports: ['track', 'donkey', 'airhockey', 'fishing', 'hunting'] },
-  { id: 'racing', name: 'Racing', sports: ['karts'] },
+  { id: 'beach', name: 'Beach & courts', at: [-25.8, 1.2], back: -53, sports: ['badminton', 'tabletennis', 'volleyball', 'tennis', 'pickleball'] },
+  { id: 'aim', name: 'Aim & fight', at: [-14.5, -21.2], back: -32, sports: ['boxing', 'archery', 'hunting', 'darts', 'sword'] },
+  { id: 'party', name: 'Party corner', at: [14.5, -21.2], back: 32, sports: ['track', 'fishing', 'karts', 'airhockey', 'donkey'] },
+  { id: 'ball', name: 'Ball park', at: [25.8, 1.2], back: 53, sports: ['basketball', 'golf', 'baseball', 'frisbee', 'bowling'] },
 ];
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
 export const SOON = [
@@ -35,61 +36,28 @@ export const SOON = [
 export const BENCHES = [[-10, 9.5], [12, 9.5]];
 export const hoodOf = (id) => HOODS.find((h) => h.sports.includes(id))?.id ?? null;
 
-// Room for new sports in each neighbourhood.
-const PLACES = { rackets: 5, games: 10, track: 6, racing: 5 };
+const RING = 9, OPEN = 85 * Math.PI / 180; // metres from the middle of an area to a game, and how far round the horseshoe goes
+const r2 = (v) => Math.round(v * 100) / 100;
 
-/** Every sport stands on one wide arc, so no sport is behind another and each has a straight walk from the fountain. */
-function arcPlaces(count) {
-  const samples = [];
-  let length = 0, prev = null;
-  for (let i = 0; i <= 2400; i++) {
-    const a = (-110.5 + 221 * i / 2400) * Math.PI / 180;
-    const x = 34.9 * Math.sin(a), z = -(Math.abs(a) < Math.PI / 2 ? 31.6 : 28.2) * Math.cos(a);
-    if (prev) length += Math.hypot(x - prev[0], z - prev[1]);
-    const p = [x, z];
-    samples.push({ length, p }); prev = p;
-  }
-  return Array.from({ length: count }, (_, i) => samples.find((v) => v.length >= (count === 1 ? length / 2 : length * i / (count - 1)) - 1e-9).p.map((v) => Math.round(v * 100) / 100));
-}
-
-/** Every spot of the park for these sports: [{id, hood, x, z, turn, soon}], plus the ready-made spots for sports not out yet.
- * turn: rotation about y that faces the fountain. */
+/** Every spot of the park for these sports: [{id, hood, x, z, turn, out, soon}], plus the ready-made spots for sports not out yet.
+ * turn: rotation about y that faces the middle of its area. out: the direction away from there, for what stands behind the spot. */
 export function planPark(sportIds) {
   const ids = [...sportIds];
   for (const s of SOON) if (!ids.includes(s.id)) ids.push(s.id);
-  const groups = Object.fromEntries(HOODS.map((h) => [h.id, []]));
-  for (const id of ids) {
-    let hood = hoodOf(id) ?? 'track';
-    if (groups[hood].length >= PLACES[hood]) hood = groups.games.length < PLACES.games ? 'games' : 'track';
-    groups[hood].push(id);
-  }
-  const ordered = Object.fromEntries(HOODS.map((h) => [h.id, [...h.sports.filter((id) => groups[h.id].includes(id)), ...groups[h.id].filter((id) => !h.sports.includes(id))]]));
-  // Around the park from the front left, across the back, to the front right.
-  const ring = [...ordered.racing, ...ordered.rackets.slice().reverse(), ...ordered.track, ...ordered.games.slice().reverse()];
-  const positions = arcPlaces(ring.length), places = Object.fromEntries(ring.map((id, i) => [id, positions[i]]));
-  const spots = [];
-  for (const h of HOODS) {
-    ordered[h.id].forEach((id) => {
-      const [x, z] = places[id];
-      const soon = !sportIds.includes(id), info = SOON.find((s) => s.id === id);
-      spots.push({ id, hood: h.id, x, z, turn: Math.atan2(-x, -z), soon, ...(soon && info ? { name: info.name, color: info.color } : {}) });
-    });
-  }
-  return spots;
+  const groups = Object.fromEntries(HOODS.map((h) => [h.id, h.sports.filter((id) => ids.includes(id))]));
+  for (const id of ids) if (!hoodOf(id)) HOODS.map((h) => groups[h.id]).reduce((a, g) => (g.length < a.length ? g : a)).push(id);
+  return HOODS.flatMap((h) => groups[h.id].map((id, i, list) => {
+    const a = h.back * Math.PI / 180 + (list.length < 2 ? 0 : OPEN * (2 * i / (list.length - 1) - 1)), out = [Math.sin(a), -Math.cos(a)];
+    const soon = !sportIds.includes(id), info = SOON.find((s) => s.id === id);
+    return { id, hood: h.id, x: r2(h.at[0] + out[0] * RING), z: r2(h.at[1] + out[1] * RING), out, turn: Math.atan2(-out[0], -out[1]), soon, ...(soon && info ? { name: info.name, color: info.color } : {}) };
+  }));
 }
 
-// The big signs and the lamps at the back stand between two sports, wherever those are, so they never block the way to one.
-const degreesOf = (s) => Math.atan2(s.x, -s.z) * 180 / Math.PI;
-const GAPS = (() => { const r = planPark(HOODS.flatMap((h) => h.sports)).map((s) => ({ at: degreesOf(s), hood: s.hood })).sort((a, b) => a.at - b.at); return r.slice(1).map((s, i) => ({ at: (r[i].at + s.at) / 2, hood: r[i].hood, inside: r[i].hood === s.hood })); })();
-const spotAt = (degrees, distance) => { const a = degrees * Math.PI / 180; return [Math.round(Math.sin(a) * distance * 100) / 100, Math.round(-Math.cos(a) * distance * 100) / 100]; };
-const gate = (id, distance) => {
-  const own = GAPS.filter((g) => g.hood === id), inner = own.filter((g) => g.inside), list = inner.length ? inner : own, g = list[(list.length - 1) >> 1], [x, z] = spotAt(g.at, distance); g.used = true;
-  return [id, x, z, Math.atan2(-x, -z)];
-};
-const lamp = (degrees, distance) => { const g = GAPS.filter((q) => !q.used).reduce((a, q) => (Math.abs(q.at - degrees) < Math.abs(a.at - degrees) ? q : a)); g.used = true; return spotAt(g.at, distance); };
-/** Wide entrances to the four neighbourhoods: [hood, x, z, turn]. */
-export const HOOD_GATES = [gate('rackets', 17), gate('games', 17), gate('track', 16), gate('racing', 18)];
-export const LAMPS = [lamp(-37, 15), lamp(8, 15), [-7.5, 6.5], [7.5, 6.5]];
+/** The big sign of each area stands beside the way there, close to the fountain: [hood, x, z, turn]. */
+export const HOOD_GATES = [['beach', -14.4, -7], ['aim', -9, -16.6], ['party', 9, -16.6], ['ball', 14.4, -7]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
+export const LAMPS = [[-16, 2.6], [16, 2.6], [-7.5, 6.5], [7.5, 6.5]];
+/** Which areas somebody is in or close to: only there do the signs of the single games stand up. */
+export const areasNear = (people) => HOODS.filter((h) => people.some((p) => Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RING + 5)).map((h) => h.id);
 
 /** Where each sport's set piece stands (kept for callers that only know how many sports there are). */
 export function layout(count) {
@@ -179,8 +147,7 @@ export function cameraGroup(list) {
 export function createPlaza(sportIds, options) {
   const yard = createPlayground(options);
   const spots = planPark(sportIds).map((s) => {
-    const d = Math.hypot(s.x, s.z) || 1;
-    return { ...s, prop: { x: s.x + s.x / d * 1.9, z: s.z + s.z / d * 1.9 }, board: { x: s.x + s.x / d * 3.6, z: s.z + s.z / d * 3.6, w: 2.8 } };
+    return { ...s, prop: { x: s.x + s.out[0] * 1.9, z: s.z + s.out[1] * 1.9 }, board: { x: s.x + s.out[0] * 3.6, z: s.z + s.out[1] * 3.6, w: 2.8 } };
   });
   const solids = solidsOf(spots);
   const people = new Map(); // id -> see stepPeople, plus {emote, emoteEnd, near, nearFor}
