@@ -61,6 +61,7 @@ function hoops(g) {
     hud: (f) => ({
       title: g.size === 2 ? '2 on 2' : '1 on 1', info: f.sudden ? 'Next basket wins' : ends, clock: f.left,
       scores: g.teams.map((t, i) => ({ name: t.people.length > 1 ? t.people.join(', ') : t.short, color: t.color, text: String(f.score[i]), active: i === f.poss, off: t.members.every((k) => !g.bodies[k].cpu && !f.on[k]) })),
+      to: f.ph === 'play' ? f.ball[4] : null,
       prompt: f.ph === 'intro' ? 'Pump to run. Flick up, then forward, to shoot' : f.ph === 'play' && f.ball[3] === 0 && f.shot < 5 && f.shot > 0 ? `Shoot! ${Math.ceil(f.shot)}` : '',
     }),
     phone(p) {

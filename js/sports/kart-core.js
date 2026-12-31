@@ -26,7 +26,7 @@ const FIGHT = [0, 0.4, 3, 5, 2, 0, 1.3, 0, 0, 2, 2.6]; // how likely each item i
 // Drifting: hold it longer for more. By hand it pays well; Automatic drift gives a little out of every bend, more than not drifting at all.
 export const DRIFT = { some: 0.75, lots: 1.5, boost: 0.7, big: 1.45, auto: 0.17, autoSmall: 0.06, least: 0.2 };
 const TINY = 0.55; // how big a kart without hearts is
-const OWN = ['v', 'vy', 'prog', 'charge', 'spin', 'safe', 'boost', 'big', 'storm', 'rod', 'hook', 'tug', 'ride', 'gum', 'slowed', 'fly', 'idle', 'leaning', 'help']; // what else there is to know about a kart to drive it on
+const OWN = ['v', 'vy', 'prog', 'charge', 'spin', 'safe', 'boost', 'big', 'storm', 'rod', 'hook', 'tug', 'ride', 'gum', 'slowed', 'fly', 'idle', 'leaning', 'help', 'pinned', 'pinTo', 'pinTime']; // what else there is to know about a kart to drive it on
 const SIDE = 0.85; // metres from the middle of a kart to its side
 export const DRIVE = { top: 25, turn: 1.12, guide: 0.42, gravity: 21, boost: 1.38, rough: 0.62, storm: 0.7, scrape: 0.8, spin: 1.15 };
 // How hard computers race, picked in the garage by the host. least and spread: their own speed. wait: how much they slow down for the best
@@ -308,7 +308,9 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
   /** The kart touches something solid on its `side` (1 = right) and slides along it, slower the straighter it hit. */
   function wall(k, n, side, dt) {
     const e = track.at(n.s), into = Math.sin(wrapAngle(k.dir - e.dir)) * side;
-    k.x = e.x + Math.cos(e.dir) * n.off; k.z = e.z + Math.sin(e.dir) * n.off;
+    // Only pushed sideways, off the wall: put back on the measured line instead, a kart far out in a bend would jerk along it.
+    const ax = Math.cos(e.dir), az = Math.sin(e.dir), slip = clamp((k.x - e.x) * -az + (k.z - e.z) * ax, -1.5, 1.5);
+    k.x = e.x + ax * n.off - az * slip; k.z = e.z + az * n.off + ax * slip;
     k.scrape = 0.3; if (!k.quiet) { k.quiet = 0.45; g.event('scrape', '', k.i); }
     if (into > 0.05) { k.v *= 1 - clamp(into, 0, 1) * 0.35 * Math.min(1, dt * 12); k.dir -= wrapAngle(k.dir - e.dir) * Math.min(1, dt * 9); if (into > 0.25 && !k.bumped) { k.bumped = 0.7; g.event('bump', '', k.i); } }
   }
@@ -533,12 +535,12 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
       k.big > 0 ? 1.6 : k.out ? TINY : 1, k.shield > 0 ? 1 : 0, k.item, k.lap, k.place, k.done ? 1 : 0,
       k.ducks, k.gum > 0 ? 1 : 0, k.ride > 0 ? 1 : 0, k.rod > 0 ? k.hook + 1 : 0, k.hearts, k.pts, k.team];
   // ---------- the kart of somebody at a friend's computer, which drives on there (kart-near.js) ----------
-  const ownOf = (k) => { const p = g.players[k.who]; return [k.i, (k.hop ? 1 : 0) + (k.trick ? 2 : 0) + (k.flip ? 4 : 0) + (k.autoDrift ? 8 : 0) + (p.driftAuto ? 16 : 0), p.presses ?? 0, r2(p.steer), r2(p.pitch), ...OWN.map((n) => r2(k[n] ?? 0))]; };
+  const ownOf = (k) => { const p = g.players[k.who]; return [k.i, (k.hop ? 1 : 0) + (k.trick ? 2 : 0) + (k.flip ? 4 : 0) + (k.autoDrift ? 8 : 0) + (p.driftAuto ? 16 : 0) + (k.twist ? 32 : 0), p.presses ?? 0, r2(p.steer), r2(p.pitch), ...OWN.map((n) => r2(k[n] ?? 0))]; };
   /** On the friend's computer: this kart as the host had it. */
   g.restore = (i, row, own) => {
     const k = g.karts[i], p = g.players[k.who], bits = own[1];
     [k.x, k.y, k.z, k.dir, k.lean, k.steer] = row; k.air = row[7] > 0; k.drift = row[8]; k.item = row[13]; k.lap = row[14]; k.place = row[15]; k.done = 0;
-    k.hop = Boolean(bits & 1); k.trick = Boolean(bits & 2); k.flip = Boolean(bits & 4); k.autoDrift = Boolean(bits & 8); p.driftAuto = Boolean(bits & 16); p.steer = own[3]; p.pitch = own[4]; p.connected = true;
+    k.hop = Boolean(bits & 1); k.trick = Boolean(bits & 2); k.flip = Boolean(bits & 4); k.autoDrift = Boolean(bits & 8); k.twist = Boolean(bits & 32); p.driftAuto = Boolean(bits & 16); p.steer = own[3]; p.pitch = own[4]; p.connected = true;
     OWN.forEach((n, q) => { k[n] = own[5 + q]; }); k.path = null; k.lapAt = Infinity;
     const at = track.near(k.x, k.z, k.at ?? null); k.s = k.at = at.s; k.off = at.off;
   };

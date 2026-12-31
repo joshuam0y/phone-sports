@@ -73,6 +73,7 @@ const arcade = createPhoneArcade({
   look: () => ({ avatar, color: getComputedStyle(document.documentElement).getPropertyValue('--me').trim() }),
   fullRate: () => detector.fullRate,
   stopPractice() { practice = false; },
+  aligned() { tracker.align(); }, // the racket's straight ahead as well
 });
 
 function show(name) {
@@ -569,7 +570,7 @@ let seq = 0;
 let poseAt = 0;
 
 // The hand of the player's character goes where the phone goes, in the park and in every game but golf and karts, which have their own.
-const ARM_MS = 33;
+const ARM_MS = 12; // every reading
 let armAt = 0, armWas = '';
 const tracker = new ArmTracker();
 function followArm(sample) {

@@ -36,33 +36,34 @@ test('pin the tail: look, spin, blindfold, lights on, three rounds, then results
   for (const row of r.rows) assert.equal(row.text, '300 points');
 });
 
-test('pin the tail: a closer pin scores more, and pins only move while blindfolded', () => {
+test('pin the tail: the pin is where the phone points, with the lights on and off, and a closer pin scores more', () => {
   const g = createDonkey({ players: people(2), random: seeded(5) });
-  g.input('p0', { t: 'aim', on: true, x: 0.9, y: 0.9 }); // still looking: ignored
-  assert.deepEqual(g.frame().pins[0].slice(0, 2), [0, 0]);
-  until(g, (q) => q.phase === 'blind');
+  g.input('p0', { t: 'aim', on: true, x: 0.9, y: 0.9 });
+  assert.deepEqual(g.frame().pins[0], [0.9, 0.9, 0], 'it moves over the animal already, so you see what your hand does');
+  g.input('p0', { t: 'hunt', x: 0.9, y: 0.9 });
+  assert.equal(g.players[0].stuck, false, 'a tap before the lights go out does nothing');
+  until(g, (q) => q.phase === 'blind'); run(g, 0.7);
   const [sx, sy] = ANIMALS[0].spot;
-  g.input('p0', { t: 'aim', on: true, x: sx, y: sy });
-  g.input('p1', { t: 'aim', on: true, x: sx + 0.4, y: sy });
-  until(g, (q) => q.players.every((p) => p.stuck));
+  g.input('p0', { t: 'hunt', x: sx, y: sy });
+  g.input('p1', { t: 'hunt', x: sx + 0.4, y: sy });
   const [a, b] = g.players;
+  assert.ok(a.stuck && b.stuck && g.phase === 'reveal', 'everybody tapped: lights on');
   assert.equal(a.roundPts, 100);
   assert.ok(b.roundPts < a.roundPts && b.roundPts > 0);
   g.input('p0', { t: 'aim', on: true, x: 1, y: 1 }); // already stuck: ignored
   assert.equal(a.x, sx);
 });
 
-test('pin the tail: reading the phone first does not stick the pin in the middle', () => {
+test('pin the tail: only a tap pins it; holding still or searching never does', () => {
   const g = createDonkey({ players: people(1), random: seeded(9) });
   until(g, (q) => q.phase === 'blind');
-  run(g, 6);
+  g.input('p0', { t: 'hunt', x: 0.1, y: 0 });
+  assert.equal(g.players[0].stuck, false, 'a tap in the very first moment was meant for something else');
+  for (let i = 0; i < 6; i++) { g.input('p0', { t: 'aim', on: true, x: i / 10, y: 0 }); run(g, 1); }
   assert.equal(g.phase, 'blind');
-  assert.equal(g.players[0].stuck, false, 'a pin that never moved stuck by itself');
-  const [sx, sy] = ANIMALS[0].spot;
-  g.input('p0', { t: 'aim', on: true, x: sx + 0.3, y: sy });
-  g.input('p0', { t: 'aim', on: true, x: sx, y: sy });
-  run(g, 2);
-  assert.equal(g.players[0].stuck, true, 'holding still after moving sticks the pin');
+  assert.equal(g.players[0].stuck, false);
+  g.input('p0', { t: 'hunt', x: 0.2, y: 0 });
+  assert.equal(g.players[0].stuck, true);
 });
 
 test('pin the tail: time runs out, and a phone that left does not hold up the others', () => {

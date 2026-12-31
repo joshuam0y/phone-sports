@@ -40,3 +40,11 @@ test('arm: turning the whole body turns the character that way, and standing sti
   const seen = seenFrom({ x: 1, y: 0, f: 0 }, Math.PI / 2); assert.ok(seen.f > 0.99, 'turned toward it, it is straight ahead');
   assert.equal(cleanArm({ x: 1, y: 0, f: 0, turn: 9 }).turn, 2); assert.ok(!('turn' in cleanArm({ x: 1, y: 0, f: 0, turn: 'x' })));
 });
+
+test('the arm looks a moment ahead while it swings, stands exactly where it is when still, and lining up says where ahead is', async () => {
+  const { ArmTracker } = await import('../js/arm-live.js'), t = new ArmTracker(), D = Math.PI / 180; let at = 0, a = 0;
+  const go = (rate, ms) => { for (const end = at + ms; at < end;) { at += 16; a += rate * 0.016; t.push({ t: at, rx: rate, ry: 0, rz: 0, gx: 0, gy: 9.8 * Math.sin(a * D), gz: 9.8 * Math.cos(a * D) }); } return t.arm.y; };
+  const still = go(0, 600); assert.ok(Math.abs(go(0, 200) - still) < 0.01, 'still is still');
+  const moving = go(200, 160), stopped = go(0, 300); assert.ok(Math.abs(moving - still) > 0.3 && Math.abs(Math.abs(moving) - Math.abs(stopped)) < 0.2, `${still} ${moving} ${stopped}`);
+  t.turn = 1; t.align(); assert.equal(t.turn, 0); assert.ok(t.arm.f > 0.5 * Math.hypot(t.arm.f, t.arm.x), 'it points ahead now');
+});

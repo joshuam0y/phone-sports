@@ -23,6 +23,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
     hud: (f) => ({
       title: `Arrow ${Math.min(g.total, f.shot[f.turn] + (f.ph === 'intro' || f.ph === 'ready' ? 1 : 0))} of ${g.total}`, info: `${yards(f.far)} yards · ${windy(f.wind)}`,
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i], done: f.shot[i] >= g.total })),
+      to: f.turn, away: f.ph === 'ready' ? `${g.players[f.turn]?.name} is shooting` : '',
       prompt: f.ph !== 'ready' ? '' : !f.aim ? 'Hold the button to draw the bow' : f.aim[2] < 1 ? 'Keep holding' : Math.abs(f.wind) >= 1.5 ? `Aim a little ${f.wind > 0 ? 'left' : 'right'}, then let go` : 'Steady, then let go',
     }),
     phoneState(p) {

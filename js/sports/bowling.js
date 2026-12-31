@@ -49,6 +49,7 @@ export function createSport({ mode = 'full', canvas, players, send = () => {}, t
       return {
         title: `${short ? 'Ball' : 'Frame'} ${(f.ph === 'result' ? card(f.rolls[f.turn].slice(0, -1), g.frames) : c).index + 1} of ${g.frames}`, info: f.ph === 'result' && f.last ? f.last[1] : c.fresh ? 'All ten pins' : `${f.pins.length} pin${f.pins.length === 1 ? '' : 's'} left`,
         scores: g.players.map((q, i) => ({ name: q.name, color: q.color, text: String(card(f.rolls[i], g.frames).soFar), active: i === f.turn, off: !f.on[i], done: card(f.rolls[i], g.frames).done })),
+        to: f.turn, away: f.ph === 'ready' ? `${p.name} is bowling` : f.ph === 'intro' ? `${p.name} is up` : '',
         prompt: f.ph === 'ready' ? (wait <= 15 ? `${p.name}, bowl within ${wait} seconds` : `${p.name}, aim and swing`) : f.ph === 'intro' ? `${p.name} is up` : '',
       };
     },

@@ -1,3 +1,4 @@
+import { createComings, createNews } from './comings.js';
 import { cleanArm, setArm } from './arm-live.js';
 import { surfaceAt } from './course.js';
 import { createCrowd } from './crowd.js';
@@ -278,7 +279,8 @@ function onPhone(link) {
       phones.set(id, { link, at: String(msg.at ?? '').slice(0, 4), lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayCheer: previous?.mayCheer ?? createLimiter(FAN), mayDress: previous?.mayDress ?? createLimiter() });
       if (previous && previous.link !== link) previous.link.close();
       link.send({ t: 'you', color: player.color, name: player.name, version: VERSION, in: hadSeat || arcade.seatOf(id) ? 'back' : 'new' });
-      if (!hadSeat && !moving && !arcade.seatOf(id)) { // somebody new: a chime, and what happens next for them
+      const again = moving ? null : comings.back(id, player.name);
+      if (!hadSeat && !moving && !again && !arcade.seatOf(id)) { // somebody new: a chime, and what happens next for them
         sound.event('join');
         toast(!arcade.active && game.phase !== 'lobby' && !player.golfOut ? `${player.name} joined! Playing from ${['ready', 'flight', 'result'].includes(game.phase) ? 'this hole' : 'the next hole'} on` : `${player.name} joined!`, 2000); // the other games say themselves when they come in
       }
@@ -294,6 +296,7 @@ function onPhone(link) {
     if (!id || phones.get(id)?.link !== link) return;
     voiceLeft(id); for (const w of watchers) w.send({ t: 'voice', id, on: false });
     phones.delete(id);
+    if (!moving) comings.left(id, game.players.find((p) => p.id === id)?.name, quit.delete(id));
     if (range === id) { range = null; endPractice(); }
     if (game.phase === 'lobby' && !arcade.active && !moving) game.players = game.players.filter((p) => p.id !== id);
     else golfConnect(game, id, false);
@@ -316,7 +319,7 @@ function sitOut(id, on) {
 }
 
 function handleInput(id, msg, link) {
-  if (msg.t === 'leaveRoom') { restingChoices.delete(id); const leaver = game.players.find((p) => p.id === id); if (leaver) delete leaver.sitOut; return; }
+  if (msg.t === 'leaveRoom') { quit.add(id); restingChoices.delete(id); const leaver = game.players.find((p) => p.id === id); if (leaver) delete leaver.sitOut; return; }
   if (msg.t === 'arm') { const arm = cleanArm(msg), seat = arcade.seatOf(id); if (arm) { setArm(id, arm); if (seat) setArm(seat, arm); } return; }
   if (msg.t === 'sitOut') { if (typeof msg.on === 'boolean') sitOut(id, msg.on); return; }
   const sender = game.players.find((p) => p.id === id);
@@ -806,6 +809,10 @@ function el(tag, text, props = {}) {
   Object.assign(node, props);
   return node;
 }
+
+// Somebody's phone or computer dropped out, or is back: a small line of its own, on every screen.
+const quit = new Set(), news = createNews($('news'));
+const comings = createComings((text, good) => { news.show(text, good); for (const w of watchers) w.send({ t: 'news', text, good }); });
 
 function toast(text, ms = 2200) {
   if (!text) return;
@@ -1391,6 +1398,7 @@ function watch() {
       if (msg.t === 'voice') { voiceWho.set(String(msg.id), String(msg.who ?? '')); return voiceMessage(String(msg.id), msg); }
       if ((msg.t === 'chat' || msg.t === 'react') && typeof msg.text === 'string') return showChat(msg);
       if (msg.t === 'late-by') { lateBy = Object.fromEntries(Object.entries(msg.late ?? {}).filter(([as, ms]) => /^p[0-7]$/.test(as) && Number.isFinite(ms)).map(([as, ms]) => [as, Math.max(0, Math.min(0.5, ms / 1000))])); return; }
+      if (msg.t === 'news') return news.show(String(msg.text ?? '').slice(0, 90), msg.good === true);
       if (msg.t === 'slow') return slowSign.show(String(msg.words ?? '').slice(0, 90));
       if (msg.t === 'late') { if (ball) ball.events = [...(ball.events ?? []), ...msg.events]; return; }
       if (msg.t !== 'snap' || !Array.isArray(msg.game?.players)) return;
@@ -1468,11 +1476,12 @@ function openRoom(wanted, onReady) {
     onCall: answerVoice,
     onWatcher(w) {
       watchers.add(w);
-      if (game.phase === 'lobby' && !arcade.active) { toast('A friend’s computer is connected!', 2400); sound.event('join'); }
+      const again = moving ? null : comings.screenBack();
+      if (!again && game.phase === 'lobby' && !arcade.active) { toast('A friend’s computer is connected!', 2400); sound.event('join'); }
       paintScreens();
       const hear = () => voiceScreen(w, (stream, options) => room.call(w.peerId, stream, options)); // friends' computers hear everybody too
       w.onPeer = hear; hear();
-      w.onClose(() => { watchers.delete(w); voiceScreenLeft(w); paintScreens(); });
+      w.onClose(() => { const names = game.players.filter((p) => inRoom(p.id, w)).map((p) => p.name); watchers.delete(w); if (!moving) comings.screenLeft(names); voiceScreenLeft(w); paintScreens(); });
       sendSnapshot();
     },
     onError() { if (!$('qr').querySelector('svg')) $('qr').textContent = 'Can’t reach the pairing service. Check your internet; retrying…'; },

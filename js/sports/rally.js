@@ -1,4 +1,5 @@
 // Tennis, pickleball, badminton and table tennis: one engine, four sports. See docs/SPORTS.md.
+import { ofHere } from '../whose.js';
 import { intensityOf } from '../venue-music.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
@@ -63,12 +64,13 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
   const many = (n) => `${n} game${n === 1 ? '' : 's'}`;
   const points = (t) => (sportId === 'tennis' ? `${many(m.games[t])} · ${tennisPoints(m.score, t)}` : String(m.score[t]));
 
+  const seatOf = (p) => Number(p.id.slice(1));
   /** Which side to get ready on, for the person the ball is coming to. */
   function call() {
     const k = m.contact, p = k && m.players[k.seat];
-    if (!p?.human || p.bot) return '';
+    if (!p?.human || p.bot || !ofHere([p], here(), seatOf).length) return ''; // a friend at another screen reads it there
     const words = k.high ? 'Overhead!' : k.fore ? 'Forehand!' : 'Backhand!';
-    return m.players.filter((q) => q.human).length > 1 ? `${p.name}: ${words}` : words;
+    return ofHere(m.players.filter((q) => q.human), here(), seatOf).length > 1 ? `${p.name}: ${words}` : words;
   }
 
   // On a friend's computer: the people who stand at it swing and jump at once, see court-near.js.

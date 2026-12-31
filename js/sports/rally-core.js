@@ -471,7 +471,8 @@ function humanHit(m, p, msg, err) {
   if (kind !== 'smash') T *= spin > 0 ? 1 - 0.07 * spin : 1 - 0.14 * spin;
   let lz = depth * c.L / 2;
   const tired = Math.max(0, m.shots - 20) * 0.05; // even flawless players make a mistake in the end
-  const noise = (1 - q + 0.12 * heat(m) + tired) * c.spread;
+  // Early and late are how a player aims. Inside the good part of the window the ball goes where the timing sent it, not somewhere near.
+  const aimed = match && Math.abs(e) < 0.65 ? 0.35 : 1, noise = ((1 - q) * aimed + 0.12 * heat(m) + tired) * c.spread;
   lx += gauss(m) * noise * 0.5; lz += gauss(m) * noise * 0.7;
   if (pw > 1.02) lz += c.L * 0.03 * (1 - q);
   const dump = q < 0.38 && m.random() < (0.38 - q) * 1.1;

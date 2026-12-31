@@ -5,12 +5,16 @@ const num = Number.isFinite, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const flat = (v) => { const n = Math.hypot(v[0], v[2]); return n > 0.2 ? [v[0] / n, 0, v[2] / n] : null; };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+const AHEAD = 40; // ms: about what the way to the screen and the picture take
+
 /** On the phone: push(sample) as every detector; `arm` is where its top points: x right, y up, f ahead (toward the screen), as one length. */
 export class ArmTracker extends MotionDetector {
   constructor() { super({ kind: 'racket' }); }
-  reset() { super.reset(); this.front = null; this.long = null; this.calmFor = 0; this.turn = 0; }
+  reset() { super.reset(); this.glide = [0, 0, 0]; this.front = null; this.long = null; this.calmFor = 0; this.turn = 0; }
   handle({ dt, v, twist, long, pure }) {
-    this.long = long;
+    // How the top of the phone moves, for looking a little ahead: a picture always comes a moment late.
+    if (this.long && dt > 0) { const k = Math.min(1, dt / 25); this.glide = this.glide.map((c, i) => c + ((long[i] - this.long[i]) / dt - c) * k); }
+    this.long = [...long];
     this.calmFor = v < 40 && Math.abs(twist) < 60 ? this.calmFor + dt : 0;
     // How far the player has turned to the right, body and arm together, in radians. Standing still in the new way becomes straight ahead again.
     this.turn = clamp((this.turn - (pure[1] + long[1] * twist) * Math.PI / 180 * dt / 1000) * Math.exp(-dt / (this.calmFor > 150 ? 2500 : 9000)), -2, 2);
@@ -26,9 +30,11 @@ export class ArmTracker extends MotionDetector {
     }
     return null;
   }
+  /** Lined up at the big screen: this is ahead, and the body faces it. */
+  align() { const f = this.long && flat(this.long); if (f) this.front = f; this.turn = 0; }
   get arm() {
     if (!this.long) return null;
-    const f = this.front ?? [0, 0, -1], l = this.long;
+    const f = this.front ?? [0, 0, -1], to = this.long.map((c, i) => c + clamp(this.glide[i] * AHEAD, -0.35, 0.35)), n = Math.hypot(...to) || 1, l = to.map((c) => c / n);
     return { x: l[2] * f[0] - l[0] * f[2], y: l[1], f: dot(l, f), turn: this.turn };
   }
 }

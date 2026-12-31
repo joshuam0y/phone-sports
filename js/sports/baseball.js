@@ -43,7 +43,7 @@ function createBoard(g) {
   };
 }
 
-export function createSport({ mode = 'derby', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started: first, game }) {
+export function createSport({ mode = 'derby', canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, started: first, here = () => null, game }) {
   const g = game ?? createBaseball({ mode, players, random, started: first }), derby = g.derby;
   const view = createBaseballScene(canvas, { derby, each: g.each, innings: g.innings, players: g.players, teams: g.teams });
   const mirror = watching ? new Mirror(['ball', 'clock', 't', 'swing', 'field', 'aim'], ['run']) : null;
@@ -100,7 +100,9 @@ export function createSport({ mode = 'derby', canvas, players, send = () => {}, 
     setLate(id, s) { const p = g.players.find((q) => q.id === id); if (p) p.far = Math.min(0.5, Math.max(0, s)); }, // the catcher waits that much longer for them
     setHanded(id, handed) { g.setHanded(id, handed); },
     hud() {
-      const f = frame, prompt = f.ph === 'ready' || f.ph === 'windup' ? (f.pit >= 0 && f.aim ? `${g.players[f.pit].name}, point at your spot, then throw` : f.bat >= 0 ? `${batName(f)}, watch the ring` : 'Here comes the pitch') : f.ph === 'pitch' ? (f.bat >= 0 ? 'Swing when the ring closes!' : speed(f)) : f.ph !== 'result' || f.play ? '' : !watching && f.bat >= 0 && f.swing && g.tip ? g.tip : derby ? '' : speed(f);
+      const f = frame, at = here(), ours = (i) => i >= 0 && (!at || at.has(i)), early = f.ph === 'ready' || f.ph === 'windup', result = f.ph === 'result' && !f.play;
+      const prompt = early ? (ours(f.pit) && f.aim ? `${g.players[f.pit].name}, point at your spot, then throw` : ours(f.bat) ? `${batName(f)}, watch the ring` : 'Here comes the pitch')
+        : f.ph === 'pitch' ? (ours(f.bat) ? 'Swing when the ring closes!' : f.bat >= 0 ? '' : speed(f)) : !result ? '' : !watching && ours(f.bat) && f.swing && g.tip ? g.tip : derby ? '' : speed(f);
       if (derby) return {
         title: 'Home Run Derby', info: f.bat >= 0 && f.derby ? `Pitch ${Math.min(g.each, f.derby[f.bat][0] + (f.ph === 'result' ? 0 : 1))} of ${g.each}` : '',
         scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: count(f.derby[i][1], 'home run'), active: i === f.bat, off: !f.on[i], done: f.derby[i][0] >= g.each })), prompt,
