@@ -8,7 +8,7 @@ import { createVolleyScene } from './volley-scene.js';
 
 export const SPORTS = [{ id: 'volleyball', name: 'Sand Volleyball', blurb: 'Bump, set, spike on the beach. First to 7.', controller: 'racket', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 /** The spike once more, slowly: see js/replay.js. */
-export const replay = { state: true, on: (e) => Boolean(e.great), from: (e) => e.type === 'hit', lead: 0.6, tail: 0.6, speed: () => 0.45 };
+export const replay = { state: true, on: (e) => Boolean(e.great), from: (e) => e.type === 'hit', lead: 0.6, tail: 0.6, speed: () => 0.6 };
 const DELAY = 0.12; // a watching screen runs this far behind the newest snapshot of an older host; otherwise js/playout.js says how far
 const wait = (s) => (s.at === null || playout.time === null ? DELAY : Math.max(-0.25, (s.at - playout.time) / 1000));
 
