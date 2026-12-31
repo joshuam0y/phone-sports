@@ -180,7 +180,7 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
       const x = Math.round(wheelNow.steer * 100) / 100, lean = Math.round((wheelNow.lean ?? 0) * 100) / 100;
       if ((now - sentAt >= SEND_MS && (Math.abs(x - sent) >= 0.02 || Math.abs(lean - sentLean) >= 0.03)) || now - sentAt >= STILL_MS) { sentAt = now; sent = x; sentLean = lean; steer(x, lean); }
       if (wheelNow.pulled?.() && !inGarage && !slope) button('drift');
-      if (wheelNow.flicked?.() && !inGarage) button('flip');
+      if ((slope ? wheelNow.flickedAnyhow ?? wheelNow.flicked : wheelNow.flicked)?.call(wheelNow) && !inGarage) button('flip');
       if (pad.hidden || now - shown < 33) return;
       shown = now;
       // Does the page lie the same way as the phone? If it stands upright, turn what is on it.

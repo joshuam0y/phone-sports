@@ -11,13 +11,16 @@ const RAD = 180 / Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num
 export const CROOKED = 14; // degrees
 export class SteerDetector {
   constructor(limits = TUNING.steer) { this.kind = 'steer'; this.limits = limits; this.tilt = new TiltDetector(); this.reset(); }
-  reset() { this.level = 0; this.angle = null; this.side = 1; this.sideways = true; this.last = null; this.upright = 0; this.tilt.reset(); }
+  reset() { this.level = 0; this.angle = null; this.side = 1; this.sideways = true; this.last = null; this.upright = 0; this.down = null; this.tilt.reset(); }
   /** 'lineup' (the countdown): however the phone is held now becomes level. */
   expect(word) { if (word === this.word) return; this.word = word; this.lining = word === 'lineup'; this.tilt.settle(this.lining); }
-  push({ t, rz, gx, gy, gz } = {}) {
+  push({ t, rx, ry, rz, gx, gy, gz } = {}) {
     if (![t, gx, gy, gz].every(num)) return null;
     const n = Math.hypot(gx, gy, gz); if (n < 2) return null; // falling, or no reading
-    this.tilt.push({ t, gx, gy, gz });
+    // How fast the top turns toward you, from the gyro: around the level line in the screen. Lying flat there is no such line, then it is the last one seen.
+    const flat = Math.hypot(gx, gy); if (flat > n * 0.35) { const k = this.down ? 0.2 : 1; this.down ??= [0, 0]; this.down[0] += (gx / flat - this.down[0]) * k; this.down[1] += (gy / flat - this.down[1]) * k; }
+    const turn = !num(rx) || !num(ry) ? null : this.down ? (rx * this.down[1] - ry * this.down[0]) / Math.max(0.3, Math.hypot(...this.down)) : ry * this.side;
+    this.tilt.push({ t, gx, gy, gz, turn });
     // Which way is up, in the plane of the screen: x to its right, y to its top.
     const ux = gx * IOS_GRAVITY_SIGN / n, uy = gy * IOS_GRAVITY_SIGN / n, dt = this.last === null ? 0 : clamp((t - this.last) / 1000, 0, 0.1);
     this.last = t;
@@ -42,6 +45,8 @@ export class SteerDetector {
   pulled() { const p = this.tilt.pull(); return p && this.sideways; }
   /** True once after a fast flick of the top toward you: a flip. */
   flicked() { const f = this.tilt.flick(); return f && this.sideways; }
+  /** The same, or a flick away from you: where a flick has only one meaning, both are fine. */
+  flickedAnyhow() { const f = this.tilt.flick(), g = this.tilt.flickAnyhow(); return (this.tilt.gyro ? g : f) && this.sideways; }
   get steer() {
     const { full, dead } = this.limits, a = (this.angle ?? 0) - this.level, u = clamp((Math.abs(a) - dead) / (full - dead), 0, 1);
     return this.sideways ? Math.sign(a) * u ** 1.2 || 0 : 0;
@@ -56,14 +61,14 @@ export class SteerDetector {
  *   pull(): true once after a quick pull up (the top pulled toward you), which means hop or trick.
  */
 /** Flick toward you: deg/s of pitch toward you, degrees it must travel, seconds before it can happen again. */
-export const FLICK = { rate: 110, rise: 9, cool: 0.9 };
+export const FLICK = { rate: 110, rise: 9, cool: 0.9, anyRate: 130, anyRise: 11 }; // any...: in both directions, by the gyro alone
 
 export class TiltDetector {
   constructor({ dead = 12, full = 30, pull = 16, window = 0.26 } = {}) { this.limits = { dead, full, pull, window }; this.reset(); }
-  reset() { this.neutral = null; this.pitch = 0; this.calm = 0; this.hist = []; this.pulled = false; this.cool = 0; this.last = null; this.flicked = false; this.flickCool = 0; this.prevBack = null; this.rate = 0; this.flickFrom = null; }
+  reset() { this.neutral = null; this.pitch = 0; this.calm = 0; this.hist = []; this.pulled = false; this.cool = 0; this.last = null; this.flicked = false; this.flickCool = 0; this.prevBack = null; this.rate = 0; this.flickFrom = null; this.turned = 0; this.fast = 0; this.anyhow = false; this.anyCool = 0; }
   /** on: keep taking the way it is held as neutral, until told otherwise. */
   settle(on) { if (on) this.reset(); this.settling = on; }
-  push({ t, gx, gy, gz } = {}) {
+  push({ t, gx, gy, gz, turn = null } = {}) {
     if (![t, gx, gy, gz].every(num)) return;
     const n = Math.hypot(gx, gy, gz); if (n < 2) return;
     const dt = this.last === null ? 0 : clamp((t - this.last) / 1000, 0, 0.1); this.last = t;
@@ -87,6 +92,15 @@ export class TiltDetector {
     this.flickCool = Math.max(0, this.flickCool - dt);
     if (this.rate < FLICK.rate * 0.4) this.flickFrom = null; else if (this.flickFrom === null) this.flickFrom = back;
     if (this.flickCool <= 0 && this.since > 0.6 && this.rate >= FLICK.rate && back - this.flickFrom >= FLICK.rise) { this.flicked = true; this.flickCool = FLICK.cool; this.flickFrom = null; }
+    // The same from the gyro. A hand that moves along shakes what gravity says, so that a real flick can be missed there; the gyro does not mind.
+    this.anyCool = Math.max(0, this.anyCool - dt);
+    if (num(turn)) {
+      if (Math.abs(turn) > 2) this.gyro = true; // some phones have none, or one that always says 0
+      this.fast += (turn - this.fast) * (1 - Math.exp(-dt / 0.02));
+      if (Math.abs(this.fast) < FLICK.rate * 0.4 || this.fast * this.turned < 0) this.turned = 0; else this.turned += turn * dt;
+      if (this.since > 0.6 && this.flickCool <= 0 && this.fast >= FLICK.rate && this.turned >= FLICK.rise) { this.flicked = true; this.flickCool = FLICK.cool; }
+      if (this.since > 0.6 && this.anyCool <= 0 && Math.abs(this.fast) >= FLICK.anyRate && Math.abs(this.turned) >= FLICK.anyRise) { this.anyhow = true; this.anyCool = FLICK.cool; }
+    }
     const low = Math.min(...this.hist.map((h) => h[1]));
     if (this.cool <= 0 && this.since > 0.6 && back - low >= this.limits.pull && back - this.neutral > this.limits.dead * 0.5) { this.pulled = true; this.cool = 0.7; this.hist = [[now, back]]; }
   }
@@ -95,6 +109,7 @@ export class TiltDetector {
     return a > 0 ? -u : u; // forward positive
   }
   pull() { const p = this.pulled; this.pulled = false; return p; }
+  flickAnyhow() { const f = this.anyhow; this.anyhow = false; return f; }
   /** True once after a fast flick toward you. */
   flick() { const f = this.flicked; this.flicked = false; return f; }
 }

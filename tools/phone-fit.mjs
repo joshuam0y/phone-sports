@@ -50,10 +50,12 @@ const asPhone = (name) => {
 /** On a phone, a few times a second: what somebody might press now. */
 const press = (n) => {
   const shown = (q) => [...document.querySelectorAll(q)].filter((b) => b.checkVisibility() && !b.disabled), one = (l) => l[Math.floor(Math.random() * l.length)], act = (b, id = 9) => { if (!b) return; b.setPointerCapture = () => {}; const r = b.getBoundingClientRect(), at = { pointerId: id, bubbles: true, cancelable: true, clientX: r.x + r.width * Math.random(), clientY: r.y + r.height * Math.random() }; b.dispatchEvent(new PointerEvent('pointerdown', at)); b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: at.clientX + 40 })); window.__slow.st(() => { b.dispatchEvent(new PointerEvent('pointerup', at)); b.click(); }, 90 + Math.random() * 300); };
-  if (n % 2) { const go = shown('#lineUp button')[0] ?? shown('#tryIt button').find((b) => /Skip|Next|Go/.test(b.textContent)) ?? shown('#lesson:not([hidden]) #lessonDone')[0] ?? one(shown('#voteCards button')); if (go) return go.click(); }
+  if (n % 2) { const go = shown('#lineUp button')[0] ?? shown('#tryIt button').find((b) => /Skip|Next|Go/.test(b.textContent)) ?? shown('#lesson:not([hidden]) #lessonDone, #kartWaysNext, #kartTracksNext, #garageDone')[0] ?? one(shown('#voteCards button')); if (go) return go.click(); }
   const pad = shown('#arcade button, #arcade [role=button], #arcade [role=application], #kartPad [data-id], #clubs button, #tryMovePad').filter((b) => !/pause|menu|leave|quit|settings|end game|restart/i.test(b.textContent + b.id)); act(one(pad));
 };
-const open = async (setup, ...a) => { const p = await (await chrome.createBrowserContext()).newPage(); p.setDefaultTimeout(40000); await p.evaluateOnNewDocument(faster, 3); if (setup) await p.evaluateOnNewDocument(setup, ...a); return p; };
+/** Everything that broke while playing: words of the error, and where. */
+const broken = new Map(); const broke = (what, where) => { if (!broken.has(what)) { broken.set(what, new Set()); process.exitCode = 1; } broken.get(what).add(where); };
+const open = async (setup, ...a) => { const p = await (await chrome.createBrowserContext()).newPage(); p.setDefaultTimeout(40000); p.game = 'joining'; p.on('pageerror', (e) => broke(`${e.message} ${/[\w-]+\.js[^\s)]*/.exec(e.stack ?? '')?.[0].replace(/\?v=[\d.]+/, '') ?? ''}`, p.game)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) broke(`said: ${m.text().slice(0, 160)}`, p.game); }); await p.evaluateOnNewDocument(faster, 3); if (setup) await p.evaluateOnNewDocument(setup, ...a); return p; };
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) Safari/604.1', tap = (p, q) => p.evaluate((q) => document.querySelector(q)?.click(), q);
 let count = 0; const take = async (game, p) => { for (const html of await p.evaluate(() => window.__copies())) copies.set(`${game}-${String(count++).padStart(4, '0')}`, { game, html }); };
 async function room(people) {
@@ -62,15 +64,17 @@ async function room(people) {
   return { s, phones, close: () => Promise.all([s, ...phones].map((p) => p.browserContext().close())) };
 }
 async function play(id, mode, people, seconds) {
-  const { s, phones, close } = await room(people), names = Object.keys(swings);
+  const { s, phones, close } = await room(people), names = Object.keys(swings), title = `${id} ${mode ?? ''} with ${people}`; for (const p of [s, ...phones]) p.game = title;
   try {
     await wait(500); await s.evaluate((a, b) => window.__screenTest.pick(a, b), id, mode); await wait(400); await tap(phones[0], '#start'); let over = 0;
-    for (let n = 0, t0 = Date.now(); Date.now() - t0 < seconds * 1000 && over < 12; n++) {
+    const first = Date.now(); for (let n = 0, t0 = first; Date.now() - t0 < seconds * 1000 && over < 12; n++) {
+      if (id !== 'golf' && n % 5 === 4 && Date.now() - first < 60000 && await s.evaluate(() => !window.__screenTest.debug()?.phase || /grid|garage/.test(window.__screenTest.debug().phase))) t0 = Date.now(); // the time counts from when it begins
       await Promise.all(phones.map(async (p, i) => { await p.evaluate(press, n + i); if (n % 7 === 3) await p.evaluate((l) => { window.__q = l.slice(); }, swings[names[Math.floor(n / 7 + i) % names.length]]); }));
       if (id === 'golf' ? await s.evaluate(() => window.__screenTest.golf()?.phase === 'gameOver') : await s.evaluate(() => window.__screenTest.debug()?.phase === 'over')) over++;
+      if (n % 24 === 23 && id !== 'golf' && await s.evaluate(() => !window.__screenTest.active)) await tap(phones[0], '#start'); // the first press came too early
       if (n === 90) await tap(phones[0], '#endGame, .ac-menu, #arcade [data-act=menu]'); if (n === 92) await tap(phones[0], '#endNo'); await wait(180);
     }
-    console.log(`${id} ${mode ?? ''} with ${people}: ${over ? 'to the end' : await s.evaluate((golf) => (golf ? window.__screenTest.golf() : window.__screenTest.debug())?.phase ?? 'not begun', id === 'golf')}`);
+    const state = over ? 'to the end' : await s.evaluate((golf) => (golf ? window.__screenTest.golf() : window.__screenTest.debug())?.phase ?? 'not begun', id === 'golf'); if (state === 'not begun') broke('the game never began', title); console.log(`${title}: ${state}`);
   } finally { for (const p of phones) await take(id, p); await close(); }
 }
 async function menus() { // everything that opens from the park and while joining
@@ -147,6 +151,7 @@ else {
   await Promise.all(Array.from({ length: 2 }, async () => { for (;;) { const j = jobs.shift(); if (!j) return; await j().catch((e) => { console.log('could not play:', e.message.split('\n')[0]); process.exitCode = 1; }); } }));
   if (keep) { mkdirSync(keep, { recursive: true }); for (const [k, c] of copies) writeFileSync(join(keep, `${k}.html`), c.html); }
 }
+for (const [what, where] of broken) console.log(`BROKEN ${what}\n      ${[...where].slice(0, 6).join(', ')}`);
 if (only) { console.log(`${copies.size} screens kept`); chrome.process().kill(); process.exit(process.exitCode ?? 0); }
 golfSays(); const list = [...copies.keys()]; console.log(`${list.length} screens`); await Promise.all(Array.from({ length: 3 }, () => check(list)));
 for (const [what, e] of [...problems].sort()) console.log(`${e.example}\n      ${e.sizes.size > 6 ? `${e.sizes.size} sizes, first ${e.size}` : [...e.sizes].join(' ')} | ${[...e.games].join(' ')} | ${e.key}`);
