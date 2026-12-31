@@ -318,6 +318,8 @@ export function createAvatarPreview(canvas) {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio);
     scene.remove(it); who.group.visible = shade.visible = true; renderer.render(scene, camera);
   }
+  // Its box changes with what is under it, not only with the window: without this the person is stretched.
+  const box = globalThis.ResizeObserver && new ResizeObserver(() => { if (!dead && canvas.clientWidth && canvas.clientHeight) { resize(); renderer.render(scene, camera); } }); box?.observe(canvas);
   resize(); raf = requestAnimationFrame(loop);
   return {
     picture,
@@ -325,7 +327,7 @@ export function createAvatarPreview(canvas) {
     resize,
     dispose() {
       if (dead) return;
-      dead = true; cancelAnimationFrame(raf);
+      dead = true; box?.disconnect(); cancelAnimationFrame(raf);
       extra?.dispose(); face?.geometry.dispose();
       who.dispose(); shade.geometry.dispose(); shade.material.dispose();
       renderer.dispose(); renderer.forceContextLoss(); // phones allow few contexts; use a new canvas for the next preview

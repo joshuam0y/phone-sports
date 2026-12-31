@@ -54,7 +54,7 @@ export function planPark(sportIds) {
 }
 
 /** The big sign of each area stands beside the way there, close to the fountain: [hood, x, z, turn]. */
-export const HOOD_GATES = [['beach', -14.4, -7], ['aim', -9, -16.6], ['party', 13, -13.8], ['ball', 14.4, -7]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
+export const HOOD_GATES = [['beach', -14.4, -7], ['aim', -9, -16.6], ['party', 8, -19.8], ['ball', 14.4, -7]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
 export const LAMPS = [[-16, 2.6], [16, 2.6], [-7.5, 6.5], [7.5, 6.5]];
 /** Which areas somebody is in or close to: only there do the signs of the single games stand up. */
 export const areasNear = (people) => HOODS.filter((h) => people.some((p) => Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RING + 5)).map((h) => h.id);
