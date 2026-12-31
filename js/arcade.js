@@ -114,6 +114,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   let voted = null;       // {sport, mode, options} the group has voted for: nothing else may change it before it is played
   const extras = {};      // sport -> {court: 'beach', ...}: what was chosen last from the lists of the sport, see optionsFor
   const lastMode = {};    // sport -> mode chosen last
+  let justPicked = null;    // the sport whose mode was picked in the menu since the last game: no need to ask again
   const alone = new Set(); // sports whose mode somebody chose for one player: with friends it is asked again
   /** What friends picked themselves, if it still fits this many. */
   const friendMode = (id, n) => (friendsPick(id) && !(n > 1 && alone.has(id) && sidesOf(sportById(id), n)) ? fitting(id, lastMode[id], n) : null);
@@ -303,6 +304,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (fixed && mode && sportId === menu.sport) return; // with friends the mode is not theirs to change
     if (friends && mode && sportId !== 'karts' && !fitting(sportId, mode, activePlayers(players()).length)) return; // a level of the computer, or too many people for it
     const next = cleanChoice(sportId, (fixed ? groupMode(sportId, activePlayers(players()).length) : null) ?? mode ?? (friends ? friendMode(sportId, activePlayers(players()).length) : lastMode[sportId]) ?? (friends ? groupMode(sportId, activePlayers(players()).length) : null) ?? usualMode(sportId, activePlayers(players()).length));
+    if (next && mode) justPicked = next.sport;
     if (next && mode && !fixed) { lastMode[next.sport] = next.mode; alone[friends ? 'delete' : 'add'](next.sport); } // a choice of their own stays
     if (!next || (next.sport === menu.sport && next.mode === menu.mode)) return;
     menu = next;
@@ -358,6 +360,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
   /** Loads the sport. */
   async function open(mine) {
+    justPicked = null;
     try {
       const module = await import(`./sports/${mine.def.file}.js`);
       if (match !== mine) return;
@@ -725,6 +728,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     },
     get active() { return Boolean(match); },
     get menu() { return menu; },
+    get justPicked() { return justPicked === menu.sport; },
+    forgetPick() { justPicked = null; }, // golf has begun
     restore(raw) { menu = cleanChoice(raw?.sport, raw?.mode) ?? menu; if (![1, 4, MAX_PLAYERS].some((n) => usualMode(menu.sport, n) === menu.mode)) lastMode[menu.sport] = menu.mode; },
     /** False when golf is chosen: main.js starts that itself. */
     /** Starts one particular sport, for a tournament. */

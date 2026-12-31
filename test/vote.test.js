@@ -197,3 +197,11 @@ test('the clock waits while a phone is being lined up, but not for ever', () => 
   for (let i = 0; i < 40 / DT && w.frame().phase === 'vote'; i++) { w.setLining(['a']); w.tick(DT); }
   assert.notEqual(w.frame().phase, 'vote', 'a phone that never gets there does not stop the party');
 });
+
+test('somebody alone is asked for the map or the level, never for a way that needs a friend', () => {
+  const ask = (sport, more = {}) => start(['a'], { start: 'mode', sport, options: {}, alone: true, settled: true, ...more });
+  const v = ask('snow'), f = v.frame(); assert.equal(f.step, 'mode'); assert.deepEqual(f.cards.slice(0, 3), ['pine', 'neon', 'wake']);
+  assert.equal(cleanVote(f).alone, true); all(v, ['a'], 1); run(v, 20); assert.deepEqual([v.result.type, v.result.sport, v.result.mode], ['one', 'snow', 'neon']);
+  const t = ask('tennis').frame(); assert.equal(t.step, 'mode'); assert.ok(!t.cards.includes('versus')); assert.equal(cardOf(t, t.cards.indexOf('normal')).name, 'Computer: normal');
+  const spot = ask('tennis', { settled: false }); assert.equal(spot.frame().step, 'game'); all(spot, ['a'], 0); next(spot); assert.equal(spot.frame().step, 'mode');
+});

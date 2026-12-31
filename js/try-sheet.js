@@ -4,6 +4,7 @@ import { iconOf, sportById } from './catalog.js';
 import { clipOf, createTry } from './try-moves.js';
 
 const PAD = { hold: ['Hold here', 'swing, then let go'], tap: ['Tap anywhere', ''], slide: ['Slide here', 'left and right'], hand: ['', ''] };
+const TURN = '<svg class="turn" viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="7" width="24" height="50" rx="5" fill="#fffdf3"/><rect x="23" y="12" width="18" height="38" rx="2" fill="#22b8c4"/><circle cx="32" cy="53.5" r="1.8" fill="#3a2470"/></svg>'; // a phone that lies down
 const HELD = { bowl: 'swing, then let go', dart: 'flick, then let go', bow: 'keep still, then let go' };
 const SWINGING = 220, AFTER = 350; // deg/s and ms: a touch in the middle of a swing is the grip, not the finger
 
@@ -29,7 +30,7 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
       coach = createCoach(canvas, look()); coach.show(clipOf(id), game.handed === 'left');
     } catch (err) { console.warn(err); if (mine === ticket) { stopCoach(); picture(); } } // no 3D on this phone
   }
-  const picture = () => { stage.innerHTML = iconOf(sportById(game.sport)); }; // our own drawing
+  const picture = () => { stage.innerHTML = go?.state.id === 'wide' ? TURN : iconOf(sportById(game.sport)); }; // our own drawing
 
   function paint() {
     if (!go) return;
@@ -47,8 +48,8 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
     const kind = m.pad ?? 'hand', [big, small] = PAD[kind];
     pad.hidden = kind === 'hand'; pad.dataset.kind = kind; box.dataset.kind = kind;
     setText(pad.firstElementChild, s.holding ? 'Keep holding' : big); setText(pad.lastElementChild, HELD[m.detect] ?? small);
-    const want = s.help && !yes ? s.id : 'picture';
-    if (want !== showing) { showing = want; if (want === 'picture') { stopCoach(); picture(); } else player(want); }
+    const want = s.help && !yes && s.id !== 'wide' ? s.id : s.id === 'wide' ? 'turn' : 'picture';
+    if (want !== showing) { showing = want; if (want === 'picture' || want === 'turn') { stopCoach(); picture(); } else player(want); }
   }
   /** A phone that keeps its page upright while it is held as a wheel: the words turn with it. */
   function lie(detector, now) {

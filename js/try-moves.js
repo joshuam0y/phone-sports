@@ -39,6 +39,7 @@ export const MOVES = {
   kick: { detect: 'box', event: (e) => is('box')(e) && e.punch === 'upper', say: 'Swing up: kick', to: 'the kick', soft: 'Swing up faster', wrong: 'Straight up, phone upright', clip: ['box', 8, 9, 10] },
   slash: { detect: 'sword', event: is('sword'), say: 'Swing: slash', to: 'the slash', soft: 'Swing faster', wrong: 'One quick swing', clip: ['sword', 1, 2, 3, 4] },
   block: { detect: 'sword', now: (d) => d.blade.on, ms: 300, say: 'Hold it across, still: block', to: 'the block', soft: 'Lay it sideways, keep still', clip: ['sword', 7, 8, 9] },
+  wide: { detect: 'steer', now: (d) => d.across, ms: 600, say: 'Turn your phone sideways', to: 'the phone sideways', soft: 'Hold both ends, like a wheel', clip: ['steer', 0, 1] },
   left: { detect: 'steer', now: (d) => d.steer < -0.35, ms: 250, say: 'Tilt left', to: 'the left turn', soft: 'Tilt more to the left', clip: ['steer', 1, 4, 5] },
   right: { detect: 'steer', now: (d) => d.steer > 0.35, ms: 250, say: 'Tilt right', to: 'the right turn', soft: 'Tilt more to the right', clip: ['steer', 1, 2, 3] },
   pin: { detect: 'hunt', pad: 'tap', say: 'Point at the big screen, then tap', to: 'the pin', soft: 'Tap anywhere on your phone', clip: ['point', 2, 3, 4, 5] },
@@ -62,7 +63,7 @@ const BY_SPORT = {
   bowling: () => ['bowl'], darts: () => ['dart'], archery: () => ['bow'],
   basketball: (m) => (['one', 'two', 'mates'].includes(m) ? ['pump', 'hoopsShoot', 'steal'] : ['jumpShot', 'shoot']),
   boxing: () => ['punch', 'guard'], karate: () => ['punch', 'chop', 'kick'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),
-  karts: () => ['left', 'right'], snow: () => ['left', 'right'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'], race: () => ['runJump'], tower: () => ['runJump'], dash: () => ['runJump'], party: () => ['runJump'], board: () => ['runJump'], frisbee: () => ['disc'],
+  karts: () => ['wide', 'left', 'right'], snow: () => ['wide', 'left', 'right'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'], race: () => ['runJump'], tower: () => ['runJump'], dash: () => ['runJump'], party: () => ['runJump'], board: () => ['runJump'], frisbee: () => ['disc'],
   fishing: () => ['cast', 'yank', 'reel'],
   track: (m) => (['100', '200', '400', 'relay'].includes(m) ? ['run'] : m === 'shot' ? ['hurl'] : ['javelin', 'discus'].includes(m) ? ['run', 'hurl'] : ['run', 'hop']),
 };
@@ -148,7 +149,7 @@ export function createTry({ sport, mode, handed = 'right', strength = 1, short =
       if (e) { if (m.pad === 'hold') holding = false; judge(e, t); if (phase !== 'try') return; }
       if (m.now) {
         if (m.now(detector)) { held ??= t; if (t - held >= m.ms) { yes(t); return; } } else held = null;
-        if (m.detect === 'steer') hint = detector.sideways ? (hint === SIDEWAYS ? '' : hint) : SIDEWAYS;
+        if (m.detect === 'steer' && m !== MOVES.wide) hint = detector.sideways ? (hint === SIDEWAYS ? '' : hint) : SIDEWAYS;
       }
       watch(s, t);
     },

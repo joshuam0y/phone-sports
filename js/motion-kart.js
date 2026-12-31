@@ -24,6 +24,7 @@ export class SteerDetector {
     const tall = Math.abs(uy) > 0.6 && Math.abs(uy) > Math.abs(ux) * 2; // upright like a phone call, not like a wheel
     this.upright = tall ? this.upright + dt : 0;
     this.sideways = this.upright < 0.8;
+    this.across = Math.abs(ux) > 0.35 && Math.abs(ux) > Math.abs(uy); // lying on its long side, right now
     if (Math.abs(ux) > 0.35 && Math.sign(ux) !== this.side && Math.abs(ux) > Math.abs(uy)) { this.side = Math.sign(ux); this.angle = null; this.level = 0; }
     // Lying nearly flat there is little of "up" left in the screen; then a tilt counts for less instead of jumping about.
     const now = Math.atan2(uy * this.side, Math.max(0.4, ux * this.side)) * RAD;

@@ -1,4 +1,4 @@
-// Lining up the phone, in one step: point at the big X and hold still. The phone buzzes and says Done; nothing to press.
+// Lining up the phone, in one step: point at the big X and hold still. The phone says Done (and buzzes, where it can); nothing to press.
 const STILL = 1000;           // ms of holding still
 const RATE = 14, SWAY = 0.05; // deg/s and share of gravity: calmer than this is still, a normal hand is
 const RAISE = 0.2;            // how far the phone has to tip first: whoever is still reading has not pointed yet
@@ -25,7 +25,7 @@ export class StillWatch {
 }
 
 const AIM = 'Point your phone at the screen', STAY = 'Good! Hold still…';
-const HOW = 'Hold it like a TV remote. Aim the top at the big X.', WAIT = 'It buzzes when it’s ready.';
+const HOW = 'Hold it like a TV remote. Aim the top at the big X.', WAIT = 'Hold still until it says Done!';
 // A phone in a hand's place, pointing at a big screen with the X on it.
 const PICTURE = '<svg viewBox="0 0 200 170" aria-hidden="true"><rect x="30" y="6" width="140" height="80" rx="9" fill="#1a1238" stroke="#8ffbf3" stroke-width="5"/><path d="M85 31l30 30M115 31L85 61" stroke="#ffc36b" stroke-width="10" stroke-linecap="round"/><path class="ray" d="M100 112V94" stroke="#8ffbf3" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 11"/><g class="phone"><path d="M84 164l5-42h22l5 42z" fill="#fffdf3" stroke="#1a1238" stroke-width="4" stroke-linejoin="round"/><path d="M89 158l4-30h14l4 30z" fill="#6a55b0"/><path d="M100 146v-13M94 138l6-6 6 6" fill="none" stroke="#fffdf3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
 /** The screen on the phone. tell(on): the big screens show their X, or not. onDone(): the middle is where it points now. onClose(). */

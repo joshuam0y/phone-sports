@@ -18,7 +18,7 @@ import { paintStats } from './stats-table.js';
 import { NOBODY_PLAYING, activePlayers, nobodyPlaying, golfStep, startGolfRound, golfConnect, golfSitOut, golfAdd, endGolfRound, golfAdvance } from './sitout.js';
 import { createScene } from './scene.js';
 import { createArcade } from './arcade.js';
-import { groupVotes, sportById } from './catalog.js';
+import { groupVotes, soloModes, sportById } from './catalog.js';
 import { familyOf, spotOf } from './groups.js';
 import { createLobby } from './lobby.js';
 import { popular } from './plaza.js';
@@ -616,6 +616,8 @@ function start(decided = false) {
   if (party.needsVote) { const t = party.view(); votes.round(t.sports, t.total); return; }
   if (brief && !mayStart()) return; // everybody tries it first
   if (!brief && !decided && !party.view() && arcade.menu && walked === arcade.menu.sport && familyOf(walked) && votes.which(walked)) return;
+  // Somebody alone is asked too, unless they have just picked it in the menu. Karts have a screen of their own for the tracks.
+  if (!brief && !decided && !party.view() && arcade.menu && arcade.menu.sport !== 'karts' && !arcade.justPicked && soloModes(sportById(arcade.menu.sport)).length > 1 && votes.solo(arcade.menu.sport)) return;
   if (!brief && !decided && !party.view() && arcade.menu && (groupVotes(sportById(arcade.menu.sport), students().length) || (students().length > 1 && familyOf(arcade.menu.sport)))) { // friends vote on how to play, or on the track; a battle has a place of its own
     const { sport, options } = arcade.plan();
     if (options?.way !== 'battle' && votes.ways(sport, options)) return;
@@ -647,7 +649,7 @@ function play() {
 function startGolf() {
   endPractice();
   range = null;
-  startGolfRound(game, arcade.menu.mode ?? 'any');
+  startGolfRound(game, arcade.menu.mode ?? 'any'); arcade.forgetPick();
   changed();
 }
 

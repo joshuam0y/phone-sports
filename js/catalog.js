@@ -171,6 +171,8 @@ export const fitting = (sportId, mode, players) => (mode && (players < 2 || mode
  */
 /** One list of a sport, by name. */
 export const choicesOf = (sportId, id) => sportById(sportId).options.find((o) => o.id === id).choices;
+/** What somebody alone may choose from: not the ways that need a friend. */
+export const soloModes = (sport) => modesFor(sport, 1).filter((m) => !['versus', 'sides'].includes(m.id));
 export const optionsFor = (sport, mode) => (sport?.options ?? []).filter((o) => o.choices?.length && (!o.modes || o.modes.includes(mode)));
 /** One known choice for every list, or null for a sport without any. */
 export function cleanOptions(sport, mode, raw) {

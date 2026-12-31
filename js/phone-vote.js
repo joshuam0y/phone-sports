@@ -46,7 +46,7 @@ export function createPhoneVote({ make, setText, send, sound, refresh, centre })
   function felt() { navigator.vibrate?.(30); sound.tone(660, 990, 0.1, 0.22); }
 
   function words() {
-    if (v.phase === 'tie') return v.nobody ? 'No votes, so we’ll pick one. Look at the big screen.' : 'It’s a tie! Look at the big screen.';
+    if (v.phase === 'tie') return v.nobody ? (v.alone ? 'We’ll pick one for you. Look at the big screen.' : 'No votes, so we’ll pick one. Look at the big screen.') : 'It’s a tie! Look at the big screen.';
     if (v.phase === 'won') return v.cards[v.lit] === SURPRISE ? 'Surprise!' : v.lit >= 0 ? `${cardOf(v, v.lit).name} it is!` : '';
     if (mine < 0) return 'Tap a card, or point at the big screen and hold still.';
     return waiting.length ? `You voted! Waiting for ${waiting.slice(0, 3).join(' and ')}${waiting.length > 3 ? ' and more' : ''}` : 'Everyone has voted!';
@@ -69,7 +69,7 @@ export function createPhoneVote({ make, setText, send, sound, refresh, centre })
     setText($('voteWords'), words());
     showClock($('voteClock'), v.phase === 'vote' && !v.lining ? v.left : null);
     $('voteCentre').hidden = v.phase !== 'vote' || mine >= 0;
-    $('voteCancel').hidden = !leading;
+    $('voteCancel').hidden = !leading; setText($('voteCancel'), v.alone ? 'Back' : 'Cancel vote');
   }
 
   return {

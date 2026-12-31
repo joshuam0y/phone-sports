@@ -1,7 +1,7 @@
 // Everybody votes on what to play: the questions, the cards, who voted for what, pointing, and a fair way out of a tie. Pure: no DOM.
 // js/vote-room.js runs it on the big screen, js/vote-board.js draws it there and js/phone-vote.js on the phones.
 import { familyOf } from './groups.js';
-import { CATALOG, SIDE_ASK, iconOf, modesFor, nameOf, optionsFor, sidesOf, sportById, usualMode } from './catalog.js';
+import { CATALOG, SIDE_ASK, iconOf, modesFor, nameOf, optionsFor, sidesOf, soloModes, sportById } from './catalog.js';
 
 export const VOTE_TIME = 15;     // seconds for each question
 export const SETTLE = 1;         // everybody voted: a moment to still change your mind
@@ -62,18 +62,18 @@ export function hopPlan(tied, winner) {
  * start: 'what' (one game or a tournament?), 'length', 'mode' (the host picked the sport and maybe a court, the group says how to play it), or 'game' for one round of a tournament (contest).
  * first: how many questions there were before, so that no two have the same number. played: games of this tournament so far. setVoters() has to be told who is here.
  */
-export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG, sport: fixed = null, options: known = null, alone = false }) {
+export function createVote({ start = 'what', played = [], round = 0, total = 0, first = 0, random = Math.random, catalog = CATALOG, sport: fixed = null, options: known = null, alone = false, settled = false }) {
   const contest = start === 'game';
   let n = first, open = false, step, cards, ways = null, sport = fixed, mode = null, option = null, options = { ...known }, votes, dots, left, settle, phase, clock, plan, tied, won, result = null, voters = [], lining = false, waited = 0;
 
   function ask(next, list) {
     n++; step = next; cards = list; votes = new Map(); dots = new Map(); left = VOTE_TIME; settle = SETTLE; phase = 'vote'; clock = 0; plan = null; tied = []; won = -1;
   }
-  const count = () => Math.max(2, voters.length);
+  const count = () => (alone ? 1 : Math.max(2, voters.length));
   const askGame = () => ask('game', pickGames(CARDS, { players: count(), played, contest, random, catalog }));
   /** The games that share a spot with the one that was picked. */
   const kin = () => (familyOf(fixed)?.sports ?? []).map((id) => catalog.find((s) => s.id === id)).filter((s) => s && modesFor(s, alone ? 1 : count()).length).map((s) => s.id);
-  function begin() { if (start === 'mode') { if (kin().length > 1) ask('game', kin()); else askWay(catalog.find((s) => s.id === sport)); } else if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
+  function begin() { if (start === 'mode') { if (!settled && kin().length > 1) ask('game', kin()); else askWay(catalog.find((s) => s.id === sport)); } else if (start === 'length') ask('length', LENGTHS.map(String)); else if (contest) askGame(); else ask('what', ['one', 'tour']); }
 
   function put(id, card, how) {
     const old = votes.get(id);
@@ -90,10 +90,10 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
   }
   /** Together or against each other, where there are teams; then which of the ways to play. */
   function askWay(def) {
-    const sides = contest ? null : sidesOf(def, count());
+    const sides = contest || alone ? null : sidesOf(def, count());
     ways = null;
     if (sides) { ask('side', ['together', 'against']); return; }
-    const list = modeCards(def, { players: count(), contest, random });
+    const list = alone ? cardsFrom(soloModes(def), random) : modeCards(def, { players: count(), contest, random });
     if (list.length > 1) ask('mode', list); else { mode = list[0]; askOption(); }
   }
   function finish() {
@@ -103,7 +103,6 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
     if (step === 'game') {
       if (card !== sport) options = {};
       sport = card;
-      if (alone) { result = { type: 'one', sport, mode: usualMode(sport, 1) }; return; } // how to play is for the menu
       askWay(catalog.find((s) => s.id === card));
       return;
     }
@@ -115,7 +114,7 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
       return;
     }
     if (step === 'option') { options[option] = drawn(card, lists().find((o) => o.id === option).choices); askOption(); return; }
-    mode = drawn(card, ways ?? modesFor(catalog.find((s) => s.id === sport), count(), contest));
+    mode = drawn(card, ways ?? (alone ? soloModes(catalog.find((s) => s.id === sport)) : null) ?? modesFor(catalog.find((s) => s.id === sport), count(), contest));
     askOption();
   }
   const lists = () => optionsFor(catalog.find((s) => s.id === sport), mode);
@@ -189,7 +188,7 @@ export function createVote({ start = 'what', played = [], round = 0, total = 0, 
     /** For the big screens. alias(id): the public name of somebody. */
     frame(alias = (id) => id) {
       const r2 = (v) => Math.round(v * 100) / 100, lit = phase === 'won' ? won : phase === 'tie' ? (plan.find(([, until]) => clock < until) ?? plan.at(-1))[0] : -1;
-      return { n, step, sport, option: step === 'option' ? option : null, cards, phase, left: Math.ceil(left), lit, tied: phase === 'tie' ? tied : [], round, total, nobody: phase !== 'vote' && !votes.size, lining: lining && phase === 'vote',
+      return { n, step, sport, ...(alone && { alone }), option: step === 'option' ? option : null, cards, phase, left: Math.ceil(left), lit, tied: phase === 'tie' ? tied : [], round, total, nobody: phase !== 'vote' && !votes.size, lining: lining && phase === 'vote',
         votes: [...votes].filter(([id]) => voters.includes(id)).map(([id, v]) => [alias(id), v.card]),
         dots: phase === 'vote' ? [...dots].map(([id, d]) => [alias(id), r2(d.x), r2(d.y), r2(Math.min(1, d.held / HOLD_TIME))]) : [] };
     },
@@ -207,7 +206,7 @@ export function cleanVote(raw, find = sportById) {
   const ok = (id) => /^p[0-7]$/.test(id), card = (v) => Number.isInteger(v) && v >= 0 && v < cards.length, rows = (v) => (Array.isArray(v) ? v.slice(0, 8).filter((r) => Array.isArray(r) && ok(r[0])) : []);
   const near = (v, low) => (Number.isFinite(v) ? Math.max(low, Math.min(1, v)) : 0);
   return {
-    n: whole(raw.n, 0, 1e6), step: raw.step, sport: sport?.id ?? null, option: raw.step === 'option' ? raw.option : null, cards, phase: ['tie', 'won'].includes(raw.phase) ? raw.phase : 'vote', left: whole(raw.left, 0, VOTE_TIME), lit: card(raw.lit) ? raw.lit : -1,
+    n: whole(raw.n, 0, 1e6), step: raw.step, sport: sport?.id ?? null, ...(raw.alone === true && { alone: true }), option: raw.step === 'option' ? raw.option : null, cards, phase: ['tie', 'won'].includes(raw.phase) ? raw.phase : 'vote', left: whole(raw.left, 0, VOTE_TIME), lit: card(raw.lit) ? raw.lit : -1,
     tied: Array.isArray(raw.tied) ? raw.tied.slice(0, CARDS).filter(card) : [], round: whole(raw.round, 0, 9), total: whole(raw.total, 0, 9), nobody: raw.nobody === true, lining: raw.lining === true,
     votes: rows(raw.votes).filter((r) => card(r[1])).map((r) => [r[0], r[1]]), dots: rows(raw.dots).map((r) => [r[0], near(r[1], -1), near(r[2], -1), near(r[3], 0)]),
   };
@@ -241,13 +240,13 @@ export function cardOf(v, i, find = sportById) {
   if (v.step === 'side') return c === 'together' ? { name: 'Together', small: 'One team against the computer', color: '#0f8f96', icon: PICTURE.together, picture: '' } : { name: 'Against each other', small: 'Friend against friend', color: '#b3246b', icon: PICTURE.against, picture: '' };
   if (v.step === 'game') { const s = sportById(c); return { name: s.name, small: '', color: s.color, icon: iconOf(s), picture: '' }; }
   const s = find(v.sport), mode = (v.step === 'option' ? s.options.find((o) => o.id === v.option).choices : s.modes).find((m) => m.id === c), any = !mode || isSurprise(mode);
-  return { name: any ? 'Surprise me' : v.step === 'mode' ? nameOf(mode, 2) : mode.name, small: '', color: s.color, icon: any ? PICTURE[SURPRISE] : iconOf(s), picture: any ? '' : mode.picture ?? (v.step === 'mode' && s.id === 'karts' ? `assets/tracks/${mode.id}.jpg` : '') };
+  return { name: any ? 'Surprise me' : v.step === 'mode' ? nameOf(mode, v.alone ? 1 : 2) : mode.name, small: '', color: s.color, icon: any ? PICTURE[SURPRISE] : iconOf(s), picture: any ? '' : mode.picture ?? (v.step === 'mode' && s.id === 'karts' ? `assets/tracks/${mode.id}.jpg` : '') };
 }
 /** The line under the question. */
 export function wordsOf(v) {
   if (v.lining) return 'First line up: point your phone at the big X on the screen and hold still';
   if (v.phase === 'vote') return 'Point your phone at a card and hold still, or tap it on your phone';
   const name = v.lit >= 0 ? cardOf(v, v.lit).name : '';
-  if (v.phase === 'tie') return v.nobody ? 'No votes, so we’ll pick one' : 'It’s a tie! Picking one…';
+  if (v.phase === 'tie') return v.nobody ? (v.alone ? 'We’ll pick one for you' : 'No votes, so we’ll pick one') : 'It’s a tie! Picking one…';
   return name === 'Surprise me' ? 'Surprise!' : `${name} it is!`;
 }

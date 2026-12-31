@@ -34,7 +34,7 @@ function hinge(steps, from = 0) {
   return out;
 }
 const samplesOf = (id, seed, left) => {
-  if (id === 'left' || id === 'right') return wheel(id === 'left' ? -30 : 30);
+  if (['wide', 'left', 'right'].includes(id)) return wheel({ wide: 0, left: -30, right: 30 }[id]);
   if (id === 'golf') return hinge([[0, 1300], [-110, 700], [100, 460], [100, 400]]);
   if (id === 'putt') return hinge([[0, 1300], [-28, 600], [26, 620], [26, 400]]);
   return DO[id] && act(DO[id], random(seed), { left, seed }).samples;
@@ -127,7 +127,9 @@ test('block, reel in, tap and slide', () => {
   assert.ok(rod.state.passed.includes('reel'));
   for (const sport of ['hunting']) { const go = make(sport, 'x'); go.press(900); assert.equal(go.state.phase, 'yes'); }
   const ice = make('airhockey', 'easy'); for (let i = 0; i < 5; i++) ice.slide(0.2, 500 + i); assert.equal(ice.state.phase, 'try'); ice.slide(-0.3, 600); assert.equal(ice.state.phase, 'yes');
-  const kart = make('karts', 'park'); for (let i = 0; i < 90; i++) kart.push({ t: 5000 + i * 17, rx: 0, ry: 0, rz: 0, gx: 0, gy: -9.8, gz: -1 }, i * 17); assert.equal(kart.state.hint, SIDEWAYS, 'upright it asks for sideways'); assert.equal(kart.state.passed.length, 0);
+  const kart = make('karts', 'park'); for (let i = 0; i < 90; i++) kart.push({ t: 5000 + i * 17, rx: 0, ry: 0, rz: 0, gx: 0, gy: -9.8, gz: -1 }, i * 17); assert.equal(kart.state.id, 'wide', 'first of all: turn it sideways'); assert.equal(kart.state.passed.length, 0);
+  for (const x of wheel(0)) kart.push(x, 1600 + x.t - 5000); assert.deepEqual(kart.state.passed, ['wide']); kart.next(9000);
+  for (let i = 0; i < 90; i++) kart.push({ t: 9000 + i * 17, rx: 0, ry: 0, rz: 0, gx: 0, gy: -9.8, gz: -1 }, 10000 + i * 17); assert.equal(kart.state.hint, SIDEWAYS, 'upright again it asks for sideways'); assert.equal(kart.state.passed.length, 1);
 });
 
 test('one after the other: praise, then the next move, then done', () => {
