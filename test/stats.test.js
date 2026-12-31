@@ -18,6 +18,7 @@ import { createArchery } from '../js/sports/archery-core.js';
 import { createKarts } from '../js/sports/kart-core.js';
 import { createTower } from '../js/sports/tower-core.js';
 import { createSnow } from '../js/sports/snow-core.js';
+import { createWake } from '../js/sports/wake-core.js';
 import { createDash } from '../js/sports/dash-core.js';
 import { createParty } from '../js/sports/party-core.js';
 import { createRace } from '../js/sports/race-core.js';
@@ -41,7 +42,7 @@ test('stats: what nobody did is left out, and texts from another computer are cu
 });
 
 test('stats: every sport and mode gives a table that fits, at the start and later on', () => {
-  const make = { baseball: createBaseball, bowling: createBowling, basketball: createBasketball, darts: createDarts, boxing: createBoxing, karate: createKarate, sword: createSword, archery: createArchery, karts: createKarts, donkey: createDonkey, fishing: createOutdoors, hunting: createHunt, track: createTrack, airhockey: createAirHockey, race: createRace, snow: createSnow, wake: createSnow, tower: createTower, dash: createDash, party: createParty, board: createParty, frisbee: createFrisbee };
+  const make = { baseball: createBaseball, bowling: createBowling, basketball: createBasketball, darts: createDarts, boxing: createBoxing, karate: createKarate, sword: createSword, archery: createArchery, karts: createKarts, donkey: createDonkey, fishing: createOutdoors, hunting: createHunt, track: createTrack, airhockey: createAirHockey, race: createRace, snow: createSnow, wake: createWake, tower: createTower, dash: createDash, party: createParty, board: createParty, frisbee: createFrisbee };
   const fits = (s, n, name) => {
     assert.ok(s.labels.length <= 10, name); assert.equal(s.rows.length, n, name);
     for (const l of s.labels) assert.ok(l.length <= 18, `${name}: ${l}`);

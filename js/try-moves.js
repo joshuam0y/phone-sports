@@ -62,7 +62,10 @@ export const MOVES = {
   drift: { detect: 'steer', pad: 'tap', words: ['Drift', 'tap it in a turn'], say: 'Tap Drift: slide in a turn', to: 'the drift', soft: 'Tap the button', clip: ['steer', 1, 4, 5] },
   item: { detect: 'steer', pad: 'tap', words: ['Item', 'use what you found'], say: 'Tap Item: use it', to: 'the item', soft: 'Tap the button', clip: ['steer', 1, 4, 5] },
   flip: { detect: 'steer', pulse: (d) => d.flicked(), say: 'In the air, flick it to you: flip', to: 'the flip', soft: 'Flick the top toward you', clip: ['steer', 0, { after: 0.7 }, { after: 0.2, scr: [0, 0.85, -0.55] }, { after: 0.5, scr: [0, 0.85, -0.55] }] },
-  trick: { detect: 'steer', pad: 'tap', times: 2, words: ['JUMP', 'again in the air: trick'], say: 'Tap: jump. Tap again: trick', to: 'the jump', soft: 'Tap two times', clip: ['steer', 1, 4, 5] },
+  snowHop: { detect: 'steer', pad: 'tap', words: ['JUMP', 'tap anywhere'], say: 'Tap: jump', to: 'the jump', soft: 'Tap the button', clip: ['steer', 1, 4, 5] },
+  trick: { detect: 'steer', pulse: (d) => d.flicked(), say: 'On a ramp, flick it: trick', to: 'the trick', soft: 'Flick the top toward you', clip: ['steer', 0, { after: 0.7 }, { after: 0.2, scr: [0, 0.85, -0.55] }, { after: 0.5, scr: [0, 0.85, -0.55] }] },
+  waveJump: { detect: 'steer', pulse: (d) => d.flicked(), say: 'On the wave, flick it: jump', to: 'the jump', soft: 'Flick the top toward you', clip: ['steer', 0, { after: 0.7 }, { after: 0.2, scr: [0, 0.85, -0.55] }, { after: 0.5, scr: [0, 0.85, -0.55] }] },
+  level: { detect: 'steer', now: (d) => d.across && Math.abs(d.steer) < 0.15, ms: 900, say: 'Hold it level: land', to: 'the landing', soft: 'Not tilted, both ends level', clip: ['steer', 0, 1] },
   pin: { detect: 'hunt', pad: 'tap', say: 'Point at the big screen, then tap', to: 'the pin', soft: 'Tap anywhere on your phone', clip: ['point', 2, 3, 4, 5] },
   hunt: { detect: 'hunt', pad: 'tap', say: 'Point at the big screen, then tap', to: 'the shot', soft: 'Tap anywhere on your phone', clip: ['hunt', 2, 3, 4, 5, 6, 7] },
   stick: { detect: 'run', pad: 'slide', words: ['', 'Push where you want to go'], say: 'Slide your thumb: run', to: 'the stick', soft: 'Slide your thumb farther', clip: ['run', 0, 1, 2] },
@@ -90,13 +93,13 @@ const BY_SPORT = {
   bowling: () => ['bowl'], darts: () => ['dart'], archery: () => ['bow'],
   basketball: (m) => (m === 'one' ? ['pump', 'hoopsShoot', 'steal', 'rise'] : ['two', 'mates'].includes(m) ? ['pump', 'hoopsShoot', 'steal', 'rise', 'pass'] : ['jumpShot', 'shoot']),
   boxing: () => ['punch', 'hook', 'uppercut', 'guard', 'shake'], karate: () => ['punch', 'chop', 'kick', 'hold'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),
-  karts: () => ['wide', 'left', 'right', 'drift', 'item', 'flip'], snow: () => ['wide', 'left', 'right', 'trick'], wake: () => ['wide', 'left', 'right', 'trick'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'],
+  karts: () => ['wide', 'left', 'right', 'drift', 'item', 'flip'], snow: (m, gear) => ['wide', 'left', 'right', 'snowHop', ...(gear === 'ski' ? [] : ['trick'])], wake: () => ['wide', 'left', 'right', 'waveJump', 'level'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'],
   race: RUN, tower: RUN, dash: RUN, party: RUN, board: RUN, frisbee: () => ['disc', 'bend'],
   fishing: () => ['cast', 'yank', 'lean', 'reel'],
   track: (m) => (['100', '200', '400', 'relay'].includes(m) ? ['run'] : m === 'shot' ? ['hurl'] : m === 'discus' ? ['whirl', 'hurl'] : m === 'javelin' ? ['run', 'hurl'] : ['meet', 'hept'].includes(m) ? ['run', 'hop', 'hurl'] : ['run', 'hop']),
 };
 /** The moves of a game, in the order they are needed. */
-export const movesFor = (sport, mode) => (Object.hasOwn(BY_SPORT, sport ?? '') ? BY_SPORT[sport](mode) : []);
+export const movesFor = (sport, mode, gear) => (Object.hasOwn(BY_SPORT, sport ?? '') ? BY_SPORT[sport](mode, gear) : []); // gear: on skis there are no tricks
 export const moveOf = (id) => (Object.hasOwn(MOVES, id ?? '') ? MOVES[id] : null);
 
 /** One move cut out of a lesson, for the moving player (coach.js): it goes round and round. */
@@ -124,8 +127,8 @@ const SLIDE = 1.2; // widths of the pad
  * upright: the page is taller than wide: a game with a stick asks first for the phone sideways, and takes no for an answer.
  * phase: 'try', 'yes' (that was it), 'done'. help: show the moving player and the way on.
  */
-export function createTry({ sport, mode, handed = 'right', strength = 1, short = false, upright = false, now }) {
-  const all = movesFor(sport, mode), list = short ? all.slice(0, 1) : upright && all[0] === 'stick' ? ['roomy', ...all] : all;
+export function createTry({ sport, mode, gear, handed = 'right', strength = 1, short = false, upright = false, now }) {
+  const all = movesFor(sport, mode, gear), list = short ? all.slice(0, 1) : upright && all[0] === 'stick' ? ['roomy', ...all] : all;
   let i = 0, phase = list.length ? 'try' : 'done', hint = '', help = false, misses = 0, count = 0, since = now, saidAt = 0, holding = false, held = null, slid = 0, burst = null, detector = null, tried = false;
   const passed = [];
 

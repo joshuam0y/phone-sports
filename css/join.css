@@ -42,3 +42,69 @@
 }
 /* The map stays inside its own row; without this it grew to its picture's height, over the club buttons. */
 #golfView { grid-template-rows:minmax(0,1fr); } #map { min-height:0; }
+
+/* ---------- every phone, upright and sideways: what tools/phone-fit.mjs looks for ---------- */
+/* Golf's big field: its words are as big as the field allows, not as the phone is wide. Sideways the field is only half of it. */
+#play[data-golf]:not([data-lobby],[data-walk]) #grip { container-type:size; gap:clamp(2px,3cqh,8px); padding:8px 14px; overflow:hidden; }
+#play[data-golf]:not([data-lobby],[data-walk]) #grip #status { font-size:min(13cqw,21cqh,54px) !important; line-height:1.05; }
+#play[data-golf]:not([data-lobby],[data-walk]) #grip[data-look=ready] #status { font-size:min(23cqw,36cqh,120px) !important; line-height:1; }
+#play[data-golf]:not([data-lobby],[data-walk]) #grip #hint { font-size:clamp(13px,min(5cqw,8.5cqh),17px); line-height:1.15; }
+#play[data-golf]:not([data-lobby],[data-walk]) #last { gap:2px 10px; margin:0; font-size:clamp(13px,min(5cqw,9cqh),17px); line-height:1.15; } #play[data-golf]:not([data-lobby],[data-walk]) #meter { height:clamp(12px,9cqh,18px); }
+@media (orientation:portrait) and (max-height:600px) { #play[data-golf]:not([data-lobby],[data-walk]) #grip[data-look=ready] #hint { display:none; } }
+@media (orientation:landscape) and (max-height:560px) { #play[data-golf]:not([data-lobby],[data-walk]) #grip { height:calc(var(--seen,100dvh) - 28px - env(safe-area-inset-bottom)); min-height:0; } }
+@media (orientation:portrait) { #play[data-golf]:not([data-lobby],[data-walk]) #grip { flex:1 0 0; min-height:clamp(132px,29svh,260px); } #play[data-golf]:not([data-lobby],[data-walk]) #golfView { height:clamp(84px,21svh,250px); } }
+@media (orientation:portrait) and (max-height:600px) { #play[data-golf]:not([data-lobby],[data-walk]) :is(#clubs,#aim) button { min-height:42px; } #play[data-golf]:not([data-lobby],[data-walk]) #bar { min-height:0; } #play[data-golf]:not([data-lobby],[data-walk]) #aim small { display:none; } }
+@media (orientation:portrait) and (max-height:520px) { #play[data-golf]:not([data-lobby],[data-walk]) #lands { display:none; } #play[data-golf]:not([data-lobby],[data-walk]) #turnLine { font-size:17px; } #play[data-golf]:not([data-lobby],[data-walk]) #grip:not([data-look=ready]) #last { display:none; } #play[data-golf]:not([data-lobby],[data-walk]) #golfView { height:80px; } }
+@media (orientation:landscape) and (max-height:300px) { #play[data-golf]:not([data-lobby],[data-walk]) #lands { display:none; } #play[data-golf]:not([data-lobby],[data-walk]) { padding-block:6px; } #play[data-golf]:not([data-lobby],[data-walk]) :is(#clubs,#aim) button { min-height:40px; } }
+/* The pad of the karts and the snow while the phone is still upright: one under the other, so no button is a narrow strip. */
+@media (orientation:portrait) { #kartPad:not([data-side=left],[data-side=right]) { flex-direction:column; } #kartPad:not([data-side=left],[data-side=right]) #kartMid { flex:0 0 212px; } }
+/* The menu of a game on a phone that lies: buttons beside each other, so all of them are there at once. */
+#endConfirm:is([data-side=left],[data-side=right]) > div { grid-template-columns:1fr 1fr; gap:10px 12px; padding:12px 18px; align-content:center; } #endConfirm:is([data-side=left],[data-side=right]) button { min-height:50px !important; }
+#endConfirm:is([data-side=left],[data-side=right]) :is(h2,#endPair) { grid-column:1/-1; margin:0; } #endConfirm:is([data-side=left],[data-side=right]) #endNo { grid-column:1/-1; }
+@media (orientation:portrait) and (max-width:380px) { #endConfirm:is([data-side=left],[data-side=right]) h2 { display:none; } }
+@media (orientation:landscape) and (max-height:520px) { #endConfirm > div { grid-template-columns:1fr 1fr; gap:8px 12px; padding:10px max(18px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left)); } #endConfirm :is(h2,#endPair,#endNo) { grid-column:1/-1; margin:0; } #endConfirm button { min-height:46px !important; } }
+@media (orientation:landscape) and (max-height:345px) { #endConfirm h2 { display:none; } #endConfirm button { min-height:42px !important; padding-block:2px; } }
+/* The park. A low phone keeps its stick whole. */
+@media (max-height:600px) and (orientation:portrait) { #play[data-lobby][data-walk] #grip { min-height:clamp(150px,34svh,190px); padding-block:6px; } #play[data-lobby] #sportCard { min-height:56px; border-width:6px; } #play[data-lobby] #start { min-height:50px; } #play[data-lobby] #emotes { top:0; } #play[data-lobby] #emotes button { min-height:40px; } }
+@media (max-height:820px) and (orientation:portrait) { #play[data-lobby] #sportCard { min-height:clamp(56px,13svh,110px); } #play[data-lobby] #start { min-height:clamp(50px,10svh,84px); } }
+@media (max-width:400px) and (orientation:portrait), (orientation:landscape) and (max-width:860px) { #play[data-lobby] #sportCard { gap:8px; padding-inline:10px 8px; } #play[data-lobby] #sportCard svg { width:44px; } #play[data-lobby] #sportCard b { font-size:20px; } #sportCard em { padding:6px 10px; font-size:14px; } }
+@media (orientation:landscape) and (max-height:300px) { #play[data-lobby] { padding-block:6px; row-gap:6px; } #play[data-lobby] #sportCard { min-height:50px; padding-block:2px; border-width:5px; } #play[data-lobby] #sportCard small { display:none; } #play[data-lobby] #sportCard svg { width:34px; } #play[data-lobby] #start { min-height:46px; } #play[data-lobby] #controls { gap:6px; } }
+/* How to hold it, lying: the short line has a place of its own under the title. */
+@media (orientation:landscape) and (max-height:520px) { #lessonPress { margin-top:0 !important; } } @media (orientation:landscape) and (max-height:310px) { #lesson { padding-block:6px; } #lessonPress { display:none; } #lesson h2 { font-size:18px; } #lessonSteps li { font-size:16px !important; } }
+/* What just happened, lying: long words get smaller instead of being cut. */
+@media (orientation:landscape) and (max-height:520px) { #acLast { font-size:clamp(20px,min(4.6cqw + 6px,13cqh),40px); line-height:1.08; } #acGrip > div { padding-inline:18px; gap:6px; } }
+#acLast { text-wrap:balance; overflow-wrap:anywhere; }
+@media (orientation:landscape) and (max-height:345px) { #tryIt > div { padding-block:8px max(8px,env(safe-area-inset-bottom)); } #tryMoveWords { font-size:clamp(26px,5.4vw,40px); line-height:1.05; } #tryMoveHint { font-size:17px; } #tryIt #tryMoveNext { min-height:44px; font-size:21px; } }
+#spWord { z-index:2; } #spPaddle { z-index:1; } #spGoal { z-index:0; }
+/* The ways to race: as high as their words, the list scrolls. */
+#kartWays > div { grid-auto-rows:minmax(min-content,1fr); } #kartWays [data-way] { padding:7px 10px; }
+@media (max-height:600px) { #kartWays { gap:8px; } #kartWays h2 { font-size:22px; } #kartWays [data-way] b { font-size:22px; } #kartWays [data-way] small { font-size:15px; } #kartWaysNext { min-height:50px; font-size:24px; } }
+#golfView #distance b { line-height:1; } #bar #myName { line-height:1.16; } #bar span { margin-top:1px; }
+@media (max-width:350px), (orientation:landscape) and (max-width:680px) { #lesson header { gap:6px; } #lesson h2 { font-size:17px; } #lesson #lessonHand, #lesson #lessonBack { padding:4px 8px; font-size:14px; } #play[data-lobby] #sportCard b { font-size:17px; } #play[data-lobby] #sportCard small { font-size:13px; } #play[data-lobby] #sportCard em { padding:5px 8px; font-size:13px; } }
+@media (orientation:landscape) and (max-height:330px) { #voteCards .vote-card { font-size:16px !important; gap:4px; padding:4px 6px; } #voteCards .vote-card > i { width:44px; height:44px; } #voteCards .vote-card small { font-size:12px; margin-top:1px; } #hpRacks button { max-width:62px; padding:2px; gap:2px; } #hpRacks i { display:none; } #hpRacks button b { font-size:20px; } }
+@media (orientation:landscape) and (max-height:330px) { #play[data-lobby] { padding-block:8px; row-gap:7px; } #play[data-lobby] #controls { gap:7px; } #play[data-lobby] #sportCard { min-height:52px; padding-block:3px; border-width:6px; } #play[data-lobby] #start { min-height:48px; } }
+/* Darts and archery: the picture leaves room for the words under it. */
+#acHold:is([data-kind=dart],[data-kind=bow]):not([hidden]) { container-type:size; padding:6px 10px 12px; gap:2px; } #acHold:is([data-kind=dart],[data-kind=bow]) > i { width:min(26cqw,32cqh); height:min(26cqw,32cqh); } #acHold:is([data-kind=dart],[data-kind=bow]) b { font-size:min(12cqw,21cqh,44px); } #acHold:is([data-kind=dart],[data-kind=bow]) small { font-size:clamp(13px,9cqh,18px); line-height:1.15; }
+/* After a game, lying: both buttons beside each other. */
+@media (orientation:landscape) and (max-height:520px) { #acOver { grid-template-columns:1fr 1fr; gap:8px 10px; } #acOver > :not(#acMenu,#acAgain) { grid-column:1/-1; } #acOver > :is(#acMenu,#acAgain) { min-height:54px; padding:4px 8px; font-size:19px; } #acOver > :is(#acMenu,#acAgain):only-child, #acOver > #acMenu:has(+ #acAgain[hidden]) { grid-column:1/-1; } }
+#acLast { font-size:clamp(24px,min(10vw,17cqh),50px); } @media (orientation:landscape) and (max-height:520px) { #acLast { font-size:clamp(18px,min(4.6cqw + 6px,13cqh),40px); } }
+@media (max-width:350px) { #voteCards .vote-card { font-size:19px !important; } #voteCards .vote-card small { font-size:13px; } #myColors button { font-size:12px; padding-inline:2px; } #sounds button { font-size:15px; padding-inline:4px; } }
+@media (orientation:portrait) and (max-height:520px) { #acGrip { min-height:44px; } #play[data-sport] #reactions button { min-height:36px; font-size:15px; } #play[data-sport] { gap:6px; } #acLast { font-size:22px; } }
+@media (orientation:landscape) and (min-width:800px) and (max-height:350px) { #hpRacks button { max-width:74px; } #hpRacks i { display:none; } }
+#acLast { font-size:clamp(22px,min(8.5vw,14cqh),40px); } @container (min-height:235px) { #acIcon:has(+ #acLast:not(:empty)), #acGrip:has(#acLast:not(:empty)) #acIcon { width:min(30cqh,150px); height:min(30cqh,150px); } }
+@media (orientation:landscape) and (max-height:520px) { #acLast { font-size:clamp(18px,min(4.6cqw + 6px,13cqh),40px); } }
+#spWord { padding:0 7% 0 34%; font-size:clamp(24px,7.4vw,40px); } #slidePad[data-side="1"] #spWord { padding:0 34% 0 7%; }
+@media (orientation:portrait) and (max-height:600px) { #play[data-golf] #reactions button { min-height:36px; font-size:15px; } } @media (orientation:portrait) and (max-height:700px) { #play[data-golf]:not([data-lobby],[data-walk]) :is(#clubs,#aim) button { min-height:42px; } }
+@media (orientation:landscape) and (max-height:350px) { #hpRacks button { width:17%; } } @media (orientation:landscape) and (max-width:700px) { #choices button { font-size:13px; } #choices span { font-size:12px; letter-spacing:-.02em; } }
+@media (max-width:350px) and (max-height:520px) { #acOver #acLevel ~ #acStats { display:none; } #acOver .big { min-height:48px; } #acOver .quiet { min-height:44px; } }
+/* Waiting in golf (walking around while somebody else plays): the six words stay on the screen of a low phone. */
+@media (orientation:landscape) and (max-height:480px) { #play[data-walk]:not([data-lobby],[data-sport]) #reactions button { min-height:40px; font-size:15px; } #play[data-walk]:not([data-lobby],[data-sport]) #distance b { font-size:24px; } }
+@media (orientation:landscape) and (max-height:330px) { #play[data-walk]:not([data-lobby],[data-sport]) #reactions button { min-height:32px; } #play[data-walk]:not([data-lobby],[data-sport]) #reactions { gap:4px; } #pickWords { display:none; } #choices button { padding-inline:2px; } #choices span { font-size:11px; } }
+@media (orientation:portrait) and (max-height:600px) { #play[data-walk]:not([data-lobby],[data-sport]) #reactions button { min-height:36px; font-size:15px; } #play[data-walk]:not([data-lobby],[data-sport]) #grip { min-height:180px; } }
+@media (orientation:portrait) and (max-height:500px) { #play[data-sport] #acLast { font-size:20px; line-height:1; } #play[data-walk]:not([data-lobby],[data-sport]) #reactions button { min-height:32px; } }
+@media (orientation:landscape) and (max-width:600px) { #choices button { padding-inline:0; } #choices span { font-size:10px; } }
+/* Long names of hats and so on ("Headphones"): four pictures in a row on a phone that lies, so the word fits. */
+@media (orientation:landscape) and (max-width:800px) { #choices .pictures { grid-template-columns:repeat(4,1fr); } #choices .pictures button { padding-inline:0; } #choices .pictures span { font-size:11px; letter-spacing:-.03em; } } @media (orientation:landscape) and (max-width:700px) { #choices .pictures { grid-template-columns:repeat(3,1fr); gap:5px; } }
+@media (orientation:landscape) and (max-height:310px) { #acHold:not([hidden]) { min-height:78px; margin:7px 9px 5px; padding-block:2px; } }
+@media (orientation:portrait) and (max-height:560px) { #play[data-sport] #acLast { font-size:20px; line-height:1; } #play[data-sport] #reactions button { min-height:38px; } }
+@media (orientation:portrait) and (max-height:500px) { #play[data-sport] #acLast { font-size:16px; } #play[data-sport] #reactions button { min-height:32px; } #play[data-sport] #acGrip { padding-block:0; } }

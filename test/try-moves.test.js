@@ -48,8 +48,9 @@ function hinge(steps, from = 0) {
 }
 const samplesOf = (id, seed, left, sport) => {
   if (id === 'backhand') return act(STROKES[sport][BACK[sport]], random(seed), { left, seed }).samples;
-  if (id === 'flip') return flip();
+  if (['flip', 'trick', 'waveJump'].includes(id)) return flip();
   if (['wide', 'left', 'right'].includes(id)) return wheel({ wide: 0, left: -30, right: 30 }[id]);
+  if (id === 'level') return wheel(2);
   if (id === 'golf') return hinge([[0, 1300], [-110, 700], [100, 460], [100, 400]]);
   if (id === 'putt') return hinge([[0, 1300], [-28, 600], [26, 620], [26, 400]]);
   return DO[id] && act(DO[id], random(seed), { left, seed }).samples;
@@ -85,7 +86,7 @@ test('the moving player shows each move on its own, round and round, never the c
   assert.equal(LESSONS.volley.frames[10].step, 2, 'the lesson itself is untouched');
 });
 
-const HELD = ['bowl', 'dart', 'bow'], THUMB = ['pin', 'hunt', 'slide', 'stick', 'runJump', 'drift', 'item', 'trick'], ROUND = ['reel', 'block'];
+const HELD = ['bowl', 'dart', 'bow'], THUMB = ['pin', 'hunt', 'slide', 'stick', 'runJump', 'drift', 'item', 'snowHop'], ROUND = ['reel', 'block'];
 test('the real detector feels every move, right and left hand', (t) => {
   const weak = [];
   for (const s of CATALOG) for (const mode of new Map(s.modes.map((m) => [movesFor(s.id, m.id).join(), m.id])).values()) {
@@ -143,7 +144,8 @@ test('block, reel in, tap and slide', () => {
   for (const sport of ['hunting']) { const go = make(sport, 'x'); go.press(900); assert.equal(go.state.phase, 'yes'); }
   const ice = make('airhockey', 'easy'); for (let i = 0; i < 5; i++) ice.slide(0.2, 500 + i); assert.equal(ice.state.phase, 'try'); ice.slide(-0.3, 600); assert.equal(ice.state.phase, 'yes');
   for (const [sport, before, id] of [['karts', 3, 'drift'], ['karts', 4, 'item'], ['tower', 1, 'runJump']]) { const go = make(sport, 'two'); for (let i = 0; i < before; i++) go.next(0); assert.equal(go.state.id, id); go.press(900); assert.equal(go.state.phase, 'yes', id); }
-  const snow = make('snow', 'pine'); for (let i = 0; i < 3; i++) snow.next(0); snow.press(900); assert.equal(snow.state.phase, 'try', 'one tap is only the jump'); snow.press(1200); assert.equal(snow.state.phase, 'yes');
+  const snow = make('snow', 'pine'); for (let i = 0; i < 3; i++) snow.next(0); assert.equal(snow.state.id, 'snowHop'); snow.press(900); assert.equal(snow.state.phase, 'yes'); snow.next(2000); assert.equal(snow.state.id, 'trick'); snow.press(2900); assert.equal(snow.state.phase, 'try', 'a tap is never a trick'); for (const x of flip()) snow.push(x, 3000 + x.t - 5000); assert.equal(snow.state.phase, 'yes', 'a flick is');
+  assert.ok(!movesFor('snow', 'pine', 'ski').includes('trick'), 'no tricks on skis'); assert.ok(!movesFor('wake', 'wake').includes('snowHop'), 'on the water nothing is tapped');
   const stick = make('race', 'pier'); stick.slide(2, 600); assert.deepEqual(stick.state.passed, ['stick']);
   const kart = make('karts', 'park'); for (let i = 0; i < 90; i++) kart.push({ t: 5000 + i * 17, rx: 0, ry: 0, rz: 0, gx: 0, gy: -9.8, gz: -1 }, i * 17); assert.equal(kart.state.id, 'wide', 'first of all: turn it sideways'); assert.equal(kart.state.passed.length, 0);
   for (const x of wheel(0)) kart.push(x, 1600 + x.t - 5000); assert.deepEqual(kart.state.passed, ['wide']); kart.next(9000);
@@ -206,6 +208,6 @@ test('a game with a stick asks for the phone sideways first, and upright is fine
 test('everything a player can do in a game is taught: the ones that were once forgotten', () => {
   const has = (sport, mode, ...ids) => assert.deepEqual(ids.filter((id) => !movesFor(sport, mode).includes(id)), [], `${sport} ${mode}`);
   has('volleyball', 'easy', 'serveVolley', 'bump', 'set', 'spike', 'jumpBlock'); has('golf', 'lake', 'golf', 'putt'); has('boxing', 'versus', 'punch', 'hook', 'uppercut', 'guard', 'shake'); has('karate', 'belts', 'punch', 'chop', 'kick', 'hold');
-  for (const s of ['tennis', 'pickleball', 'badminton', 'tabletennis']) has(s, 'easy', 'hit', 'backhand'); has('badminton', 'easy', 'smash', 'jump'); has('basketball', 'two', 'rise', 'pass'); has('karts', 'park', 'drift', 'item', 'flip'); has('snow', 'pine', 'trick');
+  for (const s of ['tennis', 'pickleball', 'badminton', 'tabletennis']) has(s, 'easy', 'hit', 'backhand'); has('badminton', 'easy', 'smash', 'jump'); has('basketball', 'two', 'rise', 'pass'); has('karts', 'park', 'drift', 'item', 'flip'); has('snow', 'pine', 'snowHop', 'trick'); has('wake', 'wake', 'waveJump', 'level');
   for (const s of ['race', 'tower', 'dash', 'party', 'board']) has(s, undefined, 'stick', 'runJump'); has('frisbee', 'rings', 'bend', 'disc'); has('fishing', 'fish', 'cast', 'yank', 'lean', 'reel'); has('track', 'meet', 'run', 'hop', 'hurl'); has('track', 'discus', 'whirl', 'hurl');
 });

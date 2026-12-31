@@ -14,10 +14,11 @@ const SEND_MS = 30, STILL_MS = 400; // steering is told when it changes, and now
 
 /** button(id): pressed. steer(x): tell the big screen. sound: {tone}. who(): the player's {avatar, color}. */
 export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, leave, who, leads }) {
-  // On the snow there is one button, JUMP, over the whole phone. It is counted, so that a lost message is no lost jump.
-  let slope = false, jumps = 0, leaning = 0;
-  const button = (id) => { if (!slope) return tell1(id); if (id === 'drift' || id === 'flip') ride(leaning, ++jumps); };
-  const steer = (x, lean) => { leaning = x; if (slope) ride(x, jumps); else turn1(x, lean); };
+  // On snow and water there is one big field instead of the two buttons. A tap and a flick are two different things there, each with one meaning,
+  // and both are counted, so that a lost message is no lost jump.
+  let slope = false, jumps = 0, flicks = 0, leaning = 0;
+  const button = (id) => { if (!slope) return tell1(id); if (id === 'drift') jumps++; else if (id === 'flip') flicks++; else return; ride(leaning, jumps, flicks); };
+  const steer = (x, lean) => { leaning = x; if (slope) ride(x, jumps, flicks); else turn1(x, lean); };
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
     <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a turn</small></span></button>
     <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><small id="kartFlipHint">Flick phone toward you to flip!</small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
@@ -168,8 +169,8 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
       item.style.display = play.buttons?.some((b) => b.id === 'noitem') ? 'none' : ''; // a time trial has none
       item.dataset.off = String(!held); set(word, held ? 'Use' : 'Item'); set(more, held ? String(held.label).slice(0, 30) : 'drive into a box');
       const n = held && ART[held.pic] ? held.pic : 0; if (pic.dataset.n !== String(n)) { pic.dataset.n = String(n); pic.innerHTML = n ? `<svg viewBox="0 0 64 64">${ART[n]}</svg>` : ''; } // our own drawing
-      const d = String(play.buttons?.find((b) => b.id === 'drift')?.label ?? 'Drift').slice(0, 12), now = slope ? d === 'TRICK' : d !== 'Drift';
-      set(slide, d); set(how, slope ? d === 'TRICK' ? 'tap again' : 'tap anywhere' : d === 'Boost!' || d === 'Big boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a turn');
+      const big = play.buttons?.find((b) => b.id === 'drift'), d = String(big?.label ?? 'Drift').slice(0, 12), now = slope ? Boolean(big?.now) : d !== 'Drift';
+      set(slide, d); set(how, slope ? String(big?.how ?? 'tap anywhere').slice(0, 40) : d === 'Boost!' || d === 'Big boost!' ? 'steer straight' : now ? 'tap now' : 'tap in a turn');
       light(item, Boolean(held), 660, 1320); light(drift, now, 520, 1040);
       set(place, String(play.status ?? '').slice(0, 40)); pad.dataset.tip = String(play.prompt ?? '').slice(0, 60);
     },
@@ -178,7 +179,7 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
     moved(wheelNow, now) {
       const x = Math.round(wheelNow.steer * 100) / 100, lean = Math.round((wheelNow.lean ?? 0) * 100) / 100;
       if ((now - sentAt >= SEND_MS && (Math.abs(x - sent) >= 0.02 || Math.abs(lean - sentLean) >= 0.03)) || now - sentAt >= STILL_MS) { sentAt = now; sent = x; sentLean = lean; steer(x, lean); }
-      if (wheelNow.pulled?.() && !inGarage) button('drift');
+      if (wheelNow.pulled?.() && !inGarage && !slope) button('drift');
       if (wheelNow.flicked?.() && !inGarage) button('flip');
       if (pad.hidden || now - shown < 33) return;
       shown = now;

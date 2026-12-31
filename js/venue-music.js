@@ -338,7 +338,7 @@ export const TRACKS = {
     chords: [ch(40, 56, 59, 64), ch(47, 59, 63, 66), ch(49, 56, 61, 64), ch(45, 57, 61, 64), ch(40, 56, 59, 64), ch(44, 56, 59, 63), ch(45, 57, 61, 64), ch(47, 59, 63, 66)],
     melody: tune([64, 66, 68, 71, 73, 76, 78, 80, 83, 85], '5 . 3 5 . 7 8 - 7 . 5 3 - . . . 6 . 3 6 . 7 6 - . 3 . 1 3 - . . 4 . 5 7 . 5 4 - 2 . 4 5 - . . . 7 - 5 . 4 . 2 4 5 - 4 . 2 - . .'),
     band: { drums: 'disco', bass: 'pulse', lead: 'glow', chord: 'arp' } },
-  wake: { // across the bay behind the cable, spray in the sun
+  wake: { // across the sea behind the boat, spray in the sun
     bpm: 128, bars: 8, mood: 'sun and spray',
     chords: [ch(41, 57, 60, 65), ch(50, 57, 62, 65), ch(46, 58, 62, 65), ch(48, 60, 64, 67), ch(41, 57, 60, 65), ch(45, 57, 60, 64), ch(46, 58, 62, 65), ch(48, 60, 64, 67)],
     melody: tune([65, 67, 69, 72, 74, 77, 79, 81, 84, 86], '2 . 3 5 . 7 5 - 4 . 5 7 - 5 . . 4 5 . 4 . 5 7 - 6 . 3 . 1 - . . 2 . 3 5 . 7 8 - 7 . 3 2 . 3 7 - 5 . 4 5 . 7 5 - 6 . 3 1 - 3 . .'),

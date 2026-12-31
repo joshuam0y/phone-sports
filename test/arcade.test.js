@@ -22,6 +22,7 @@ import { MODES as DASH } from '../js/sports/dash-core.js';
 import { MODES as PARTY } from '../js/sports/party-core.js';
 import { MODES as BOARD } from '../js/sports/board.js';
 import { MODES as SNOW } from '../js/sports/snow-core.js';
+import { MODES as WAKE } from '../js/sports/wake-core.js';
 import { MODES as RACE } from '../js/sports/race-core.js';
 import { MODES as AIRHOCKEY } from '../js/sports/airhockey-core.js';
 
@@ -35,7 +36,7 @@ test('the menu matches the sport modules', () => {
   }
   assert.deepEqual(modes.baseball, BASEBALL);
   assert.deepEqual(modes.bowling, BOWLING);
-  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, karate: KARATE, sword: SWORD, archery: ARCHERY, karts: KARTS, fishing: FISHING[0].modes, hunting: HUNTING, airhockey: AIRHOCKEY, race: RACE, snow: SNOW.filter((m) => m.id !== 'wake'), wake: SNOW.filter((m) => m.id === 'wake'), tower: TOWER, dash: DASH, party: PARTY, board: BOARD, frisbee: FRISBEE, volleyball: VOLLEYBALL })) assert.deepEqual(modes[id], plain(list));
+  for (const [id, list] of Object.entries({ basketball: BASKETBALL, darts: DARTS, boxing: BOXING, karate: KARATE, sword: SWORD, archery: ARCHERY, karts: KARTS, fishing: FISHING[0].modes, hunting: HUNTING, airhockey: AIRHOCKEY, race: RACE, snow: SNOW, wake: WAKE, tower: TOWER, dash: DASH, party: PARTY, board: BOARD, frisbee: FRISBEE, volleyball: VOLLEYBALL })) assert.deepEqual(modes[id], plain(list));
   for (const s of CATALOG) {
     assert.ok(holdFor(s));
     for (const kind of s.inputs) { assert.ok(TUNING[kind]); assert.ok(HOLD[kind]); }

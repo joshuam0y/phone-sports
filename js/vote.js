@@ -3,9 +3,9 @@
 import { kinOf } from './groups.js';
 import { CATALOG, KINDS, SIDE_ASK, iconOf, kindOf, modesFor, nameOf, optionsFor, sidesOf, soloModes, sportById } from './catalog.js';
 
-export const VOTE_TIME = 15;     // seconds for each question
+export const VOTE_TIME = 20;     // seconds for each question
 export const SETTLE = 1;         // everybody voted: a moment to still change your mind
-export const HOLD_TIME = 1;      // hold still on a card this long
+export const HOLD_TIME = 3;      // hold still on a card this long: time to look, and to change your mind
 export const WON_TIME = 2;       // the winning card alone
 export const LENGTHS = [3, 4, 5];
 export const CARDS = 4;

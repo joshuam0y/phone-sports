@@ -89,7 +89,7 @@ test('it ends early once everybody has voted, with a moment to change your mind'
   assert.equal(v.tap('b', 1, 1), false, 'too late');
 });
 
-test('somebody who does not vote holds it up for 15 seconds and no longer', () => {
+test('somebody who does not vote holds it up for VOTE_TIME and no longer', () => {
   const v = start(['a', 'b']);
   v.tap('a', 1, 1); run(v, VOTE_TIME - 0.5);
   assert.equal(v.frame().phase, 'vote');
@@ -133,7 +133,7 @@ test('pointing: come to a card and hold still; a phone at rest never votes', () 
   run(v, 10, () => v.point('a', 0.02, 0.01));
   assert.equal(v.voteOf('a'), -1);
   const w = start(['a', 'b']);
-  w.point('a', 0, 0); run(w, 0.3, () => w.point('a', 0.6, 0));
+  w.point('a', 0, 0); run(w, HOLD_TIME * 0.3, () => w.point('a', 0.6, 0)); assert.ok(HOLD_TIME >= 3, 'time to look before it counts');
   assert.equal(w.voteOf('a'), -1);
   assert.ok(w.frame().dots[0][3] > 0.1 && w.frame().dots[0][3] < 0.6);
   run(w, HOLD_TIME, () => w.point('a', 0.62, 0.05));

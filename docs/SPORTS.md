@@ -94,9 +94,11 @@ Rings: three rounds of 30 seconds, each further ring of one throw counts once mo
 ## Martial Arts
 `karate-core.js`, `karate-scene.js`, `karate.js`. The phone is the fist of boxing (`detect: 'box'`): straight = punch, across = chop, up = kick, guard = block. Everybody plays at once. `notes` in the frame are `[id, at, kind]` on the match's own `clock`; a move is judged by `clock - lag`, so somebody far away is not late (`players[].far` makes the core wait for them). Two modes: `belts` (three rounds, boards after each) and `last` (three hearts, faster and faster).
 
-## Snow & Wakeboard
-`snow-core.js` (one engine for three courses in `SLOPES`: two mountains and a bay, where a cable pulls; courses are laid out by a seed), `snow-scene.js`, `snow.js`. The two mountains are the game `snow`, the bay is the game `wake` with a spot of its own in the park; both load `snow.js`. The phone is the wheel of the karts with one button: `phoneState` says `slope: true`, and `phone-kart.js` sends `{t:'steer', x, k}`, k = how often JUMP was pressed. In the air the same button is a trick. A friend's own racer runs ahead with `race-near.js`, so the first fifteen numbers of a row are those of the obstacle race. The mountain in the park is `plaza-snow.js`.
+## Ski & Snowboard
+`snow-core.js` (two mountains in `SLOPES`, laid out by a seed), `snow-scene.js`, `snow.js`. Two sports on one mountain, chosen by the option `gear`: `board` has ramps, and a flick of the phone off a ramp is a trick (a hop on flat snow is too low for one and ends in a tumble); `ski` is a slalom with sharper turns and no tricks, where every gate in a row makes you faster. The phone is the wheel of the karts with one big field: `phoneState` says `slope: true`, and `phone-kart.js` sends `{t:'steer', x, k, f}`, k = how often it was tapped, f = how often it was flicked. One movement has one meaning: never give a tap and a flick the same job. A ramp is solid (`rampAt`): up its front, or along its side. A friend's own racer runs ahead with `race-near.js`, so the first fifteen numbers of a row are those of the obstacle race. The mountain in the park is `plaza-snow.js`.
 
+## Wakeboard
+`wake-core.js`, `wake-scene.js`, `wake.js`. No race: a motorboat pulls everybody over the open sea for about 75 seconds, each pane with a sea of its own, and tricks are points. `o` = metres beside the middle of the wake; the wave stands at `SEA.wave` on each side. Speed over the wave and the moment of the flick give the height, the height gives the trick (`TRICKS`); a level phone lands it, a tilted one splashes. A flick away from the wave blocks the next one for a moment, so flicking all the time gets nobody up. Floating ramps throw highest; buoys have to be ridden round. The rope (`SEA.edge`) keeps everybody behind the boat. Same messages as on the snow, without the tap.
 ## Obstacle race
 `runner-core.js` (how a person runs and jumps, for every game with the stick and JUMP), `runner-brain.js` (a computer that finds its own way on any course), `race-courses.js` (courses as data: Sunset Pier, and Midnight Marina for those who know it; a new one needs a line in `COURSES`, in `MODES`, in the catalog and in `LOOKS` of the scene), `race-core.js`, `race-near.js`, `race-scene.js`, `race.js`, and on the phone `phone-run.js`: `phoneState().run = {color, big, status, done}` opens the stick and JUMP.
 
@@ -174,3 +176,12 @@ Gutter guards are a list in the catalog (`guards`, off is the usual one); the ba
 - A slow putt within `CATCH` (js/physics.js) of the hole curls in. Chips and quick putts do not.
 - `js/golf-games.js`: closest to the pin (`pin`) and long drive (`drive`). The course is one hole, `p.tries` holds the metres of each shot (null: does not count), `p.mark` the best ball, `game.shots` how many each. rules.js runs the turns, `quickPlaces` says who won.
 - `ALL_COURSES` (js/course.js) has mini golf and the two quick games; `COURSES` only the rounds that a surprise may draw. A mini golf hole can have `posts` (bumpers, or windmill legs with `mill`), `bumps` (`h` below 0 is a bowl), `loops` and `decor`.
+
+## Does it fit on every phone?
+
+Run this after every change to the phone's screens (needs Chrome and puppeteer-core; `PUPPETEER` is a folder with it in its node_modules):
+
+    node tools/phone-fit.mjs --keep copies snow wake     # plays these games, keeps every phone screen, looks at each in 20 sizes
+    node tools/phone-fit.mjs --check copies              # after changing only css: looks at the same screens again, without playing
+
+It lists every word and button that is off the glass, cut off, wider than its box, under something else, or only there after scrolling. The list should be empty. A new sport is included by itself, from the catalog. `test/bounds.test.js` does the same for the big screen: nobody may leave the course, whatever they do.

@@ -590,7 +590,7 @@ const triedAll = () => students().every((p) => brief.tried.has(p.id));
 /** Nobody can start the game over somebody's head while they learn it, unless they have walked away. */
 const mayStart = () => Boolean(brief && (triedAll() || Date.now() - brief.n > BRIEF_WAIT * 2));
 const teamsView = () => (brief.teams ? teamsOf(inOrder(students(), teamOrder)).map((t) => t.map((p) => ({ id: p.id, name: p.name, color: p.color }))) : null);
-const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, tip: brief.tip, can: mayStart(), teams: teamsView(), left: brief.all ? Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)) : null, // no clock while somebody is still trying
+const briefView = () => brief && { x: true, n: brief.n, sport: brief.sport, mode: brief.mode, gear: brief.gear, tip: brief.tip, can: mayStart(), teams: teamsView(), left: brief.all ? Math.max(0, Math.ceil((brief.until - Date.now()) / 1000)) : null, // no clock while somebody is still trying
   list: students().map((p) => ({ id: p.id, name: p.name, color: p.color, done: brief.ready.has(p.id), tried: brief.tried.has(p.id), move: brief.tried.has(p.id) ? null : brief.trying.get(p.id) ?? null })) };
 function countBrief() {
   clearInterval(briefTimer);
@@ -628,7 +628,7 @@ function start(decided = false) {
     if (keys.length && students().length) {
       endPractice();
       range = null;
-      brief = { n: Date.now(), sport: next.sport, mode: next.mode, keys, tip: tipOf(next.sport, briefs++), tried: new Set(), ready: new Set(), trying: new Map(), all: false };
+      brief = { n: Date.now(), sport: next.sport, mode: next.mode, gear: next.sport === 'snow' && !party.view() ? arcade.plan().options?.gear : undefined, keys, tip: tipOf(next.sport, briefs++), tried: new Set(), ready: new Set(), trying: new Map(), all: false };
       brief.teams = hasTeams({ sport: next.sport, mode: next.mode, options: next.sport === 'karts' && !party.view() ? arcade.plan().options : null }, students().length);
       brief.known = new Set(students().filter((p) => knows(p.id)).map((p) => p.id));
       brief.until = Date.now() + BRIEF_WAIT * 6; // everybody walked away, the host too

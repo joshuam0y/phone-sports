@@ -67,13 +67,13 @@ export const CATALOG = [
     modes: KART_TRACKS.map(([id, name]) => ({ id, name })),
     options: [{ id: 'way', name: 'Play', ask: 'What do we play?', choices: KART_WAYS.map(([id, name]) => ({ id, name })) }],
     icon: '<path d="M8 40q2-10 14-11l6-9h11l4 10 13 3q5 2 4 9v3H8z" fill="#ffd23f"/><path d="M29 29l3-6h5l2 6z" fill="#7a1548"/><path d="M4 26h13" stroke="#fffdf3" stroke-width="5" stroke-linecap="round"/><path d="M3 34h8" stroke="#fffdf3" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="47" r="10" fill="#26324a"/><circle cx="19" cy="47" r="4" fill="#fffdf3"/><circle cx="48" cy="47" r="10" fill="#26324a"/><circle cx="48" cy="47" r="4" fill="#fffdf3"/>' },
-  { id: 'snow', name: 'Ski & Snowboard', blurb: 'Tilt your phone to ride. Down the mountain on skis or a board, with jumps and tricks.', color: '#2f6fc0', file: 'snow', inputs: ['steer'],
+  { id: 'snow', name: 'Ski & Snowboard', blurb: 'Tilt your phone to ride. Ramps and tricks on a snowboard, or a fast slalom on skis.', color: '#2f6fc0', file: 'snow', inputs: ['steer'],
     modes: [{ id: 'pine', name: 'Powder Peak' }, { id: 'neon', name: 'Neon Night' }],
-    options: [{ id: 'gear', name: 'Ride', ask: 'Board or skis?', always: true, choices: [{ id: 'board', name: 'Board' }, { id: 'ski', name: 'Skis' }] }, { id: 'level', name: 'Computers', ask: 'How fast are the computers?', choices: [{ id: 'normal', name: 'Normal' }, { id: 'easy', name: 'Easy' }, { id: 'hard', name: 'Hard' }] }],
+    options: [{ id: 'gear', name: 'Ride', ask: 'Tricks on a board, or a slalom on skis?', always: true, choices: [{ id: 'board', name: 'Snowboard: tricks' }, { id: 'ski', name: 'Skis: slalom' }] }, { id: 'level', name: 'Computers', ask: 'How fast are the computers?', choices: [{ id: 'normal', name: 'Normal' }, { id: 'easy', name: 'Easy' }, { id: 'hard', name: 'Hard' }] }],
     icon: '<path d="M2 58L26 14l12 20 7-9 17 33z" fill="#fffdf3"/><path d="M26 14l-9 17 7 5 5-6 6 4 3 0z" fill="#9fd4f5"/><path d="M12 48q14 10 38-4" stroke="#ff86b4" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="51" cy="12" r="7" fill="#ffd23f"/>' },
-  { id: 'wake', name: 'Wakeboard', blurb: 'A cable pulls you across the bay. Tilt to ride, jump off the ramps, do tricks.', color: '#0f8296', file: 'snow', inputs: ['steer'],
-    modes: [{ id: 'wake', name: 'Wakeboard Bay' }],
-    options: [{ id: 'gear', name: 'Ride', ask: 'One board or two skis?', always: true, choices: [{ id: 'board', name: 'Board' }, { id: 'ski', name: 'Skis' }] }, { id: 'level', name: 'Computers', ask: 'How fast are the computers?', choices: [{ id: 'normal', name: 'Normal' }, { id: 'easy', name: 'Easy' }, { id: 'hard', name: 'Hard' }] }],
+  { id: 'wake', name: 'Wakeboard', blurb: 'A motorboat pulls you across the ocean. Jump off its wake and do tricks for points.', color: '#0f8296', file: 'wake', inputs: ['steer'],
+    modes: [{ id: 'wake', name: 'Open Ocean' }],
+    options: [{ id: 'level', name: 'Computers', ask: 'How good are the computers?', choices: [{ id: 'normal', name: 'Normal' }, { id: 'easy', name: 'Easy' }, { id: 'hard', name: 'Hard' }] }],
     icon: '<path d="M2 44q8-7 15 0t15 0 15 0 15 0v18H2z" fill="#6ff0e6"/><path d="M2 53q8-6 15 0t15 0 15 0 15 0v9H2z" fill="#25bcc0"/><path d="M10 40q20 9 44-10" stroke="#ff86b4" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M24 31l7-11 9 3M31 20l13-9" stroke="#fffdf3" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="11" r="6" fill="#ffd23f"/><path d="M44 11h18" stroke="#fffdf3" stroke-width="3" stroke-linecap="round"/>' },
   { id: 'dash', name: 'Team Dash', blurb: 'Outrun the big wave! Grab coins, open gifts and throw water balloons at your friends.', color: '#8a3f9c', file: 'dash', inputs: ['run'],
     modes: [{ id: 'pier', name: 'Beach Pier' }, { id: 'roofs', name: 'Neon Rooftops' }],
@@ -227,6 +227,7 @@ export const HOLD = {
   steer: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to steer. The kart drives by itself.',
   karate: 'Hold tight! Use a strap or a grippy case and make sure you have two big steps of space all around. Stand the phone up in your fist, like a flashlight. Forward is a punch, across is a chop, up is a kick. Keep still to block.',
   snow: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt left and right to ride. Tap to jump.',
+  wake: 'Hold it sideways in both hands, like a steering wheel, screen facing you. Tilt to ride. Flick it toward you on the wave to jump.',
   disc: 'Hold it flat, screen up, top pointing at the screen, like a frisbee. Tilt it left or right to bend your line, then flick it sideways. Don’t let go!',
   slide: 'Lay your phone flat in your hand, screen up. Slide your thumb to move your paddle. Lift it, and the paddle guards your goal.',
   dash: 'Hold your phone sideways or upright, as you like. Push the stick right to run, right thumb on JUMP.',
@@ -236,4 +237,4 @@ export const HOLD = {
   hunt: 'Point your phone at the screen. Tap it to shoot.',
   box: 'Hold tight! Use a strap or a grippy case and make sure you have two big steps of space all around. Stand the phone up in your fist, like a flashlight, in front of your chest. Keep still to guard. Punch forward, sideways or up.',
 };
-export const holdFor = (sport) => HOLD[['snow', 'karate'].includes(sport?.id) ? sport.id : sport?.id === 'wake' ? 'snow' : sport?.id === 'volleyball' ? 'volley' : sport?.inputs[0] ?? 'golf'];
+export const holdFor = (sport) => HOLD[['snow', 'wake', 'karate'].includes(sport?.id) ? sport.id : sport?.id === 'volleyball' ? 'volley' : sport?.inputs[0] ?? 'golf'];

@@ -31,7 +31,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   }
   // Where the phone points and whether it guards, told many times a second.
   if (msg?.t === 'aim') return inputs.some((k) => ['dart', 'bow', 'point', 'hunt', 'throw', 'disc'].includes(k)) ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
-  if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }), ...(Number.isInteger(msg.k) && msg.k >= 0 && { k: msg.k }) } : null;
+  if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }), ...(Number.isInteger(msg.k) && msg.k >= 0 && { k: msg.k }), ...(Number.isInteger(msg.f) && msg.f >= 0 && { f: msg.f }) } : null;
   if (msg?.t === 'slide') return inputs.includes('slide') ? { t: 'slide', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null; // the thumb on an air hockey paddle
   if (msg?.t === 'run') return inputs.includes('run') ? { t: 'run', x: between(msg.x, -1, 1), y: between(msg.y, -1, 1), j: msg.j === true, ...(Number.isInteger(msg.k) && msg.k >= 0 && msg.k < 1e6 && { k: msg.k }), ...(Number.isInteger(msg.u) && msg.u >= 0 && msg.u < 1e6 && { u: msg.u }) } : null; // the stick, JUMP and USE
   if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1), ...(Number.isFinite(msg.tilt) && { tilt: between(msg.tilt, -1, 1) }) } : null;

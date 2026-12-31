@@ -102,7 +102,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     const b = state?.brief;
     if (lineUp.open || (trying.open && trying.n === n)) return; // one thing at a time
     if (b?.n !== n || b.tried || !movesFor(b.sport, b.mode).length) { send({ t: 'ready', n }); return; }
-    lesson.rest(); trying.start({ n, sport: b.sport, mode: b.mode, short: Boolean(b.short), handed: hand, strength: fullRate() / NORMAL_RATE });
+    lesson.rest(); trying.start({ n, sport: b.sport, mode: b.mode, gear: b.gear, short: Boolean(b.short), handed: hand, strength: fullRate() / NORMAL_RATE });
   }
   /** The lesson of what is on now, whenever somebody asks for it. */
   const review = () => lesson.review(sport ? { sport: sport.id, mode: menu.mode } : state?.phase === 'lobby' ? menu : { sport: 'golf' }, hand);
@@ -377,7 +377,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   }
 
   // ---------- the wheel of a kart ----------
-  const pad = createKartPad({ make, sound, who: look, leads: () => Boolean(state?.leading), steer: (x, p) => stream({ t: 'steer', x, p }), ride: (x, k) => stream({ t: 'steer', x, k }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
+  const pad = createKartPad({ make, sound, who: look, leads: () => Boolean(state?.leading), steer: (x, p) => stream({ t: 'steer', x, p }), ride: (x, k, f) => stream({ t: 'steer', x, k, f }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
   const driving = () => Boolean(sport && !sport.over && play?.detect === 'steer' && play.yourTurn && open());
   $('acButtons').after(make('<button type="button" id="acDrive" class="big" hidden>Back to the wheel</button>'));
   $('acDrive').onclick = () => { pad.back(); paint(); };
