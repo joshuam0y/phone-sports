@@ -33,11 +33,11 @@ function paintGround(spots) {
   canvas.width = MAP.w * MAP.px; canvas.height = MAP.d * MAP.px;
   const c = canvas.getContext('2d'), r = rng(4);
   c.scale(MAP.px, MAP.px); c.translate(-MAP.x, -MAP.z);
-  c.fillStyle = '#ffcfd6'; c.fillRect(MAP.x, MAP.z, MAP.w, MAP.d); // pink sand, raked
-  c.lineWidth = 0.1; c.strokeStyle = '#ffbecb'; for (let z = MAP.z; z < MAP.z + MAP.d; z += 0.7) { c.beginPath(); for (let x = MAP.x; x <= MAP.x + MAP.w; x += 1) c.lineTo(x, z + Math.sin(x * 0.55 + z * 0.3) * 0.22); c.stroke(); }
+  c.fillStyle = '#fbd9cd'; c.fillRect(MAP.x, MAP.z, MAP.w, MAP.d); // pink sand, raked
+  c.lineWidth = 0.1; c.strokeStyle = '#f6c9bd'; for (let z = MAP.z; z < MAP.z + MAP.d; z += 0.7) { c.beginPath(); for (let x = MAP.x; x <= MAP.x + MAP.w; x += 1) c.lineTo(x, z + Math.sin(x * 0.55 + z * 0.3) * 0.22); c.stroke(); }
   for (let i = 0; i < 1500; i++) { c.fillStyle = r() < 0.5 ? '#ffb3c440' : '#ffe6ea70'; c.beginPath(); c.ellipse(MAP.x + r() * MAP.w, MAP.z + r() * MAP.d, 0.1 + r() * 0.3, 0.05 + r() * 0.12, 0, 0, 7); c.fill(); }
   // paving: four wide paths from the fountain, a promenade, and a short path to every sport
-  const edge = '#2fcfd0', stone = '#fff4f7';
+  const edge = '#e9b9a4', stone = '#fff3e8', WAVE = '#86d3cd';
   const roads = (width, color) => {
     c.strokeStyle = color; c.fillStyle = color; c.lineCap = 'round'; c.lineJoin = 'round';
     c.lineWidth = width;
@@ -51,20 +51,23 @@ function paintGround(spots) {
     c.beginPath(); c.moveTo(0, 3); c.lineTo(0, 30); c.stroke();
     c.beginPath(); c.arc(0, 0, 4.5 + (width - 3) / 2, 0, Math.PI * 2); c.fill();
   };
-  for (const h of HOODS) { // sand under the beach, the area's own colour under the others
-    const [x, z] = h.at, sand = h.id === 'nets', wash = sand ? '#ffdfe0' : AREA_COLOR[h.id], g = c.createRadialGradient(x, z, 4, x, z, 9);
-    g.addColorStop(0, wash + (sand ? 'ff' : '80')); g.addColorStop(0.8, wash + (sand ? 'f0' : '60')); g.addColorStop(1, `${wash}00`);
-    c.fillStyle = g; c.beginPath(); c.arc(x, z, 9, 0, Math.PI * 2); c.fill();
-  }
+  { const [x, z] = HOODS.find((h) => h.id === 'nets').at; c.fillStyle = '#ffeadb'; c.beginPath(); c.arc(x, z, 8.6, 0, Math.PI * 2); c.fill(); } // lighter sand under the beach
   roads(3.3, edge); roads(3, stone);
-  for (const h of HOODS) { // each area has its own colour in the middle, and round every game
-    const [x, z] = h.at, color = AREA_COLOR[h.id];
-    c.fillStyle = `${color}66`; c.beginPath(); c.arc(x, z, 2.2, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#ffffffb0'; c.lineWidth = 0.16; c.beginPath(); c.arc(x, z, 1.8, 0, Math.PI * 2); c.stroke();
-    for (const s of spots) if (s.hood === h.id) { c.fillStyle = `${color}40`; c.beginPath(); c.arc(s.x, s.z, 2.7, 0, Math.PI * 2); c.fill(); }
+  // The walks are laid in waves, two stones, as on a sea front.
+  const waves = (x0, z0, x1, z1, half) => {
+    const len = Math.hypot(x1 - x0, z1 - z0); c.save(); c.translate(x0, z0); c.rotate(Math.atan2(z1 - z0, x1 - x0)); c.beginPath(); c.rect(0, -half, len, half * 2); c.clip(); c.fillStyle = WAVE;
+    for (let q = -half - 1; q < half + 1; q += 1.05) { c.beginPath(); for (let u = 0; u <= len; u += 0.2) c.lineTo(u, q + Math.sin(u * 1.55) * 0.3); for (let u = len; u >= 0; u -= 0.2) c.lineTo(u, q + 0.46 + Math.sin(u * 1.55 + 0.35) * 0.3); c.fill(); }
+    c.restore();
+  };
+  for (const h of HOODS) { const d = Math.hypot(...h.at), k = (d - 2.6) / d; waves(h.at[0] * 5 / d, h.at[1] * 5 / d, h.at[0] * k, h.at[1] * k, 1.75); }
+  for (const h of HOODS) { // a compass in the colour of the area where its ways meet
+    const [x, z] = h.at, color = AREA_COLOR[h.id]; c.fillStyle = stone; c.beginPath(); c.arc(x, z, 2.5, 0, Math.PI * 2); c.fill();
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, R = i % 2 ? 1.45 : 2.15; c.fillStyle = i % 2 ? '#ffc9a8' : color; c.beginPath(); c.moveTo(x, z); c.lineTo(x + Math.cos(a - 0.2) * R * 0.5, z + Math.sin(a - 0.2) * R * 0.5); c.lineTo(x + Math.cos(a) * R, z + Math.sin(a) * R); c.lineTo(x + Math.cos(a + 0.2) * R * 0.5, z + Math.sin(a + 0.2) * R * 0.5); c.fill(); }
+    c.strokeStyle = color; c.lineWidth = 0.14; c.beginPath(); c.arc(x, z, 2.3, 0, Math.PI * 2); c.stroke();
+    for (const s of spots) if (s.hood === h.id) { c.fillStyle = stone; c.beginPath(); c.arc(s.x, s.z, 2.75, 0, Math.PI * 2); c.fill(); c.strokeStyle = color; c.lineWidth = 0.14; c.beginPath(); c.arc(s.x, s.z, 2.62, 0, Math.PI * 2); c.stroke(); }
   }
   for (const s of spots) { c.save(); c.translate(s.x, s.z); c.rotate(-s.turn); pieceFor(s.id).paint(c, s.color); c.restore(); }
-  paintYard(c);
+  paintYard(c); waves(0, 5, 0, 27, 2.05);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
   texture.onUpdate = () => { canvas.width = canvas.height = 1; texture.onUpdate = null; }; // the graphics card has it now
@@ -95,7 +98,7 @@ export function createPlazaScene(view, plazaSpots) {
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
   const solid = (parts, cast = true, flat = true) => { const m = new THREE.Mesh(mergeColored(parts, flat), paint); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
 
-  const r = rng(11), far = [[new THREE.PlaneGeometry(900, 420).rotateX(-Math.PI / 2).translate(0, -0.05, 160), '#ffcfd6']];
+  const r = rng(11), far = [[new THREE.PlaneGeometry(900, 420).rotateX(-Math.PI / 2).translate(0, -0.05, 160), '#fbd9cd']];
   solid(far, false, false); const shore = buildShore(scene, rng(21)), rain = buildRain(scene, rng(5)), luck = Math.random();
 
   // ---- set pieces, benches, lamps, bunting: one mesh
@@ -123,10 +126,10 @@ export function createPlazaScene(view, plazaSpots) {
   for (const [x, z] of BENCHES) bench(x, z, 0);
   const lamps = LAMPS;
   for (const [x, z] of lamps) { add(new THREE.CylinderGeometry(0.05, 0.08, 3, 10).translate(x, 1.5, z), '#fff4f8'); add(new THREE.CylinderGeometry(0.16, 0.22, 0.12, 14).translate(x, 0.06, z), '#ff8fb8'); }
-  const bulbs = new THREE.Mesh(mergeColored(lamps.map(([x, z], i) => [new THREE.SphereGeometry(0.24, 14, 10).translate(x, 3.14, z), i % 2 ? '#7ff5ec' : '#ff8fc4'])), new THREE.MeshBasicMaterial({ vertexColors: true })); scene.add(bulbs);
+  const bulbs = new THREE.Mesh(mergeColored(lamps.map(([x, z], i) => [new THREE.SphereGeometry(0.24, 14, 10).translate(x, 3.14, z), '#ffe2b8'])), new THREE.MeshBasicMaterial({ vertexColors: true })); scene.add(bulbs);
   // At night every lamp and every sign throws a pool of colour on the ground.
   const pool = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) { const v = Math.round(255 * (1 - i / 8) ** 2.4); k.addColorStop(i / 8, `rgb(${v},${v},${v})`); } g.fillStyle = k; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const pools = [...lamps.map(([x, z], i) => [x, z, 5.5, i % 2 ? '#39f0e2' : '#ff5aa5']), ...spots.map((s, i) => [s.x * 1.04, s.z * 1.04, 4.6, ['#ff5aa5', '#39f0e2', '#b98bff', '#ffb46a'][i % 4]])];
+  const pools = [...lamps.map(([x, z], i) => [x, z, 5.5, '#ffc58a']), ...spots.map((s) => [s.x * 1.04, s.z * 1.04, 3.6, '#ffb98a'])];
   const halos = new THREE.Mesh(mergeColored(pools.map(([x, z, q, c]) => [new THREE.PlaneGeometry(q * 2, q * 2).rotateX(-Math.PI / 2).translate(x, 0.02, z), c])), new THREE.MeshBasicMaterial({ vertexColors: true, map: pool, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
   halos.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(pools.flatMap(() => [0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1]), 2)); halos.material.userData.textures = [pool]; halos.renderOrder = 1; scene.add(halos);
   // fountain
@@ -139,7 +142,7 @@ export function createPlazaScene(view, plazaSpots) {
   const bowlingPins = bowlingPinParts ? solid(bowlingPinParts) : null;
   const drills = createDrillScene(scene, spots, (hide) => { if (bowlingPins) bowlingPins.visible = !hide; });
   const yard = buildYard(scene, solid), hill = buildHill(scene, spots), hillAt = hillOf(spots);
-  const neon = buildNeon(scene, { hoods: HOODS, lamps: LAMPS, r: rng(9) }), day = new THREE.Color('#ffffff'), dusk = new THREE.Color('#8f7be0');
+  const neon = buildNeon(scene, { lamps: LAMPS, r: rng(9) }), day = new THREE.Color(1.16, 1.15, 1.2), dusk = new THREE.Color('#9fa6e0');
   const water = new THREE.MeshPhongMaterial({ color: '#59c3ee', specular: 0xffffff, shininess: 80, emissive: 0x0c4a66 });
   const basins = [[2.07, 0.47], [1.05, 1.56], [0.48, 2.25]].map(([q, y]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 36).rotateX(-Math.PI / 2).translate(0, y, 0), water); scene.add(m); return m; });
   const DROPS = 96, drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#e4f8ff' }), DROPS);
@@ -234,7 +237,7 @@ export function createPlazaScene(view, plazaSpots) {
   function frameView(list, insets, ceremony, dt) {
     const el = view.canvas, W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight;
     const free = { w: Math.max(200, W - insets.left - insets.right), h: Math.max(160, H - insets.top - insets.bottom) };
-    let x0, x1, z0, z1, pitch, head = 2.6;
+    let x0, x1, z0, z1, pitch, head = 2.6, show = 0;
     if (ceremony) { const wide = Math.max(0, ceremony.length - 4) * 0.6; [x0, x1, z0, z1, pitch] = [-4.6 - wide, 4.9 + wide, 3.4, 5.6, 0.2]; }
     else if (!list.length) { const a = Math.sin(time * 0.12) * 2; [x0, x1, z0, z1, pitch] = [-13 + a, 13 + a, -8, 15, 0.56]; } else {
       const framed = cameraGroup(list).map((i) => list[i]);
@@ -242,8 +245,10 @@ export function createPlazaScene(view, plazaSpots) {
       x0 = Math.min(...xs) - 4; x1 = Math.max(...xs) + 4; z0 = Math.min(...zs) - 4; z1 = Math.max(...zs) + 1.6;
       const mx = clamp((x0 + x1) / 2, -38, 38), mz = clamp((z0 + z1) / 2, -29, 21), tall = Math.max(0, ...list.map((p) => p.h));
       head = Math.max(2.6, tall + 2.2);
-      x0 = Math.min(x0, mx - wide); x1 = Math.max(x1, mx + wide); z0 = Math.min(z0, mz - 4); z1 = Math.max(z1, mz + 3);
-      pitch = 0.2; // low enough to see the beach and the sky behind the park
+      // Around the fountain the games behind count too: people stand low in the picture and all the areas with their signs fit. In the playground, or among the games, only people count.
+      show = clamp((mz + 9) / 7, 0, 1) * clamp((13 - mz) / 6, 0, 1) * (wide > 10 ? 1 : 0.5);
+      x0 = Math.min(x0, mx * (1 - 0.6 * show) - wide - 10.6 * show); x1 = Math.max(x1, mx * (1 - 0.6 * show) + wide + 8.4 * show); z0 = Math.min(z0, mz - 4 - 12 * show); z1 = Math.max(z1, mz + 3 - 0.6 * show); head += 2.4 * show;
+      pitch = 0.2 + 0.12 * show; // low enough to see the beach and the sky behind the park
     }
     if (free.w / free.h < 1) pitch += ceremony ? 0 : 0.14;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, k = first ? 1 : damp(ceremony ? 2.4 : 2.2, dt), t = Math.tan(FOV * Math.PI / 360), aspect = W / H;
@@ -260,7 +265,8 @@ export function createPlazaScene(view, plazaSpots) {
       if (Math.abs(need - 1) < 0.01) break;
       dist = clamp(dist * need, 6, ceremony ? 90 : MAX_DIST);
     }
-    const shiftX = (left + right) / 2 * W / 2 - (insets.left + free.w / 2 - W / 2), shiftY = -(low + high) / 2 * H / 2 - (insets.top + free.h / 2 - H / 2);
+    const shiftX = (left + right) / 2 * W / 2 - (insets.left + free.w / 2 - W / 2), slack = Math.max(0, free.h - (high - low) * H / 2 - 24) / 2;
+    const shiftY = -(low + high) / 2 * H / 2 - (insets.top + free.h / 2 - H / 2) - slack * 0.85 * show; // what is left over shows sky, not the grass in front
     cam.x += (cx - cam.x) * k; cam.z += (cz - cam.z) * k; cam.dist += (dist - cam.dist) * k; cam.pitch = (cam.pitch ?? pitch) + (pitch - (cam.pitch ?? pitch)) * k;
     cam.shiftX += (shiftX - cam.shiftX) * k; cam.shiftY += (shiftY - cam.shiftY) * k;
     first = false;

@@ -7,8 +7,9 @@ import { clamp } from './match.js';
 export const SKILLS = { easy: { pace: 0.76, every: 0.2, oops: 0.1 }, normal: { pace: 0.87, every: 0.15, oops: 0.045 }, hard: { pace: 0.97, every: 0.1, oops: 0.012 } };
 const DT = 1 / 30, LOOK = 1.2, LATER = [0, 0.12, 0.26, 0.42, 0.6, 0.8], ghost = createRunner(), INPUT = { x: 0, y: 0, hold: false, n: 0 }, S = {};
 
-export function createBrain({ skill = 'normal', random = Math.random, lane = 0 } = {}) {
-  const k = SKILLS[skill] ?? SKILLS.normal, b = { think: random() * k.every, plan: null, at: 0, n: 0, late: 0, out: { x: 0, y: 0, hold: false, n: 0 } };
+export function createBrain({ skill = 'normal', random = Math.random, lane = 0, own = null } = {}) {
+  const base = SKILLS[skill] ?? SKILLS.normal, k = own ? { ...base, every: base.every * own.slow, oops: base.oops * own.late } : base; let turn = 3 + random() * 6;
+  const b = { think: random() * k.every, plan: null, at: 0, n: 0, late: 0, out: { x: 0, y: 0, hold: false, n: 0 } };
   /** The middles worth running to: of the pieces ahead, as near to our own lane as they allow. */
   function aims(r, world, t) {
     const list = [], on = world.pieces[r.ground]; let low = -Infinity, high = Infinity;
@@ -48,9 +49,10 @@ export function createBrain({ skill = 'normal', random = Math.random, lane = 0 }
   }
   /** What the stick and JUMP do now. t: the moment of the world. busy: somebody else thinks in this step already. */
   b.drive = (r, world, t, dt, busy = false) => {
-    b.think -= dt; b.at += dt; const out = b.out;
+    b.think -= dt; b.at += dt; const out = b.out; if (own && (turn -= dt) <= 0) { turn = 3 + random() * 7; lane = random() * 2 - 1; } // somewhere else on the way
     if (!b.plan || (b.think <= 0 && !busy)) {
-      const was = b.plan; b.plan = choose(r, world, t); b.think = k.every; b.at = 0; b.thought = true;
+      const was = b.plan; b.plan = choose(r, world, t); if (own && b.plan.run > 9 && b.plan.jump === null && r.ground >= 0 && random() < own.fun) { world.dry = true; if (dream(r, world, t, b.plan.aim, 99, 0) > LOOK * 4) b.plan.jump = 0; world.dry = false; } // for joy
+      b.think = k.every; b.at = 0; b.thought = true;
       if (b.plan.jump !== null && b.plan.jump !== undefined && r.ground >= 0 && was?.jump == null && !r.falls && random() < k.oops) b.late = 0.3; // not quite awake
     } else b.thought = false;
     b.late = Math.max(0, b.late - dt);
@@ -64,8 +66,8 @@ export function createBrain({ skill = 'normal', random = Math.random, lane = 0 }
 
 /** For towers: a computer that jumps from one floor to the next above it, seen from the front (x and y only). wait: seconds it stands after a landing. */
 export const CLIMBERS = { easy: { pace: 0.8, wait: 1.1, oops: 0.14 }, normal: { pace: 0.9, wait: 0.95, oops: 0.07 }, hard: { pace: 1, wait: 0.32, oops: 0.02 } };
-export function createClimber({ skill = 'normal', random = Math.random } = {}) {
-  const k = CLIMBERS[skill] ?? CLIMBERS.normal, b = { n: 0, rest: 0, think: 0, aim: null, hold: 0, slip: 0, out: { x: 0, y: 0, hold: false, n: 0 } };
+export function createClimber({ skill = 'normal', random = Math.random, own = null } = {}) {
+  const base = CLIMBERS[skill] ?? CLIMBERS.normal, k = own ? { ...base, wait: base.wait * own.slow, oops: base.oops * own.late } : base, b = { n: 0, rest: 0, think: 0, aim: null, hold: 0, slip: 0, out: { x: 0, y: 0, hold: false, n: 0 } };
   const at = (p, t) => shift(p, t, S) && p.x + S.x;
   /** Does it come down on p (or higher), steering there from now on? */
   function lands(r, world, t, p, jump) {

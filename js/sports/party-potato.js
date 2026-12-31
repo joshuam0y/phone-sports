@@ -14,11 +14,11 @@ export const POTATO = {
     if (!g.fuse) { g.heat = 0; g.wait -= STEP; if (g.wait <= 0 && g.alive().length > 1) POTATO.serve(g); return; }
     g.fuse.left -= STEP; g.heat = 1 - g.fuse.left / g.fuse.long; const r = g.runners.find((q) => q.it); if (!r) { g.fuse = null; return; }
     if (g.fuse.left <= 0) { g.event('pop', '', r.i); g.lose(r, t, 'Pop! You are out'); g.fuse = null; g.wait = 0.9; return; }
-    const to = r.free > 0 ? null : g.runners.find((q) => !q.it && !q.gone && q.free <= 0 && g.near(r, q)); if (to) { r.it = 0; r.free = FREE; r.pace = r.who < 0 ? g.skill.pace : 1; add(g.of(r), 'passed'); g.feel(r, 'good', 'Passed on!'); take(g, to); }
+    const to = r.free > 0 ? null : g.runners.find((q) => !q.it && !q.gone && q.free <= 0 && g.near(r, q)); if (to) { r.it = 0; r.free = FREE; r.pace = g.paceOf(r); add(g.of(r), 'passed'); g.feel(r, 'good', 'Passed on!'); take(g, to); }
   },
   over: (g) => g.alive().length < 2,
   wish: (g, r) => (r.it ? chase(g, r) : run(g, r)),
   score: (r) => (r.gone ? r.gone : 99), words: (r) => (r.gone ? `Out after ${Math.round(r.gone)} s` : 'Still in!'),
   say: (g, r) => (r.gone ? 'Pop! Cheer for the others' : r.it ? 'You have the ball! Touch somebody' : 'Run from the ball!'),
 };
-function take(g, r) { r.it = 1; r.free = 0.35; r.pace = (r.who < 0 ? g.skill.pace : 1) * 1.12; g.event('it', '', r.i); g.feel(r, 'bad', 'You have the ball!'); }
+function take(g, r) { r.it = 1; r.free = 0.35; r.pace = g.paceOf(r) * 1.12; r.own.grudge = -1; g.event('it', '', r.i); g.feel(r, 'bad', 'You have the ball!'); }

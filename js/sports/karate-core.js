@@ -19,7 +19,7 @@ export const K = { who: 1, points: 2, streak: 3, hearts: 4, move: 5, at: 6, guar
 export function createKarate({ mode, players, random = Math.random }) {
   const g = createMatch({ mode: mode === 'last' ? 'last' : 'belts', players, random }, () => ({ guarding: false, still: -9 })), last = g.mode === 'last', solo = g.players.length === 1;
   const count = Math.max(FIELD, g.players.length), spare = COLORS.filter((c) => !g.players.some((p) => p.color === c));
-  g.people = Array.from({ length: count }, (_, i) => { const p = g.players[i], n = i - g.players.length; return { i, who: p ? i : -1, get name() { return p ? p.name : NAMES[n % NAMES.length]; }, color: p ? p.color : spare[n % spare.length], points: 0, streak: 0, hearts: last ? HEARTS : 0, move: 0, at: 0, guard: false, said: 0, ago: 9, gain: 0, boards: -1, smash: 0, fell: 0, skill: 0.62 + random() * 0.26, plan: null }; });
+  g.people = Array.from({ length: count }, (_, i) => { const p = g.players[i], n = i - g.players.length; return { i, who: p ? i : -1, get name() { return p ? p.name : NAMES[n % NAMES.length]; }, color: p ? p.color : spare[n % spare.length], points: 0, streak: 0, hearts: last ? HEARTS : 0, move: 0, at: 0, guard: false, said: 0, ago: 9, gain: 0, boards: -1, smash: 0, fell: 0, skill: 0.55 + random() * 0.38, plan: null }; });
   g.belt = 0; g.notes = []; g.sent = 0; g.left = -1; g.beat = -1; let next = 0, id = 0, made = 0, before = 0, seen = [];
   const human = (f) => f.who >= 0 && g.here(g.players[f.who]), alive = (f) => !last || f.hearts > 0;
   const feel = (f, kind, say) => { if (f.who >= 0) g.event('feel', say ? `${kind}|${say}` : kind, g.players[f.who].id); };

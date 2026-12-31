@@ -177,21 +177,21 @@ export function createHoopsGame(options) {
 
   // ---------- computers ----------
   function think(b, dt) {
-    const h = handler(), d = out(b);
+    const h = handler(), d = out(b), k = b.own ??= { shot: 0.65 + random() * 0.7, far: 0.4 + random() * 1.2, share: 0.5 + random(), hands: 0.5 + random(), quick: 0.75 + random() * 0.6, side: 0.25 + random() * 0.5 }; // a shooter, a passer, a thief: each likes something else
     if (b.jumpIn > 0 && (b.jumpIn -= dt) <= 0) { b.jumpIn = 0; leap(b); }
-    if (h !== b) { if (h && h.team !== b.team && g.expose > 0 && g.expose < 0.4 && !g.tried && g.manOf(b) === h) { g.tried = true; if (chance(0.3)) swipe(b, 1); } return; }
+    if (h !== b) { if (h && h.team !== b.team && g.expose > 0 && g.expose < 0.4 && !g.tried && g.manOf(b) === h) { g.tried = true; if (chance(0.3 * k.hands)) swipe(b, 1); } return; }
     if (b.fire > 0) { if ((b.fire -= dt) <= 0) { b.fire = 0; shoot(b); } return; }
     if (b.wish && g.clock > b.wish) { b.wish = 0; if (pass(b, mates(b)[0])) return; }
     if (!g.cleared) return;
-    if (g.expose > 0 && g.expose < 0.35 && !g.saved) { g.saved = true; if (chance(0.35)) swipe(b, 0); }
+    if (g.expose > 0 && g.expose < 0.35 && !g.saved) { g.saved = true; if (chance(0.35 * k.hands)) swipe(b, 0); }
     if (d < DUNK.from - 0.3 && b.push > 0) { b.push = 0; return void leap(b); }
     if ((b.think -= dt) > 0) return;
-    b.think = 0.45 + random() * 0.7;
+    b.think = (0.45 + random() * 0.7) * k.quick;
     const near = nearest(b), open = !near || far(near, b) > 1.75 || near.stun > 0, hurry = g.shot < 4, mate = mates(b)[0];
-    if (hurry || (open && d < 7.4 && chance(d < ARC ? 0.55 : 0.4)) || chance(0.08)) { b.push = 0; leap(b); if (g.ball.mode === 'hold') b.fire = JUMP.up + (random() - 0.5) * 0.1; return; }
-    if (mate && chance(g.canLob(b, mate) ? 0.6 : auto(mate) ? 0.2 : 0.4)) return void pass(b, mate);
-    if (chance(0.25)) swipe(b, 0);
-    if (d > 1.6) { b.push = 0.7 + random() * 0.7; b.lane = chance(0.5) ? 1 : -1; }
+    if (hurry || (open && d < 7.4 && chance(d < ARC ? 0.55 * k.shot : 0.4 * k.far)) || chance(0.08)) { b.push = 0; leap(b); if (g.ball.mode === 'hold') b.fire = JUMP.up + (random() - 0.5) * 0.1; return; }
+    if (mate && chance((g.canLob(b, mate) ? 0.6 : auto(mate) ? 0.2 : 0.4) * k.share)) return void pass(b, mate);
+    if (chance(0.25 * k.hands)) swipe(b, 0);
+    if (d > 1.6) { b.push = 0.7 + random() * 0.7; b.lane = chance(k.side) ? 1 : -1; }
   }
 
   // ---------- everybody's legs ----------

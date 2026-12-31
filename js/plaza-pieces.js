@@ -134,7 +134,7 @@ export const PIECES = {
   party: { // balloons over a present
     paint(c) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) rect(c, -1.35 + i * 0.9, -1.75 + j * 0.9, 0.84, 0.84, ['#ff9fc4', '#6ff0e6', '#ffd9a0', '#c9a2ff'][(i + j * 3) % 4]); },
     build(add) { add(box(0.95, 0.75, 0.95, 0, 0.38, -2), '#8f5ae0'); add(box(0.2, 0.78, 0.98, 0, 0.39, -2), '#ffd23f'); add(box(0.98, 0.78, 0.2, 0, 0.39, -2), '#ffd23f');
-      for (const [x, y, z, color] of [[-0.55, 2.2, -2, '#ff5c9e'], [0.55, 2.35, -2.1, '#39c8c4'], [0, 2.75, -2, '#ffd23f']]) { add(ball(0.42).scale(1, 1.18, 1).translate(x, y, z), color); add(rod(0.015, 1.3, x * 0.55, (y + 0.6) / 2 + 0.1, z, 0, x * 0.75), WHITE); } },
+      for (const [x, y, z, color] of [[-0.75, 1.35, -1.9, '#ff5c9e'], [0.75, 1.45, -2, '#39c8c4'], [0, 1.6, -2.2, '#ffd23f']]) { add(ball(0.42).scale(1, 1.18, 1).translate(x, y, z), color); add(rod(0.015, 0.5, x * 0.7, (y + 0.45) / 2, z, 0, x * 0.75), WHITE); } },
   },
   board: { // spaces in a ring, a die and a chest
     paint(c) { const list = [[-1.3, -1.6], [0, -1.6], [1.3, -1.6], [1.3, -0.3], [1.3, 1], [0, 1], [-1.3, 1], [-1.3, -0.3]]; list.forEach(([x, z], i) => { rect(c, x, z, 1.2, 1.2, WHITE); rect(c, x, z, 1.04, 1.04, ['#6ff0e6', '#ff9fc4', '#6ff0e6', '#ffd9a0', '#c9a2ff', '#6ff0e6', '#ffd9a0', '#ff9fc4'][i]); }); },

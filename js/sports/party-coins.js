@@ -20,7 +20,7 @@ export const COINS = {
       const n = q.kind ? 3 : 1; r.count += n; add(g.of(r), 'coins', n); g.event(q.kind ? 'jewel' : 'coin', '', r.i); if (q.kind) g.feel(r, 'good', '3 coins!'); return false;
     });
   },
-  wish(g, r) { let best = null, top = Infinity; for (const q of g.things) { const v = (Math.abs(q.x - r.x) + Math.abs(q.z - r.z)) * (1 + g.random() * (1.5 - g.skill.pace)) / (q.kind ? 2 : 1); if (v < top) { top = v; best = q; } } return best && { x: best.x, z: best.z }; },
+  wish(g, r) { let best = null, top = Infinity; for (const q of g.things) { const v = (Math.abs(q.x - r.x) + Math.abs(q.z - r.z)) * (1 + g.random() * (1.5 - g.skill.pace) * r.own.slow) / (q.kind ? 1 + r.own.greed : 1); if (v < top) { top = v; best = q; } } return best && { x: best.x, z: best.z }; },
   score: (r) => r.count, words: (r) => `${r.count} ${r.count === 1 ? 'coin' : 'coins'}`,
   say: (g, r) => (r.count ? `${r.count} ${r.count === 1 ? 'coin' : 'coins'}` : 'Run into the coins!'),
 };

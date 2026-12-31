@@ -1,6 +1,7 @@
 // The party games: small games of about half a minute for eight on one roof, one after the other or one by one. Pure, no DOM.
 // This file has the roof, the order of things and the points; every game is a file of its own (party-tiles.js and so on) with:
 // { id, name, how (one line), time (seconds), build() -> pieces, start(g), step(g, t), wish(g, r, t) -> what a computer wants, score(r) (more is better), words(r), say(g, r) (for the phone) }.
+import { skillsFor, runnerOf, paceNow } from './rivals.js';
 import { createRunnerMatch, clamp, round, nth, STEP, FIELD, DID, chance } from './runner-match.js';
 import { createWorld } from './runner-core.js';
 import { add, got, tallies } from '../tally.js';
@@ -25,12 +26,15 @@ export function createParty({ mode, players, level = 'normal', rounds = '3', ran
   const skill = LEVELS[level] ? LEVELS[level] : LEVELS.normal;
   const g = createRunnerMatch({ mode: walks ? 'board' : list.length > 1 ? 'all' : list[0].id, players, random }, { step, forward: (r, t) => walk(r, g.of(r).inp, t), more: (r) => [r.gone ? 1 : 0, round(g.game.score(r)), r.points, r.it ? 1 : 0], own: (r) => !r.gone && !r.out && !g.game.board });
   g.walks = walks; g.list = list; g.skill = skill; g.leg = 0; g.game = list[0]; g.things = []; g.heat = 0; g.show = (s) => `${s} points`; let told = 0, end = null;
-  for (const r of g.runners) { r.points = 0; r.brain = { n: 0, plan: null }; }
+  const skills = skillsFor(FIELD - g.players.length, random);
+  /** How fast a runner is now: computers each have their own pace. */
+  g.paceOf = (r) => (r.who < 0 ? skill.pace * paceNow(r.own, g.clock ?? 0) : 1);
+  for (const r of g.runners) { r.points = 0; r.own = runnerOf(r.who < 0 ? skills[r.i - g.players.length] : 0.5, random); r.brain = { n: 0, plan: null }; }
   /** A friend's computer: the same roof. */
   g.sync = (leg, which = ALL.indexOf(list[leg])) => { const game = ALL[which]; if (!game || !list[leg] || g.world && g.leg === leg && g.game === game) return; g.leg = leg; g.game = game; const { pieces, still } = g.game.build(); g.world = createWorld({ pieces, sea: -1e5 }); g.game.world?.(g.world); g.still = still; };
   function open(leg) {
     g.world = null; g.sync(leg); g.things = []; g.heat = 0; told = 0; end = null;
-    for (const r of g.runners) { const a = (r.i + 0.5) / FIELD * Math.PI * 2; g.put(r, Math.round(Math.cos(a) * 480) / 100, 0, Math.round(Math.sin(a) * 340) / 100); Object.assign(r, { gone: 0, out: 0, done: 0, it: 0, count: 0, free: 0, safe: 0, help: 0, auto: false, pace: r.who < 0 ? skill.pace : 1, bubbles: r.who < 0 ? 0 : skill.bubbles }); r.brain = { n: r.seen, plan: null, think: g.random() * 0.3, x: 0, y: 0, hold: 0 }; }
+    for (const r of g.runners) { const a = (r.i + 0.5) / FIELD * Math.PI * 2; g.put(r, Math.round(Math.cos(a) * 480) / 100, 0, Math.round(Math.sin(a) * 340) / 100); Object.assign(r, { gone: 0, out: 0, done: 0, it: 0, count: 0, free: 0, safe: 0, help: 0, auto: false, pace: g.paceOf(r), bubbles: r.who < 0 ? 0 : skill.bubbles }); r.brain = { n: r.seen, plan: null, think: g.random() * 0.3, x: 0, y: 0, hold: 0 }; }
     g.game.start(g);
   }
   /** Seconds for the card with the name of the game, and for three, two, one. The board needs no countdown. */
@@ -39,7 +43,7 @@ export function createParty({ mode, players, level = 'normal', rounds = '3', ran
   /** Where a computer goes, as a stick: to = { x, z, hop } from the game. */
   function think(r, t) {
     const b = r.brain; b.think -= STEP; b.hold = Math.max(0, b.hold - STEP);
-    if (b.think <= 0 || !b.plan) { b.think = skill.think * (0.7 + g.random() * 0.6); b.plan = g.game.wish(g, r, t) ?? { x: r.x, z: r.z }; }
+    if (b.think <= 0 || !b.plan) { b.think = skill.think * r.own.slow * (0.6 + g.random() * 0.8); b.plan = g.game.wish(g, r, t) ?? { x: r.x, z: r.z }; }
     const dx = b.plan.x - r.x, dz = b.plan.z - r.z, d = Math.sqrt(dx * dx + dz * dz), k = d < 0.15 ? 0 : Math.min(1, d * 1.6) / Math.max(d, 1e-6); OUT.x = dx * k; OUT.y = dz * k;
     if (r.ground >= 0 && k && b.hold <= 0) { // over a hole, or up on a box
       const ux = dx / d, uz = dz / d, far = 0.55 + 0.05 * Math.sqrt(r.vx * r.vx + r.vz * r.vz), next = g.world.under(r.x + ux * far, r.z + uz * far, r.y + 2, t, 0); if ((!next && d > 1) || (next && next.y > r.y + 0.45) || b.plan.hop) { b.n++; b.hold = 0.45; b.plan.hop = false; }

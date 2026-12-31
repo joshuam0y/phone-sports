@@ -1,5 +1,6 @@
 // The obstacle race: up to eight people and computers on one course, first to the flag. Pure, no DOM. The moves are in runner-core.js,
 // the course in race-courses.js, the computers in runner-brain.js. Everything happens in fixed steps, so the frame rate changes nothing.
+import { skillsFor, runnerOf, paceNow } from './rivals.js';
 import { createMatch, clamp, num, round, GRACE } from './match.js';
 import { STEP, STATE, DID, createRunner, moveRunner } from './runner-core.js';
 import { courseOf, worldOf } from './race-courses.js';
@@ -22,9 +23,11 @@ export function createRace({ mode, players, level = 'normal', random = Math.rand
   const skill = SKILLS[level] ? level : 'normal';
   const spare = COLORS.filter((c) => !g.players.some((p) => p.color === c));
   g.racers = Array.from({ length: FIELD }, (_, i) => { const p = g.players[i], n = i - g.players.length; return p ? { i, who: i, get name() { return p.name; }, color: p.color } : { i, who: -1, name: NAMES[n], color: spare[n % spare.length] }; });
+  const skills = skillsFor(FIELD - g.players.length, random);
   g.runners = g.racers.map((a, i) => {
     const r = createRunner((i % 4 - 1.5) * 2.2, 0, i < 4 ? 0 : -2.6); // people stand in front
-    return Object.assign(r, { i, who: a.who, help: a.who >= 0 ? hand : 0, pace: a.who >= 0 ? 1 : SKILLS[skill].pace * (0.97 + random() * 0.06), cp: -1, out: 0, falls: 0, place: i + 1, done: 0, brain: createBrain({ skill, random, lane: ((i * 3) % 8 - 3.5) / 3.5 }), px: r.x, py: r.y, pz: r.z });
+    const own = runnerOf(a.who < 0 ? skills[i - g.players.length] : 0.5, random);
+    return Object.assign(r, { own, i, who: a.who, help: a.who >= 0 ? hand : 0, pace: a.who >= 0 ? 1 : SKILLS[skill].pace * own.pace, cp: -1, out: 0, falls: 0, place: i + 1, done: 0, brain: createBrain({ skill, random, lane: random() * 2 - 1, own }), px: r.x, py: r.y, pz: r.z });
   });
   const feel = (r, kind, say = '') => { if (r.who >= 0) g.event('feel', say ? `${kind}|${say}` : kind, g.players[r.who].id); };
   const spot = (r) => { const c = course.checks[r.cp]; return c ? [c.x + (r.i % 4 - 1.5) * 0.9, c.y + 0.6, c.z] : [(r.i % 4 - 1.5) * 2.2, 0.6, 0]; };
@@ -37,6 +40,7 @@ export function createRace({ mode, players, level = 'normal', random = Math.rand
     if (r.done) { IDLE.n = r.seen; return IDLE; }
     if (p && g.here(p)) return p.inp;
     if (p && !r.auto) { r.auto = true; r.brain.n = r.seen; } // their phone is gone for good: a computer runs on for them
+    if (r.who < 0) r.pace = SKILLS[skill].pace * paceNow(r.own, t);
     const out = r.brain.drive(r, world, t, STEP, g.thinking); if (r.brain.thought) g.thinking = true; return out;
   }
   const own = (r) => r.who >= 0 && g.here(g.players[r.who]) && r.auto ? (r.auto = false, g.players[r.who].inp.n = r.seen) : 0;

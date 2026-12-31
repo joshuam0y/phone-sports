@@ -1,5 +1,6 @@
 // Air hockey: the table, the pucks, the paddles, teams that take turns at the table, and computer players (pure, no DOM).
 // Metres, seen from above: x along the table (side 0 plays on the left), y across it, + is the far side of the screen.
+import { skillsFor, padPlayer } from './rivals.js';
 import { clamp, createMatch, gauss, lerp, num, round } from './match.js';
 import { add, most, tallies } from '../tally.js';
 
@@ -26,6 +27,7 @@ export function teamsFor(mode, n) {
 export function createAirHockey(options) {
   const g = createMatch({ ...options, mode: MODES.some((m) => m.id === options.mode) ? options.mode : 'normal' }, () => ({ goals: 0 }));
   const { players, random } = g, level = LEVELS[g.mode] ?? LEVELS.normal;
+  const skills = skillsFor(4, random);
   g.turn = -1; // nobody has to wait for a turn
   const { sides, wide } = teamsFor(g.mode, players.length);
   Object.assign(g, { sides, wide, score: [0, 0], left: TIME, sudden: false, late: false, extra: 0, shift: SHIFT, pads: [], pucks: [], heat: 0, rally: 0, lastGoal: -1, winner: -2 });
@@ -34,7 +36,7 @@ export function createAirHockey(options) {
   const home = (side, slot) => ({ x: endOf(side) * (L - (slot ? 0.66 : 0.26)), y: wide > 1 ? (slot ? 0.18 : -0.12) : 0 });
   function newPad(side, slot, who) {
     const h = home(side, slot);
-    return { id: who >= 0 ? who : 20 + side * 2 + slot, side, slot, who, x: h.x, y: h.y, vx: 0, vy: 0, tx: h.x, ty: h.y, held: false, news: -9, err: [0, 0], idea: 0 };
+    return { id: who >= 0 ? who : 20 + side * 2 + slot, side, slot, who, x: h.x, y: h.y, vx: 0, vy: 0, tx: h.x, ty: h.y, held: false, news: -9, err: [0, 0], idea: 0, own: who < 0 ? padPlayer(level, skills[side * 2 + slot], random) : null };
   }
   for (const s of [0, 1]) for (let k = 0; k < wide; k++) g.pads.push(newPad(s, k, sides[s][k]));
   const benchOf = (s) => sides[s].filter((i) => i >= 0 && !g.pads.some((p) => p.who === i));
@@ -65,8 +67,8 @@ export function createAirHockey(options) {
   // ---------- computers, and paddles nobody is holding ----------
   const attends = (p) => p.held && g.clock - p.news < LOST && players[p.who]?.connected;
   function think(p, dt) {
-    const human = p.who >= 0, k = human ? (g.here(players[p.who]) ? LEVELS.guard : LEVELS.normal) : level, e = endOf(p.side), h = home(p.side, p.slot);
-    p.idea -= dt; if (p.idea <= 0) { p.idea = k.think * (0.7 + random() * 0.6); p.err = [gauss(random) * k.err, gauss(random) * k.err]; p.sees = null; }
+    const human = p.who >= 0, k = human ? (g.here(players[p.who]) ? LEVELS.guard : LEVELS.normal) : p.own, e = endOf(p.side), h = home(p.side, p.slot); if (k.out) h.x -= e * k.out;
+    p.idea -= dt; if (p.idea <= 0) { p.idea = k.think * (0.7 + random() * 0.6); p.err = [gauss(random) * k.err, gauss(random) * k.err]; p.sees = null; if (p.own) { p.bank = random() < k.bank ? (random() < 0.5 ? -1 : 1) : 0; p.gentle = random() < k.soft ? 0.65 : 1; if (random() < k.rest) { p.sees = true; p.idea += 0.12 + random() * 0.2; } } }
     if (p.sees) return p.pace; // still busy with the last idea
     const depth = (q) => L - q.x * e; // metres from our own goal line
     const q = [...g.pucks].sort((a, b) => depth(a) + (a.vx * e > 0 ? -0.5 : 0) - depth(b) - (b.vx * e > 0 ? -0.5 : 0))[0];
@@ -75,9 +77,9 @@ export function createAirHockey(options) {
     const d = depth(q), coming = q.vx * e > 0.15, fast = Math.hypot(q.vx, q.vy), mates = g.pads.filter((m) => m.side === p.side && m !== p);
     const nearest = mates.every((m) => Math.hypot(m.x - q.x, m.y - q.y) > Math.hypot(p.x - q.x, p.y - q.y));
     if (d < L + 0.05 && k.dash && nearest && !(coming && fast > 1.3)) { // ours: get behind it, then through it toward the other goal
-      const gx = -e * L, gy = clamp(p.err[1] * 2.4, -0.5, 0.5), n = Math.hypot(gx - q.x, gy - q.y), ax = (gx - q.x) / n, ay = (gy - q.y) / n, off = PAD + PUCK + 0.03;
+      const gx = -e * L, gy = p.bank ? p.bank * 2 * (W - PUCK) : clamp(p.err[1] * 2.4, -0.5, 0.5), n = Math.hypot(gx - q.x, gy - q.y), ax = (gx - q.x) / n, ay = (gy - q.y) / n, off = PAD + PUCK + 0.03;
       const behind = (q.x - p.x) * ax + (q.y - p.y) * ay, beside = Math.abs((q.x - p.x) * ay - (q.y - p.y) * ax);
-      if (behind > off * 0.6 && beside < 0.07) { p.tx = q.x + ax * 0.2; p.ty = q.y + ay * 0.2; p.pace = k.dash; }
+      if (behind > off * 0.6 && beside < 0.07) { p.tx = q.x + ax * 0.2; p.ty = q.y + ay * 0.2; p.pace = k.dash * (p.gentle ?? 1); }
       else { p.tx = q.x - ax * off + q.vx * 0.1; p.ty = q.y - ay * off + q.vy * 0.1; if (behind < 0 && beside < 0.2) p.ty += (p.y >= q.y ? 1 : -1) * 0.2; }
       return p.pace;
     }

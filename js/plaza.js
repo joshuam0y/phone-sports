@@ -21,7 +21,7 @@ const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; 
 
 /** The five areas (js/groups.js), each two or three spots round its own middle, open toward the fountain, so the way in is clear.
  * at: the middle. back: the direction of the game in the middle of the horseshoe, in degrees from straight back. Games not named here (new ones) join the area with the most room. */
-const PLACES = { aim: [[-17.5, -0.6], -88], nets: [[-12.4, -12.6], -45], run: [[0, -17.5], -17], party: [[13.2, -12.6], 6], ball: [[17.5, -0.6], 88] };
+const PLACES = { aim: [[-15.1, -0.4], -80], nets: [[-13.3, -13.3], -44], run: [[0, -17.8], -21], party: [[13.2, -13.2], 11], ball: [[15.1, -0.4], 80] };
 export const HOODS = GROUPS.map((g) => ({ ...g, at: PLACES[g.id][0], back: PLACES[g.id][1] }));
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
 export const SOON = [
@@ -50,7 +50,7 @@ export function planPark(sportIds) {
 }
 
 export const HOOD_GATES = []; // the park is small enough to see every game from the fountain, so the areas need no signs of their own
-export const LAMPS = [[-16, 2.6], [16, 2.6], [-7.5, 6.5], [7.5, 6.5]];
+export const LAMPS = [[-11, -6.2], [11, -6.2], [-7.5, 6.5], [7.5, 6.5]];
 /** Which areas somebody is in or close to: only there do the signs of the single games stand up. */
 export const areasNear = (people) => HOODS.filter((h) => people.some((p) => Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RING + 5)).map((h) => h.id);
 

@@ -3,6 +3,7 @@
 // faces the net: lx = s*x (positive = that team's right), lz = s*z (distance from the net), s = +1 / -1.
 // Air drag is linear, so a flight has a closed form: the whole future of a shot is known when it is hit.
 // That makes lag compensation, watching screens and "where will it be?" questions simple.
+import { skillsFor, racketPlayer } from './rivals.js';
 import { add, most, got, percent, tallies } from '../tally.js';
 import { HELP, missed, hit as counts, helpOf, fire } from './knack.js';
 
@@ -147,6 +148,7 @@ export function createMatch({ sportId, mode = 'normal', players = [], random = M
     tableOrder: null, shot: null, shots: 0, contact: null, pending: null, winner: null, message: '', events: [], eventId: 0,
     stats: { rallies: [], reasons: {} },
   };
+  const skills = skillsFor(4, random); m.players.forEach((p, i) => { p.v = racketPlayer(m.level, skills[i], random); }); // also for somebody whose phone goes away
   setServe(m);
   for (const p of m.players) { p.x = p.tx; p.z = p.tz; }
   return m;
@@ -283,7 +285,7 @@ function findContact(m, p) {
   const { c, shot } = m, s = sideOf(p.team), hand = p.left ? -1 : 1, volley = mayVolley(m);
   const bounces = shot.events.filter((e) => e.type === 'bounce' && s * e.z > 0);
   const first = bounces[0]?.u ?? 99, end = c.bounce ? bounces[1]?.u ?? first + 1.2 : first;
-  const speed = c.speed * (p.bot ? m.level.speed : m.run), stretch = p.bot ? 1.08 : 1.2;
+  const speed = c.speed * (p.bot ? p.v.speed : m.run), stretch = p.bot ? 1.08 : 1.2;
   let best = null;
   for (let u = 0.2; u < Math.min(end - 0.07, 5); u += 1 / 60) {
     const b = pathAt(shot.segs, u), lz = s * b.z, y = b.y;
@@ -490,7 +492,7 @@ function humanHit(m, p, msg, err) {
 }
 
 function botHit(m, p) {
-  const { c, contact: k, level: v } = m, s = sideOf(p.team), from = shotPos(m.shot, m.time), half = m.width / 2;
+  const { c, contact: k } = m, v = p.v, s = sideOf(p.team), from = shotPos(m.shot, m.time), half = m.width / 2;
   const hard = clamp(k.stress, 0, 1.1), pace = clamp(v.pace + gauss(m) * 0.18, 0, 1);
   const fast = m.shot.leap ? 0.22 : m.shot.kind === 'smash' ? 0.12 : 0;
   const miss = m.random() < v.err + v.stress * hard * hard + fast * (1 - v.pace) + (m.shot.tricky ?? 0) + v.tire * heat(m);
@@ -499,12 +501,12 @@ function botHit(m, p) {
   // Aim for the open side, more precisely at higher levels.
   const foes = m.players.filter((q) => q.team !== p.team), mean = foes.reduce((a, q) => a + s * q.x, 0) / foes.length;
   const open = Math.abs(mean) < 0.25 ? (m.random() < 0.5 ? -1 : 1) : -Math.sign(mean);
-  let lx = (m.random() < v.aim ? open : -open) * half * lerp(0.25, 0.78, v.aim * (0.5 + 0.5 * m.random()));
+  let lx = (m.random() < v.aim ? open : m.random() < 0.5 + v.side ? -open : open) * half * lerp(0.25, 0.78, v.aim * (0.5 + 0.5 * m.random()));
   let depth = lerp(0.58, 0.82, v.pace) + gauss(m) * 0.05, T = lerp(c.slow, c.fast, pace) * (1 + 0.12 * hard) * (1 - 0.18 * heat(m)), kind = 'drive', spin = clamp(gauss(m) * 0.35 + 0.15, -0.7, 0.8);
   const r = m.random();
   if (k.high && r < 0.35 + 0.5 * v.pace) { kind = 'smash'; T = lerp(c.fast, c.smash, 0.35 + 0.6 * v.pace); depth = 0.68; }
-  else if (r > 0.86) { kind = 'drop'; depth = c.kitchen ? 0.22 : 0.36; T = lerp(c.fast, c.slow, 0.4); spin = -0.3; }
-  else if (hard > 0.8 || r > 0.76) { kind = 'lob'; T = c.slow * 1.12; depth = 0.8; }
+  else if (r > 1 - 0.14 * v.short) { kind = 'drop'; depth = c.kitchen ? 0.22 : 0.36; T = lerp(c.fast, c.slow, 0.4); spin = -0.3; }
+  else if (hard > 0.8 || r > 1 - 0.14 * v.short - 0.1 * v.high) { kind = 'lob'; T = c.slow * 1.12; depth = 0.8; }
   else if (c.kitchen && s * p.z < 3.4 && r < 0.4) { kind = 'drop'; depth = 0.24; T = lerp(c.fast, c.slow, 0.5); }
   let lz = depth * c.L / 2, dump = false;
   if (miss) {
@@ -693,7 +695,7 @@ function ballEvent(m, e) {
 function movePlayers(m, dt) {
   for (const p of m.players) {
     const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), k = m.contact?.seat === p.seat ? m.contact : null;
-    let max = m.c.speed * (p.bot ? m.level.speed : m.run) * (m.phase === 'rally' ? 1 : 0.8);
+    let max = m.c.speed * (p.bot ? p.v.speed : m.run) * (m.phase === 'rally' ? 1 : 0.8);
     if (k) max = Math.max(max, d / Math.max(0.06, k.t - 0.1 - m.time)); // always there in time once a ball is judged reachable
     else if (m.phase === 'rally') max *= 0.7;
     const want = d < 0.02 ? 0 : Math.min(max, d * 9), a = 1 - Math.exp(-14 * dt);
@@ -720,7 +722,7 @@ function tick(m, dt) {
     if (p.bot) {
       const ready = m.sportId === 'tennis' ? Math.abs((tossTime(m) ?? 9) - TOSS.ideal) < dt : m.time >= m.botServeAt;
       if (ready && (settled || wait > 6) && wait > 0.7) {
-        const v = m.level, bad = m.random() < v.fault * (m.serveNo > 1 ? 0.3 : 1) * (m.c.serves > 1 ? 1.4 : 0.5);
+        const v = p.v, bad = m.random() < v.fault * (m.serveNo > 1 ? 0.3 : 1) * (m.c.serves > 1 ? 1.4 : 0.5);
         p.swing = { t: m.time, at: m.time, side: p.left ? -1 : 1, high: m.sportId === 'tennis', under: m.sportId === 'pickleball' || m.sportId === 'badminton' };
         serveBall(m, p, { power: clamp(v.pace + 0.1 + gauss(m) * 0.15, 0.2, 1), side: m.random() < 0.5 ? 'fore' : 'back', q: 0.85, fail: bad ? (m.random() < 0.5 ? 'net' : 'long') : null });
       }

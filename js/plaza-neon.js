@@ -17,11 +17,10 @@ export function glowOf(tile, time, people) {
 function paper(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 const flat = (g) => g.rotateX(-Math.PI / 2);
 
-export function buildNeon(scene, { hoods, lamps, r }) {
-  // tubes along both sides of every way, and a ring of its own colour round every area
+export function buildNeon(scene, { lamps, r }) {
+  // two tubes along the promenade and one round the dance floor
   const tubes = [], bar = (x0, z0, x1, z1, c) => { const len = Math.hypot(x1 - x0, z1 - z0); tubes.push([new THREE.BoxGeometry(len, 0.05, 0.1).rotateY(Math.atan2(-(z1 - z0), x1 - x0)).translate((x0 + x1) / 2, 0.04, (z0 + z1) / 2), c]); };
   const side = (dx, dz, from, to, half, c) => { for (const s of [-1, 1]) bar(dx * from - dz * half * s, dz * from + dx * half * s, dx * to - dz * half * s, dz * to + dx * half * s, c); };
-  hoods.forEach((h, i) => { const d = Math.hypot(...h.at); side(h.at[0] / d, h.at[1] / d, 5.6, d - 2.3, 2.02, TUBES[i % 4]); tubes.push([flat(new THREE.RingGeometry(1.98, 2.1, 48)).translate(h.at[0], 0.035, h.at[1]), TUBES[i % 4]]); });
   side(0, 1, 5.6, 26, 2.32, AQUA); tubes.push([flat(new THREE.RingGeometry(5.02, 5.14, 72)).translate(0, 0.036, 0), PINK]);
   // strings of lights from the top of the fountain to the lamps
   for (const [x, z] of lamps) for (let i = 1; i < 16; i++) { const u = i / 16; tubes.push([new THREE.SphereGeometry(0.085, 8, 6).translate(x * u, 3.3 - 0.2 * u - Math.sin(u * Math.PI) * 0.75, z * u), TUBES[i % 4]]); }

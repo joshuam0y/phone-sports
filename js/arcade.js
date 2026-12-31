@@ -205,7 +205,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       now.style.setProperty('--c', sport.color);
       now.innerHTML = iconOf(sport); // our own drawing
       const shared = people > 1 && familyOf(sport.id), mode = shared ? 'Everybody votes which one' : groupVotes(sport, people) ? 'Everybody votes how to play' : sport.modes.length > 1 && (menu.mode !== 'normal' || people > 1) ? modeOf(sport, menu.mode, people) : '', words = el('span', '', `Next: ${pickName(sport, people)}`);
-      words.append(el('small', '', mode ? `${mode} · walk to a game to pick it` : 'Walk to a game to pick it'));
+      words.append(el('small', '', mode ? `${mode}. Walk to a game to pick it.` : 'Walk to a game to pick it.'));
       now.append(words);
     }
   }

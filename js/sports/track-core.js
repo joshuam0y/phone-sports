@@ -10,6 +10,8 @@ const NAMES = ['Biscuit', 'Zigzag', 'Moss', 'Pepper', 'Dot', 'Waffles', 'Captain
 const COLORS = ['#e8432e', '#2878e0', '#f2b705', '#2fa36b', '#8a4fd1', '#f07a1a', '#1fb5a8', '#e05a9a'];
 // Computers: three strengths. Never tied to how the person is doing.
 const BOTS = [{ effort: 0.62, react: 0.34, skill: 0.55 }, { effort: 0.82, react: 0.26, skill: 0.72 }, { effort: 0.97, react: 0.19, skill: 0.86 }];
+/** The same three strengths, in another order every time and never quite the same. */
+const strengths = (random) => { const list = BOTS.map((b) => [random(), b]).sort((a, b) => a[0] - b[0]).map((v) => v[1]); return Array.from({ length: 8 }, (_, i) => { const b = list[i % 3], u = random() - 0.5; return { effort: Math.min(1, b.effort + u * 0.08), react: b.react - u * 0.06, skill: b.skill + (random() - 0.5) * 0.12 }; }); };
 const INTRO = 2.6, MARKS = 1.5, AGAIN = 2.6, AGAINS = 3, HOLD = 15, BOARD = 5.2, READY_WAIT = 14;
 export const isRace = (e) => !EVENTS[e].field;
 const straight = (e) => e === '100' || e === 'hurdles';
@@ -19,11 +21,11 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
   const g = createMatch({ mode, players, random }, () => ({}));
   const n = g.players.length;
   const log = (kind, text = '', who = null) => { g.events.push([++g.eventId, kind, text, who]); if (g.events.length > 12) g.events.shift(); };
-  g.plan = planOf(mode, random);
+  g.plan = planOf(mode, random); const bots = strengths(random);
   const size = Math.max(n, 4);
   const names = NAMES.filter((x) => !g.players.some((p) => p.name === x));
   g.cast = g.players.map((p, i) => ({ name: p.name, color: p.color, avatar: p.avatar, person: i }));
-  for (let i = n; i < size; i++) g.cast.push({ name: names[(i - n) % names.length], color: COLORS[i % COLORS.length], avatar: null, person: -1, bot: BOTS[(i - n) % 3] });
+  for (let i = n; i < size; i++) g.cast.push({ name: names[(i - n) % names.length], color: COLORS[i % COLORS.length], avatar: null, person: -1, bot: bots[i - n] });
   g.men = g.cast.map((c, i) => ({ i, person: c.person, bot: c.bot ?? null, lane: Math.min(7, i + (size < 8 ? 1 : 0)), x: 0, y: 0, z: 0, dir: 0, v: 0, pose: 0, step: 0, energy: 1, effort: 0, pumpAt: -9, dist: 0, time: null, react: 0, started: false, faults: 0, next: 0, down: 0, stumble: 0, marks: [], best: null, pts: 0, laneShown: -1 }));
   // ---------- 4 x 100 relay ----------
   // Teams: up to 4 friends share one team (1 runs all four legs, 2 alternate, 4 take one leg each); 5 to 8 friends make two teams.
@@ -38,7 +40,7 @@ export function createTrack({ mode = 'meet', players, random = Math.random }) {
       const members = groups[t] ?? null;
       const name = members ? (members.length === 1 ? g.players[members[0]].name : 'Team ' + g.players[members[0]].name) : botNames[t % botNames.length];
       const color = members ? g.players[members[0]].color : COLORS[(t + 3) % COLORS.length];
-      g.teams.push({ t, members, name, color, bot: members ? null : BOTS[t % 3], legs: [0, 1, 2, 3].map((k) => (members ? members[k % members.length] : -1)), leg: 0, dist: 0, v: 0, time: null, effort: 0, pumpAt: -9, ready: [-9, -9, -9, -9], started: false, faults: 0, react: 0, bonus: 0, handoffs: [] });
+      g.teams.push({ t, members, name, color, bot: members ? null : bots[t], legs: [0, 1, 2, 3].map((k) => (members ? members[k % members.length] : -1)), leg: 0, dist: 0, v: 0, time: null, effort: 0, pumpAt: -9, ready: [-9, -9, -9, -9], started: false, faults: 0, react: 0, bonus: 0, handoffs: [] });
     }
     g.cast = [];
     for (const tm of g.teams) for (let k = 0; k < 4; k++) {

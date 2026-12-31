@@ -1,5 +1,6 @@
 // Tower climb: from platform to platform while the water comes up. Highest wins. One round or three. Pure, no DOM. Seen from the front:
 // only x and y count, everybody keeps their own lane in depth. Every round has a tower of its own, made from a seed both computers know.
+import { skillsFor, runnerOf } from './rivals.js';
 import { createRunnerMatch, chance, DID, STEP, FIELD, clamp, round, nth } from './runner-match.js';
 import { createWorld } from './runner-core.js';
 import { createClimber, CLIMBERS } from './runner-brain.js';
@@ -31,12 +32,12 @@ export function createTower({ mode, players, level = 'normal', rounds = '3', ran
   const skill = LEVELS[level] ? level : 'normal', { bubbles, rush } = LEVELS[skill], ROUNDS = String(rounds) === '1' ? 1 : 3;
   const g = createRunnerMatch({ mode: 'tower', players, random }, { step, forward: (r, t) => climb(r, g.of(r).inp, t), more: (r) => [r.gone ? 1 : 0, r.bubbles ?? 0, r.points ?? 0], own: (r) => !r.gone && !r.out }), INP = { x: 0, y: 0, hold: false, n: 0 };
   g.rounds = ROUNDS; g.round = 1; g.seed = 0; g.water = FIRST; g.show = (s) => `${s} m`; g.bestKey = `tower/${ROUNDS}`; let home = [], told = 0, rest = null;
-  for (const r of g.runners) r.points = 0;
+  { const skills = skillsFor(FIELD - g.players.length, g.random); for (const r of g.runners) { r.points = 0; r.own = runnerOf(r.who < 0 ? skills[r.i - g.players.length] : 0.5, g.random); } } // the same eight in every round
   /** A friend's computer: the same tower. */
   g.sync = (seed) => { if (seed !== g.seed) { g.seed = seed; g.world = buildTower(seed); } };
   function open() {
     g.sync(1 + Math.floor(g.random() * 9e5)); home = []; told = 0; rest = null; g.water = FIRST;
-    for (const r of g.runners) { g.put(r, (r.i - 3.5) * 1.45, 0, (r.i % 4 - 1) * 0.35); Object.assign(r, { lane: r.z, gone: 0, out: 0, done: 0, top: 0, safe: 0, auto: false, help: r.who >= 0 && skill !== 'hard' ? 1 : 0, pace: r.who < 0 ? CLIMBERS[skill].pace * (0.95 + g.random() * 0.1) : 1, bubbles: r.who < 0 ? 0 : bubbles, brain: createClimber({ skill, random: g.random }) }); r.brain.n = r.seen; }
+    for (const r of g.runners) { g.put(r, (r.i - 3.5) * 1.45, 0, (r.i % 4 - 1) * 0.35); Object.assign(r, { lane: r.z, gone: 0, out: 0, done: 0, top: 0, safe: 0, auto: false, help: r.who >= 0 && skill !== 'hard' ? 1 : 0, pace: r.who < 0 ? CLIMBERS[skill].pace * r.own.pace : 1, bubbles: r.who < 0 ? 0 : bubbles, brain: createClimber({ skill, random: g.random, own: r.own }) }); r.brain.n = r.seen; }
   }
   function climb(r, input, t) {
     INP.x = input.x; INP.hold = input.hold; INP.n = input.n; r.z = r.lane; r.vz = 0; g.move(r, INP, t); r.z = r.pz = r.lane; r.vz = 0; r.did &= ~DID.fall;

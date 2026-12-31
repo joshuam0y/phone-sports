@@ -94,14 +94,15 @@ export function createBoxing(options) {
   }
 
   function think(f, foe, dt) { // the computer boxes
-    const r = rival(f);
+    const r = rival(f), like = f.like ??= { jab: 0.35 + random() * 0.3, hook: 0.5 + random() * 0.4, quick: 0.12 + random() * 0.14 }; // what this one likes in this round
     if (f.stun > 0 || f.punch) return;
     if (f.hits >= 3) { f.hits = 0; if (random() < r.guard) { f.cover = 0.9 + random() * 0.7; f.plan = ''; f.tell = 0; } }
     if (f.cover > 0) { f.cover -= dt; f.guard = f.shield > 0.05; if (f.cover <= 0) f.guard = false; return; }
     if (f.open > 0) { f.open -= dt; return; }
-    if (f.plan) { f.tell -= dt; if (f.tell <= 0) { const k = f.plan; throwPunch(f, k, 0.6); f.wait = r.gap[0] + random() * (r.gap[1] - r.gap[0]); } return; }
+    // Now and then a second punch comes right after, now and then a long look first.
+    if (f.plan) { f.tell -= dt; if (f.tell <= 0) { const k = f.plan; throwPunch(f, k, 0.6); f.wait = random() < like.quick ? r.gap[0] * 0.45 : r.gap[0] * 0.9 + random() ** 1.3 * (r.gap[1] - r.gap[0]) * 1.35; } return; }
     f.wait -= dt;
-    if (f.wait <= 0 && !foe.down) { const k = random(); f.plan = k < 0.5 ? 'jab' : k < 0.82 ? 'hook' : 'upper'; f.tell = r.tell * (f.plan === 'jab' ? 0.9 : 1.1) + (players[foe.who]?.far ?? 0); g.event('tell', '', g.box.indexOf(f)); }
+    if (f.wait <= 0 && !foe.down) { f.plan = random() < like.jab ? 'jab' : random() < like.hook ? 'hook' : 'upper'; f.tell = r.tell * (f.plan === 'jab' ? 0.9 : 1.1) + (players[foe.who]?.far ?? 0); g.event('tell', '', g.box.indexOf(f)); }
   }
 
   /** Somebody is on the floor: the clock stands still, the referee counts, everybody else waits. */

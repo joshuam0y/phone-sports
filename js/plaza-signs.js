@@ -5,7 +5,7 @@ import { FONT } from './fonts.js';
 
 const INK = '#101827', PAPER = '#fffdf3';
 const USUAL_CAMERA = { x: 0, z: 38 };
-const WOOD = '#ff8fb8';
+const WOOD = '#f3e3d6';
 
 export const SPORT_SIGN = { w: 3.6, h: 2.25, bottom: 2.45 };
 export const HOOD_SIGN = { w: 6, h: 2.8, bottom: 2.6 };
@@ -48,11 +48,9 @@ const LIP = 0.085; // the thick lower edge, as a share of the height
 function background(c, W, H, color, radius) {
   const lip = Math.round(H * LIP), b = Math.round(H * 0.045), face = H - lip;
   const plate = (fill, x, y, w, h, r) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
-  plate('#3a2470', 2, lip, W - 4, H - lip - 2, radius);
-  plate('#2a1a5e', 2, 2, W - 4, face - 2, radius);
-  const tube = Math.round(b * 0.4); plate('#8ffbf3', tube, tube, W - 2 * tube, face - 2 * tube, radius * 0.9); // a neon line round the edge
+  plate('#2b2350', 2, lip, W - 4, H - lip - 2, radius);
+  plate(PAPER, 2, 2, W - 4, face - 2, radius);
   plate(color || INK, b, b, W - 2 * b, face - 2 * b, radius * 0.72);
-  plate('#ffffff24', b, b, W - 2 * b, (face - 2 * b) * 0.46, radius * 0.72);
   plate('#00000030', b, face - b - H * 0.05, W - 2 * b, H * 0.05, radius * 0.3);
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff';
 }
@@ -107,7 +105,7 @@ export function buildSigns(spots) {
     background(c, W, H, s.color, 64);
     const plan = textLayout(c, s.name, W, H, (n) => s.soon ? (n === 1 ? 110 : 76) : (n === 1 ? 168 : 112), Boolean(s.soon), 158);
     const iconY = H * 0.075;
-    for (const [fill, down] of [['#00000045', 6], [PAPER, 0]]) { c.fillStyle = fill; c.beginPath(); c.roundRect(W / 2 - plan.icon / 2 - 16, iconY - 6 + down, plan.icon + 32, plan.icon + 12, plan.icon * 0.3); c.fill(); }
+    c.fillStyle = PAPER; c.beginPath(); c.roundRect(14, 12, W - 28, iconY + plan.icon - 4, [50, 50, 0, 0]); c.fill(); // the picture on a cream band across the top, the name on the colour below
     writeText(c, plan, W, s.soon ? 'Coming soon' : '');
     c.restore();
     const icon = new Image();

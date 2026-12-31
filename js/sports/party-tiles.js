@@ -19,7 +19,7 @@ export const TILES = {
   /** The next good tile: one nobody was on, with many such beside it. */
   wish(g, r, t) {
     const { pieces, tiles } = g.world, fresh = (p) => !tiles.has(p.id); let best = null, top = -Infinity;
-    for (const p of pieces) { if (g.world.gone(p, t + 0.35)) continue; const d = Math.max(Math.abs(p.x - r.x), Math.abs(p.z - r.z)); if (d > SIZE * 2.2) continue; let v = (fresh(p) ? 3 : 0) - d * 0.9 + g.random() * (1.4 - g.skill.pace); for (const q of pieces) if (fresh(q) && Math.abs(q.x - p.x) < SIZE * 1.5 && Math.abs(q.z - p.z) < SIZE * 1.5) v += 0.22; if (v > top) { top = v; best = p; } }
+    for (const p of pieces) { if (g.world.gone(p, t + 0.35)) continue; const d = Math.max(Math.abs(p.x - r.x), Math.abs(p.z - r.z)); if (d > SIZE * 2.2) continue; let v = (fresh(p) ? 3 : 0) - d * 0.9 + g.random() * (1.4 - g.skill.pace) * r.own.slow; for (const q of pieces) if (fresh(q) && Math.abs(q.x - p.x) < SIZE * 1.5 && Math.abs(q.z - p.z) < SIZE * 1.5) v += 0.22; if (v > top) { top = v; best = p; } }
     return best && { x: best.x + (g.random() - 0.5) * 0.7, z: best.z + (g.random() - 0.5) * 0.7 };
   },
   score: (r) => (r.gone ? r.gone : 99), words: (r) => (r.gone ? `${Math.round(r.gone)} s` : 'Last one up!'),

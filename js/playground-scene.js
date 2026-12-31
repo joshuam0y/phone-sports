@@ -11,9 +11,9 @@ const MID = (PITCH.z0 + PITCH.z1) / 2;
 /** On the painted ground. c: a 2D context in metres. */
 export function paintYard(c) {
   const W = YARD.x1 - YARD.x0, D = YARD.z1 - YARD.z0;
-  c.fillStyle = '#2fcfd0'; c.beginPath(); c.roundRect(YARD.x0 - 0.3, YARD.z0 - 0.3, W + 0.6, D + 0.6, 2.2); c.fill();
-  c.fillStyle = '#ffd9df'; c.beginPath(); c.roundRect(YARD.x0, YARD.z0, W, D, 2); c.fill();
-  c.fillStyle = '#fff4f7'; c.beginPath(); c.roundRect(-GATE.half + 0.2, 8, GATE.half * 2 - 0.4, 19, 1.4); c.fill();
+  c.fillStyle = '#e9b9a4'; c.beginPath(); c.roundRect(YARD.x0 - 0.3, YARD.z0 - 0.3, W + 0.6, D + 0.6, 2.2); c.fill();
+  c.fillStyle = '#fbe0d4'; c.beginPath(); c.roundRect(YARD.x0, YARD.z0, W, D, 2); c.fill();
+  c.fillStyle = '#fff3e8'; c.beginPath(); c.roundRect(-GATE.half + 0.2, 8, GATE.half * 2 - 0.4, 19, 1.4); c.fill();
   // the pitch
   const w = PITCH.x1 - PITCH.x0, d = PITCH.z1 - PITCH.z0;
   for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#1fb0bb' : '#1aa2ae'; c.fillRect(PITCH.x0 + w * i / 8, PITCH.z0, w / 8 + 0.02, d); }
@@ -60,7 +60,7 @@ export function buildYard(scene, solid) {
   });
   const t = BLOCKS.at(-1), tx = (t.x0 + t.x1) / 2, tz = (t.z0 + t.z1) / 2;
   for (const k of [-1, 1]) add(post(tx + k * 1.3, t.z0 + 0.2, 2.1, 0.08).translate(0, t.h, 0), '#a86a38');
-  add(new THREE.ConeGeometry(2.3, 0.9, 4).rotateY(Math.PI / 4).translate(tx, t.h + 2.5, tz - 0.4), '#e8432e');
+  add(new THREE.ConeGeometry(2.3, 0.9, 4).rotateY(Math.PI / 4).translate(tx, t.h + 2.5, tz - 0.4), '#ff8fb8');
   for (const [a, c] of [[-1, 1], [1, 1]]) add(post(tx + a * 1.3, t.z1 - 0.9, 2.1, 0.06).translate(0, t.h, 0), '#a86a38');
   // the slide
   const n = 14, curve = (x) => { const k = (x - SLIDE.x0) / (SLIDE.x1 - SLIDE.x0); return SLIDE.h * k * k * (1.6 - 0.6 * k); };

@@ -1,5 +1,6 @@
 // Sand volleyball: rules, flight, computers. Pure: no DOM, no three.js. Metres and seconds; the net lies along x at z = 0.
 // Team 0 plays at z > 0. Players run by themselves; people bump, set, spike, block and serve, one thing at a time.
+import { skillsFor, beachPlayer } from './rivals.js';
 import { clamp, lerp } from '../scene-util.js';
 import { add, got, percent, tallies } from '../tally.js';
 import { HELP, missed, hit as counts, helpOf, fire } from './knack.js';
@@ -63,7 +64,7 @@ export const statsOf = (m) => tallies(m.players.filter((p) => p.human), [
   ['Spikes scored', (p) => percent(got(p, 'kills'), got(p, 'spikes'))], ['Blocks', 'blocks'], ['Best streak', (p) => (got(p, 'perfectRow') > 1 ? got(p, 'perfectRow') : '')]]);
 const emit = (m, type, data = {}) => { note(m, type, data); m.events.push({ id: ++m.eventId, t: m.time, type, ...data }); if (m.events.length > 40) m.events.shift(); };
 const team = (m, t) => m.players.filter((p) => p.team === t);
-const levelOf = (m, p) => (m.together && p.team === 0 ? MATE : m.level);
+const levelOf = (m, p) => p.v;
 const active = (p) => p.human && !p.bot;
 
 export function createMatch({ mode = 'normal', players, random = Math.random }) {
@@ -76,6 +77,7 @@ export function createMatch({ mode = 'normal', players, random = Math.random }) 
     all.push({ seat, team: t, slot, id: p ? p.id : `bot${bot}`, name: p?.name ?? b[0], color: p ? p.color ?? '#ff5a36' : b[1], avatar: p?.avatar ?? null, human: !!p, bot: !p || p.connected === false, left: p?.handed === 'left', x: 0, z: 0, vx: 0, vz: 0, leapAt: -9, act: null, actAt: -9 });
   }
   const m = { mode, versus, together: !versus, level: { ...(LEVEL[mode] ?? LEVEL.normal), ...(!versus && people.length > 1 && FRIENDS[mode]) }, size, players: all, random, time: 0, phase: 'serve', phaseAt: 0, score: [0, 0], server: 0, turns: [0, 0], winner: null, pointTo: null, message: '', ball: null, ballId: 0, contact: null, touches: 0, lastSeat: -1, blocker: -1, hits: 0, events: [], eventId: 0 };
+  const skills = skillsFor(all.length, random); for (const p of all) p.v = beachPlayer({ ...m.level, ...(m.together && p.team === 0 ? MATE : null) }, skills[p.seat], random);
   for (const p of all) [p.x, p.z] = home(m, p);
   toServe(m, 0); const s = all[m.server]; [s.x, s.z] = target(m, s);
   return m;
@@ -354,7 +356,7 @@ function tick(m, dt) {
       if (k.leap && m.time >= k.leap && p.leapAt < k.leap) p.leapAt = k.leap;
       if (m.time >= k.t) {
         m.ball.slowAt = null; // this ball, not the one it becomes: that one waits for the person it goes to
-        if (k.reach && !k.miss) { const l = levelOf(m, p), q = clamp(0.62 + 0.3 * m.random(), 0, 1), e = m.random() < l.clever ? 0 : (m.random() - 0.5) * 1.2; touch(m, p, k.kind, { q, power: l.power * (0.8 + 0.3 * m.random()), leaping: Boolean(k.leap), e }); }
+        if (k.reach && !k.miss) { const l = levelOf(m, p), q = clamp(0.62 + 0.3 * m.random(), 0, 1), e = m.random() < l.clever ? 0 : (m.random() - 0.5) * 1.2; touch(m, p, k.kind, { q, power: k.kind === 'spike' && m.random() < l.soft ? 0.25 : l.power * (0.8 + 0.3 * m.random()), leaping: Boolean(k.leap), e }); }
         else { act(m, p, k.kind === 'bump' ? 'dive' : k.kind); m.contact = null; }
         return; // the ball that is on its way now hangs for its own person
       }

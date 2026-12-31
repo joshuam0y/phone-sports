@@ -1,6 +1,7 @@
 // Snow & Wakeboard: up to eight people and computers down one slope, or pulled across the bay by a cable, first to the end. Pure, no DOM. Tilting the phone leans,
 // JUMP hops; in the air the same button is a trick. Nobody can fall off or get stuck: soft snow beside the slope only slows you down.
 // z = metres down the slope, x = metres to the right, y = height. Everything happens in fixed steps, so the frame rate changes nothing.
+import { skillsFor, runnerOf, paceNow } from './rivals.js';
 import { createMatch, clamp, num, round, GRACE } from './match.js';
 import { STEP } from './runner-core.js';
 import { clockText } from '../clock.js';
@@ -104,22 +105,23 @@ export function createSnow({ mode, players, level = 'normal', gear = 'board', ra
   g.lowIsBest = true; g.course = course; g.world = { tiles: new Map() }; g.left = -1; g.show = (s) => clockText(s); g.ticks = 0; let acc = 0, said = 0; const order = [];
   const spare = COLORS.filter((c) => !g.players.some((p) => p.color === c));
   g.racers = Array.from({ length: FIELD }, (_, i) => { const p = g.players[i], n = i - g.players.length; return p ? { i, who: i, get name() { return p.name; }, color: p.color } : { i, who: -1, name: NAMES[n], color: spare[n % spare.length] }; });
+  const skills = skillsFor(FIELD - g.players.length, random);
   g.runners = g.racers.map((a, i) => {
     const x = (i % 4 - 1.5) * 3.1, z = i < 4 ? 0 : -3.4, y = course.ground(x, z);
     return { i, who: a.who, x, y, z, v: 0, vy: 0, dir: 0, lean: 0, air: 0, float: 0, stun: 0, safe: 0, boost: 0, spin: 0, tricks: 0, seen: 0, help: 0, done: 0, last: 0, idle: 0, did: 0, place: i + 1, gates: 0, row: 0, px: x, py: y, pz: z,
-      pace: 0.975 + random() * 0.05, bot: { x: 0, n: 0 }, plan: null, shy: random() };
+      own: runnerOf(a.who < 0 ? skills[i - g.players.length] : 0.5, random), bot: { x: 0, n: 0 }, plan: null, shy: random() };
   });
   const feel = (r, kind, say = '') => { if (r.who >= 0) g.event('feel', say ? `${kind}|${say}` : kind, g.players[r.who].id); };
 
   /** What a computer does: to the next gate or jump, round the snowmen, over the logs. */
   function think(r) {
-    const out = r.bot, next = course.gates.find((q) => q.z > r.z + 2), ramp = course.jumps.find((q) => q.z + q.len > r.z + 1), sees = r.plan?.of === (next?.i ?? -1) ? r.plan : (r.plan = { of: next?.i ?? -1, good: random() < skill.sees * 0.8, lane: (random() - 0.5) * 1.3, wild: random() });
+    const out = r.bot, next = course.gates.find((q) => q.z > r.z + 2), ramp = course.jumps.find((q) => q.z + q.len > r.z + 1), sees = r.plan?.of === (next?.i ?? -1) ? r.plan : (r.plan = { of: next?.i ?? -1, good: random() < skill.sees * (0.6 + 0.4 * r.own.skill), lane: (random() - 0.5) * 1.3 * r.own.wide, wild: random() });
     const ahead = r.z + 9; let to = course.mid(ahead) + sees.lane * course.width(ahead) * 0.6;
-    if (next && next.z - r.z < 45 && sees.good) to = next.x; else if (ramp && ramp.z - r.z < 38 && ramp.z > r.z - 4 && sees.wild < 0.7) to = ramp.x;
+    if (next && next.z - r.z < 45 && sees.good) to = next.x; else if (ramp && ramp.z - r.z < 38 && ramp.z > r.z - 4 && sees.wild < 0.4 + 0.55 * r.own.brave) to = ramp.x;
     for (const b of course.blocks) { const d = b.z - r.z; if (d < 0.4 || d > 24) continue;
-      if (b.kind === 'log') { if (d < r.v * 0.2 + 0.7 && r.air < 0.5 && Math.abs(r.x - b.x) < b.half + 1 && r.hop !== b.z) { r.hop = b.z; if (random() < skill.sees) out.n++; } }
+      if (b.kind === 'log') { if (d < r.v * 0.2 + 0.7 && r.air < 0.5 && Math.abs(r.x - b.x) < b.half + 1 && r.hop !== b.z) { r.hop = b.z; if (random() < skill.sees * (0.86 + 0.14 * r.own.skill)) out.n++; } }
       else if (Math.abs(to - b.x) < 2.2) to = b.x + (Math.sign(to - b.x) || 1) * 2.4; }
-    if (r.air > 0.5 && r.float > 0.12 && r.float < 0.2 && r.vy > -4 && r.spin === 0 && random() < 0.35 * skill.sees) out.n++;
+    if (r.air > 0.5 && r.float > 0.12 && r.float < 0.2 && r.vy > -4 && r.spin === 0 && random() < 0.6 * skill.sees * r.own.brave) out.n++;
     out.x = clamp((to - r.x) * 0.16 - Math.sin(r.dir - Math.atan(course.turn(r.z))) * 0.45, -1, 1); return out;
   }
   const IDLE = { x: 0, n: 0 };
@@ -130,7 +132,7 @@ export function createSnow({ mode, players, level = 'normal', gear = 'board', ra
   }
   function stepOne(r, alone = false) {
     r.px = r.x; r.py = r.y; r.pz = r.z; const p = g.players[r.who];
-    ride(r, alone ? p.inp : control(r), course, r.who >= 0 && !r.auto ? kit : { ...kit, pace: kit.pace * skill.pace * r.pace }); if (alone) return;
+    ride(r, alone ? p.inp : control(r), course, r.who >= 0 && !r.auto ? kit : { ...kit, pace: kit.pace * skill.pace * (r.who < 0 ? 0.25 + 0.75 * paceNow(r.own, g.clock) : 1) }); if (alone) return;
     const did = r.did;
     if (did & DID.hop) g.event('jump', '', r.i);
     if (did & DID.trick) g.event('trick', '', r.i);
