@@ -70,7 +70,7 @@ test('the moving player shows each move on its own, round and round, never the c
   assert.equal(LESSONS.volley.frames[10].step, 2, 'the lesson itself is untouched');
 });
 
-const HELD = ['bowl', 'dart', 'bow'], THUMB = ['pin', 'hunt', 'slide'], ROUND = ['reel', 'block'];
+const HELD = ['bowl', 'dart', 'bow'], THUMB = ['pin', 'hunt', 'slide', 'runJump'], ROUND = ['reel', 'block'];
 test('the real detector feels every move, right and left hand', (t) => {
   const weak = [];
   for (const s of CATALOG) for (const mode of new Map(s.modes.map((m) => [movesFor(s.id, m.id).join(), m.id])).values()) {

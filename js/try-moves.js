@@ -41,6 +41,7 @@ export const MOVES = {
   right: { detect: 'steer', now: (d) => d.steer > 0.35, ms: 250, say: 'Tilt right', to: 'the right turn', soft: 'Tilt more to the right', clip: ['steer', 1, 2, 3] },
   pin: { detect: 'hunt', pad: 'tap', say: 'Point at the big screen, then tap', to: 'the pin', soft: 'Tap anywhere on your phone', clip: ['point', 2, 3, 4, 5] },
   hunt: { detect: 'hunt', pad: 'tap', say: 'Point at the big screen, then tap', to: 'the shot', soft: 'Tap anywhere on your phone', clip: ['hunt', 2, 3, 4, 5, 6, 7] },
+  runJump: { detect: 'run', pad: 'tap', say: 'Tap: jump', to: 'the jump', soft: 'Tap the button', clip: ['hunt', 4, 5, 6, 7, 8] },
   slide: { detect: 'slide', pad: 'slide', say: 'Slide your thumb', to: 'the slide', soft: 'Slide your thumb farther', clip: ['slide', 1, 2, 3, 4] },
   disc: { detect: 'disc', event: is('disc'), say: 'Flick sideways: throw', to: 'the throw', soft: 'Flick faster', wrong: 'Hold it flat, flick sideways', clip: ['disc', 4, 5, 6, 7] },
   cast: { detect: 'rod', stroke: 'cast', event: is('cast'), say: 'Flick forward: cast', to: 'the cast', soft: 'Flick forward faster', wrong: 'Back, then flick forward', clip: ['rod', 1, 2, 3, 4] },
@@ -59,7 +60,7 @@ const BY_SPORT = {
   bowling: () => ['bowl'], darts: () => ['dart'], archery: () => ['bow'],
   basketball: (m) => (m === 'one' || m === 'two' ? ['pump', 'hoopsShoot', 'steal'] : ['jumpShot', 'shoot']),
   boxing: () => ['punch', 'guard'], sword: (m) => (m === 'slice' ? ['slash'] : ['slash', 'block']),
-  karts: () => ['left', 'right'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'], frisbee: () => ['disc'],
+  karts: () => ['left', 'right'], donkey: () => ['pin'], hunting: () => ['hunt'], airhockey: () => ['slide'], race: () => ['runJump'], frisbee: () => ['disc'],
   fishing: () => ['cast', 'yank', 'reel'],
   track: (m) => (['100', '200', '400', 'relay'].includes(m) ? ['run'] : m === 'shot' ? ['hurl'] : ['javelin', 'discus'].includes(m) ? ['run', 'hurl'] : ['run', 'hop']),
 };

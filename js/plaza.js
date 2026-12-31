@@ -23,7 +23,7 @@ const HEAR = 9, TOUCH = 1.25;   // how far away somebody can answer with a tap; 
 export const HOODS = [
   { id: 'beach', name: 'Beach & courts', at: [-25.8, 1.2], back: -53, sports: ['badminton', 'tabletennis', 'volleyball', 'tennis', 'pickleball'] },
   { id: 'aim', name: 'Aim & fight', at: [-14.5, -21.2], back: -32, sports: ['boxing', 'archery', 'hunting', 'darts', 'sword'] },
-  { id: 'party', name: 'Party corner', at: [14.5, -21.2], back: 32, sports: ['track', 'fishing', 'karts', 'airhockey', 'donkey'] },
+  { id: 'party', name: 'Party corner', at: [14.5, -21.2], back: 28, sports: ['track', 'fishing', 'karts', 'race', 'airhockey', 'donkey'] },
   { id: 'ball', name: 'Ball park', at: [25.8, 1.2], back: 53, sports: ['basketball', 'golf', 'baseball', 'frisbee', 'bowling'] },
 ];
 /** Spots kept ready, with a sign, for sports still being built. They turn into the real spot when the sport is in the catalog. */
@@ -36,7 +36,7 @@ export const SOON = [
 export const BENCHES = [[-10, 9.5], [12, 9.5]];
 export const hoodOf = (id) => HOODS.find((h) => h.sports.includes(id))?.id ?? null;
 
-const RING = 9, OPEN = 85 * Math.PI / 180; // metres from the middle of an area to a game, and how far round the horseshoe goes
+const RING = 9, STEP = 42.5 * Math.PI / 180; // metres from the middle of an area to a game, and how far round from one to the next
 const r2 = (v) => Math.round(v * 100) / 100;
 
 /** Every spot of the park for these sports: [{id, hood, x, z, turn, out, soon}], plus the ready-made spots for sports not out yet.
@@ -47,14 +47,14 @@ export function planPark(sportIds) {
   const groups = Object.fromEntries(HOODS.map((h) => [h.id, h.sports.filter((id) => ids.includes(id))]));
   for (const id of ids) if (!hoodOf(id)) HOODS.map((h) => groups[h.id]).reduce((a, g) => (g.length < a.length ? g : a)).push(id);
   return HOODS.flatMap((h) => groups[h.id].map((id, i, list) => {
-    const a = h.back * Math.PI / 180 + (list.length < 2 ? 0 : OPEN * (2 * i / (list.length - 1) - 1)), out = [Math.sin(a), -Math.cos(a)];
+    const a = h.back * Math.PI / 180 + STEP * (i - (list.length - 1) / 2), out = [Math.sin(a), -Math.cos(a)];
     const soon = !sportIds.includes(id), info = SOON.find((s) => s.id === id);
     return { id, hood: h.id, x: r2(h.at[0] + out[0] * RING), z: r2(h.at[1] + out[1] * RING), out, turn: Math.atan2(-out[0], -out[1]), soon, ...(soon && info ? { name: info.name, color: info.color } : {}) };
   }));
 }
 
 /** The big sign of each area stands beside the way there, close to the fountain: [hood, x, z, turn]. */
-export const HOOD_GATES = [['beach', -14.4, -7], ['aim', -9, -16.6], ['party', 9, -16.6], ['ball', 14.4, -7]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
+export const HOOD_GATES = [['beach', -14.4, -7], ['aim', -9, -16.6], ['party', 13, -13.8], ['ball', 14.4, -7]].map(([id, x, z]) => [id, x, z, Math.atan2(-x, -z)]);
 export const LAMPS = [[-16, 2.6], [16, 2.6], [-7.5, 6.5], [7.5, 6.5]];
 /** Which areas somebody is in or close to: only there do the signs of the single games stand up. */
 export const areasNear = (people) => HOODS.filter((h) => people.some((p) => Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RING + 5)).map((h) => h.id);
