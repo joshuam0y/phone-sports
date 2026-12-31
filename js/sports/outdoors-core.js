@@ -14,26 +14,50 @@ const STATES = ['cast', 'fly', 'wait', 'nibble', 'bite', 'reel', 'show'];
 export const FISH = [
   ['Bluegill', 0.4, 0.5, 30], ['Perch', 0.8, 0.6, 26], ['Trout', 1.6, 0.75, 20], ['Bass', 2.8, 0.9, 12], ['Pike', 4.5, 1, 6],
   ['Old boot', 0.3, 0.4, 4], ['Giant catfish', 9.5, 1.15, 2],
+  ['Neon tetra', 0.4, 0.5, 30], ['Squid', 0.9, 0.6, 26], ['Mullet', 1.7, 0.75, 20], ['Pink snapper', 3, 0.9, 12], ['Electric eel', 5, 1, 6], ['Tarpon', 10.5, 1.15, 3], // the neon pier
+  ['Sardine', 0.4, 0.5, 30], ['Flying fish', 0.8, 0.6, 26], ['Little tuna', 1.8, 0.75, 20], ['Mahi-mahi', 3.2, 0.9, 12], ['Sailfish', 5.5, 1, 6], ['Blue marlin', 12, 1.15, 3], // the open sea
 ];
-// In the same order as FISH. pull, rest: seconds; speed: share of the way in per second of reeling.
+// In the same order as FISH. leaps: how often it jumps out of the water in a fight; pull, rest: seconds; speed: share of the way in per second of reeling.
 export const FIGHT = [
   { fun: 'Bubbles Bluegill', kind: 'small', cm: 18, pull: 1.3, rest: 1.3, speed: 0.43, strain: 0.55 },
   { fun: 'Stripy Percy', kind: 'small', cm: 24, pull: 1.3, rest: 1.3, speed: 0.40, strain: 0.58 },
   { fun: 'Disco Trout', kind: 'medium', cm: 48, pull: 1.6, rest: 1.2, speed: 0.29, strain: 0.66 },
   { fun: 'Big-Mouth Bruce', kind: 'medium', cm: 60, pull: 1.7, rest: 1.2, speed: 0.27, strain: 0.70 },
-  { fun: 'Sir Nibbles', kind: 'medium', cm: 78, pull: 1.7, rest: 1.2, speed: 0.25, strain: 0.74 },
+  { fun: 'Sir Nibbles', kind: 'medium', rare: true, leaps: [0.5], cm: 78, pull: 1.7, rest: 1.2, speed: 0.25, strain: 0.74 },
   { fun: 'Stinky Old Boot', kind: 'junk', cm: 30, pull: 0, rest: 2, speed: 0.65, strain: 0 },
-  { fun: 'Grandpa Whiskers', kind: 'giant', cm: 165, pull: 1.8, rest: 1.2, speed: 0.13, strain: 0.80 },
+  { fun: 'Grandpa Whiskers', kind: 'giant', rare: true, leaps: [0.35, 0.7], cm: 165, pull: 1.8, rest: 1.2, speed: 0.13, strain: 0.80 },
+  { fun: 'Neon Nelly', kind: 'small', cm: 16, pull: 1.3, rest: 1.3, speed: 0.43, strain: 0.55 },
+  { fun: 'DJ Squid', kind: 'small', cm: 32, pull: 1.3, rest: 1.3, speed: 0.40, strain: 0.58 },
+  { fun: 'Midnight Mullet', kind: 'medium', cm: 46, pull: 1.6, rest: 1.2, speed: 0.29, strain: 0.66 },
+  { fun: 'Penny Pink', kind: 'medium', cm: 58, pull: 1.7, rest: 1.2, speed: 0.27, strain: 0.70 },
+  { fun: 'Electric Eddie', kind: 'medium', rare: true, leaps: [0.5], cm: 120, pull: 1.7, rest: 1.2, speed: 0.24, strain: 0.74 },
+  { fun: 'Moonlight Sal', kind: 'giant', rare: true, leaps: [0.35, 0.7], cm: 175, pull: 1.8, rest: 1.2, speed: 0.13, strain: 0.80 },
+  { fun: 'Sunny Sardine', kind: 'small', cm: 15, pull: 1.3, rest: 1.3, speed: 0.43, strain: 0.55 },
+  { fun: 'Flippy Fly', kind: 'small', cm: 26, pull: 1.3, rest: 1.3, speed: 0.40, strain: 0.58 },
+  { fun: 'Tina Tuna', kind: 'medium', cm: 50, pull: 1.6, rest: 1.2, speed: 0.29, strain: 0.66 },
+  { fun: 'Mango Mahi', kind: 'medium', cm: 85, pull: 1.7, rest: 1.2, speed: 0.27, strain: 0.70 },
+  { fun: 'Zippy Sail', kind: 'medium', rare: true, leaps: [0.5], cm: 150, pull: 1.7, rest: 1.2, speed: 0.24, strain: 0.74 },
+  { fun: 'Big Blue Marlene', kind: 'giant', rare: true, leaps: [0.35, 0.7], cm: 280, pull: 1.8, rest: 1.2, speed: 0.13, strain: 0.80 },
 ];
 export const BOOT = 5, GIANT = 6;
+/** The waters: which fish live there, from common to rare. The boot is everywhere. The menu shows the same names (catalog.js). */
+export const WATERS = [
+  { id: 'lagoon', name: 'Sunny lagoon', fish: [0, 1, 2, 3, 4, BOOT, GIANT] },
+  { id: 'pier', name: 'Neon pier', fish: [7, 8, 9, 10, 11, BOOT, 12] },
+  { id: 'sea', name: 'The open sea', fish: [13, 14, 15, 16, 17, BOOT, 18] },
+];
+export const KINDS = FISH.length - 1; // the boot is no fish
+/** Who caught which kinds since this page was opened: player id -> a set of numbers. */
+const BOOK = new Map();
+const LEAP = { time: 2.8, gain: 0.12, loss: 0.1 }; // a rare fish jumps: pull up in time and it comes closer
 const FISHING = { fly: 0.9, bite: 2.4, show: 2.6, slack: 7 };
 
-function pickFish(power, random) {
+function pickFish(power, random, list) {
   const far = clamp(power, 0, 1.1);
-  const weights = FISH.map((f, i) => f[3] * (i >= 3 ? 0.35 + far * 1.3 : 1.25 - far * 0.5));
+  const weights = list.map((n, i) => FISH[n][3] * (i >= 3 ? 0.35 + far * 1.3 : 1.25 - far * 0.5));
   let r = random() * weights.reduce((a, b) => a + b, 0), i = 0;
   while (i < weights.length - 1 && r > weights[i]) r -= weights[i++];
-  return i;
+  return list[i];
 }
 
 // ---------- hunting ----------
@@ -58,23 +82,27 @@ export function createOutdoors(options) {
   const g = createMatch({ ...options, mode }, () => ({
     kg: 0, caught: 0, huntPts: 0, hits: 0, oops: 0,
     fs: 'cast', ft: 0, power: 0, fish: -1, biteAt: 0, nibbleAt: 0, reel: 0, reelAt: -9, prog: 0, tension: 0, red: 0, slackFor: 0, said: '', beat: 0, tune: '', lastKg: 0,
-    pull: 0, pullFor: 0, lastPull: 0, tilt: 0, lastCm: 0, fishDrift: 0,
+    pull: 0, pullFor: 0, lastPull: 0, tilt: 0, lastCm: 0, fishDrift: 0, leap: 0, leaps: 0, fresh: 0,
     sx: 0, sy: 0, shotAt: -9, shots: 0,
   }));
-  const { players, random } = g;
+  const { players, random } = g, water = Math.max(0, WATERS.findIndex((w) => w.id === options.water)), book = options.book ?? BOOK, kinds = (p) => book.get(p.id)?.size ?? 0;
+  g.water = water; g.kinds = kinds;
   g.limit = TIME[mode]; g.start = 0; g.prey = []; g.preyId = 0; g.nextPrey = 0; g.puffs = [];
   g.part = () => (g.phase === 'intro' ? (mode === 'hunt' ? 'hunt' : 'fish') : mode === 'both' ? (g.clock - g.start < PART ? 'fish' : 'hunt') : mode);
   const say = (p, word, tune) => { p.said = word; p.beat++; p.tune = tune ?? ''; };
-  function toCast(p, word, tune) { p.pull = 0; p.pullFor = 0; p.fishDrift = 0; p.fs = 'cast'; p.ft = 0; p.reel = 0; p.prog = 0; p.tension = 0; p.red = 0; p.slackFor = 0; if (word) say(p, word, tune); }
+  function toCast(p, word, tune) { p.pull = 0; p.pullFor = 0; p.fishDrift = 0; p.fs = 'cast'; p.ft = 0; p.reel = 0; p.prog = 0; p.tension = 0; p.red = 0; p.slackFor = 0; p.leap = 0; if (word) say(p, word, tune); }
 
   function fishInput(p, msg) {
     if (msg.t === 'cast' && p.fs === 'cast') {
       p.power = clamp(num(msg.power, 0.6), 0.15, 1.1); p.fs = 'fly'; p.ft = 0; g.event('cast', '', p.id);
     } else if (msg.t === 'jerk') {
       if (p.fs === 'bite') {
-        p.fish = pickFish(p.power, random); p.fs = 'reel'; p.ft = 0; p.prog = 0; p.tension = 0.15; p.red = 0; p.slackFor = 0;
-        p.pull = 0; p.pullFor = 0.6; p.fishDrift = 0; p.lastPull = 0;
+        p.fish = pickFish(p.power, random, WATERS[water].fish); p.fs = 'reel'; p.ft = 0; p.prog = 0; p.tension = 0.15; p.red = 0; p.slackFor = 0;
+        p.pull = 0; p.pullFor = 0.6; p.fishDrift = 0; p.lastPull = 0; p.leap = p.leaps = 0;
         say(p, 'Hooked! Reel!', 'go'); add(p, 'hooks'); g.event('hook', `${p.name} hooked a fish!`, p.id);
+      } else if (p.fs === 'reel' && p.leap > 0) {
+        p.leap = 0; p.prog = Math.min(0.97, p.prog + LEAP.gain); p.pullFor = 1; p.tension = Math.min(p.tension, 0.3); p.red = 0;
+        say(p, 'Great pull! Reel!', 'go'); g.event('leap-ok', '', p.id);
       } else if (p.fs === 'wait' || p.fs === 'nibble') { toCast(p, 'Too early! Cast again', 'no'); g.event('early', '', p.id); }
     } else if (msg.t === 'reel') { p.reel = clamp(num(msg.v, 0), 0, 1); p.reelAt = g.clock; p.tilt = clamp(num(msg.tilt, 0), -1, 1); }
   }
@@ -91,6 +119,12 @@ export function createOutdoors(options) {
     } else if (p.fs === 'bite' && p.ft >= FISHING.bite) { toCast(p, 'It got away! Cast again', 'no'); g.event('away', '', p.id); }
     else if (p.fs === 'reel') {
       const f = FISH[p.fish], fight = FIGHT[p.fish], reel = g.clock - p.reelAt < 0.7 ? p.reel : 0;
+      if (p.leap > 0) { // high out of the water: nothing else happens until they pull up, or too late
+        p.leap -= dt; p.slackFor = 0; p.tension = Math.max(0, p.tension - dt * 0.4); if (p.tension <= 0.4) p.red = 0;
+        if (p.leap <= 0) { p.leap = 0; p.prog = Math.max(0.05, p.prog - LEAP.loss); p.pullFor = 0.8; say(p, 'Still on! Reel!', 'go'); }
+        return;
+      }
+      if (fight.leaps && p.leaps < fight.leaps.length && p.prog >= fight.leaps[p.leaps] && !p.red) { p.leaps++; p.leap = LEAP.time; p.pull = 0; p.fishDrift = 0; say(p, 'It jumps! PULL UP!', 'bite'); g.event('leap', '', p.id); return; }
       p.pullFor -= dt;
       if (p.pullFor <= 0 && fight.pull > 0) {
         if (p.pull) { p.pull = 0; p.pullFor = fight.rest; }
@@ -120,13 +154,14 @@ export function createOutdoors(options) {
         const kg = p.fish === BOOT ? 0 : Math.round(f[1] * (0.8 + vary * 0.4) * 10) / 10;
         p.fs = 'show'; p.ft = 0; p.kg += kg; p.caught++; p.lastKg = kg; add(p, p.fish === BOOT ? 'boots' : 'fish'); most(p, 'big', kg);
         p.lastCm = Math.round(fight.cm * (0.9 + vary * 0.2));
-        p.pull = 0; p.fishDrift = 0;
+        p.pull = 0; p.fishDrift = 0; p.fresh = 0;
+        if (p.fish !== BOOT) { if (!book.has(p.id)) book.set(p.id, new Set()); const mine = book.get(p.id); if (!mine.has(p.fish)) { mine.add(p.fish); p.fresh = 1; } }
         if (p.fish === BOOT) {
           say(p, 'Stinky Old Boot!', 'junk');
           g.event('junk', p.name + ' caught a Stinky Old Boot! ' + p.lastCm + ' cm of pure smell', p.id);
         } else {
           say(p, fight.fun + '! ' + p.lastCm + ' cm', 'win');
-          g.event(p.fish === GIANT ? 'giant' : 'catch', p.name + ' caught ' + fight.fun + '! ' + p.lastCm + ' cm, ' + kg + ' kg', p.id);
+          g.event(fight.rare ? 'giant' : 'catch', p.name + ' caught ' + fight.fun + '! ' + p.lastCm + ' cm, ' + kg + ' kg', p.id);
         }
       }
     } else if (p.fs === 'show' && p.ft >= FISHING.show) toCast(p, 'Cast again!', 'go');
@@ -182,11 +217,11 @@ export function createOutdoors(options) {
   const kgText = (p) => `${(Math.round(p.kg * 10) / 10).toFixed(1)} kg`;
   g.soloScore = () => total(players[0]);
   g.show = (s) => (mode === 'fish' ? `${s.toFixed(1)} kg` : String(s));
-  g.stats = () => tallies(players, [['Fish', 'fish'], ['Biggest', (p) => (got(p, 'big') ? `${got(p, 'big').toFixed(1)} kg` : '')], ['Got away', (p) => got(p, 'hooks') - p.caught - (p.fs === 'reel' ? 1 : 0)], ['Old boots', 'boots'],
+  g.stats = () => tallies(players, [['Fish', 'fish'], ['Biggest', (p) => (got(p, 'big') ? `${got(p, 'big').toFixed(1)} kg` : '')], ['Got away', (p) => got(p, 'hooks') - p.caught - (p.fs === 'reel' ? 1 : 0)], ['Old boots', 'boots'], ['Kinds so far', (p) => (mode === 'hunt' ? '' : `${kinds(p)} of ${KINDS}`)],
     ['Shots hit', (p) => of(p.hits, p.shots)], ['Deer', 'deer'], ['Golden geese', 'goose'], ['Friends hit', (p) => p.oops]]);
   g.result = () => {
     if (g.phase !== 'over') return null;
-    if (mode === 'fish') return g.table(total, (p) => `${kgText(p)}, ${p.caught} caught`, (s) => `${s.toFixed(1)} kg`);
+    if (mode === 'fish') return g.table(total, (p) => `${kgText(p)}, ${p.caught} caught, ${kinds(p)} of ${KINDS} kinds`, (s) => `${s.toFixed(1)} kg`);
     if (mode === 'hunt') return g.table(total, (p) => `${p.huntPts} points, ${p.hits} hit`, (s) => `${s} points`);
     return g.table(total, (p) => `${kgText(p)} + ${p.huntPts} points`, (s) => `${s} points`);
   };
@@ -196,7 +231,7 @@ export function createOutdoors(options) {
     kg: players.map((p) => round(p.kg)), huntPts: players.map((p) => p.huntPts),
     fish: players.map((p) => [STATES.indexOf(p.fs), round(p.ft), p.fish, round(p.prog), round(p.tension), round(p.power), round(p.lastKg)]),
     sights: players.map((p) => [round(p.sx), round(p.sy)]),
-    fight: players.map((p) => [p.pull, round(p.fishDrift), p.pull && p.tilt * -p.pull >= 0.35 ? 1 : 0, p.lastCm]),
+    fight: players.map((p) => [p.pull, round(p.fishDrift), p.pull && p.tilt * -p.pull >= 0.35 ? 1 : 0, p.lastCm, round(p.leap)]), water, book: players.map((p) => kinds(p)), fresh: players.map((p) => p.fresh),
     prey: g.prey.map((a) => a.map((v, i) => (i >= 4 ? round(v) : v))),
     puffs: g.puffs.map((q) => [q[0], q[1], q[2], q[3], round(q[4])]),
   });
