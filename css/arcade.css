@@ -335,7 +335,7 @@ table.stats tr:not(:first-child) th { text-align:left; box-shadow:inset 6px 0 0 
 #hud :is(#corner,#end,#roomTag,.sound-button), .ac-corner, .ac-corner button { font-size:max(14px,calc(var(--hud)*.58)); }
 :is(.ac-scores,#scores)[data-many] { font-size:max(14px,calc(var(--hud)*.62)); }
 /* a light edge, so that the dark colours show on the dark panel */
-:is(.ac-scores,#scores) li::before { width:.8em; height:.8em; box-shadow:0 0 0 2px #ffffffb8; }
+:is(.ac-scores,#scores) li::before { width:.8em; height:.8em; box-shadow:0 0 0 2px #ffffffb8; } .cup-match li:not(.open)::before { box-shadow:0 0 0 2px #ffffffb8; }
 /* a clock in the middle keeps its place */
 #arcadeHud:has(.ac-clock:not([hidden])) :is(.ac-scores,.ac-title) { max-width:calc(50vw - var(--pad) - clamp(56px,10.5vh,128px)); } #arcadeHud .ac-scores { min-width:0; } .ac-scores li b { min-width:3em; }
 @media (max-width:820px) { .ac-scores li.next::after { content:none; } #arcadeHud .ac-clock { font-size:28px; } #arcadeHud:has(.ac-clock:not([hidden])) :is(.ac-scores,.ac-title) { max-width:calc(50vw - 62px); } .ac-scores li span { padding-left:8px; } }

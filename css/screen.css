@@ -176,3 +176,13 @@ body:has(#lobby:not([hidden])) #toast { left:calc(50% - 14vw); max-width:56vw; f
 @media (max-aspect-ratio:11/10) { body:has(#lobby:not([hidden])) #toast { left:50%; top:46%; max-width:92vw; } }
 @media (max-height:560px) { .ticket { font-size:13px; } .ticket strong { font-size:25px; } }
 @media (max-height:640px) { #lobby #players:has(li:nth-child(5)) { display:none; } }
+
+/* Standings: beside the ticket, never under it, and every name fits. */
+#lobby { --ticket:min(clamp(240px,25vw,440px),calc(100vh - 210px),40vw); } @media (max-height:560px) { #lobby { --ticket:min(320px,40vw); } }
+@media (min-aspect-ratio:11/10) { .dock:has(#tourPanel:not([hidden])) { right:calc(var(--ticket) + 36px); max-width:none; } }
+#tourPanel, #tourPanel:has(tr:nth-child(7)) { max-height:66vh; } #tourPanel table { font-size:clamp(14px,min(1.7vw,3.4vh),44px); line-height:1.25; } #tourPanel:has(tr:nth-child(7)) table { font-size:clamp(11px,min(1.6vw,2.8vh),36px); } @media (max-aspect-ratio:11/10) { #tourPanel table, #tourPanel:has(tr:nth-child(7)) table { font-size:clamp(14px,2.1vw,30px); } }
+#tourPanel .win td, #scores li.now { color:var(--sun); } #tourPanel tr[style] .name::before { box-shadow:0 0 0 2px #ffffffb8; }
+/* The big X has to jump out. */
+#bigX path { stroke:var(--sun); }
+#tourPanel .name { white-space:nowrap; } @media (max-height:560px) { #tourPanel :is(th,td) { padding-left:5px; padding-right:5px; } .dock:has(#tourPanel:not([hidden])) { grid-template-columns:1fr; } .dock:has(#tourPanel:not([hidden])) .row { display:none; } }
+@media (max-height:520px) { #tvMap { display:none; } }

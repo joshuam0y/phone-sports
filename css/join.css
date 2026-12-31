@@ -20,3 +20,10 @@
 @media (orientation:landscape) and (max-height:350px) { #chat #chatLog { height:16vh; } #quick button { min-height:44px; } #chatForm input, #chatForm button { min-height:46px; height:46px; } #chat { gap:8px; } }
 /* names to guess stay in one piece */
 #arcade[data-waits] #acButtons button[data-group="guess"] { font-size:clamp(16px,5.2vw,30px); } @media (orientation:landscape) { #arcade[data-waits] #acButtons button[data-group="guess"] { font-size:clamp(15px,2.6vw,28px); } }
+/* a long name takes two lines before it is cut */
+#bar #myName { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.08; }
+@media (max-width:350px) { #openVoice em { display:none; } #bar #myName { font-size:17px; } }
+#lineUp h2 { text-wrap:balance; } #lineUp > i b::before { color:var(--sun); } #lineUp > i b { background:var(--night); }
+@media (orientation:landscape) and (max-height:560px) { #slidePad #spScore { font-size:clamp(17px,3.2vw,30px); white-space:nowrap; padding:4px 8px; } }
+@media (max-width:680px) { #tourBox ol { gap:4px 10px; } #tourBox li { font-size:14px; letter-spacing:-.015em; } #tourBox { padding-left:12px; padding-right:12px; } }
+@media (orientation:landscape) and (max-width:680px) { #openVoice em { display:none; } #turnLine { font-size:24px; line-height:1.15; } }
