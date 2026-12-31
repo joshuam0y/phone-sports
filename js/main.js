@@ -1409,7 +1409,7 @@ function waitingFor(words) {
 /** The room is over: never back in by itself. */
 function roomClosed(words = 'This room closed.') {
   gone = true;
-  if (openId) { waitingFor(words); joinButton('Back to my own room'); $('help').textContent = `${words} Tap Back to my own room to find another one.`; if (game.phase !== 'lobby' || arcade.active) location.replace('./'); return; }
+  if (openId) { waitingFor(words); joinButton('Start my own room'); $('help').textContent = `${words} Tap Start my own room to find another one.`; if (game.phase !== 'lobby' || arcade.active) location.replace('./'); return; }
   waitingFor('This room closed.');
   $('roomWhose').textContent = 'Type your friend’s new code'; $('code').textContent = ''; // the old one is dead
   $('joinRoom').hidden = false; joinButton('Start my own room');

@@ -362,7 +362,7 @@ let shutSince = 0; // since when nobody is at that code
 /** The room is over: stop trying it, and ask for the new code. */
 function roomOver() {
   hangUp();
-  const was = openId; shutSince = 0; room = openId = ''; roomFromLink = false; openLook();
+  const was = openId; shutSince = 0; room = ''; openId = ''; roomFromLink = false; openLook();
   $('codeInput').value = '';
   history.replaceState(null, '', 'phone.html');
   show('home'); paintHome();
