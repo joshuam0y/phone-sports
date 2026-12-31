@@ -162,7 +162,7 @@ export const LESSONS = {
   },
   run: {
     title: 'Run and jump', view: 'back', tv: true, palm: true,
-    steps: ['Hold the phone sideways or upright, as you like.', 'Left thumb on the stick: push it up to run.', 'Right thumb on JUMP. Hold it longer to jump higher.'],
+    steps: ['Hold the phone sideways or upright, as you like.', 'Left thumb on the stick: push it where you want to go.', 'Right thumb on JUMP. Hold it longer to jump higher.'],
     frames: [
       F(0, 0, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]), F(2.4, 1, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }),
       F(4.4, 1, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35], { thumb: true }), F(5, 2, [-0.2, 1.1, 0.42], [0, 0.35, 0.94], [0, 0.94, -0.35]),

@@ -51,7 +51,8 @@ test('one game: the question, a game, a mode', () => {
   assert.equal(v.frame().cards.length, 4);
   const game = v.frame().cards[2];
   all(v, ids, 2); next(v);
-  if (!v.result) { assert.equal(v.frame().step, 'mode'); assert.equal(v.frame().sport, game); all(v, ids, 0); next(v); }
+  if (!v.result) { assert.equal(v.frame().step, sportById(game).modes.length > 1 ? 'mode' : 'option'); assert.equal(v.frame().sport, game); }
+  for (let i = 0; i < 4 && !v.result; i++) { all(v, ids, 0); next(v); }
   assert.equal(v.result.type, 'one'); assert.equal(v.result.sport, game);
   assert.ok(sportById(game).modes.some((m) => m.id === v.result.mode));
 });

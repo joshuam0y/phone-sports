@@ -35,7 +35,7 @@ export function createRaceNear({ g, lead }) {
           p.off = Math.hypot(...off) > FAR_OFF || p.r.out > 0 ? [0, 0, 0] : off;
         }
         const now = run(p, pid, until, ms), e = Math.exp(-dt / EASE); p.off = p.off.map((v) => v * e);
-        const row = g.rowOf(p.r); row[R.place] = f.r[i][R.place]; row[R.cp] = f.r[i][R.cp]; now.forEach((v, n) => { row[1 + n] = v + p.off[n]; }); p.shown = row.slice(1, 4); r[i] = row;
+        const row = g.rowOf(p.r); row[R.place] = f.r[i][R.place]; row[R.cp] = f.r[i][R.cp]; for (let n = 15; n < row.length; n++) row[n] = f.r[i][n]; now.forEach((v, n) => { row[1 + n] = v + p.off[n]; }); p.shown = row.slice(1, 4); r[i] = row;
       }
       return { ...f, t: f.t + ahead, r };
     },
