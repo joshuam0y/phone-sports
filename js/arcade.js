@@ -165,6 +165,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   sittingList.hidden = true;
   titleCard.append(sittingList);
   ui.append(veil, trackPick, replayTag, titleCard, scores, prompt, call, whoHere, time, corner, card);
+  // Whose screen this is stands on the right, under the scores, however many rows they have. Games without that list have their own place for it (arcade.css).
+  if (globalThis.ResizeObserver) new ResizeObserver(() => { whoHere.style.top = scores.offsetHeight ? `${scores.offsetTop + scores.offsetHeight + 8}px` : ''; }).observe(scores);
   $('hud').before(ui);
   replayTag.disabled = watching;
   replayTag.onclick = () => { replayTag.blur(); match?.replays?.stop(); };
