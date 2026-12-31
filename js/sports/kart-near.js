@@ -53,13 +53,15 @@ export function createKartNear({ g, lead }) {
         if (!state || until < newest.at) { k[i] = along(f.k[i], i, ahead, f.k[i][6] * DRIVE.top); p.base = null; continue; }
         const first = p.base === null;
         if (p.base !== newest.at) {
-          const was = first ? along(f.k[i], i, ahead, f.k[i][6] * DRIVE.top) : p.shown, seen = state[2];
+          const seen = state[2]; let was;
+          if (first) was = along(f.k[i], i, ahead, f.k[i][6] * DRIVE.top); // up to now nobody drove it on
+          else { drive(p, pid, until, clock); was = [kart.x, kart.y, kart.z, kart.dir].map((v, n) => v + p.off[n]); } // where the old guess would be at this very moment
           p.k = kart; p.base = newest.at;
           p.presses = p.presses.filter((q) => q.n > seen && q.at > newest.at - LOST); if (!p.presses.length) p.count = seen;
           for (const q of p.presses) q.done = false;
           while (p.steers.length > 1 && p.steers[1].at < newest.at - KEEP) p.steers.shift();
-          g.restore(i, newest.s.k[i], state); const back = p.at; p.at = newest.at;
-          drive(p, pid, first ? until : Math.max(newest.at, Math.min(until, back)), clock);
+          g.restore(i, newest.s.k[i], state); p.at = newest.at;
+          drive(p, pid, until, clock);
           const off = [kart.x, kart.y, kart.z, kart.dir].map((v, n) => was[n] - v);
           p.off = Math.hypot(off[0], off[1], off[2]) > FAR_OFF ? [0, 0, 0, 0] : off;
         }
@@ -67,7 +69,7 @@ export function createKartNear({ g, lead }) {
         const e = Math.exp(-dt / EASE), row = [...f.k[i]]; p.off = p.off.map((v) => v * e);
         g.rowOf(kart).slice(0, 11).forEach((v, n) => { row[n] = v; });
         [kart.x, kart.y, kart.z, kart.dir].forEach((v, n) => { row[n] = v + p.off[n]; });
-        k[i] = p.shown = row;
+        k[i] = row;
       }
       const things = f.things.map((t) => {
         if (t[1] !== BALL) return t;

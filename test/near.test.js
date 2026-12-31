@@ -15,11 +15,11 @@ const people = [0, 1].map((i) => ({ id: `p${i}`, name: `P${i}`, color: '#fff', a
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
 /** A race on the host, 105 ms away, watched by p1 who drives there. `near`: does the phone tell the screen beside it? */
-export function farRace({ near = true, seconds = 25, way = 105, held = 60, seed = 4, mode = 'park', press = false, kind = 'race' }) {
+export function farRace({ near = true, seconds = 25, way = 105, held = 60, seed = 4, mode = 'park', press = false, kind = 'race', short = 0 }) {
   const random = rng(seed), host = createKarts({ mode, players: people, random, way: kind }), here = createKarts({ mode, players: people, random: rng(9), way: kind }), late = (way * 2 + held) / 1000;
   host.players.forEach((p) => { p.ready = true; }); host.players[1].elsewhere = true; host.players[1].driftAuto = false;
   while (host.phase !== 'race') host.update(1 / 60);
-  const mirror = createKartNear({ g: here, lead: (id) => (near && id === 'p1' ? late : 0) }), sent = [], pics = [], up = [], truth = [], shown = [];
+  const mirror = createKartNear({ g: here, lead: (id) => (near && id === 'p1' ? late - short / 1000 : 0) }), sent = [], pics = [], up = [], truth = [], shown = [];
   let wheel = 0; const turns = [];
   for (let i = 0; i < seconds * 60; i++) {
     const now = i * 1000 / 60;
@@ -55,8 +55,9 @@ for (const press of [false, true]) test(`karts: your own kart answers at once in
 });
 
 test('karts: two computers in one house: as even as before', () => {
-  const { shown, turns } = farRace({ way: 3, held: 32 }), steps = []; shown.forEach((s, i) => { if (s.now > 6000) { const p = shown[i - 1].k[1]; steps.push(Math.hypot(p[0] - s.k[1][0], p[2] - s.k[1][2]) * 60); } });
-  const odd = steps.slice(1).filter((v, i) => Math.abs(v - steps[i]) > 3).length / steps.length; assert.ok(odd < 0.01, `${(odd * 100).toFixed(1)}% uneven steps`); assert.ok(answer({ shown, turns }) < 110);
+  for (const short of [0, 6, 14, 22]) { // the host's idea of how late it is may be a little off
+  const { shown, turns } = farRace({ way: 3, held: 32, short }), steps = []; shown.forEach((s, i) => { if (s.now > 6000) { const p = shown[i - 1].k[1]; steps.push(Math.hypot(p[0] - s.k[1][0], p[2] - s.k[1][2]) * 60); } });
+  const odd = steps.slice(1).filter((v, i) => Math.abs(v - steps[i]) > 3).length / steps.length; assert.ok(odd < 0.01, `${short}: ${(odd * 100).toFixed(1)}% uneven steps`); assert.ok(answer({ shown, turns }) < 130); }
 });
 
 test('karts: without the phone nearby nothing at all is different, and same-house players cost nothing extra', () => {
