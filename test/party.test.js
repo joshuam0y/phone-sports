@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDonkey, ANIMALS, ROUNDS, TIMES, pointsFor, wordFor } from '../js/sports/donkey-core.js';
+import { createDonkey, pickAnimals, ANIMALS, ROUNDS, TIMES, pointsFor, wordFor } from '../js/sports/donkey-core.js';
 import { createOutdoors, FISH, PREY, RIBBON, TIME, preyAt } from '../js/sports/outdoors-core.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, color: '#ff0000' }));
@@ -218,4 +218,25 @@ test('both: fishing first, then hunting, and the scores add up', () => {
   assert.ok(p.huntPts > 0);
   until(g, (q) => q.phase === 'over', TIME.both);
   assert.match(g.result().rows[0].text, /lb \+ \d+ points/);
+});
+
+test('pin the tail: the picture slides in the dark, so the same hand misses and the moved spot is a bullseye', () => {
+  for (let kind = 0; kind < ANIMALS.length; kind++) for (let seed = 1; seed < 9; seed++) {
+    const g = createDonkey({ players: people(2), random: seeded(seed), animals: [kind], slide: true }), [sx, sy] = ANIMALS[kind].spot;
+    until(g, (q) => q.phase === 'look'); assert.deepEqual(g.frame().shift, [0, 0], 'it stands still while you look');
+    until(g, (q) => q.phase === 'blind'); run(g, 0.7);
+    const [dx, dy] = g.frame().shift; assert.ok(Math.abs(dx) >= 0.19 && Math.abs(sx + dx) < 0.85 && Math.abs(sy + dy) < 0.85, 'always in reach');
+    g.input('p0', { t: 'hunt', x: sx + dx, y: sy + dy }); g.input('p1', { t: 'hunt', x: sx, y: sy });
+    assert.equal(g.players[0].roundPts, 100); assert.ok(g.players[1].roundPts < 85, `holding still is not enough: ${g.players[1].roundPts}`);
+    assert.deepEqual(g.frame().order, [1, 0], 'the best one is shown last');
+    assert.ok(Math.abs(g.frame().stuck[0][2] - sx) < 0.01, 'the tail is kept where it is on the picture');
+  }
+});
+
+test('pin the tail: three different animals, tails on both sides, and one quick peek in the dark', () => {
+  for (let seed = 1; seed < 60; seed++) { const three = pickAnimals(seeded(seed)); assert.equal(new Set(three).size, 3); assert.ok(three.every((i) => ANIMALS[i])); assert.ok(three.some((i) => ANIMALS[i].spot[0] < 0) && three.some((i) => ANIMALS[i].spot[0] > 0)); }
+  const g = createDonkey({ players: people(1), random: seeded(2), slide: true }); let on = 0, news = 0;
+  until(g, (q) => q.phase === 'blind'); const before = g.eventId;
+  while (g.phase === 'blind') { on += g.frame().peek; g.update(1 / 30); } news = g.frame().ev.filter((e) => e[0] > before && e[1] === 'peek').length;
+  assert.ok(on >= 13 && on <= 17, `about half a second: ${on}`); assert.equal(news, 1);
 });
