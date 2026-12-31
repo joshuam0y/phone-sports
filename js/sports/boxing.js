@@ -1,17 +1,28 @@
 // Boxing: three short rounds against the computer or each other. See docs/SPORTS.md.
-import { createBoxing, countAt, MODES, RIVALS } from './boxing-core.js';
+import { createBoxing, countAt, landsIn, KINDS, MODES, PUNCH, RIVALS } from './boxing-core.js';
 import { createBoxingScene } from './boxing-scene.js';
 import { createShell } from './shell.js';
+import { createArms } from './fight-near.js';
 import { withCup } from '../cup-stage.js';
 
 export const SPORTS = [{ id: 'boxing', name: 'Boxing', controller: 'box', minPlayers: 1, maxPlayers: 8, modes: MODES.map((m) => ({ ...m })) }];
 
-export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false }) {
+export function createSport({ mode, canvas, players, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, lead = () => 0 }) {
   const g = createBoxing({ mode, players, random }), view = createBoxingScene(canvas, { players: g.players, mode: g.mode, cup: Boolean(g.cup) });
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), versus = g.mode === 'versus';
   const { cup } = g;
+  // On a friend's computer: the gloves of the people who stand at it.
+  const arms = createArms({ hit: (k) => PUNCH[k].hit, lag: landsIn }), guards = new Map();
+  const near = (pid, msg) => { if (msg.t === 'guard') guards.set(pid, msg.on); else if (msg.t === 'box') arms.swing(pid, msg.punch); };
+  const ahead = (f, list, dt) => (f.ph !== 'fight' ? f : { ...f, box: f.box.map((q, i) => {
+    const pid = g.players[q[0]]?.id, late = pid ? lead(pid) : 0; if (!late) return q;
+    const can = !q[11] && q[10] < 0.2 && !f.box[1 - i][11], a = arms.show(pid, q[6] ? { kind: KINDS[q[6]], at: q[7] } : null, late, can, dt), out = [...q];
+    out[6] = a ? KINDS.indexOf(a.kind) : 0; out[7] = a ? a.at : 0;
+    if (guards.has(pid)) out[4] = guards.get(pid) && !a && q[5] > 0.05 && q[10] < 0.2 ? 1 : 0;
+    return out;
+  }) });
   const sport = createShell({
-    id: 'boxing', g, view, watching, send, toast, sound, plain: ['t', 'left'], rows: { box: 15 }, lists: ['box'], whole: true,
+    id: 'boxing', g, view, watching, send, toast, sound, plain: ['t', 'left'], rows: { box: 15 }, lists: ['box'], whole: true, near, ahead,
     react(kind, words, n) {
       if (kind === 'count') tone(n > 7 ? 520 : 390, 0.16, { type: 'square', gain: 0.07 + n * 0.006 });
       if (kind === 'ko') { for (const d of [0, 0.16, 0.32]) tone(1240, 0.7, { type: 'triangle', gain: 0.18, delay: d }); sound?.cheer?.(1); }

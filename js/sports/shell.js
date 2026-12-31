@@ -3,6 +3,7 @@
 import { Mirror } from './baseball-kit.js';
 
 const CHEERS = { gold: 0.6, perfect: 1, down: 0.9, ton: 0.9, big: 0.5, over: 1 };
+const FAR = 0.1; // seconds; on the same Wi-Fi it is a fraction of that
 const best = new Map(); // 'darts/301' -> score; lives as long as the page
 
 /** Data from another computer: plain values only, finite numbers, nothing huge. */
@@ -31,9 +32,10 @@ export function fits(raw, own, loose = {}, rows = {}) {
 /**
  * g: the match (update, input, frame, result, setConnected, players). view: the scene. react(kind, text, who): sounds.
  * plain, lists: what a watching screen glides between (see Mirror). loose, rows: see fits.
+ * near(pid, msg), ahead(frame, list, dt): on a friend's computer, what people at it do right now, and the picture with that in it (js/near.js); list: what has come from the host and is not over yet.
  * great(kind, text, who, frame): worth a replay. The scene hears 'encore' a moment later, when its last frames are on the tape.
  */
-export function createShell({ id, g, view, watching, send, toast, sound, react, tick, plain, lists = [], whole = false, loose = {}, rows = {}, great = () => false, hud, phoneState }) {
+export function createShell({ id, g, view, watching, send, toast, sound, react, tick, plain, lists = [], whole = false, loose = {}, rows = {}, great = () => false, hud, phoneState, near = null, ahead = null }) {
   const mirror = watching ? new Mirror(plain, lists, whole) : null, key = `${id}/${g.bestKey ?? g.mode}`, solo = g.players.length === 1 && !g.noBest;
   let frame = null, seen = g.joined ? g.eventId : 0, final = null, started = false, record = null, encore = 0;
   const now = () => {
@@ -56,7 +58,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
   return {
     update(dt) {
       dt = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
-      if (watching) { mirror.tick(dt); frame = mirror.now() || frame; } else { g.update(dt); frame = now(); }
+      if (watching) { mirror.tick(dt); frame = mirror.now() || frame; if (ahead) g.shown = frame = ahead(frame, mirror.list, dt); } else { g.update(dt); frame = now(); }
       for (const [n, kind, text, who] of frame.ev) if (n > seen) {
         seen = n;
         if (kind === 'feel') { const [how, say] = text.split('|'); if (!watching && find(who)) send(who, { t: 'feel', kind: how, ...(say && { say }) }); continue; }
@@ -69,6 +71,8 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
     },
     ...(g.join && { join: (player) => g.join(player), game: g }), // somebody new while it runs, see docs/SPORTS.md
     input(pid, msg, lag = 0) { if (!watching) g.input(pid, msg, Math.min(Math.max(Number(lag) || 0, 0), 0.5)); },
+    ...(near && watching && { near }),
+    setLate(pid, s, away = false) { const p = find(pid); if (p) { p.far = away && s > FAR ? Math.min(0.4, s) : 0; p.elsewhere = away; } }, // people at a friend's computer
     setConnected(pid, on) { g.setConnected(pid, on); },
     setHanded(pid, handed) { const p = find(pid); if (p) p.left = handed === 'left'; },
     hud: () => { const h = hud(frame); if (solo && frame.best >= 0 && frame.ph !== 'over') h.info += `${h.info ? ' · ' : ''}best ${g.show(frame.best)}`; return h; },
@@ -86,6 +90,7 @@ export function createShell({ id, g, view, watching, send, toast, sound, react, 
       if (!watching || !raw || !Array.isArray(raw.ev)) return;
       const s = tidy(raw);
       s.ev = s.ev.filter((e) => Array.isArray(e) && typeof e[0] === 'number' && typeof e[1] === 'string').map(([a, b, c, d]) => [a, b, typeof c === 'string' ? c : '', d ?? null]);
+      if (rows.own) s.own ??= []; // an older host does not say it
       if (!fits(s, own, loose, rows)) return;
       if ('turn' in own) s.turn = Math.max(0, Math.min(g.players.length - 1, Math.round(s.turn)));
       const last = s.ev.at(-1)?.[0] || 0;

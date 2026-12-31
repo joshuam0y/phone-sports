@@ -6,6 +6,7 @@ import { homesOf } from './voice.js';
 import { relayHost, relayJoin } from './relay.js';
 import { createFrames, createFrameReader } from './frames.js';
 import { playout } from './playout.js';
+import { createNearPhone, createNearScreen } from './near.js';
 
 const PREFIX = 'swinggolf-v1-';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
@@ -160,7 +161,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
   return { call: (id, stream, options) => (id && peer.open ? peer.call(id, stream, options) : null), close() { closed = true; clearTimeout(retry); relay?.close(); peer.destroy(); } };
 }
 
-function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
+function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall, onNear }) {
   const code = cleanCode(rawCode);
   const peer = new Peer(ICE);
   let conn;    // the way that opened first; until then nothing is sent
@@ -179,6 +180,9 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
     if (whole.t === 'snap' && Number.isFinite(whole.at)) playout.hear(whole.at, now);
     onMessage?.(whole);
   };
+  const beside = metadata.role === 'phone' ? createNearPhone((id, options) => (peer.open ? peer.connect(id, options) : null)) : null; // the friend's computer this phone stands at
+  const nearby = metadata.role === 'watcher' && onNear ? createNearScreen(onNear) : null;
+  if (nearby) peer.on('connection', (c) => { if (done || !nearby.accept(c)) c.on('open', () => c.close()); });
   const sentAt = {};
   const failed = {}; // why each way did not work out
   const finish = (reason) => {
@@ -188,6 +192,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
     clearTimeout(detour);
     link?.end();
     for (const way of [direct, around]) if (way && way !== conn) { try { way.close(); } catch { /* never opened */ } }
+    beside?.close(); nearby?.close();
     peer.destroy();
     onClose?.(reason);
   };
@@ -247,19 +252,23 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall }) {
   });
   return {
     get peer() { return peer; },
-    send(msg) { if (conn?.open) conn.send(msg); },
-    sendFast(msg) {
-      if (conn?.relayed) {
-        const now = performance.now();
-        if (conn.dataChannel.bufferedAmount > 0 || now - (sentAt[msg.t] ?? -Infinity) < RELAY_FAST_MS) return;
-        sentAt[msg.t] = now;
-        return this.send(msg);
-      }
-      if (!fastWorks || fast?.readyState !== 'open' || (!takesAll && msg.t !== 'pose' && msg.t !== 'arm')) return this.send(msg);
-      if (fast.bufferedAmount === 0) fast.send(JSON.stringify({ ...msg, n: ++count }));
-    },
+    near: (id, as) => beside?.to(id, as),
+    nearby: (as) => Boolean(nearby?.has(as)),
+    send(msg) { beside?.tell(msg); if (conn?.open) conn.send(msg); },
+    sendFast(msg) { beside?.tell(msg); quick(msg); },
     close() { finish('closed'); },
   };
+  function quick(msg) {
+    const sure = () => { if (conn?.open) conn.send(msg); };
+    if (conn?.relayed) {
+      const now = performance.now();
+      if (conn.dataChannel.bufferedAmount > 0 || now - (sentAt[msg.t] ?? -Infinity) < RELAY_FAST_MS) return;
+      sentAt[msg.t] = now;
+      return sure();
+    }
+    if (!fastWorks || fast?.readyState !== 'open' || (!takesAll && msg.t !== 'pose' && msg.t !== 'arm')) return sure();
+    if (fast.bufferedAmount === 0) fast.send(JSON.stringify({ ...msg, n: ++count }));
+  }
 }
 
 const ROUTE = 'pocket-needs-relay';

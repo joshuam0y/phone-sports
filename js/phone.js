@@ -483,6 +483,7 @@ function onMessage(msg) {
       paintVersion();
 drawIcons(document);
       break;
+    case 'near': session?.near(msg.to, msg.as); break; // the friend's computer we stand at
     case 'state': onState(msg); break;
     case 'swingAck':
       if (pending && msg.seq === pending.seq) { pending = null; clearInterval(resendTimer); }

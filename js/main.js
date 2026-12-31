@@ -24,6 +24,7 @@ import { golfPlaces, placesFrom, tourMode } from './tournament.js';
 import { throwConfetti } from './confetti.js';
 import { PLANS, createRun, createTape } from './replay.js';
 import { host, joinAsWatcher, cleanCode, randomCode } from './net.js';
+import { createSlowWatch, createSlowSign, slowWords } from './slow-sign.js';
 import { playout } from './playout.js';
 import { cleanAvatar } from './avatar.js';
 import { REACTIONS, cleanText, createLimiter, FAN } from './chat.js';
@@ -88,7 +89,7 @@ const arcade = createArcade({
   players: () => game.players,
   room: () => code || watchCode,
   leaderName: () => game.players.find((p) => p.id === leader)?.name,
-  playersHere: () => playersHere(), seenLate: (id) => seenLate(id),
+  playersHere: () => playersHere(), seenLate: (id) => seenLate(id), lead: (as) => (room?.nearby?.(as) ? lateBy[as] ?? 0 : 0),
   follow: (ids) => stands.follow(ids),
   canPick: () => game.phase === 'lobby' && !brief && !votes.on,
   onLeaveGolf() { endPractice(); range = null; swingAngle = 0; },
@@ -219,7 +220,23 @@ function findHomes() {
   if (watching || !watchers.size) { homes = watching ? homes : {}; return; }
   homes = homesFor([...phones].map(([id, p]) => ({ id, at: p.at, net: netOf(id) })), [{ key: SCREEN, net: ownNet() }, ...[...watchers].map((w) => ({ key: w.screen, net: screenNet(w) }))]);
 }
-if (!watching) setInterval(findHomes, 1000);
+const slowSign = createSlowSign(); let slowSaid = '';
+/** Who plays at a friend's computer is told where that computer is, and it hears how late the pictures are that these people see (near.js). */
+function introduce() {
+  const lists = new Map([...watchers].map((w) => [w, {}]));
+  for (const [id, p] of phones) {
+    const w = [...watchers].find((q) => q.peerId && (homes[id] ?? []).includes(q.screen) && !homes[id].includes(SCREEN)), as = party.alias(id);
+    if (w) lists.get(w)[as] = Math.round(arcade.lateBy(id) * 1000);
+    const key = w ? `${w.peerId}/${as}` : '';
+    if (key || p.near) p.link.send({ t: 'near', to: w?.peerId ?? null, as }); // said every time: a phone whose link broke tries again
+    p.near = key;
+  }
+  for (const [w, late] of lists) if (Object.keys(late).length) w.send({ t: 'late-by', late });
+  const slow = [...watchers].filter((w) => (w.slow ??= createSlowWatch()).push(w.frames.late, w.frames.heard, performance.now())).map((w) => game.players.filter((p) => homes[p.id]?.includes(w.screen)).map((p) => p.name));
+  const words = slow.length ? slowWords(slow.flat()) : '';
+  if (words !== slowSaid) { slowSaid = words; slowSign.show(words); for (const w of watchers) w.send({ t: 'slow', words }); }
+}
+if (!watching) setInterval(() => { findHomes(); introduce(); }, 1000);
 /** The players at this computer, or null when that makes no difference. */
 const stands = createWatch(), fanRow = createFanRow($('fans'), { player: (id) => game.players.find((p) => p.id === id), draw: (a) => drawAvatar(cleanAvatar(a)) });
 /** In the room while others play: sitting out, or came in later. */
@@ -1357,11 +1374,13 @@ function leaveRoom() {
   sessionStorage.removeItem(SAVE_KEY);
 }
 let leaving = false;
+let lateBy = {}; // on a friend's computer: how much later than their hand the people here see the host's picture, in seconds
 const voiceWho = new Map(); // on a friend's computer: whose voice it is, as a public id
 function watch() {
   if (gone) return;
   waitingFor('Connecting…');
-  joinAsWatcher(watchCode, {
+  room = joinAsWatcher(watchCode, {
+    onNear: (as, msg) => arcade.near(as, msg),
     screen: SCREEN,
     onCall: answerVoice,
     onOpen: () => { shut = 0; joinButton('Leave this room'); $('qr').dataset.off = 'false'; $('copyWatch').hidden = false; showRoom(watchCode); $('help').textContent = 'You’re in your friend’s room. Scan the code to play too.'; $('roomWhose').textContent = 'Your friend’s room'; },
@@ -1369,6 +1388,8 @@ function watch() {
       if (msg.t === 'closed' || msg.t === 'room') return roomClosed();
       if (msg.t === 'voice') { voiceWho.set(String(msg.id), String(msg.who ?? '')); return voiceMessage(String(msg.id), msg); }
       if ((msg.t === 'chat' || msg.t === 'react') && typeof msg.text === 'string') return showChat(msg);
+      if (msg.t === 'late-by') { lateBy = Object.fromEntries(Object.entries(msg.late ?? {}).filter(([as, ms]) => /^p[0-7]$/.test(as) && Number.isFinite(ms)).map(([as, ms]) => [as, Math.max(0, Math.min(0.5, ms / 1000))])); return; }
+      if (msg.t === 'slow') return slowSign.show(String(msg.words ?? '').slice(0, 90));
       if (msg.t === 'late') { if (ball) ball.events = [...(ball.events ?? []), ...msg.events]; return; }
       if (msg.t !== 'snap' || !Array.isArray(msg.game?.players)) return;
       const before = JSON.stringify(game);
@@ -1407,6 +1428,7 @@ function watch() {
       if (practiceChanged || aidChanged || tourChanged || briefChanged || JSON.stringify(game) !== before) paint();
     },
     onClose(reason) {
+      slowSign.show(''); lateBy = {};
       if (gone) return;
       shut = reason === 'not-found' ? shut + 1 : 0;
       if (shut > 4) return roomClosed(); // a friend who only refreshed is back long before this

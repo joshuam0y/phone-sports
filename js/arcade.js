@@ -101,7 +101,7 @@ function el(tag, className, text) {
  * canPick(): the lobby is open. onLeaveGolf(): stop the driving range. onEnd(winners): back in the lobby.
  * party: the tournament (party.js). onResult(result, seats, humanWon): a match has just been decided, on every screen.
  */
-export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, seenLate = () => 0, follow = () => null }) {
+export function createArcade({ watching, phones, players, room, sound, toast, changed, canPick, onLeaveGolf, onEnd, onResult, party, leaderName = () => null, playersHere = () => null, seenLate = () => 0, lead = () => 0, follow = () => null }) {
   const $ = (id) => document.getElementById(id);
   let menu = { sport: 'golf', mode: 'any' };
   let voted = null;       // {sport, mode, options} the group has voted for: nothing else may change it before it is played
@@ -301,6 +301,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   const here = (seat) => !seat.out && phones.has(seat.id) && players().some((p) => p.id === seat.id);
   const publicOf = (p, pid) => ({ id: pid, name: p.name, color: p.color, avatar: p.avatar, connected: true, handed: p.handed === 'left' ? 'left' : 'right' });
 
+  const aliasOf = (s) => players().find((p) => p.name === s.info.name && p.color === s.info.color)?.id;
   /** With friends at other computers: the seats (numbers) of the people at this one. Null shows everybody. */
   function seatsHere(m) {
     const mine = playersHere(), idOf = (s) => s.id ?? players().find((p) => p.name === s.info.name && p.color === s.info.color)?.id; // a friend's computer only knows public names
@@ -319,6 +320,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       ...mine.options, options: mine.options ?? {}, sportId: mine.def.id, mode: mine.mode, canvas: mine.canvas, watching, sound, toast,
       players: mine.seats.map((s) => ({ ...s.info })), started: mine.started, ...(game && { game }),
       here: () => seatsHere(mine),
+      lead(pid) { const s = watching && mine.seats.find((q) => q.pid === pid); return s ? lead(aliasOf(s)) : 0; }, // see near.js
       send(pid, msg) {
         const seat = mine.seats.find((s) => s.pid === pid);
         if (seat && !seat.out && match === mine) phones.get(seat.id)?.link.send(msg);
@@ -562,6 +564,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     return true;
   }
 
+  /** On a friend's computer: what a phone beside it did. Only the picture here uses it. */
+  function near(as, msg) {
+    if (!watching || !match?.sport?.near || match.over || match.replays?.active) return;
+    const seat = match.seats.find((s) => aliasOf(s) === as), clean = seat && (msg.t === 'button' ? cleanInput(msg, match.def.inputs, [{ id: String(msg.id).slice(0, 20) }]) : cleanInput(msg, match.def.inputs));
+    if (clean) try { match.sport.near(seat.pid, clean); } catch (err) { console.error(err); }
+  }
+
   function frame(dt) {
     if (!match?.sport) return;
     const mine = match;
@@ -574,7 +583,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
       if (!watching) {
         if ((mine.ping -= dt) <= 0) {
           mine.ping = [...mine.seats].some((s) => here(s) && !linkOf(s.id).lag.seconds) ? 0.25 : 1;
-          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id)); }
+          for (const s of mine.seats) { phones.get(s.id)?.link.send({ t: 'echo', at: performance.now() }); mine.sport.setLate?.(s.pid, lateBy(s.id), seenLate(s.id) > 0); }
         }
         if ((mine.tell -= dt) <= 0) {
           mine.tell = 0.04;
@@ -695,7 +704,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     choosing: () => Boolean(match?.choosing),
     round: () => (match?.sport && !match.over ? match.n : null),
     seatOf: (id) => match?.seats.find((s) => s.id === id)?.pid ?? null,
-    input, sync, frame, paint, stateFor, snapshot, applySnapshot,
+    input, near, lateBy, sync, frame, paint, stateFor, snapshot, applySnapshot,
     debug: () => match?.sport?.debug, // for the end-to-end tests
   };
 }

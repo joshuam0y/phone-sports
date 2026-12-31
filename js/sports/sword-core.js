@@ -199,12 +199,13 @@ export function createSword(options) {
   }
 
   // ---------- the computer ----------
+  const farOf = (foe) => players[foe?.who]?.far ?? 0; // somebody at a friend's computer sees a slash coming that much later
   function think(m, foe, dt, may) {
     const s = skill(m);
     if (m.at >= 0 || m.stun > 0) { m.guard = false; return; }
     if (m.tell > 0) { m.guard = false; if ((m.tell -= dt) <= 0) { m.tell = 0; const other = wrap(m.plan + Math.PI); strike(m, m.plan, 0.55); m.wait = between(...s.gap);
         if (s.style === 'double' && !m.again && random() < 0.55) { m.again = true; m.plan = other; m.wait = 0.1; } else m.again = false;
-      } else if (m.feint && m.tell < m.long * 0.5) { m.feint = false; m.plan = wrap(m.plan + (random() < 0.5 ? 1 : -1) * QUARTER); m.long = m.tell = FEINT; }
+      } else if (m.feint && m.tell < m.long * 0.5) { m.feint = false; m.plan = wrap(m.plan + (random() < 0.5 ? 1 : -1) * QUARTER); m.long = m.tell = FEINT + farOf(foe); }
       return;
     }
     if (m.hits >= 3) { m.hits = 0; if (random() < s.guard) { m.cover = between(0.9, 1.5); m.held = pickOf([0, QUARTER]); } }
@@ -214,10 +215,10 @@ export function createSword(options) {
     if (!foe || !may || apart(m, foe) > (BIG.includes(m.kind) ? 2.8 : 2.4)) return;
     if ((m.wait -= dt) > 0) return;
     if (m.kind !== 2 && !m.again && random() < s.guard * 0.5) { m.cover = between(0.7, 1.3); m.held = pickOf([0, QUARTER]); m.wait = 0.2; return; }
-    if (m.again) { m.long = m.tell = FOLLOW; return; } // the second cut of two
+    if (m.again) { m.long = m.tell = FOLLOW + farOf(foe); return; } // the second cut of two
     m.plan = pickOf(s.style === 'plain' || random() < 0.6 ? STRAIGHT : WAYS); m.feint = s.style === 'feint' && random() < 0.35;
     if (foe.guard && random() < s.smart) m.plan = pickOf(WAYS.filter((w) => !stops(foe.held, w)).concat(m.plan));
-    m.long = m.tell = s.tell * between(0.95, 1.1); m.guard = false; m.cover = 0;
+    m.long = m.tell = s.tell * between(0.95, 1.1) + farOf(foe); m.guard = false; m.cover = 0;
     if (m.kind === 2) m.held = m.held ? 0 : QUARTER; // comes back up the other way
   }
 

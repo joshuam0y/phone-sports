@@ -142,16 +142,17 @@ export function createFight(options) {
       if (m.tell <= 0) {
         const back = wrap(m.plan + Math.PI); m.tell = 0; strike(m, m.plan, m.fill >= 1 ? 1 : s.power); m.wind = Math.max(m.wind, 0.8); m.wait = between(...s.gap);
         if (!m.big && !m.again && /double|both/.test(s.style) && random() < 0.5) { m.again = true; m.plan = back; m.wait = 0.1; } else m.again = false;
-      } else if (m.feint && m.tell < m.long * 0.5) { m.feint = false; m.plan = wrap(m.plan + (random() < 0.5 ? 1 : -1) * Q); m.long = m.tell = SPAN.FEINT; }
+      } else if (m.feint && m.tell < m.long * 0.5) { m.feint = false; m.plan = wrap(m.plan + (random() < 0.5 ? 1 : -1) * Q); m.long = m.tell = SPAN.FEINT + (players[t.who]?.far ?? 0); }
       return;
     }
     m.cover = Math.max(0, m.cover - dt); m.guard = m.cover > 0 && m.shield > 0.05;
     if (m.guard || t.down > 0 || Math.abs(t.x - m.x) > REACH || (m.wait -= dt) > 0) return;
     if (!m.again && random() < s.guard * 0.5) { m.cover = between(0.7, 1.3); m.held = pickOf([0, Q]); m.wait = 0.2; return; }
-    if (m.again) { m.long = m.tell = SPAN.FOLLOW; return; }
+    const far = players[t.who]?.far ?? 0; // somebody at a friend's computer sees it that much later
+    if (m.again) { m.long = m.tell = SPAN.FOLLOW + far; return; }
     m.plan = pickOf(s.cuts); m.feint = /feint|both/.test(s.style) && random() < 0.4;
     if (t.guard && random() < s.smart) m.plan = pickOf(s.cuts.filter((w) => !stops(t.held, w)).concat(m.plan));
-    m.long = m.tell = m.fill >= 1 ? Math.max(1.5, s.tell * 1.4) : s.tell * between(0.95, 1.1); if (m.fill >= 1) m.feint = false; // a super hit is told for longer
+    m.long = m.tell = m.fill >= 1 ? Math.max(1.5, s.tell * 1.4) + far : s.tell * between(0.95, 1.1) + far; if (m.fill >= 1) m.feint = false; // a super hit is told for longer
   }
 
   // ---------- moving ----------

@@ -11,6 +11,8 @@ export const PUNCH = { // seconds until it lands, until the glove is back, point
   hook: { hit: 0.2, end: 0.5, hurt: 8, tire: 0.12 },
   upper: { hit: 0.24, end: 0.62, hurt: 10, tire: 0.15 },
 };
+/** How far into a punch it may start, for the way it has travelled: always a moment before it lands. */
+export const landsIn = (kind) => PUNCH[kind].hit * 0.77;
 export const KINDS = ['', 'jab', 'hook', 'upper'];
 export const RIVALS = [
   { name: 'Snoozy Stan', tell: 0.95, gap: [1.5, 2.6], hurt: 0.7, guard: 0.25, look: 0, rises: [0.75, 0.2] },
@@ -98,7 +100,7 @@ export function createBoxing(options) {
     if (f.open > 0) { f.open -= dt; return; }
     if (f.plan) { f.tell -= dt; if (f.tell <= 0) { const k = f.plan; throwPunch(f, k, 0.6); f.wait = r.gap[0] + random() * (r.gap[1] - r.gap[0]); } return; }
     f.wait -= dt;
-    if (f.wait <= 0 && !foe.down) { const k = random(); f.plan = k < 0.5 ? 'jab' : k < 0.82 ? 'hook' : 'upper'; f.tell = r.tell * (f.plan === 'jab' ? 0.9 : 1.1); g.event('tell', '', g.box.indexOf(f)); }
+    if (f.wait <= 0 && !foe.down) { const k = random(); f.plan = k < 0.5 ? 'jab' : k < 0.82 ? 'hook' : 'upper'; f.tell = r.tell * (f.plan === 'jab' ? 0.9 : 1.1) + (players[foe.who]?.far ?? 0); g.event('tell', '', g.box.indexOf(f)); }
   }
 
   /** Somebody is on the floor: the clock stands still, the referee counts, everybody else waits. */
@@ -159,7 +161,7 @@ export function createBoxing(options) {
     }
     if (f.stun > 0.2 || g.box.some((b) => b.down)) return false;
     if (f.punch && f.at < PUNCH[f.punch].end - 0.12) return false;
-    throwPunch(f, msg.punch, clamp(num(msg.power, 0.5), 0, 1), clamp(num(lag, 0), 0, 0.1));
+    throwPunch(f, msg.punch, clamp(num(msg.power, 0.5), 0, 1), clamp(num(lag, 0), 0, landsIn(msg.punch)));
     return true;
   };
   g.update = (dt) => {
