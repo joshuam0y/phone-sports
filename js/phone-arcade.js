@@ -383,6 +383,8 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   const release = document.querySelector('meta[name="version"]')?.content ?? '';
   const trackPick = make(`<section id="kartTracks" hidden aria-label="Pick a track"><h2>Pick a track</h2><div>${KART_TRACKS.map(([id, name, a, b]) => `<button type="button" data-mode="${id}"><i style="background:url('assets/tracks/${id}.jpg?v=${release}') center/cover, linear-gradient(160deg, ${b}, ${a})"><video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" src="assets/tracks/${id}.mp4?v=${release}"></video></i><b>${name}</b></button>`).join('')}</div><button type="button" id="kartTracksNext" class="big">Next</button><p id="kartTracksWait"></p></section>`);
   document.body.append(trackPick);
+  const luck = Object.assign(document.createElement('button'), { type: 'button', id: 'kartTracksLuck', textContent: 'Surprise me' }); trackPick.querySelector('div').after(luck);
+  let lucky = false; // the track stays a secret until the race
   // First what to play, then the track: one question at a time.
   const wayPick = make(`<section id="kartWays" hidden aria-label="What do we play?"><h2>What do we play?</h2><div>${KART_WAYS.map(([id, name, how]) => `<button type="button" data-way="${id}"><b>${name}</b><small>${how}</small></button>`).join('')}</div><button type="button" id="kartWaysNext" class="big">Next</button></section>`);
   document.body.append(wayPick);
@@ -410,8 +412,12 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   document.addEventListener('visibilitychange', () => showFilm(trackPick.hidden ? null : menu.mode));
   trackPick.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !state?.leading) return;
-    if (b.id === 'kartTracksNext') send({ t: 'start' });
-    else if (b.dataset.mode) { menu = cleanChoice('karts', b.dataset.mode) ?? menu; showFilm(b.dataset.mode); send({ t: 'pick', sport: 'karts', mode: b.dataset.mode }); } // the tap itself starts the film: some phones allow it no other way
+    if (b === luck) { lucky = true; paint(); }
+    else if (b.id === 'kartTracksNext') {
+      if (lucky) { const others = KART_TRACKS.map(([id]) => id).filter((id) => id !== menu.mode); send({ t: 'pick', sport: 'karts', mode: others[Math.floor(Math.random() * others.length)] }); lucky = false; }
+      send({ t: 'start' });
+    }
+    else if (b.dataset.mode) { lucky = false; menu = cleanChoice('karts', b.dataset.mode) ?? menu; showFilm(b.dataset.mode); send({ t: 'pick', sport: 'karts', mode: b.dataset.mode }); } // the tap itself starts the film: some phones allow it no other way
   });
 
   // ---------- one big picture for the party games ----------
@@ -525,10 +531,12 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     const asking = choosing && Boolean(state?.leading) && wayFor !== sport.n;
     wayPick.hidden = !asking; for (const b of wayPick.querySelectorAll('[data-way]')) b.setAttribute('aria-pressed', String(b.dataset.way === wayNow()));
     trackPick.hidden = !choosing || asking;
-    showFilm(choosing && !asking ? menu.mode : null);
+    if (!choosing) lucky = false;
+    showFilm(choosing && !asking && !lucky ? menu.mode : null);
     if (choosing) {
       const mode = menu.mode;
-      for (const b of trackPick.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !state?.leading; }
+      for (const b of trackPick.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(!lucky && b.dataset.mode === mode)); b.disabled = !state?.leading; }
+      luck.hidden = !state?.leading; luck.setAttribute('aria-pressed', String(lucky));
       trackPick.querySelector('#kartTracksNext').hidden = !state?.leading;
       trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? (wayNow() === 'prix' ? 'Tap the first track, then Next' : 'Tap a track, then Next') : (state?.leader || 'The host') + (wayNow() === 'battle' ? ' is starting a battle' : ' is picking the track');
     }
