@@ -258,7 +258,7 @@ export class MotionDetector {
       if (this.climb >= this.limits.scoop && this.scoopReady && t - (this.leapAt ?? -Infinity) > 180) { this.leap = true; this.scoopReady = this.leapReady = false; this.leapAt = t; }
       return;
     }
-    if (this.limits.airborne && t - this.firedAt < 300) return; // the end of a swing lifts the hand as well
+    if (this.limits.airborne && t - this.firedAt < 300 && (this.stroke === 'over' || this.struck)) return; // the end of a swing lifts the hand as well
     if (this.rising < 0.6) this.leapReady = true;
     if (this.rising >= this.limits.leap && t - (this.sharpAt ?? -Infinity) < 150 && this.leapReady !== false && t - (this.leapAt ?? -Infinity) > 900) { this.leap = true; this.leapReady = false; this.leapAt = t; return; }
     if (!this.limits.raise || this.stroke !== 'over') return;
@@ -320,6 +320,7 @@ export class MotionDetector {
     m.tipped = plus(m.tipped, now.pure, step);
     m.lowest = Math.min(m.lowest ?? 1, now.long[1]);
     m.arc += v * step;
+    m.rise = (m.rise ?? 0) + (now.climb ?? 0) * step;
     m.height += now.long[1] * v * step;
     m.topHeight = Math.max(m.topHeight, now.long[1]);
     m.lead = plus(m.lead.map((c) => c * 0.8), swing, 0.2); // recent direction, so that loops are followed
@@ -345,10 +346,12 @@ export class MotionDetector {
     const said = this.#message(m, top, peak);
     if (this.kind === 'racket') {
       this.ago = t - top.t; // the hit was then, not now: ms, for whoever judges its timing
-      if (this.stroke === 'serve') { // no arm going back: a scoop from the hanging arm (a jump is faster), or the other way than the swing before it
-        if (m.lowest < -0.25 && said.lift > 0.5 && peak < TUNING.scoopRate) said.go = 'low';
-        else if (this.wind && size(this.wind.axis) > 40 && dot(this.wind.axis, m.turned) < 0 && top.climb < 0) said.go = 'on';
-        else if (this.before && t - this.before.t < 1500 && dot(this.before.axis, m.turned) < 0) said.go = 'on';
+      if (this.stroke === 'serve') { // which motions are surely the hit, so that nobody waits to see whether a better one follows
+        const against = (w, arc) => Boolean(w) && size(w.axis) > arc && dot(w.axis, m.turned) < 0;
+        const turned = against(this.wind, 40) || (this.before && t - this.before.t < 1500 && against(this.before, 0)); // the other way than the arm went back
+        if ((m.lowest < -0.25 || this.raised === false) && said.lift > 0.5 && peak < TUNING.scoopRate) said.go = 'low'; // a scoop from the hanging arm; a jump is faster
+        else if (this.raised ? top.climb < -0.5 : turned && top.climb < -2.5) said.go = 'down'; // the hand was up and comes down
+        else if (turned) said.go = top.climb > 1 ? 'up' : 'on'; // up: after a dip, for a jump
         this.before = { t, axis: m.turned };
       }
     }
@@ -358,6 +361,7 @@ export class MotionDetector {
     }
     m.fired = true;
     this.firedAt = t;
+    this.struck = top.climb < -2.5; // with force from above, not a dip
     this.wind = null;
     this.idle = [];
     m.peak = peak;
@@ -367,6 +371,7 @@ export class MotionDetector {
   #endMove(t) {
     const m = this.move;
     this.move = null;
+    if (Math.abs(m.rise) > 0.08) this.raised = m.rise > 0; // is the hand up, as before an overhand serve?
     if (m.fired) {
       this.follow = { axis: m.turned, peak: m.peak, rested: false };
       this.wind = null;
@@ -382,7 +387,7 @@ export class MotionDetector {
 
   #isHit(m, rate, top) {
     const { limits, wind, follow } = this;
-    if (m.arc < (limits.arc ?? limits.minArc ?? TUNING.minArc) || top.t - this.firedAt < (limits.airborne && top.t - this.jumpedAt < 700 && rate > 600 && top.climb < 0 ? limits.airborne : limits.refractory)) return false;
+    if (m.arc < (limits.arc ?? limits.minArc ?? TUNING.minArc) || top.t - this.firedAt < (limits.airborne && rate > 600 && (this.stroke === 'serve' ? this.before && dot(this.before.axis, m.turned) < 0 : top.t - this.jumpedAt < 700 && top.climb < 0) ? limits.airborne : limits.refractory)) return false;
 
     if (limits.scoop && this.stroke === 'under' && top.climb < -0.25) return false; // the hand goes down: a dip before the scoop
     const least = this.stroke === 'under' || this.stroke === 'serve' ? limits.min * 0.7 : limits.min;
@@ -395,7 +400,7 @@ export class MotionDetector {
       need = Math.min(limits.solo, Math.max(least, wind.peak * ratio));
     }
     if (this.limits.scoop && top.t - this.jumpedAt < 1200) need = Math.min(need, TUNING.askedRate * 0.6); // in the air: any swing down is the spike
-    if (this.stroke === 'serve' && wind && dot(wind.axis, m.turned) < 0) need = Math.min(need, TUNING.askedRate * 0.6); // arm back, then forward: a serve, however gentle
+    if (this.stroke === 'serve' && (wind ?? follow) && dot((wind ?? follow).axis, m.turned) < 0) need = Math.min(need, TUNING.askedRate * 0.6); // arm back, then forward: a serve, however gentle
     // The way the ball asks for: after getting ready on that side, or resting there since the last stroke, a relaxed swing is enough.
     if (this.kind === 'racket' && this.side && this.stroke === null && (wind || follow?.rested) && m.turned[1] * this.hand * (this.side === 'fore' ? 1 : -1) > 0.35 * size(m.turned)) need = Math.min(need, TUNING.askedRate);
     if (this.kind === 'shoot' && Math.abs(m.turned[1]) > 0.75 * size(m.turned)) return false; // up and over, not round

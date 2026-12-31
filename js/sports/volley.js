@@ -1,6 +1,6 @@
 // Sand volleyball. See docs/SPORTS.md.
 import { ofHere } from '../whose.js';
-import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, paceOf, pack, unpack, wordsFor, teamName } from './volley-core.js';
+import { statsOf, MODES, RULES, createMatch, step, swing, leap, setConnected, tossing, paceOf, pack, unpack, wordsFor, teamName } from './volley-core.js';
 import { armOf } from '../arm-live.js';
 import { playout } from '../playout.js';
 import { createVolleyScene } from './volley-scene.js';
@@ -41,7 +41,7 @@ export function createSport({ mode = 'normal', canvas, players, send = () => {},
   }
   return {
     update(dt) {
-      dt = Math.min(Math.max(dt || 0, 0), 0.1); if (watching) follow(dt); else step(m, dt);
+      dt = Math.min(Math.max(dt || 0, 0), 0.1); if (watching) follow(dt); else { step(m, dt); m.tossed = tossing(m, armOf(m.players[m.server].id)); }
       for (const e of [...m.events]) if (e.id > seen) { seen = e.id; onEvent(e); }
       scene.render(dt);
     },

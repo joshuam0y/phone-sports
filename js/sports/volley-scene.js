@@ -1,6 +1,6 @@
 // Draws beach volleyball: the beach, the players, the ball and the rings that show when and where to play it.
 import * as THREE from '../../vendor/three.module.js';
-import { COURT, ballPos, paceOf, windowOf } from './volley-core.js';
+import { COURT, ballPos, serveHold, paceOf, windowOf } from './volley-core.js';
 import { VolleyPlayer } from './volley-players.js';
 import { box, soft, cyl, slab, lambert, mesh, sky, canvasTexture, textured, Crowd, stands, light } from './rally-venues.js';
 import { randomAvatar } from '../avatar.js';
@@ -58,6 +58,9 @@ function makeBall() {
   const m = new THREE.Mesh(mergeColored(parts, false), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x443f33 })); m.scale.setScalar(COURT.r * 1.12); m.castShadow = true; return m;
 }
 
+/** How far back and how high the camera is, for a picture this wide. */
+export function eyeOf(aspect) { const z = Math.max(14.6, COURT.L / 2 + 0.6 + 4.9 / (Math.tan(47 * Math.PI / 360) * aspect)); return { z, up: 4.9 * lerp(1, z / 14.6, 0.7) }; }
+
 export function createVolleyScene(canvas, match, here = () => null) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -79,7 +82,7 @@ export function createVolleyScene(canvas, match, here = () => null) {
   const verb = sprite(word('Bump', '#ffffff')); verb.visible = false; verb.scale.set(1.9, 0.475, 1);
   function pop(text, color, x, y, z) { const m = sprite(word(text, color)); m.position.set(x, y, z); m.userData.age = 0; pops.push(m); }
 
-  let frames = 0, joy = 0, close = 0, shake = 0, time = 0, dead = false; const ratio = Math.min(globalThis.devicePixelRatio || 1, 2), tuner = createSportQuality(), o = new THREE.Object3D(), last = new THREE.Vector3();
+  let frames = 0, toss = 0, joy = 0, close = 0, shake = 0, time = 0, dead = false; const ratio = Math.min(globalThis.devicePixelRatio || 1, 2), tuner = createSportQuality(), o = new THREE.Object3D(), last = new THREE.Vector3();
   const cams = [0, 1].map((team) => ({ team, cam: new THREE.PerspectiveCamera(47, 1, 0.1, 500), x: 0, first: true }));
   const sides = () => { const at = here(), ids = at && new Set([...at].map((i) => `p${i}`)), h = [0, 1].filter((t) => match.players.some((p) => p.human && p.team === t && (!ids || ids.has(p.id)))); return h.length ? h : [0]; };
   function resize() { const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720; renderer.setPixelRatio(Math.min(ratio, Math.sqrt(MAX_PIXELS / (w * h))) * tuner.value); renderer.setSize(w, h, false); }
@@ -87,13 +90,15 @@ export function createVolleyScene(canvas, match, here = () => null) {
     const s = v.team === 0 ? 1 : -1, mine = match.players.filter((p) => p.team === v.team), x = mine.reduce((a, p) => a + p.x, 0) / mine.length * 0.3;
     const low = match.phase === 'serve' && match.players[match.server].team === v.team ? 1 : 0; v.low = v.first ? low : v.low + (low - v.low) * damp(2.5, dt);
     v.x += (x - v.x) * (v.first ? 1 : damp(2, dt)); v.first = false;
-    const half = Math.tan(47 * Math.PI / 360) * aspect, z = Math.max(14.6, COURT.L / 2 + 0.6 + 4.9 / half), up = 4.9 * lerp(1, z / 14.6, 0.7);
+    const { z, up } = eyeOf(aspect);
     // A winning spike: the camera leans in on the ball while time runs slowly. A power hit gives it a small knock.
     const b = ballPos(match), jolt = Math.sin(time * 70) * shake * 0.14;
     v.cam.fov = 47 - 13 * close; v.cam.position.set(v.x, up + jolt, s * z); v.cam.lookAt(lerp(v.x * 0.5, b.x, close * 0.7), lerp(1.75 - v.low * 1.1, b.y, close * 0.4) + jolt, lerp(-s * 1.2, b.z, close * 0.6)); v.cam.near = Math.max(0.1, Math.min(z - COURT.L / 2 - 3.6, up * 1.3)); v.cam.aspect = aspect; v.cam.updateProjectionMatrix(); v.cam.updateMatrixWorld();
   }
   function drawBall(dt) {
-    const b = ballPos(match), jump = Math.hypot(b.x - last.x, b.y - last.y, b.z - last.z) > 3; last.set(b.x, b.y, b.z); ball.position.copy(last);
+    // The server's ball goes up over the head as the arm goes back, or with the jump; a computer tosses it just before it serves.
+    toss = match.phase === 'serve' ? toss + ((match.tossed ? 1 : 0) - toss) * damp(match.tossed ? 14 : 7, dt) : 0;
+    const b = match.phase === 'serve' && !match.ball ? serveHold(match, toss) : ballPos(match), jump = Math.hypot(b.x - last.x, b.y - last.y, b.z - last.z) > 3; last.set(b.x, b.y, b.z); ball.position.copy(last);
     if (match.ball && match.phase === 'rally') { ball.rotation.x += dt * 7; ball.rotation.y += dt * 3; }
     const high = clamp(b.y / 6, 0, 1); shade.position.set(b.x, 0.03, b.z); shade.scale.setScalar(lerp(1, 2, high)); shade.material.opacity = lerp(0.55, 0.3, high);
     for (let i = TR - 1; i > 0; i--) past[i].copy(past[i - 1]); past[0].copy(last); if (jump || match.phase !== 'rally') for (const p of past) p.copy(last);
@@ -125,7 +130,7 @@ export function createVolleyScene(canvas, match, here = () => null) {
     const over = match.phase === 'over', since = match.time - match.phaseAt;
     match.players.forEach((p, i) => {
       const won = over ? match.winner === p.team : match.pointTo === p.team, mood = over ? (won ? 1 : -1) : match.phase === 'point' && since > 0.45 && since < 1.7 ? (won ? 1 : -1) : 0;
-      people[i].update(p, { time: match.time, dt, contact: match.contact?.seat === i && match.contact.reach ? match.contact : null, serving: match.phase === 'serve' && match.server === i, blocking: match.phase === 'rally' && match.blocker === i, mood });
+      people[i].update(p, { time: match.time, dt, contact: match.contact?.seat === i && match.contact.reach ? match.contact : null, serving: match.phase === 'serve' && match.server === i, toss, blocking: match.phase === 'rally' && match.blocker === i, mood });
     });
   }
   const COLORS = { 'What a dig!': '#ffd23f', 'Perfect!': '#7dff8f', 'Perfect spike!': '#7dff8f', 'Spike!': '#ffd23f', 'Soft spike!': '#7fd4ff', 'Power spike!': '#ff8ac6', 'Soft serve!': '#7fd4ff', 'Good serve!': '#ffd23f', 'Power serve!': '#ff8ac6', 'Jump serve!': '#ff8ac6', 'Block!': '#ff9ad5', 'Missed it!': '#ffb14d', 'A bit late': '#ffb14d', 'A bit early': '#7fd4ff' };

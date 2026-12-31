@@ -39,7 +39,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   if (!inputs.includes(msg?.t) || !Number.isFinite(msg.power)) return null;
   const power = between(msg.power, 0, 1.1), spin = between(msg.spin, -1, 1), lift = between(msg.lift, -1, 1);
   switch (msg.t) {
-    case 'racket': return ['fore', 'back', 'over'].includes(msg.side) ? { t: 'racket', power, side: msg.side, lift, spin, ...(Number.isFinite(msg.ago) && { ago: between(msg.ago, 0, 80) }), ...(['low', 'on'].includes(msg.go) && { go: msg.go }) } : null;
+    case 'racket': return ['fore', 'back', 'over'].includes(msg.side) ? { t: 'racket', power, side: msg.side, lift, spin, ...(Number.isFinite(msg.ago) && { ago: between(msg.ago, 0, 80) }), ...(['low', 'on', 'down', 'up'].includes(msg.go) && { go: msg.go }) } : null;
     case 'bat': return { t: 'bat', power, lift };
     case 'throw': return { t: 'throw', power, spin, ...(Number.isFinite(msg.x) && Number.isFinite(msg.y) && { x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) }) };
     case 'bowl': return { t: 'bowl', power, spin, angle: between(msg.angle, -1, 1) };
