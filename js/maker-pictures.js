@@ -1,6 +1,6 @@
-// The character maker's choices as pictures: the person themselves with each hat, haircut or pair of shoes. A few at a time, "More" shows the next ones.
+// The character maker's choices as pictures: the person themselves with each hat, haircut or pair of shoes. Two rows at a time; Back and More under them turn the page.
 // The 3D preview draws them one after another, so the phone never stops for it. Without 3D there are words, as before.
-const EACH = 5; // how many next to "More": two rows, so nobody has to scroll to find it
+const EACH = 6; // two rows, so nobody has to scroll to find Back and More
 const BARE = ['hair', 'hat', 'top', 'bottom', 'shoes', 'extra', 'glasses', 'beard']; // shown without the costume
 
 export function createPictures({ avatar, preview, color }) {
@@ -24,7 +24,7 @@ export function createPictures({ avatar, preview, color }) {
   }
   /** box: an empty group element. Fills it with the options of one part. */
   function fill(box, part, options, { head }) {
-    const size = EACH, all = options.length <= size + 1, pages = all ? 1 : Math.ceil(options.length / size);
+    const size = EACH, all = options.length <= size, pages = all ? 1 : Math.ceil(options.length / size);
     page[part] ??= Math.floor(Math.max(0, options.indexOf(avatar()[part])) / size);
     const paint = () => {
       const from = all ? 0 : page[part] % pages * size, list = all ? options : options.slice(from, from + size);
@@ -34,8 +34,11 @@ export function createPictures({ avatar, preview, color }) {
         shown.add({ canvas, part, option }); return b;
       });
       if (!all) {
-        const more = Object.assign(document.createElement('button'), { type: 'button', className: 'more', textContent: 'More' }), small = Object.assign(document.createElement('small'), { textContent: `${page[part] % pages + 1} of ${pages}` });
-        more.append(small); more.onclick = (e) => { e.stopPropagation(); page[part] = (page[part] + 1) % pages; paint(); box.querySelector('.more')?.focus({ preventScroll: true }); }; tiles.push(more);
+        const at = page[part] % pages, turn = (text, to) => {
+          const b = Object.assign(document.createElement('button'), { type: 'button', className: 'more', textContent: text, disabled: to < 0 || to >= pages });
+          b.onclick = (e) => { e.stopPropagation(); page[part] = to; paint(); (box.querySelector(`.more:${to > at ? 'last' : 'first'}-of-type:not(:disabled)`) ?? box.querySelector('.more:not(:disabled)'))?.focus({ preventScroll: true }); }; return b;
+        };
+        const nav = Object.assign(document.createElement('div'), { className: 'pages' }); nav.append(turn('‹ Back', at - 1), Object.assign(document.createElement('small'), { textContent: `${at + 1} of ${pages}` }), turn('More ›', at + 1)); tiles.push(nav);
       }
       box.replaceChildren(...(head ? [head] : []), ...tiles); requestAnimationFrame(refresh);
     };

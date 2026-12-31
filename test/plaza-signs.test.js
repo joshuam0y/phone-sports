@@ -103,3 +103,8 @@ test('the signs of single games stand up only where somebody is, and the big sig
   for (const b of sports.boards) assert.equal(b.up, b.hood === 'beach' ? 1 : 0, b.id);
   for (const b of hoods.boards) assert.equal(b.visible, b.userData.id !== 'beach', b.name);
 });
+
+test('seen from the fountain, no big sign stands in front of another', () => {
+  const seen = HOOD_GATES.map(([id, x, z]) => ({ id, at: x / (22 - z), half: HOOD_SIGN.w / 2 / (22 - z) })).sort((a, b) => a.at - b.at);
+  seen.slice(1).forEach((s, i) => assert.ok(s.at - s.half > seen[i].at + seen[i].half, `${s.id} and ${seen[i].id}`));
+});
