@@ -204,23 +204,22 @@ test('volleyball: taking the arm back is not the serve, and a flick up first mak
   assert.equal(V.swing(jump, 'p0', { power: 0.9, lift: 0.8 }), 'serve'); assert.equal(last(jump).label, 'Jump serve!'); assert.ok(Math.hypot(jump.ball.vx, jump.ball.vz) > Math.hypot(plain.ball.vx, plain.ball.vz) * 1.1);
 });
 
-test('volleyball: slow motion only for a winning spike of a person, and only for a moment', () => {
-  let winners = 0, longest = 0;
+test('volleyball: time never slows down in play, and only a few winning spikes of a person are worth a replay', () => {
+  let points = 0, shown = 0, most = 0;
   for (let s = 1; s <= 12; s++) {
-    let slow = 0, was = false, by = null;
+    let was = null, here = 0, seen = 0;
     play({ seed: s, each: (m) => {
-      const on = V.paceOf(m) < 1; if (on) { slow++; by = m.events.filter((e) => e.type === 'hit').at(-1); }
-      if (was && !on) { const e = m.events.filter((x) => x.type === 'point').at(-1); winners++; longest = Math.max(longest, slow / 60); slow = 0; assert.equal(e.reason, 'Winning spike!'); assert.equal(by.kind, 'spike'); assert.ok(m.players[by.seat].human && e.team === m.players[by.seat].team); }
-      was = on;
+      if (was !== null) assert.ok(Math.abs(m.time - was - 1 / 60) < 1e-6, `${m.time - was}`);
+      was = m.time;
+      for (const e of m.events) if (e.id > seen) {
+        seen = e.id; if (e.type === 'point') points++;
+        if (!V.worthReplay(m, e)) continue;
+        here++; assert.equal(e.reason, 'Winning spike!'); assert.ok(m.players.some((p) => p.human && p.team === e.team));
+      }
     } });
+    shown += here; most = Math.max(most, here);
   }
-  assert.ok(winners > 10, `${winners}`); assert.ok(longest <= 1.05, `${longest} s`);
-});
-
-test('volleyball: a friend\'s screen slows down with the host and shows the same ball', () => {
-  let shown = 0; const copy = V.createMatch({ mode: 'normal', players: people(1) });
-  play({ seed: 2, each: (m) => { if (V.paceOf(m) === 1) return; const s = JSON.parse(JSON.stringify(V.pack(m))); copy.time = s.t; V.unpack(copy, s); assert.equal(V.paceOf(copy), V.paceOf(m)); shown++; } });
-  assert.ok(shown > 5);
+  assert.ok(shown >= 3 && shown < points / 3, `${shown} of ${points}`); assert.ok(most <= 5, `${most} in one match`);
 });
 
 test('volleyball: easy, normal and hard are clearly different', () => {

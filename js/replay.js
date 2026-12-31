@@ -93,7 +93,7 @@ export function createRun(plan, anchor, tape, pause = PAUSE, moment = anchor) {
 export function attachReplays({ sport, module, file, sound }) {
   const plan = module?.replay ?? PLANS[file], view = sport.view;
   if (!plan || typeof view?.event !== 'function' || typeof view.render !== 'function') return null;
-  const state = file === 'rally' ? sport.debug : null; // rally draws straight from its match
+  const state = file === 'rally' || plan.state ? sport.debug : null; // these draw straight from their match
   // What never changes, and the match's own list of events (a stroke has one too, and that is needed).
   const drop = function (key, v) { return ['c', 'avatar', 'random'].includes(key) || (key === 'events' && this === state) || v === Infinity ? undefined : v; };
   const tape = createTape(), draw = view.render, tell = view.event, stage = view.stage, shoot = stage?.shot;

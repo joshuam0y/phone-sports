@@ -896,7 +896,7 @@ function paintSitOutNotice() {
 // Lining up phones: every computer shows its own X, for the people who sit at it.
 const liningUp = new Map(); // player -> until when, should their phone be gone
 let linesSeen = []; // on a friend's computer: who, from the host
-const bigX = Object.assign(document.createElement('div'), { id: 'bigX', hidden: true, innerHTML: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 18 82 82M82 18 18 82"/></svg>' });
+const bigX = Object.assign(document.createElement('div'), { id: 'bigX', hidden: true, innerHTML: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 18 82 82M82 18 18 82"/></svg><b>Point your phone here</b>' });
 document.body.append(bigX);
 function paintX() {
   for (const [id, until] of liningUp) if (performance.now() > until) liningUp.delete(id);

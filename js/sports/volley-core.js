@@ -21,8 +21,6 @@ const MATE = { run: 1, err: 0.02, dig: 0.4, power: 0.6, jump: 0.7, block: 0.1, c
 /** How hard a swing was, in three steps that the screen, the phone and the ball all agree on. */
 export const stepOf = (power) => (power < 0.5 ? 'soft' : power < 0.8 ? 'normal' : 'hard');
 const SPIKES = { soft: 'Soft spike!', normal: 'Spike!', hard: 'Power spike!' }, SERVES = { soft: 'Soft serve!', normal: 'Good serve!', hard: 'Power serve!' };
-/** A spike of a person that nobody can reach any more: its last moments run this slowly, for this long before it lands. */
-const WINNER = { pace: 0.3, last: 0.27 };
 /** Heights where the ball is played. */
 const HIGH = { bump: 1.0, set: 2.1, spike: 2.95 };
 /** A person whose ball is just out of reach dives for it: this much later in time still counts, this much faster on the way, and the ball is taken this low. */
@@ -310,10 +308,12 @@ function play(m) {
 }
 
 export function step(m, dt) {
-  for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 60) tick(m, Math.min(left, 1 / 60) * paceOf(m));
+  for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 60) tick(m, Math.min(left, 1 / 60));
 }
-/** How fast time runs: slower just before a person's winning spike lands. Watching screens work it out from the same ball. */
-export function paceOf(m) { const b = m.ball; return m.phase === 'rally' && b?.win && m.time - b.t0 > b.end - WINNER.last ? WINNER.pace : 1; }
+/** Is a person's winning spike about to land? The camera leans in then; time itself never slows down. */
+export function winning(m) { const b = m.ball; return m.phase === 'rally' && Boolean(b?.win) && m.time - b.t0 > b.end - 0.27; }
+/** Now and then a point is worth a replay: a person's winning spike that ends the match, or on every third point. The same on every screen. */
+export const worthReplay = (m, e) => e.type === 'point' && Boolean(m.ball?.win) && (Boolean(e.over) || (m.score[0] + m.score[1]) % 3 === 0);
 /** Over the net, past the block, and nobody there who gets it? Then it is won. */
 function won(m, b) {
   const k = m.contact, p = k && m.players[k.seat];

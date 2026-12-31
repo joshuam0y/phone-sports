@@ -188,3 +188,8 @@ body:has(#lobby:not([hidden])) #toast { left:calc(50% - 14vw); max-width:56vw; f
 @media (max-height:520px) { #tvMap { display:none; } }
 /* Somebody at this screen tries a move: it is shown large, and nothing else has to be read. */
 .rc-now { display:none; } .rc-now small { display:block; } .rc-now b { display:block; font-size:clamp(34px,5.2vw,84px); line-height:1; letter-spacing:-.02em; } #briefing[data-try] .rc-now { display:block; } #briefing[data-try] .rc-words > :not(.rc-now,.rc-who,.rc-left) { display:none; } #briefing[data-try] .rc-press { display:none; }
+#bigX b { position:absolute; left:50%; top:calc(100% + 4.5vh); transform:translateX(-50%); padding:.25em .7em .3em; border-radius:99px; white-space:nowrap; font:900 clamp(24px,min(6.4vh,5vw),84px)/1.1 var(--display); color:#fff; background:#2b1b4d; box-shadow:0 0 0 .4vh #8ffbf3; }
+/* Once somebody is in, the code makes room for the park. It stays big enough to scan from a few steps away. */
+@media (min-width:900px) and (min-height:561px) { #lobby:has(#players li) { --ticket:min(clamp(200px,17vw,320px),calc(100vh - 210px)); } #lobby:has(#players li) .ticket { width:var(--ticket); padding:10px; } #lobby:has(#players li) .ticket button { width:100%; } }
+/* While lining up only the X matters. */
+#bigX::before { content:""; position:absolute; z-index:-1; left:50%; top:50%; width:200vw; height:200vh; transform:translate(-50%,-50%); background:#1a1238d9; }

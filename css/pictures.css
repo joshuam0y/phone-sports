@@ -25,9 +25,16 @@
 #choices .pictures { --pic:clamp(48px,10.6dvh,112px); } #choices .pictures canvas { display:block; flex:none; width:var(--pic); height:var(--pic); max-width:100%; object-fit:contain; } #choices .pictures span { min-height:1.1em; }
 #choices .pages { grid-column:1/-1; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:12px; } #choices .pages small { font-size:15px; } #choices .pages .more { min-height:46px; justify-content:center; font-size:18px; } #choices .pages .more:disabled { visibility:hidden; }
 #maker[data-pictures] #choices { height:auto; max-height:56dvh; min-height:min(40dvh,330px); } #maker[data-pictures] #stage { min-height:14dvh; }
-@media (orientation:landscape) and (max-height:520px) { #maker[data-pictures] #choices { height:auto; max-height:none; min-height:0; } #choices .pictures { --pic:clamp(34px,13dvh,72px); grid-template-columns:repeat(6,1fr); gap:6px; } #choices .pictures h3 { display:none; } #choices .pictures button { font-size:12px; padding:2px 2px 4px; } #choices .pages .more { min-height:34px; font-size:14px; } }
+@media (orientation:landscape) and (max-height:520px) { #maker[data-pictures] #choices { height:auto; max-height:none; min-height:0; } #choices .pictures { --pic:clamp(34px,10.5dvh,72px); grid-template-columns:repeat(6,1fr); gap:6px; } #choices .pictures h3 { display:none; } #choices .pictures button { font-size:12px; padding:2px 2px 4px; } #choices .pages .more { min-height:34px; font-size:14px; } }
 /* The word on the jump button is big; the little person above it shows what it does. */
 #jump { align-content:center; gap:1px; } #jump svg { width:42%; height:42%; margin-top:-8%; } #jump b { font-size:clamp(17px,calc(var(--stick)*.125),27px); line-height:1; letter-spacing:.03em; }
 /* How to hold it, on the button that aims. */
 #acHold > i { display:none; } #acHold:is([data-kind=dart],[data-kind=bow]):not([hidden]) { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; } #acHold[data-kind=dart] > i, #acHold[data-kind=bow] > i { display:block; order:-1; width:min(26vw,15svh); height:min(26vw,15svh); } #acHold > i svg { display:block; width:100%; height:100%; }
 @media (orientation:landscape) and (max-height:480px) { #acHold[data-kind] > i { display:none; } }
+/* Lining up: big words, a drawing of how, and the ring that fills while it is held still. */
+#lineUp { gap:18px; } #lineUp h2 { font-size:clamp(32px,min(10vw,9dvh),52px); } #lineUp p { margin:0; min-height:2.5em; font-size:clamp(17px,min(5vw,4dvh),24px); line-height:1.25; text-wrap:balance; }
+.line-how svg { display:block; width:min(66vw,40dvh); height:auto; margin:auto; } .line-how .phone { animation:line-aim 1.8s ease-in-out infinite; transform-origin:100px 164px; } .line-how .ray { animation:line-ray .7s linear infinite; }
+@keyframes line-aim { 50% { transform:translateY(-5px); } } @keyframes line-ray { to { stroke-dashoffset:-12; } }
+#lineUp:not([data-aim=true],[data-done=true]) > i, #lineUp:is([data-aim=true],[data-done=true]) > .line-how { display:none; }
+@media (orientation:landscape) and (max-height:520px) { #lineUp { display:grid; grid-template-columns:auto 1fr; gap:6px 28px; align-content:center; } #lineUp[hidden] { display:none; } #lineUp > i, .line-how { grid-row:1/4; align-self:center; } .line-how svg { width:min(38vw,86dvh); } #lineUp > i { width:min(34vw,64dvh); } #lineUp h2 { align-self:end; } }
+@media (prefers-reduced-motion:reduce) { .line-how * { animation:none !important; } }

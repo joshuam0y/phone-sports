@@ -16,10 +16,10 @@ export function signAngle(x, z, camera) {
   return Math.abs(dx) + Math.abs(dz) < 1e-6 ? 0 : Math.atan2(dx, dz);
 }
 
-/** How much bigger a board gets when the camera is far away, so it can still be read. */
+/** How much bigger a board gets when the camera is far away, so it can still be read, and how much smaller close by, so it hides nobody. */
 export function signScale(x, z, camera) {
   const d = Math.hypot(camera.x - x, (camera.y ?? 18) - 3, camera.z - z);
-  return Math.min(1.55, Math.max(1, d / 46));
+  return Math.min(1.55, d > 46 ? d / 46 : Math.max(0.6, Math.min(1, d / 27)));
 }
 
 export const AREA_COLOR = { beach: '#0f8f96', aim: '#7a4fd0', party: '#d8447f', ball: '#e0703f' };
@@ -113,11 +113,16 @@ export function buildSigns(spots) {
   const m = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide }); m.userData.textures = [texture];
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'park-sport-signs';
+  // The posts go down into the ground with their boards.
+  const poles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: WOOD }), Math.max(1, boards.length)), pole = new THREE.Object3D();
+  poles.name = 'park-sport-posts'; poles.count = boards.length; poles.frustumCulled = false; mesh.add(poles);
+  const plant = () => { boards.forEach((b, i) => { pole.position.set(b.x, 0, b.z); pole.scale.set(0.26, Math.max(0.001, (SPORT_SIGN.bottom + 0.2) * b.up), 0.26); pole.updateMatrix(); poles.setMatrixAt(i, pole.matrix); }); poles.instanceMatrix.needsUpdate = true; };
   let lastX = NaN, lastY = NaN, lastZ = NaN;
   /** near: the areas somebody is close to (null: all). The signs of the others fold away, so the park stays easy to read. */
   function update(camera, near = null, dt = 1) {
     let moving = false;
     for (const b of boards) { const to = !near || near.includes(b.hood) ? 1 : 0, was = b.up; b.up = to > was ? Math.min(to, was + dt * 3) : Math.max(to, was - dt * 3); moving ||= b.up !== was; }
+    if (moving || Number.isNaN(lastX)) plant();
     if (!moving && camera.x === lastX && camera.z === lastZ && camera.y === lastY) return;
     lastX = camera.x; lastY = camera.y; lastZ = camera.z;
     for (const b of boards) {
@@ -163,13 +168,13 @@ export function buildHoodSigns(spots = []) {
     board.position.set(x, bottom + h / 2, z);
     board.rotation.set(0, signAngle(x, z, USUAL_CAMERA), 0);
     board.userData = { id, up: 1 }; group.add(board); boards.push(board);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, bottom + 0.2, 0.32), new THREE.MeshLambertMaterial({ color: WOOD }));
-    post.position.set(x, (bottom + 0.2) / 2, z); group.add(post);
+    const post = board.userData.post = new THREE.Mesh(new THREE.BoxGeometry(0.32, bottom + 0.2, 0.32), new THREE.MeshLambertMaterial({ color: WOOD }));
+    post.geometry.translate(0, (bottom + 0.2) / 2, 0); post.position.set(x, 0, z); group.add(post);
   }
   /** near: the areas somebody is in. Their big sign has done its job and folds away, so nobody walks behind it. */
   const update = (camera, near = [], dt = 1) => {
     for (const board of boards) {
-      const u = board.userData, to = near.includes(u.id) ? 0 : 1; u.up = to > u.up ? Math.min(to, u.up + dt * 3) : Math.max(to, u.up - dt * 3); board.visible = u.up > 0.01;
+      const u = board.userData, to = near.includes(u.id) ? 0 : 1; u.up = to > u.up ? Math.min(to, u.up + dt * 3) : Math.max(to, u.up - dt * 3); board.visible = u.up > 0.01; u.post.scale.y = Math.max(0.001, u.up);
       const { x, z } = board.position, big = Math.max(0.01, signScale(x, z, camera) * u.up * u.up * (3 - 2 * u.up));
       board.rotation.set(0, signAngle(x, z, camera), 0); board.scale.setScalar(big); board.position.y = HOOD_SIGN.bottom + HOOD_SIGN.h / 2 * big;
     }
