@@ -187,7 +187,7 @@ export function createOutdoorsScene(canvas, { players, water = 0 }) {
         if (state === 'show') {
           d = kind === BOOT
             ? { first: info.fun + '!', second: cm + ' cm. Phew, stinky!', catch: true }
-            : { first: (info.rare ? 'RARE! ' : '') + info.fun + '!', second: s[6] + ' kg  ·  ' + (f.fresh?.[i] ? 'New! ' : '') + (f.book?.[i] ?? 0) + ' of ' + KINDS + ' kinds', catch: true, rare: info.rare };
+            : { first: (info.rare ? 'RARE! ' : '') + info.fun + '!', second: s[6] + ' kg  ·  ' + (f.fresh?.[i] ? 'New! ' : '') + (f.book?.[i] ?? 0) + ' of ' + KINDS + (n > 2 ? '' : ' kinds'), catch: true, rare: info.rare };
         } else if (leap > 0) {
           d = { first: 'PULL UP!', second: 'It jumps!', leap: true };
         } else if (s[4] >= 0.72) {
