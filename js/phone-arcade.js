@@ -235,7 +235,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   }
 
   // Lining up, once a visit (line-up.js): what is remembered is the middle for everything that points.
-  let liner = null, voteLiner = null, lineAt = 0, lines = 0, lined = null, asked = false, linedFor = 0, wandered = 0;
+  let liner = null, voteLiner = null, lineAt = 0, lines = 0, lined = null, asked = false, linedFor = 0, linedGame = 0, fresh = false, wandered = 0;
   const newLiner = () => { liner = createDetector({ kind: 'hunt', sport: 'hunting', handed: hand, strength: 1 }); };
   const lineUp = createLineUp({
     make, tell: (on) => send({ t: 'line', on }),
@@ -477,8 +477,10 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     if (state) lesson.follow(state.phase === 'lobby' ? state.brief : null, { leading: state.leading, hand });
     if (state?.phase === 'lobby') { // before every game, and before the first vote of a visit
       const b = state.brief, soon = b?.x && !b.done && linedFor !== b.n && !['steer', 'slide'].includes(sportById(b.sport)?.inputs[0]); // a kart finds its middle in the countdown, a paddle has none
-      if (soon) { linedFor = b.n; startLine(); } else if (!asked && vote.pointing) startLine();
+      if (soon) { linedFor = b.n; fresh = true; startLine(); } else if (!asked && vote.pointing) startLine();
     }
+    // Started again, or came in while it runs: there was no screen before it, so now.
+    if (sport && !sport.over && !sport.choosing && play && !state?.sitting && linedGame !== sport.n) { linedGame = sport.n; const kind = sportById(sport.id)?.inputs[0]; if (!fresh && !['steer', 'slide'].includes(kind)) startLine(); fresh = false; }
     paintHands();
     pad.paint(sport && !sport.over ? play : null, driving());
     const choosing = Boolean(sport?.choosing);
