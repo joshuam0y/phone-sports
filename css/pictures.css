@@ -27,3 +27,6 @@
 @media (orientation:landscape) and (max-height:520px) { #maker[data-pictures] #choices { height:auto; } #choices .pictures { grid-template-columns:repeat(6,1fr); gap:6px; } #choices .pictures h3 { display:none; } #choices .pictures button { font-size:12px; padding:2px 2px 4px; } #choices .pictures .more { font-size:14px; } }
 /* The word on the jump button is big; the little person above it shows what it does. */
 #jump { align-content:center; gap:1px; } #jump svg { width:42%; height:42%; margin-top:-8%; } #jump b { font-size:clamp(17px,calc(var(--stick)*.125),27px); line-height:1; letter-spacing:.03em; }
+/* How to hold it, on the button that aims. */
+#acHold > i { display:none; } #acHold:is([data-kind=dart],[data-kind=bow]):not([hidden]) { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; } #acHold[data-kind=dart] > i, #acHold[data-kind=bow] > i { display:block; order:-1; width:min(26vw,15svh); height:min(26vw,15svh); } #acHold > i svg { display:block; width:100%; height:100%; }
+@media (orientation:landscape) and (max-height:480px) { #acHold[data-kind] > i { display:none; } }

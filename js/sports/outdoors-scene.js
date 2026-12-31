@@ -126,7 +126,7 @@ export function createOutdoorsScene(canvas, { players, water = 0 }) {
     lakeside.update(st.time, dt);
     players.forEach((p, i) => {
       const s = f.fish?.[i] ?? [0, 0, -1, 0, 0, 0.5, 0], state = STATES[s[0]] ?? 'cast', x = seat(i);
-      const [pull, drift, holding, , leap] = f.fight?.[i] ?? [0, 0, 0, 0, 0];
+      const [pull, drift, holding, , leap, tilt = 0] = f.fight?.[i] ?? [0, 0, 0, 0, 0, 0];
       const kind = Math.max(0, s[2]), info = FIGHT[kind];
       const dist = 2.2 + s[5] * 3.2, z = 2.2 - dist;
       const fl = floats[i];
@@ -138,7 +138,7 @@ export function createOutdoorsScene(canvas, { players, water = 0 }) {
       const fx = x + (state === 'reel' ? drift * (n > 2 ? 0.32 : 0.8) : 0);
       fl.position.set(fx, y, z + (state === 'reel' ? s[3] : 0) * (dist - 1.2));
       lines[i].material.color.set(state === 'reel' && s[4] > 0.72 ? '#ff3030' : '#ffffff');
-      rods[i].rotation.z = state === 'reel' ? -drift * 0.25 : 0;
+      rods[i].rotation.z = ['wait', 'nibble', 'bite', 'reel'].includes(state) ? -tilt * 0.42 : 0; // it leans the way the phone does
       rods[i].rotation.x = state === 'reel' ? -0.75 - s[4] * 0.45 : state === 'fly' ? -1.25 + Math.min(1, s[1] / 0.8) * 0.35 : state === 'bite' ? -0.9 + Math.sin(st.time * 22) * 0.05 : -0.9 + Math.sin(st.time * 1.4 + i) * 0.02;
       const tip = new THREE.Vector3(0, ROD, 0).applyEuler(rods[i].rotation).add(rods[i].position);
       const end = fl.visible ? fl.position : tip.clone().add(new THREE.Vector3(0, -0.7, 0)), mid = tip.clone().lerp(end, 0.5); mid.y -= state === 'reel' ? 0 : 0.35; // a loose line hangs a little

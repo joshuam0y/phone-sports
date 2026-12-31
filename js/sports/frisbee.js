@@ -27,13 +27,13 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       title: course ? `Hole ${f.stage + 1} of ${g.stages}` : `Round ${f.stage + 1} of ${g.stages}`, info: course ? `Fewest throws wins · ${windWords(f.wind)}` : STAGES[f.stage]?.name ?? '',
       ...(!course && f.ph !== 'over' && { clock: f.left }),
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: course ? `${count(f.score[i])}${f.holed[i] ? ' ✓' : ''}` : String(f.score[i]), active: false, off: !f.on[i] })),
-      prompt: f.ph === 'intro' && course ? HOLES[f.stage]?.hint ?? '' : f.ph === 'play' && f.stage === 0 && f.aims.some((a) => a[2]) ? 'Tilt to bend the line, then flick sideways' : '',
+      prompt: f.ph === 'intro' && course ? HOLES[f.stage]?.hint ?? '' : f.ph === 'play' && f.stage === 0 && f.aims.some((a) => a[2]) ? 'Tip your phone to a side to bend the line, then flick sideways' : '',
     }),
     phoneState(p) {
       const ready = g.ready(p), status = course ? count(p.score) : `${p.score} points`, wind = course && Math.abs(g.wind) >= 0.15 ? `. ${windWords(g.wind)}` : '';
       const show = (big, small, icon = 'disc') => ({ yourTurn: ready, detect: 'disc', status, prompt: big, pad: { icon, big, small, color: p.color } });
-      if (g.phase === 'intro') return show('Get ready', course ? HOLES[g.stage].hint : STAGES[g.stage].name);
-      if (ready) return show('Flick!', `Tilt to bend your line${wind}`);
+      if (g.phase === 'intro') return show('Get ready', 'Hold it flat, like a plate', 'flat');
+      if (ready) return show('Flick!', `Tip it to a side: your line bends that way${wind}`);
       if (course && p.holed) return show('In!', `${count(p.card[g.stage])} on this hole`, 'star');
       if (g.phase === 'play') return show('Fly!', 'Watch the big screen');
       return show('Wait…', 'Watch the big screen');

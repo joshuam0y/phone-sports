@@ -30,7 +30,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       const mine = p === g.current, status = `${p.score} points · ${windy(g.wind)}`;
       if (!mine) return { prompt: `${g.current.name} is shooting`, status };
       const ready = g.phase === 'ready';
-      return { yourTurn: ready, detect: 'bow', status, prompt: ready ? 'Hold, tilt to aim, let go' : g.phase === 'intro' ? 'You are up' : g.phase === 'land' ? g.note : 'Flying' };
+      return { yourTurn: ready, detect: 'bow', status, prompt: ready ? 'Hold, point, let go' : g.phase === 'intro' ? 'You are up' : g.phase === 'land' ? g.note : 'Flying' };
     },
   });
 }

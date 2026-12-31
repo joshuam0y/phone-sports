@@ -198,6 +198,7 @@ export class PitchDetector extends MotionDetector {
     this.shown = { x: 0, y: 0 }; this.recent = []; this.away = false; this.calmFrom = null; this.thrown = false; this.round = 0;
   }
   set lined(v) { this.finger.lined = v; }
+  get pointer() { return this.finger.pointer; }
   expect(word) { if (typeof word === 'string' && word.startsWith('centre') && word !== this.middle) { this.middle = word; this.finger.expect(word); this.shown = { x: 0, y: 0 }; this.recent = []; } }
   push(sample) { this.finger.push(sample); return super.push(sample); }
   handle(now) {
