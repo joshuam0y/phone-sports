@@ -253,7 +253,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     paintStats(statsTable, stats, (id) => match.seats.find((s) => s.pid === id)?.info);
     const rival = beatenBy(result);
     cardTitle.textContent = rival && !watching && !result.headline ? `You lost to ${rival}` : result.title;
-    cardWait.textContent = `${leaderName() ?? 'The host'} goes on, on the phone`;
+    cardWait.textContent = `${leaderName() ?? 'The host'} chooses what is next on the phone`;
     table.replaceChildren(...result.rows.map((r) => {
       const row = el('tr', r.winner ? 'win' : '');
       if (r.cpu === true) row.classList.add('cpu');

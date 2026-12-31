@@ -989,7 +989,7 @@ function paintCard() {
   }));
   paintStats($('cardStats'), final ? cleanStats(rules.golfStats(game.players.filter((p) => p.golfOut !== 'start')), game.players.map((p) => p.id)) : null, (id) => game.players.find((p) => p.id === id));
   const boss = game.players.find((p) => p.id === leader)?.name ?? 'The host';
-  $('cardWait').textContent = final ? `${boss} goes on, on the phone` : `${boss} starts the next hole on the phone`;
+  $('cardWait').textContent = final ? `${boss} chooses what is next on the phone` : `${boss} starts the next hole on the phone`;
 }
 
 // ---------- main loop ----------
