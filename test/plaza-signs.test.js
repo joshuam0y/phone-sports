@@ -109,3 +109,15 @@ test('seen from the fountain, no big sign stands in front of another', () => {
   const seen = HOOD_GATES.map(([id, x, z]) => ({ id, at: x / (22 - z), half: HOOD_SIGN.w / 2 / (22 - z) })).sort((a, b) => a.at - b.at);
   seen.slice(1).forEach((s, i) => assert.ok(s.at - s.half > seen[i].at + seen[i].half, `${s.id} and ${seen[i].id}`));
 });
+
+test('no sign covers another, wherever the people have taken the camera', () => {
+  const { sports } = build();
+  for (let x = -18; x <= 18; x += 3) for (let z = 8; z <= 38; z += 5) for (const y of [7, 10, 14, 20]) {
+    const camera = { x, y, z }; for (let i = 0; i < 12; i++) sports.update(camera);
+    const p = sports.mesh.geometry.attributes.position, seen = sports.boards.map((b) => { // the four corners as directions from the camera
+      const c = [0, 1, 2, 3].map((k) => { const d = -(p.getZ(b.n + k) - z); return { d, u: (p.getX(b.n + k) - x) / d, v: (p.getY(b.n + k) - y) / d }; });
+      return { id: b.id, front: c.every((q) => q.d > 2), l: Math.min(...c.map((q) => q.u)), r: Math.max(...c.map((q) => q.u)), low: Math.max(c[0].v, c[1].v), top: Math.min(c[2].v, c[3].v) };
+    }).filter((q) => q.front && Math.abs(q.l + q.r) / 2 < 1.1);
+    for (const a of seen) for (const b of seen) if (a !== b && a.l < b.l) assert.ok(Math.min(a.r, b.r) - b.l < 0.004 || Math.min(a.top, b.top) - Math.max(a.low, b.low) < 0.004, `${a.id} and ${b.id} from ${x} ${y} ${z}`);
+  }
+});

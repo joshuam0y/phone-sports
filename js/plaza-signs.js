@@ -22,6 +22,26 @@ export function signScale(x, z, camera) {
   return Math.min(1.55, d > 46 ? d / 46 : Math.max(0.6, Math.min(1, d / 27)));
 }
 
+/** How much higher each board has to stand so that none covers another: seen from the camera, the one further away looks over the nearer one. boards: [{x, z, w, h, low}], sizes as drawn. */
+export function signLifts(boards, camera) {
+  const cy = camera.y ?? 18, seen = boards.map((b, i) => {
+    const dx = b.x - camera.x, dz = b.z - camera.z, d = Math.max(1, Math.hypot(dx, dz));
+    return { i, d, low: b.low, h: b.h, at: Math.atan2(dx, -dz), half: Math.atan(b.w / 2 / d) };
+  }).sort((a, b) => a.d - b.d), lifts = boards.map(() => 0);
+  seen.forEach((b, n) => {
+    for (let tries = 0; tries < n; tries++) {
+      const front = seen.slice(0, n).find((a) => { // both edges of both boards, as heights at the distance of this one
+        const turn = Math.abs(Math.atan2(Math.sin(a.at - b.at), Math.cos(a.at - b.at))), far = (y) => cy + (y - cy) * b.d / a.d, low = b.low + lifts[b.i];
+        return turn < a.half + b.half && low < far(a.low + lifts[a.i] + a.h) + GAP - 1e-6 && low + b.h > far(a.low + lifts[a.i]);
+      });
+      if (!front) break;
+      lifts[b.i] = cy + (front.low + lifts[front.i] + front.h - cy) * b.d / front.d + GAP - b.low;
+    }
+  });
+  return lifts;
+}
+const GAP = 0.15;
+
 export const AREA_COLOR = Object.fromEntries(HOODS.map((h) => [h.id, h.color]));
 const LIP = 0.085; // the thick lower edge, as a share of the height
 /** A chunky painted board: a thick lower edge, a cream frame, the sport's own colour with light from above. */
@@ -104,7 +124,7 @@ export function buildSigns(spots) {
     idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     posts.push([new THREE.BoxGeometry(0.26, bottom + 0.2, 0.26).translate(x, (bottom + 0.2) / 2, z), WOOD]);
     s.board = { x, y: y + h / 2, z };
-    boards.push({ id: s.id, hood: s.hood, up: 1, x, y, z, w, h, n, top: s.board });
+    boards.push({ id: s.id, hood: s.hood, up: 1, lift: 0, x, y, z, w, h, n, top: s.board });
   });
   const g = new THREE.BufferGeometry();
   const position = new THREE.Float32BufferAttribute(pos, 3);
@@ -116,17 +136,19 @@ export function buildSigns(spots) {
   // The posts go down into the ground with their boards.
   const poles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: WOOD }), Math.max(1, boards.length)), pole = new THREE.Object3D();
   poles.name = 'park-sport-posts'; poles.count = boards.length; poles.frustumCulled = false; mesh.add(poles);
-  const plant = () => { boards.forEach((b, i) => { pole.position.set(b.x, 0, b.z); pole.scale.set(0.26, Math.max(0.001, (SPORT_SIGN.bottom + 0.2) * b.up), 0.26); pole.updateMatrix(); poles.setMatrixAt(i, pole.matrix); }); poles.instanceMatrix.needsUpdate = true; };
+  const plant = () => { boards.forEach((b, i) => { pole.position.set(b.x, 0, b.z); pole.scale.set(0.26, Math.max(0.001, (SPORT_SIGN.bottom + 0.2 + b.lift) * b.up), 0.26); pole.updateMatrix(); poles.setMatrixAt(i, pole.matrix); }); poles.instanceMatrix.needsUpdate = true; };
   let lastX = NaN, lastY = NaN, lastZ = NaN;
   /** near: the areas somebody is close to (null: all). The signs of the others fold away, so the park stays easy to read. */
   function update(camera, near = null, dt = 1) {
     let moving = false;
     for (const b of boards) { const to = !near || near.includes(b.hood) ? 1 : 0, was = b.up; b.up = to > was ? Math.min(to, was + dt * 3) : Math.max(to, was - dt * 3); moving ||= b.up !== was; }
-    if (moving || Number.isNaN(lastX)) plant();
+    const lifts = signLifts(boards.map((b) => { const big = signScale(b.x, b.z, camera); return { x: b.x, z: b.z, w: b.w * big, h: b.up ? b.h * big : 0, low: b.y - b.h / 2 }; }), camera), first = Number.isNaN(lastX);
+    boards.forEach((b, i) => { const was = b.lift, to = lifts[i]; b.lift = first ? to : to > was ? Math.min(to, was + dt * 5) : Math.max(to, was - dt * 5); moving ||= b.lift !== was; });
+    if (moving || first) plant();
     if (!moving && camera.x === lastX && camera.z === lastZ && camera.y === lastY) return;
     lastX = camera.x; lastY = camera.y; lastZ = camera.z;
     for (const b of boards) {
-      const a = signAngle(b.x, b.z, camera), co = Math.cos(a), si = Math.sin(a), full = signScale(b.x, b.z, camera), big = full * b.up * b.up * (3 - 2 * b.up), low = b.y - b.h / 2;
+      const a = signAngle(b.x, b.z, camera), co = Math.cos(a), si = Math.sin(a), full = signScale(b.x, b.z, camera), big = full * b.up * b.up * (3 - 2 * b.up), low = b.y - b.h / 2 + b.lift * b.up;
       b.top.y = low + b.h * full;
       let k = b.n;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
