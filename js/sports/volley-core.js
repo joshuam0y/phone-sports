@@ -110,8 +110,11 @@ function move(m, dt) {
 const needs = (m, p, x, z) => Math.max(0, Math.hypot(p.x - x, p.z - (z + sideOf(p.team) * 0.32)) - 0.75) / legs(m, p) + 0.12;
 
 // ---------- the ball ----------
+const HANG = 0.3, FAR = 0.12; // how fast it falls on meanwhile; seconds from which somebody is far away
+/** Somebody far away is heard late. A low ball hangs longer for them, or it would be on the sand before their swing is here. */
+function hang(b, u, p) { b.slowAt = b.t0 + u; if ((p.late ?? 0) > FAR) b.slowK = Math.min(HANG, Math.max(0.02, (b.end - u - 0.01) / (p.late + 0.09))); }
 /** Seconds along its flight; it hangs for a moment when a person's hit is due, so that a late one still counts. */
-const along = (b, t) => (b.slowAt !== null && t > b.slowAt ? b.slowAt - b.t0 + (t - b.slowAt) * 0.3 : t - b.t0);
+const along = (b, t) => (b.slowAt !== null && t > b.slowAt ? b.slowAt - b.t0 + (t - b.slowAt) * (b.slowK ?? HANG) : t - b.t0);
 const at = (b, u) => ({ x: b.x + b.vx * u, y: b.y + b.vy * u - G * u * u / 2, z: b.z + b.vz * u });
 export function ballPos(m) {
   if (m.ball) { const p = at(m.ball, Math.min(along(m.ball, m.time), m.ball.end)); return { ...p, y: Math.max(COURT.r, p.y) }; }
@@ -140,13 +143,13 @@ function plan(m, side, kind, hard = 0) {
   const pick = order.find(({ p }) => needs(m, p, c.x, c.z) <= u) ?? null;
   if (!pick && kind === 'bump') {
     const d = downAt(b, DIVE.high), low = at(b, d), who = team(m, side).filter(active).map((q) => ({ q, need: needs(m, q, low.x, low.z) })).sort((a, z) => a.need - z.need)[0];
-    if (who && who.need <= d + (m.versus ? DIVE.versus : DIVE.more) * (1 - heat(m))) { b.slowAt = b.t0 + d; m.contact = { seat: who.q.seat, t: b.t0 + d, x: low.x, y: low.y, z: low.z, kind, reach: true, dive: true, hit: null, miss: false }; return; }
+    if (who && who.need <= d + (m.versus ? DIVE.versus : DIVE.more) * (1 - heat(m))) { hang(b, d, who.q); m.contact = { seat: who.q.seat, t: b.t0 + d, x: low.x, y: low.y, z: low.z, kind, reach: true, dive: true, hit: null, miss: false }; return; }
   }
   const p = (pick ?? order[0])?.p;
   if (!p) return;
   const l = levelOf(m, p), k = { seat: p.seat, t: b.t0 + u, x: c.x, y: c.y, z: c.z, kind, reach: Boolean(pick), hit: null, miss: false };
   if (p.bot) { k.miss = m.random() < (kind === 'bump' ? lerp(l.err, l.dig, hard) : l.err * 0.6); if (kind === 'spike' && m.random() < l.jump) k.leap = k.t - 0.4; }
-  else if (k.reach) b.slowAt = k.t;
+  else if (k.reach) hang(b, u, p);
   m.contact = k;
 }
 
@@ -320,7 +323,7 @@ function tick(m, dt) {
       if (m.time >= k.t) {
         if (k.reach && !k.miss) { const l = levelOf(m, p), q = clamp(0.62 + 0.3 * m.random(), 0, 1), e = m.random() < l.clever ? 0 : (m.random() - 0.5) * 1.2; touch(m, p, k.kind, { q, power: l.power * (0.8 + 0.3 * m.random()), leaping: Boolean(k.leap), e }); }
         else { act(m, p, k.kind === 'bump' ? 'dive' : k.kind); m.contact = null; }
-        m.ball.slowAt = null; return;
+        return; // the ball that is on its way now hangs for its own person
       }
     } else if (k.hit && m.time >= k.t) { play(m); return; }
     else if (k.reach && m.time > k.t + windowOf(m) * 0.7 + Math.max(0.12, (p.late ?? 0) + 0.03)) {
@@ -351,7 +354,7 @@ export const teamName = (m, t) => { const people = team(m, t).filter((p) => p.hu
 
 // ---------- watching screens ----------
 const r3 = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
-const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt', 'hot', 'win'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive'];
+const KEEP = ['phase', 'phaseAt', 'server', 'winner', 'pointTo', 'message', 'hits', 'blocker', 'touches'], FLIGHT = ['id', 't0', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'end', 'slowAt', 'slowK', 'hot', 'win'], CONTACT = ['seat', 't', 'x', 'y', 'z', 'kind', 'reach', 'dive'];
 const some = (o, keys) => o && Object.fromEntries(keys.map((f) => [f, r3(o[f])]));
 export const pack = (m) => ({ t: r3(m.time), ...some(m, KEEP), score: [...m.score], ball: some(m.ball, FLIGHT), k: some(m.contact, CONTACT) && { ...some(m.contact, CONTACT), hit: Boolean(m.contact.hit) },
   p: m.players.map((p) => [r3(p.x), r3(p.z), r3(p.vx), r3(p.vz), +p.bot, r3(p.leapAt), p.act, r3(p.actAt)]), ev: m.events.filter((e) => e.t > m.time - 0.6 && e.type !== 'feel') });

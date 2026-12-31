@@ -77,3 +77,12 @@ test('volleyball: read the same on both, and a jump and spike from far away coun
   assert.ok(far.told.length > 12 && same / far.told.length > 0.9, `${same} of ${far.told.length}: ${far.seen} | ${far.told}`);
   assert.ok(far.spikes.length > 2 && home.spikes.length > 2, `${far.spikes.length} ${home.spikes.length}`); assert.equal(share(home.spikes), 1); assert.equal(share(far.spikes), 1, `${far.spikes}`);
 });
+
+test('volleyball: the ball also hangs for a person after a computer has played it', () => {
+  const m = volley.createMatch({ mode: 'normal', players: [people[0]], random: rng(3) }); let n = 0, before = null;
+  for (let i = 0; i < 60 * 240 && n < 12; i++) {
+    volley.step(m, 1 / 60); const k = m.contact; if (m.phase === 'serve' && m.server === 0 && m.time - m.phaseAt > 1) volley.swing(m, 'p0', { power: 0.6, lift: 0.2 });
+    if (k?.seat === 0 && k.reach && k !== before) { before = k; n++; assert.ok(m.ball.slowAt !== null, `${k.kind} number ${n}`); } if (k?.seat === 0 && k.reach && !k.hit && m.time > k.t) volley.swing(m, 'p0', { power: 0.6 });
+  }
+  assert.equal(n, 12);
+});
