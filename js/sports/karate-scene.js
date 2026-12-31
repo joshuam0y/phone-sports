@@ -113,7 +113,7 @@ export function createKarateScene(canvas, { players, people, mode }) {
     // ---- camera: behind everybody; from the front when boards break and at the end
     const wide = Math.max(1, (N - 1) * gap / 5.85), slim = st.camera.aspect < 1.4 ? 1.15 : 1;
     if (f.ph === 'intro') { const u = smooth(0, TIMES.INTRO, f.t); st.shot([lerp(5, 0.35, u), lerp(4.4, 3.35, u), lerp(9.5, 6.9 * wide * slim, u)], [0.35, 1.95, -3], first ? 0 : 5, dt, 42); }
-    else if (breaking) st.shot([0.7, 2.1, -6.5 * wide * slim], [0, 1.2, 0], front ? 3 : 0, dt, 44);
+    else if (breaking) st.shot([0.7, 2.1, -6.5 * wide * slim], [0, 1.72, 0], front ? 3 : 0, dt, 44);
     else if (done) st.shot([Math.sin(t * 0.3) * 0.6, 1.9, 6 * wide * slim], [0, 1.15, 0], enter ? 0 : 2, dt, 42);
     else st.shot([0.35, 3.35, 6.9 * wide * slim], [0.35, 1.95, -3], enter && f.ph === 'name' ? 0 : 4, dt, 42);
     first = false; st.shadowAt(0, -1); st.render(dt);
