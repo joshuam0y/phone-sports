@@ -215,3 +215,7 @@ body[data-voice] { right:auto; width:calc(100% / var(--fit,1)); transform:scale(
 /* Golf: how hard to swing, as a wide green zone on the bar. */
 #meter b { width:16%; margin-left:-8%; border-radius:9px; background:linear-gradient(90deg,transparent calc(50% - 3px),#2b1b4d calc(50% - 3px) calc(50% + 3px),transparent calc(50% + 3px)),#35e08f; box-shadow:0 0 0 3px #fff; } #last[data-next] #meter { height:26px; }
 #last[data-next] { grid-template-columns:1fr auto; } #last[data-next] #lastPower { grid-column:1/-1; font-size:20px; font-weight:bold; }
+
+/* The host's switch, and what is not there in a room of people nobody knows: no voice, no typing, nobody to invite. */
+#openRoom[aria-pressed=true] { color:#2b1b4d; background:#8fe9e0; box-shadow:none; } #openRoom:disabled { opacity:.55; } #openRoomNote { margin:0 4px 6px; font-size:17px; line-height:1.3; }
+html[data-open] :is(#invite,#openVoice,#openChat,#endChat,#settingsInvite,#peopleInvite,#settingsVoice,#settingsVoiceNote,#voiceNote,#talk,#settingsName,#menuTiles [data-does=voiceChat],#menuTiles [data-does=invite],#menuTiles [data-does=openChat],#menuTiles [data-does=rename]) { display:none !important; }

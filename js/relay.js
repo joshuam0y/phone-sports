@@ -23,7 +23,7 @@ class Link {
 }
 
 /** The big screen waits here for phones that can't come the direct way. */
-export function relayHost(code, onLink, { Socket = globalThis.WebSocket, url = RELAY, key = newKey() } = {}) {
+export function relayHost(code, onLink, { Socket = globalThis.WebSocket, url = RELAY, key = newKey(), onWord = () => {} } = {}) {
   let ws, timer, keep, closed = false, fails = 0;
   const links = new Map();
   const drop = () => { clearInterval(keep); for (const l of [...links.values()]) l.gone(); links.clear(); };
@@ -31,11 +31,11 @@ export function relayHost(code, onLink, { Socket = globalThis.WebSocket, url = R
     if (closed || !Socket) return;
     let mine;
     try { mine = ws = new Socket(`${url}${code}?host=${key}`); } catch { return; }
-    mine.onopen = () => { keep = setInterval(() => { if (mine.readyState === 1) mine.send('ping'); }, KEEP_MS); };
+    mine.onopen = () => { onWord(null); keep = setInterval(() => { if (mine.readyState === 1) mine.send('ping'); }, KEEP_MS); };
     mine.onmessage = ({ data }) => {
       fails = 0;
       const [, sign, n, body] = String(data).match(/^([+-]?)(\d+)(?:\|([\s\S]*))?$/) ?? [];
-      if (!n) return;
+      if (!n) { onWord(String(data)); return; } // from the relay itself, about open rooms; an older one never says anything
       if (sign === '+') {
         let about = {};
         try { about = JSON.parse(body) ?? {}; } catch { /* nothing known about it */ }
@@ -54,10 +54,10 @@ export function relayHost(code, onLink, { Socket = globalThis.WebSocket, url = R
     mine.onerror = () => {}; // a close follows
   };
   start();
-  return { close() { closed = true; clearTimeout(timer); drop(); try { ws?.close(); } catch { /* never opened */ } } };
+  return { say(text) { if (ws?.readyState === 1) ws.send(text); }, close() { closed = true; clearTimeout(timer); drop(); try { ws?.close(); } catch { /* never opened */ } } };
 }
 
-/** A phone's way in. `onFail` hears 'not-found' when no big screen is waiting under this code, otherwise 'relay'. */
+/** A phone's way in; code may also be `open/{id}`, an open room whose code nobody is told. `onFail` hears 'not-found' when no big screen is waiting under this code, otherwise 'relay'. */
 export function relayJoin(code, metadata, onFail, { Socket = globalThis.WebSocket, url = RELAY } = {}) {
   let ws;
   const link = new Link(metadata, (text) => { if (ws.readyState === 1) ws.send(text); }, () => ws?.close(), () => ws?.bufferedAmount ?? 0);

@@ -71,14 +71,15 @@ function fastChannel(conn, onData) {
 
 const isMessage = (m) => m && typeof m === 'object' && typeof m.t === 'string';
 
-export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError, onCall }) {
+/** onWord(text): from the relay itself, null when the line to it is there (open-room.js). */
+export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError, onCall, onWord }) {
   let peer;
   let closed = false;
   let retry;
   let clashes = 0;
   let named = false; // the broker has accepted our code at least once
   let relay, relayCode; // the backup route waits under the same code
-  const openRelay = () => { if (closed || relayCode === code) return; relay?.close(); relayCode = code; relay = relayHost(code, accept); };
+  const openRelay = () => { if (closed || relayCode === code) return; relay?.close(); relayCode = code; relay = relayHost(code, accept, { onWord }); };
 
   const start = () => {
     named = false;
@@ -112,7 +113,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
   };
 
   const accept = (conn) => {
-    const role = conn.metadata?.role;
+    const role = conn.metadata?.role, stranger = conn.relayed === true && conn.metadata?.stranger === true; // only the relay can say that
     if (conn.serialization !== 'json') return conn.close();
     conn.on('open', () => {
       const listeners = [];
@@ -126,7 +127,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
       const link = watchLink(conn, () => closers.forEach((fn) => fn()), { fast: Boolean(fast) });
       if (fast) conn.send({ t: 'ping', fast: true, all: true });
       const client = {
-        id: null,
+        id: null, stranger, pass: stranger ? String(conn.metadata?.pass ?? '').slice(0, 40) : '',
         peerId: role === 'watcher' && !conn.relayed ? conn.peer : null, // where a friend's computer can be called; one on the relay tells it (t: 'peer')
         screen: String(conn.metadata?.screen ?? '').slice(0, 4),
         home() { return homesOf(conn.peerConnection?.remoteDescription?.sdp); }, // which Wi-Fi it is on
@@ -145,7 +146,7 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
       conn.on('data', (msg) => {
         link.seen();
         if (!isMessage(msg) || msg.t === 'ping') return;
-        if (role === 'watcher' && msg.t === 'peer') { if (/^[\w-]{8,64}$/.test(msg.id ?? '')) { client.peerId = msg.id; client.onPeer?.(); } return; }
+        if (role === 'watcher' && msg.t === 'peer') { if (!stranger && /^[\w-]{8,64}$/.test(msg.id ?? '')) { client.peerId = msg.id; client.onPeer?.(); } return; }
         if (role === 'watcher' && msg.t === 'seen') { client.frames.seen(msg, performance.now()); return; }
         if (listeners.length) listeners.forEach((fn) => fn(msg));
         else if (role !== 'watcher' && queued.length < MAX_QUEUE) queued.push(msg);
@@ -158,11 +159,12 @@ export function host({ code = randomCode(), onOpen, onPhone, onWatcher, onError,
   };
 
   start();
-  return { call: (id, stream, options) => (id && peer.open ? peer.call(id, stream, options) : null), close() { closed = true; clearTimeout(retry); relay?.close(); peer.destroy(); } };
+  return { call: (id, stream, options) => (id && peer.open ? peer.call(id, stream, options) : null), say(text) { relay?.say(text); }, close() { closed = true; clearTimeout(retry); relay?.close(); peer.destroy(); } };
 }
 
-function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall, onNear }) {
-  const code = cleanCode(rawCode);
+/** open: the id of an open room instead of a code. Then everything goes through the relay, so nobody learns where the other one is. */
+function join(rawCode, metadata, { open = '', onOpen, onMessage, onClose, onCall, onNear, onSelf }) {
+  const code = open ? `open/${open}` : cleanCode(rawCode);
   const peer = new Peer(ICE);
   let conn;    // the way that opened first; until then nothing is sent
   let direct;  // the straight way
@@ -184,7 +186,7 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall, onNear })
   const nearby = metadata.role === 'watcher' && onNear ? createNearScreen(onNear) : null;
   if (nearby) peer.on('connection', (c) => { if (done || !nearby.accept(c)) c.on('open', () => c.close()); });
   const sentAt = {};
-  const failed = {}; // why each way did not work out
+  const failed = open ? { direct: 'relay' } : {}; // why each way did not work out
   const finish = (reason) => {
     if (done) return;
     done = true;
@@ -205,13 +207,13 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall, onNear })
     if (failed.direct && failed.around) finish([failed.direct, failed.around].includes('not-found') ? 'not-found' : failed.direct);
   };
   // Voices do not go through the relay, but the host's computer can still try to call this one.
-  const tellPeer = () => { if (metadata.role === 'watcher' && conn?.relayed && conn.open && peer.open) conn.send({ t: 'peer', id: peer.id }); };
+  const tellPeer = () => { if (!open && metadata.role === 'watcher' && conn?.relayed && conn.open && peer.open) conn.send({ t: 'peer', id: peer.id }); };
   const use = (way) => {
     if (done || conn) { if (way !== conn) way.close(); return; }
     conn = way;
     clearTimeout(timer);
     clearTimeout(detour);
-    remember(way === around);
+    if (!open) remember(way === around);
     const spare = way === around ? direct : around;
     try { spare?.close(); } catch { /* never opened */ }
     link = watchLink(conn, () => finish('lost'));
@@ -237,17 +239,17 @@ function join(rawCode, metadata, { onOpen, onMessage, onClose, onCall, onNear })
     listen(around);
   }
   // A phone that needed the relay last time does not wait for it again.
-  const detour = setTimeout(goAround, neededRelay() ? 0 : DIRECT_MS);
+  const detour = setTimeout(goAround, open || neededRelay() ? 0 : DIRECT_MS);
   if (onCall) peer.on('call', (call) => { if (call.peer === PREFIX + code) onCall(call); else call.close(); }); // only from the room we are in
   peer.on('open', () => {
-    tellPeer();
-    if (done || conn || direct) return;
+    tellPeer(); onSelf?.(peer.id);
+    if (open || done || conn || direct) return;
     direct = peer.connect(PREFIX + code, { reliable: true, metadata, serialization: 'json' });
     if (direct) listen(direct);
   });
   peer.on('error', (err) => {
     // Once the players are linked, trouble with the broker does not matter.
-    if (conn?.open) return;
+    if (open || conn?.open) return;
     fail('direct', err.type === 'peer-unavailable' ? 'not-found' : err.type || 'error');
   });
   return {
@@ -275,20 +277,20 @@ const ROUTE = 'pocket-needs-relay';
 const neededRelay = () => { try { return sessionStorage.getItem(ROUTE) === '1'; } catch { return false; } };
 const remember = (yes) => { try { sessionStorage.setItem(ROUTE, yes ? '1' : '0'); } catch { /* private mode */ } };
 
-export function joinAsPhone(code, { name, id, avatar, handed, color, at = '', ...callbacks }) {
+export function joinAsPhone(code, { name, id, avatar, handed, color, at = '', pass = '', ...callbacks }) {
   let session;
-  session = join(code, { role: 'phone', id }, {
+  session = join(code, { role: 'phone', id, ...(callbacks.open && { pass }) }, {
     ...callbacks,
     onOpen() { // always async, so `session` is assigned by now
       session.send({ t: 'hello', name, id, avatar, handed, color, at });
       callbacks.onOpen?.();
     },
   });
-  session.hostId = PREFIX + cleanCode(code);
+  session.hostId = callbacks.open ? '' : PREFIX + cleanCode(code);
   session.playerId = id;
   return session;
 }
 
-export function joinAsWatcher(code, { screen, ...callbacks }) {
-  return join(code, { role: 'watcher', screen }, callbacks);
+export function joinAsWatcher(code, { screen, pass = '', ...callbacks }) {
+  return join(code, { role: 'watcher', screen, ...(callbacks.open && { pass }) }, callbacks);
 }

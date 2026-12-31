@@ -54,7 +54,11 @@ function savedAvatar() {
 }
 
 const id = phoneId();
-let room = cleanCode(new URLSearchParams(location.search).get('room'));
+const link = new URLSearchParams(location.search);
+let openId = /^[a-z0-9]{16}$/.test(link.get('open') ?? '') ? link.get('open') : ''; // somebody's open room, from the code on our own computer
+let room = openId || cleanCode(link.get('room'));
+function openLook() { document.documentElement.toggleAttribute('data-open', Boolean(openId)); } // no voice, no typing and nothing to invite with (css)
+openLook();
 let roomFromLink = Boolean(room);
 let hasAvatar = Boolean(store.get('avatar'));
 let avatar = hasAvatar ? savedAvatar() : { ...randomAvatar(Math.random, { full: true }), shirt: 'mine' }; // a new person wears their own colour
@@ -338,14 +342,14 @@ function connect() {
   const current = () => mine === attempt;
   try {
     session = joinAsPhone(room, {
-      name: myName, id, avatar, handed: arcade.handed, color: myColor, at: new URLSearchParams(location.search).get('at') ?? '',
+      name: myName, id, avatar, handed: arcade.handed, color: myColor, at: link.get('at') ?? '', open: openId, pass: link.get('pass') ?? '',
       onOpen() {
         if (!current()) return;
         connected = true;
         connectingSince = failures = shutSince = 0; lostWhy = '';
         avatarToSend = false; // it went along with the hello
         setLink('');
-        voice.linked();
+        if (!openId) voice.linked();
       },
       onMessage(msg) { if (current()) onMessage(msg); },
       onClose(reason) { if (current()) lost(reason); },
@@ -357,11 +361,11 @@ let shutSince = 0; // since when nobody is at that code
 /** The room is over: stop trying it, and ask for the new code. */
 function roomOver() {
   hangUp();
-  shutSince = 0; room = ''; roomFromLink = false;
+  const was = openId; shutSince = 0; room = openId = ''; roomFromLink = false; openLook();
   $('codeInput').value = '';
   history.replaceState(null, '', 'phone.html');
   show('home'); paintHome();
-  $('homeError').textContent = 'This room closed. Scan the new code to join.';
+  $('homeError').textContent = was ? 'This room closed. Scan the code on your big screen to play again.' : 'This room closed. Scan the new code to join.';
 }
 
 function lost(reason) {
@@ -373,7 +377,7 @@ function lost(reason) {
   failures++; lostWhy = reason;
   shutSince = reason === 'not-found' ? shutSince || Date.now() : 0;
   if (shutSince && Date.now() - shutSince > 25000) return roomOver(); // a big screen that only refreshed is back long before this
-  setLink(reason === 'not-found' ? `Room ${room} isn’t open. Still trying…` : 'Connection lost. Getting you back in…', reason === 'not-found');
+  setLink(reason === 'not-found' ? `${openId ? 'This room' : `Room ${room}`} isn’t open. Still trying…` : 'Connection lost. Getting you back in…', reason === 'not-found');
   clearTimeout(retryTimer);
   // A hidden page stays quiet, so two tabs on one phone don't keep pushing each other out.
   retryTimer = setTimeout(() => { if (document.visibilityState === 'visible') connect(); }, Math.min(5000, 700 * failures));
@@ -420,7 +424,7 @@ function setLink(text, canChange = false) {
   $('link').hidden = !text;
   $('linkText').textContent = text;
   // Never been in: the controller must not look as if it works. Over the whole screen, with what is going on and one button.
-  const out = Boolean(text) && !state, w = out ? joinWords({ room, tries: failures, why: lostWhy, online: navigator.onLine !== false, asked }) : null;
+  const out = Boolean(text) && !state, w = out ? joinWords({ room, tries: failures, why: lostWhy, online: navigator.onLine !== false, asked, open: Boolean(openId) }) : null;
   $('link').toggleAttribute('data-out', out);
   $('link').toggleAttribute('data-busy', out && (!w.button || asked));
   $('linkTitle').hidden = $('linkHelp').hidden = !out; $('linkText').hidden = out;
@@ -484,7 +488,7 @@ function onMessage(msg) {
       paintVersion();
 drawIcons(document);
       break;
-    case 'near': session?.near(msg.to, msg.as); break; // the friend's computer we stand at
+    case 'near': session?.near(openId ? (msg.own === true && link.get('by')) || null : msg.to, msg.as); break; // the friend's computer we stand at
     case 'state': onState(msg); break;
     case 'swingAck':
       if (pending && msg.seq === pending.seq) { pending = null; clearInterval(resendTimer); }
@@ -781,6 +785,12 @@ function refresh() {
   if ($('endGame').hidden || endFor !== endKey) $('endConfirm').hidden = true;
   $('newCode').hidden = !state?.leading || !lobby;
   setText($('roomNote'), state && !state.leading ? `${text(state.leader) || 'The host'} is the host.` : '');
+  $('openRoom').hidden = $('openRoomNote').hidden = !state?.leading || !state.openRoom;
+  if (state?.openRoom) {
+    const { on, can } = state.openRoom; $('openRoom').disabled = !can; $('openRoom').setAttribute('aria-pressed', String(on));
+    $('openRoom').textContent = `Open to anyone: ${on ? 'On' : 'Off'}`;
+    setText($('openRoomNote'), on ? 'You say who comes in. Your names are hidden.' : can ? 'People you don’t know can ask to play.' : 'You can open the room when no game is running.');
+  }
   $('settingsInvite').textContent = `Invite friends · Room ${room}`;
   $('phoneSound').textContent = `This phone: sound ${quiet ? 'off' : 'on'}`;
   $('screenSound').hidden = $('screenAnnouncer').hidden = !state?.leading;
@@ -992,7 +1002,7 @@ let typed = false;
 for (const id of ['nameInput', 'codeInput']) $(id).addEventListener('input', () => { typed = true; });
 function freshPage() {
   store.set('name', $('nameInput').value.trim());
-  location.replace(`phone.html?room=${encodeURIComponent(room)}`);
+  location.replace(openId ? location.href : `phone.html?room=${encodeURIComponent(room)}`);
 }
 
 // Chat happens mid-game, where a reload would be rude. Edits made by script leave no undo history.
@@ -1265,6 +1275,7 @@ async function invite() {
   } catch { /* closed the share sheet */ }
 }
 $('invite').onclick = $('settingsInvite').onclick = invite;
+$('openRoom').onclick = () => send({ t: 'openRoom', on: state?.openRoom?.on !== true });
 $('howTo').onclick = () => arcade.review();
 $('settingsHowTo').onclick = () => { $('settings').hidden = true; arcade.review(); };
 $('newCode').onclick = () => { send({ t: 'newCode' }); $('settings').hidden = true; refresh(); };
