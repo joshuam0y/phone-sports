@@ -11,7 +11,7 @@ export const SPORTS = [{ id: 'dash', name: 'Team Dash', controller: 'run', minPl
 export function createSport({ mode, canvas, players, game = null, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lead = () => 0 }) {
   const g = game ?? createDash({ mode, players, random }), scene = createDashScene(canvas, { players: g.players, level: g.level, world: g.world });
   // Friends at other computers have a picture of their own people; the people at the host share one, as do those of a room without friends.
-  const view = { get stage() { return scene.stage; }, event: (...a) => scene.event(...a), resize: () => scene.resize(), dispose: () => scene.dispose(), render(f, dt) { const mine = here(); scene.render(f, dt, watching && mine?.size ? mine : null); } };
+  const view = { get stage() { return scene.stage; }, event: (...a) => scene.event(...a), resize: () => scene.resize(), dispose: () => scene.dispose(), render(f, dt) { const mine = here(); scene.render(f, dt, watching && mine ? mine : null); } };
   const nearby = watching ? createRaceNear({ g, lead }) : null, tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), last = {};
   return createShell({
     id: 'dash', g, view, watching, send, toast, sound, plain: ['t', 'left', 'focus', 'wave'], lists: ['r'], whole: true, rows: { r: 18, peels: 2, shots: 3, own: 22, tiles: 2 },

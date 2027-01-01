@@ -1,39 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { homesFor, peopleHere, cleanHomes, loudness } from '../js/homes.js';
+import { homesFor, peopleHere, cleanHomes, loudness, cleanAt } from '../js/homes.js';
 
-const net = (...a) => new Set(a);
-
-test('the scanned code says which computer somebody sits at; a typed code goes by the Wi-Fi', () => {
-  const screens = [{ key: 'aaa', net: net('1.1.1.1') }, { key: 'bbb', net: net('2.2.2.2') }, { key: 'ccc', net: net('1.1.1.1') }];
+test('the scanned screen says where somebody sits; a typed code belongs to the host, never to a network', () => {
+  const screens = [{ key: 'aaa' }, { key: 'bbb' }, { key: 'ccc' }];
   const homes = homesFor([
-    { id: 'josh', at: 'aaa', net: net('1.1.1.1') }, { id: 'dad', at: 'ccc', net: net('1.1.1.1') },
-    { id: 'dennis', at: '', net: net('2.2.2.2') }, { id: 'old', at: 'zzz', net: net() },
-  ], screens);
-  assert.deepEqual(homes, { josh: ['aaa'], dad: ['ccc'], dennis: ['bbb'], old: [] });
+    { id: 'josh', at: 'aaa' }, { id: 'dad', at: 'ccc' },
+    { id: 'dennis', at: '' }, { id: 'old', at: 'zzz' },
+  ], screens, 'aaa');
+  assert.deepEqual(homes, { josh: ['aaa'], dad: ['ccc'], dennis: ['aaa'], old: ['aaa'] });
 });
 
-test('a code that was sent on to a friend in another house does not put them at this computer', () => {
-  const screens = [{ key: 'aaa', net: net('1.1.1.1') }, { key: 'bbb', net: net('2.2.2.2') }], josh = { id: 'josh', at: 'aaa', net: net('1.1.1.1') };
-  const at = (ethan) => homesFor([josh, { id: 'ethan', at: 'aaa', ...ethan }], screens).ethan;
-  assert.deepEqual(at({ net: net('2.2.2.2') }), ['bbb'], 'on the Wi-Fi of the other computer');
-  assert.deepEqual(at({ net: net('9.9.9.9') }), ['aaa'], 'mobile data in the same room: what was scanned counts');
-  assert.deepEqual(at({ net: net() }), ['aaa']);
-  assert.deepEqual(at({ at: '', net: net('9.9.9.9') }), ['bbb'], 'mobile data and a typed code: the computer without anybody');
-  assert.deepEqual(homesFor([{ id: 'josh', at: '', net: net() }], screens).josh, [], 'nobody is known: nothing to go by');
+test('two computers on the same Wi-Fi never share a phone: only the screen that was joined counts', () => {
+  const screens = [{ key: 'aaa', net: new Set(['1.1.1.1']) }, { key: 'bbb', net: new Set(['1.1.1.1']) }];
+  const homes = homesFor([
+    { id: 'ann', at: 'aaa', net: new Set(['1.1.1.1']) },
+    { id: 'dee', at: 'bbb', net: new Set(['1.1.1.1']) },
+    { id: 'eve', at: '', net: new Set(['9.9.9.9']) },
+  ], screens, 'aaa');
+  assert.deepEqual(homes, { ann: ['aaa'], dee: ['bbb'], eve: ['aaa'] });
+  assert.deepEqual([...peopleHere(homes, 'aaa', ['ann', 'dee', 'eve'])], ['ann', 'eve']);
+  assert.deepEqual([...peopleHere(homes, 'bbb', ['ann', 'dee', 'eve'])], ['dee']);
+});
+
+test('a forwarded QR still belongs to the computer whose code was scanned', () => {
+  const screens = [{ key: 'aaa' }, { key: 'bbb' }];
+  assert.deepEqual(homesFor([{ id: 'josh', at: 'aaa' }, { id: 'ethan', at: 'aaa' }], screens, 'aaa').ethan, ['aaa']);
 });
 
 test('one picture per computer only when some people sit elsewhere', () => {
   const homes = { a: ['x'], b: ['y'], c: ['x'] };
   assert.deepEqual([...peopleHere(homes, 'x', ['a', 'b', 'c'])], ['a', 'c']);
-  assert.equal(peopleHere(homes, 'x', ['a', 'c']), null, 'everybody is here: split the screen as always');
-  assert.equal(peopleHere(homes, 'tv', ['a', 'b', 'c']), null, 'nobody is here: this screen shows everybody');
+  assert.deepEqual([...peopleHere(homes, 'x', ['a', 'c'])], ['a', 'c'], 'everybody is here: still only these people');
+  assert.deepEqual([...peopleHere(homes, 'tv', ['a', 'b', 'c'])], [], 'nobody is here: this screen shows nobody else');
   assert.equal(peopleHere({}, 'x', ['a', 'b']), null);
 });
 
 test('what another computer says about places is cleaned', () => {
   assert.deepEqual(cleanHomes({ p0: ['abc', '<b>', 7], p9: ['abc'], p1: 'abc' }), { p0: ['abc'] });
   assert.deepEqual(cleanHomes(null), {});
+  assert.equal(cleanAt('ab'), '');
+  assert.equal(cleanAt('ayf'), 'ayf');
 });
 
 test('in the park a voice is full close by, soft far away, and never quite gone', () => {

@@ -10,7 +10,7 @@ export const SPORT = { id: 'snow', name: 'Ski & Snowboard', controller: 'steer',
 export function createSport({ mode, canvas, players, options = {}, level = options.level, gear = options.gear, send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lead = () => 0 }) {
   const g = createSnow({ mode, players, level, gear, random }), scene = createSnowScene(canvas, { players: g.players, racers: g.racers, course: g.course, gear: g.gear });
   // Friends at other computers see their own racer there: this screen is only split for the people who sit at it.
-  const view = { get stage() { return scene.stage; }, event: (...a) => scene.event(...a), resize: () => scene.resize(), dispose: () => scene.dispose(), render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(own?.length ? { ...f, view: own } : f, dt); } };
+  const view = { get stage() { return scene.stage; }, event: (...a) => scene.event(...a), resize: () => scene.resize(), dispose: () => scene.dispose(), render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(mine ? { ...f, view: own } : f, dt); } };
   const nearby = watching ? createRaceNear({ g, lead }) : null, tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), person = (who) => who !== null && who < g.players.length;
   return createShell({
     id: 'snow', g, view, watching, send, toast, sound, plain: ['t', 'left'], lists: ['r'], whole: true, rows: { r: 19, own: 29, view: 0 },

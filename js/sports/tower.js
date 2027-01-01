@@ -11,7 +11,7 @@ export const SPORTS = [{ id: 'tower', name: 'Tower Climb', controller: 'run', mi
 
 export function createSport({ mode, canvas, players, level = 'normal', rounds = '3', send = () => {}, toast = () => {}, sound, random = Math.random, watching = false, here = () => null, lead = () => 0 }) {
   const g = createTower({ mode, players, level, rounds, random }), scene = createTowerScene(canvas, { g, players: g.players, racers: g.racers });
-  const view = { get stage() { return scene.stage; }, event: (...a) => scene.event(...a), resize: () => scene.resize(), dispose: () => scene.dispose(), render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(own?.length ? { ...f, view: own } : f, dt); } };
+  const view = { get stage() { return scene.stage; }, event: (...a) => scene.event(...a), resize: () => scene.resize(), dispose: () => scene.dispose(), render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(mine ? { ...f, view: own } : f, dt); } };
   const nearby = watching ? createRaceNear({ g, lead }) : null, tone = (...a) => sound?.tone?.(...a), person = (who) => who !== null && who < g.players.length;
   return createShell({
     id: 'tower', g, view, watching, send, toast, sound, plain: ['t', 'left', 'water'], lists: ['r'], whole: true, rows: { r: 18, own: 22, tiles: 2, view: 0 },

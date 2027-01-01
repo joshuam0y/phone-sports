@@ -35,7 +35,7 @@ import { cleanAvatar } from './avatar.js';
 import { REACTIONS, besideCard, cleanText, createLimiter, FAN } from './chat.js';
 import { VERSION, watchForUpdates } from './update.js';
 import * as sound from './sound.js';
-import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, voiceNet, voiceNetOf, SCREEN } from './voice-screen.js';
+import { startScreenVoice, answerVoice, voiceMessage, voiceLeft, voiceScreen, voiceScreenLeft, SCREEN } from './voice-screen.js';
 import { createWatch, createFanRow } from './watch.js';
 import { createOpening, forStrangers, isOpenId } from './open-room.js';
 import { createFinder } from './find-room.js';
@@ -43,8 +43,7 @@ import { createDoor, hostQuestion } from './door.js';
 import { createVoteRoom } from './vote-room.js';
 import { cleanRecords, createRecordBoard, createRecords } from './records.js';
 import { drawAvatar } from './avatar-flat.js';
-import { homesFor, peopleHere, cleanHomes, loudness } from './homes.js';
-import { sameHome } from './voice.js';
+import { homesFor, peopleHere, cleanHomes, loudness, cleanAt } from './homes.js';
 import { createBubbles } from './bubbles.js';
 import { intensityOf } from './venue-music.js';
 import { endLine, golfLine } from './announcer.js';
@@ -121,7 +120,7 @@ const arcade = createArcade({
 
 // Between games everybody walks around the plaza.
 const lobby = createLobby({
-  view, watching, players: () => game.players,
+  view, watching, players: () => game.players, shown: () => shownPlayers(),
   jumped: () => sound.event('jump'),
   happened(e) {
     if (e.t === 'clap') { sound.event('bump'); for (const id of e.pair) phones.get(id)?.link.send({ t: 'bump' }); return; } // a high five
@@ -236,14 +235,15 @@ function seat(id, name, rawAvatar, wish) {
 
 // ---------- who sits at which computer ----------
 let homes = {}; // player -> the computers they sit at
-const netOf = (id) => new Set([...phones.get(id)?.link.home?.() ?? [], ...voiceNet(id)]);
-const ownNet = () => new Set([...phones.values()].map((p) => p.link).concat([...watchers]).flatMap((l) => [...l.own?.() ?? []]));
-const screenNet = (w) => new Set([...w.home?.() ?? [], ...voiceNetOf(w)]);
 /** Would this player hear themselves on this computer (or on a friend's)? */
-function inRoom(id, w = null) { return Boolean(phones.get(id)?.at) && phones.get(id).at === (w ? w.screen : SCREEN) || sameHome(netOf(id), w ? screenNet(w) : ownNet()); }
+function inRoom(id, w = null) {
+  const at = phones.get(id)?.at;
+  if (at) return at === (w ? w.screen : SCREEN);
+  return !w; // typed the room code: they sit at the host
+}
 function findHomes() {
   if (watching || !watchers.size) { homes = watching ? homes : {}; return; }
-  homes = homesFor([...phones].map(([id, p]) => ({ id, at: p.at, net: netOf(id) })), [{ key: SCREEN, net: ownNet() }, ...[...watchers].map((w) => ({ key: w.screen, net: screenNet(w) }))]);
+  homes = homesFor([...phones].map(([id, p]) => ({ id, at: p.at })), [{ key: SCREEN }, ...[...watchers].map((w) => ({ key: w.screen }))], SCREEN);
 }
 const slowSign = createSlowSign(); let slowSaid = '';
 /** Who plays at a friend's computer is told where that computer is, and it hears how late the pictures are that these people see (near.js). */
@@ -262,7 +262,7 @@ function introduce() {
   const words = slow.length ? slowWords(slow.flat()) : '';
   if (words !== slowSaid) { slowSaid = words; slowSign.show(words); for (const w of watchers) w.send({ t: 'slow', words }); }
 }
-if (!watching) setInterval(() => { findHomes(); introduce(); }, 1000);
+if (!watching) setInterval(() => { const before = JSON.stringify(homes); findHomes(); introduce(); if (JSON.stringify(homes) !== before) { paint(); sendSnapshot(); } }, 1000);
 /** The players at this computer, or null when that makes no difference. */
 const stands = createWatch(), fanRow = createFanRow($('fans'), { player: (id) => game.players.find((p) => p.id === id), draw: (a, color) => drawAvatar(cleanAvatar(a), color) });
 /** In the room while others play: sitting out, or came in later. */
@@ -281,6 +281,7 @@ function seenLate(id) {
   return Math.min(...[...watchers].filter((w) => at.includes(w.screen)).map((w) => w.frames.late), 1) % 1;
 }
 const playersHere = () => peopleHere(homes, SCREEN, game.players.map((p) => p.id));
+const shownPlayers = () => { const mine = playersHere(); return mine ? game.players.filter((p) => mine.has(p.id)) : game.players; };
 
 function onPhone(link) {
   let id = null;
@@ -301,7 +302,7 @@ function onPhone(link) {
       }
       player.handed = msg.handed === 'left' ? 'left' : 'right';
       const previous = phones.get(id);
-      phones.set(id, { link, at: String(msg.at ?? '').slice(0, 4), lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayCheer: previous?.mayCheer ?? createLimiter(FAN), mayDress: previous?.mayDress ?? createLimiter() });
+      phones.set(id, { link, at: cleanAt(msg.at) || previous?.at || '', lastSeq: previous?.lastSeq, mayChat: previous?.mayChat ?? createLimiter(), mayCheer: previous?.mayCheer ?? createLimiter(FAN), mayDress: previous?.mayDress ?? createLimiter() });
       if (previous && previous.link !== link) previous.link.close();
       link.send({ t: 'you', color: player.color, name: player.name, version: VERSION, in: hadSeat || arcade.seatOf(id) ? 'back' : 'new' });
       const again = moving ? null : comings.back(id, player.name);
@@ -778,7 +779,7 @@ function distanceFor(player) {
 }
 
 function changed() {
-  if (!watching) { checkLeader(); settleBrief(); }
+  if (!watching) { checkLeader(); settleBrief(); findHomes(); }
   arcade.sync();
   if (!watching) { stands.sync(arcade.active ? game.players.filter((p) => isFan(p.id)).map((p) => p.id) : []); if (arcade.round() !== null) stands.round(arcade.round(), Date.now()); }
   lobby.sync(); finder.show(!watching && opening.known && !opening.masked);
@@ -1001,7 +1002,7 @@ function paint() {
   $('hud').hidden = inLobby;
   $('end').hidden = watching || phones.size > 0; // the leader's phone runs the game; without any phone there has to be a way out
   $('how').hidden = !watching && game.players.length > 0;
-  $('players').replaceChildren(...game.players.map((p) => {
+  $('players').replaceChildren(...shownPlayers().map((p) => {
     const li = el('li', p.name, { className: p.connected ? '' : 'off' });
     li.style.setProperty('--c', p.color);
     if (p.id === leader) li.append(el('small', 'Host', { className: 'host-tag' }));
@@ -1015,7 +1016,7 @@ function paint() {
   $('holeInfo').textContent = quick ? quick.line : `Hole ${game.holeIndex + 1} of ${rules.courseOf(game).length} · Par ${hole.par}`;
   const following = game.players.length > 2 ? rules.teesNext(game) : null;
   $('scores').toggleAttribute('data-many', game.players.length > 4);
-  $('scores').replaceChildren(...game.players.map((p) => {
+  $('scores').replaceChildren(...shownPlayers().map((p) => {
     const li = el('li', p.name, { className: `${p.connected ? '' : 'off'} ${!p.golfOut && active?.id === p.id ? 'now' : !p.golfOut && p === following ? 'next' : ''}` });
     li.style.setProperty('--c', p.color);
     if (p.golfOut) li.append(el('span', 'sitting out', { className: 'sitout-tag' })); else li.append(el('span', quick ? shown(kind, bestOf(kind, p.tries)) : p.done ? `${p.strokes} ✓` : String(p.strokes)));
@@ -1166,7 +1167,7 @@ function frame(now) {
     ball: drawnBall(),
     winners: game.phase === 'gameOver' ? golfFinish()[0] ?? [] : null,
     player: active?.pos ? { id: active.id, avatar: active.avatar, handed: active.handed, pos: active.pos, color: active.color, club: active.club, aim: active.aim, need: active.id === rules.currentPlayer(game)?.id ? aidNow(active)?.need : null } : null,
-    others: game.players.filter((p) => p.id !== active?.id && (game.phase === 'gameOver' || spots[p.id] || (!p.done && p.pos)))
+    others: shownPlayers().filter((p) => p.id !== active?.id && (game.phase === 'gameOver' || spots[p.id] || (!p.done && p.pos)))
       .map(({ id, avatar, pos, color, done, mark }) => ({ id, avatar, color, pos: contestOf(game) ? mark ?? null : done ? null : pos, spot: spots[id] })),
     phase: practice ? (rolling(ball) ? 'flight' : 'result') : onRange(range) ? 'ready' : game.phase,
     wind: game.wind,
@@ -1307,7 +1308,7 @@ function moveCrowd(active, dt) {
   const hole = rules.holeOf(game);
   crowd.setShot(active.id, active.pos, active.aim, active.club, (x, z) =>
     ['water', 'bunker', 'out'].includes(surfaceAt(hole, x, z)) || hole.trees.some((t) => Math.hypot(t.x - x, t.z - z) < 1.6));
-  crowd.setMembers(game.players.filter((p) => p.connected && p.id !== active.id).map((p) => p.id));
+  crowd.setMembers(shownPlayers().filter((p) => p.connected && p.id !== active.id).map((p) => p.id));
   const now = performance.now();
   for (const pair of crowd.update(dt, now)) {
     sound.event('bump');
@@ -1514,7 +1515,9 @@ function watch() {
       if (Number.isFinite(msg.swung?.power) && msg.swung.note !== swung?.note && msg.game.phase !== 'ready') { showPower(msg.swung.power); $('swingNote').textContent = String(msg.swung.note).slice(0, 160); $('swingNote').hidden = false; }
       swung = msg.swung ?? null;
       spots = msg.spots ?? {};
+      const homesBefore = JSON.stringify(homes);
       homes = cleanHomes(msg.homes);
+      const homesChanged = JSON.stringify(homes) !== homesBefore;
       stands.apply(msg.watch);
       pen = msg.pen ?? null;
       target = msg.ball;
@@ -1527,7 +1530,7 @@ function watch() {
         ball = { ...msg.ball, x, y, z, events };
       }
       arcade.applySnapshot(msg);
-      if (practiceChanged || aidChanged || tourChanged || briefChanged || JSON.stringify(game) !== before) paint();
+      if (practiceChanged || aidChanged || tourChanged || briefChanged || homesChanged || JSON.stringify(game) !== before) paint();
     },
     onClose(reason) {
       slowSign.show(''); lateBy = {}; inOpen = false; self = '';

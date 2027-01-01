@@ -61,6 +61,17 @@ const id = phoneId();
 const link = new URLSearchParams(location.search);
 let openId = /^[a-z0-9]{16}$/.test(link.get('open') ?? '') ? link.get('open') : ''; // somebody's open room, from the code on our own computer
 let room = openId || cleanCode(link.get('room'));
+const cleanAt = (v) => (/^[a-z0-9]{3}$/.test(v ?? '') ? v : '');
+function storedAt(code, value) {
+  if (!code) return '';
+  try {
+    if (value === undefined) return cleanAt(localStorage.getItem(`phone-golf-at-${code}`));
+    if (value) localStorage.setItem(`phone-golf-at-${code}`, value); else localStorage.removeItem(`phone-golf-at-${code}`);
+  } catch { /* private mode */ }
+  return value ?? '';
+}
+let at = cleanAt(link.get('at')) || storedAt(room);
+if (room && at) storedAt(room, at);
 function openLook() { document.documentElement.toggleAttribute('data-open', Boolean(openId)); } // no voice, no typing and nothing to invite with (css)
 openLook();
 let roomFromLink = Boolean(room);
@@ -343,7 +354,7 @@ function connect() {
   const current = () => mine === attempt;
   try {
     session = joinAsPhone(room, {
-      name: myName, id, avatar, handed: arcade.handed, color: myColor, at: link.get('at') ?? '', open: openId, pass: link.get('pass') ?? '',
+      name: myName, id, avatar, handed: arcade.handed, color: myColor, at, open: openId, pass: link.get('pass') ?? '',
       onOpen() {
         if (!current()) return;
         connected = true;
@@ -507,7 +518,8 @@ drawIcons(document);
       if (!next || next === room) break;
       room = next;
       roomFromLink = true;
-      history.replaceState(null, '', `phone.html?room=${room}`);
+      history.replaceState(null, '', `phone.html?room=${room}${at ? `&at=${at}` : ''}`);
+      if (at) storedAt(room, at);
       $('heard').textContent = `New room code: ${room}`;
       clearTimeout(heardTimer);
       heardTimer = setTimeout(() => { $('heard').textContent = ''; }, 6000);
@@ -1015,7 +1027,7 @@ function paintHome() {
 
 function readHome() {
   const name = $('nameInput').value.replace(/\s+/g, ' ').trim().slice(0, 14);
-  if (!$('codeRow').hidden) room = cleanCode($('codeInput').value);
+  if (!$('codeRow').hidden) { const typed = cleanCode($('codeInput').value); if (typed !== room) { room = typed; at = storedAt(room); } }
   const missing = !room ? 'codeInput' : !name ? 'nameInput' : null;
   $('homeError').textContent = missing === 'codeInput' ? 'Enter the code shown on the big screen.' : missing ? 'Enter your name.' : '';
   if (missing) { $(missing).focus(); return false; }
@@ -1030,7 +1042,7 @@ let typed = false;
 for (const id of ['nameInput', 'codeInput']) $(id).addEventListener('input', () => { typed = true; });
 function freshPage() {
   store.set('name', $('nameInput').value.trim());
-  location.replace(openId ? location.href : `phone.html?room=${encodeURIComponent(room)}`);
+  location.replace(openId ? location.href : `phone.html?room=${encodeURIComponent(room)}${at ? `&at=${encodeURIComponent(at)}` : ''}`);
 }
 
 // Chat happens mid-game, where a reload would be rude. Edits made by script leave no undo history.
@@ -1291,7 +1303,7 @@ $('menuTiles').onclick = (e) => { // every tile presses the button it stands for
 };
 $('openSettings').onclick = () => { $('settings').hidden = false; refresh(); $('closeSettings').focus({ preventScroll: true }); };
 async function invite() {
-  const url = new URL(`./?room=${room}`, location.href).href;
+  const url = new URL(`./?room=${room}${at ? `&at=${at}` : ''}`, location.href).href;
   try {
     if (navigator.share) await navigator.share({ title: document.title, text: `Play with me! Room code ${room}`, url });
     else { await navigator.clipboard.writeText(url); $('heard').textContent = 'Invite link copied'; }

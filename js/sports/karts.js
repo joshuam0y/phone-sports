@@ -21,7 +21,7 @@ function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, 
   const g = createKarts({ mode, players, random, way: way === 'prix' ? 'race' : way, crew }), { racers, track } = g, solo = g.players.length === 1, battle = g.way === 'battle', many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const scene = createKartScene(canvas, { players: g.players, mode: g.mode, racers, way: g.way, note, next: crew ? note : '' });
   // Friends at other computers see their own kart there: this screen is only split for the people who sit at it.
-  const view = { ...scene, get stage() { return scene.stage; }, render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(own?.length ? { ...f, view: own } : f, dt); } };
+  const view = { ...scene, get stage() { return scene.stage; }, render(f, dt) { const mine = here(), own = mine && f.view.filter((k) => mine.has(k)); scene.render(mine ? { ...f, view: own } : f, dt); } };
   const nearby = watching ? createKartNear({ g, lead }) : null; // the karts of people who stand here
   const tune = { over: 0 };
   const tone = (...a) => sound?.tone?.(...a), noise = (...a) => sound?.noise?.(...a), row = (n) => (n ? Math.floor(n) : 0);

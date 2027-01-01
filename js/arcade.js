@@ -323,7 +323,8 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     if (!mine) return null;
     const list = m.seats.flatMap((s, i) => (mine.has(idOf(s)) ? [i] : []));
     if (!list.length && m.seats.length > 1) { const who = follow(mine), i = who ? m.seats.findIndex((s) => idOf(s) === who) : -1; if (i >= 0) return new Set([i]); } // only people who watch: the one they picked
-    return list.length && list.length < m.seats.length ? new Set(list) : null;
+    if (!list.length) return new Set(); // nobody from this screen is in the picture: never show another screen's people
+    return list.length < m.seats.length ? new Set(list) : null;
   }
   /** The sport on a new canvas. `mine.info` holds public ids only. game: the match that is going on, when only the picture is made again. */
   function build(mine, game) {
