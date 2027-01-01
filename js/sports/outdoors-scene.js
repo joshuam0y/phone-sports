@@ -186,7 +186,7 @@ export function createOutdoorsScene(canvas, { players, water = 0 }) {
         let d;
         if (state === 'show') {
           d = kind === BOOT
-            ? { first: info.fun + '!', second: inches(cm) + '. Phew, stinky!', catch: true }
+            ? { first: info.fun + '!', second: inches(f.fight?.[i]?.[3] ?? 30) + '. Phew, stinky!', catch: true }
             : { first: (info.rare ? 'RARE! ' : '') + info.fun + '!', second: pounds(s[6]) + '  ·  ' + (f.fresh?.[i] ? 'New! ' : '') + (f.book?.[i] ?? 0) + ' of ' + KINDS + (n > 2 ? '' : ' kinds'), catch: true, rare: info.rare };
         } else if (leap > 0) {
           d = { first: 'PULL UP!', second: 'It jumps!', leap: true };

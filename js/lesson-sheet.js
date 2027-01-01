@@ -135,6 +135,7 @@ export function createLessonSheet({ make, setText, look, refresh, onReady, onSta
   }
 
   $('lessonDone').onclick = () => {
+    if (!what) return; // a tap just as the sheet closes
     if (brief?.done) { if (leading) onStart(); return; }
     if (part < what.kinds.length - 1 && !brief?.short && !brief?.tried) { part++; fill(); return; }
     if (brief) { onReady(brief.n); return; } // the big screen answers with a new state

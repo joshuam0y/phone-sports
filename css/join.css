@@ -116,3 +116,6 @@
 @media (orientation:portrait) { #kartPad:not([data-side=left],[data-side=right]) #kartMid { flex:0 0 auto; } #kartPad:not([data-side=left],[data-side=right]) #kartMid > div { position:static; translate:none; width:min(300px,100%); } }
 @media (orientation:portrait) and (max-height:700px) { #kartPad:not([data-side=left],[data-side=right]) :is(#kartFlipHint,#kartWheel) { display:none; } }
 @media (orientation:landscape) and (max-width:680px), (orientation:portrait) and (max-width:350px) { #garageTabs { gap:4px; } #garageTabs button { font-size:13px; padding-inline:0; } }
+/* After a game, on a shorter phone: a little closer together, so the two buttons and the numbers all fit. */
+@media (orientation:portrait) and (max-height:700px) { #acOver { gap:12px; } #acOver #acMenu { min-height:60px; } #acOver #acAgain { min-height:48px; } #acStats { gap:2px 8px; } #acStats div { padding:3px 11px; } }
+@media (orientation:landscape) and (max-height:330px) { #acOver { gap:5px 8px; } #acOver > :is(#acMenu,#acAgain) { min-height:46px; padding:2px 8px; font-size:17px; line-height:1.1; } }
