@@ -92,3 +92,11 @@ test('announcing the next server does not move players early', () => {
     assert.equal(JSON.stringify(m.players), before);
   }
 });
+
+test('the phone gets the score alone, and who serves next as its own small line', async () => {
+  const { readFileSync } = await import('node:fs');
+  const game = readFileSync(new URL('../js/sports/rally.js', import.meta.url), 'utf8'), middle = readFileSync(new URL('../js/arcade.js', import.meta.url), 'utf8'), phone = readFileSync(new URL('../js/phone-arcade.js', import.meta.url), 'utf8');
+  assert.match(game, /out\.note = serving\.why/); assert.doesNotMatch(game, /out\.status = out\.status \+/);
+  assert.match(middle, /status, note, buttons/); assert.match(middle, /note && !replay && \{ note \}/); // the list of what goes to the phone
+  assert.match(phone, /\$\('acNote'\), .*play\?\.note/);
+});

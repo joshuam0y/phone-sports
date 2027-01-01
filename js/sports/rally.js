@@ -164,8 +164,8 @@ export function createSport({ sportId, mode = 'normal', canvas, players, send = 
       if (m.winner === null && (m.phase === 'serve' || m.phase === 'point')) {
         const serving = serveWords(m, p.seat);
         if (!serve) out.prompt = serving.title;
-        else if (sportId === 'tennis') out.prompt = 'Your serve: this whole game. Swing overhead at the top';
-        out.status = out.status + ' · ' + serving.why;
+        else if (sportId === 'tennis') out.prompt = 'Your serve! Swing overhead at the top';
+        out.note = serving.why; // small, under the score
       }
       return out;
     },

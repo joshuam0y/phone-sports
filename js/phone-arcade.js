@@ -74,7 +74,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   const card = make('<button type="button" id="sportCard"><i></i><span><b></b><small></small></span><em>Change</em></button>');
   $('ledBy').before(card);
   const panel = make(`<section id="arcade" hidden>
-    <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p></div>
+    <div id="acWords"><p id="acPrompt" role="status"></p><p id="acStatus"></p><p id="acNote"></p></div>
     <div id="acButtons" role="group" aria-label="Choices"></div>
     <button type="button" id="acSkip" class="quiet" hidden>Skip replay</button>
     <div id="acOver" hidden><p id="acLevel" class="level" hidden></p><button type="button" id="acMenu" class="big">Back to the park</button><button type="button" id="acAgain" class="quiet">Play again</button><p id="acWait"></p><dl id="acStats" hidden></dl></div>
@@ -448,7 +448,9 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   $('acGrip').before(hoops.node);
 
   // ---------- hold to bowl, or to aim ----------
+  let early = false; // let go before the turn: the button says to wait, until the turn comes
   function paintHold(words, more) {
+    early = Boolean(words) && !play?.yourTurn;
     const kind = HOLDING[play?.detect] ?? HOLDING.bowl;
     const how = pictureFor(play?.detect) ?? '', drawn = $('acHold').children[1];
     if (drawn.dataset.how !== how) { drawn.dataset.how = how; drawn.innerHTML = HOLD_PICTURES[how] ?? ''; }
@@ -479,7 +481,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
       const event = ready()?.holdEnd();
       if (type === 'pointerup' && event && play.yourTurn) { swung(event); paintHold(); return; }
       aiming(null);
-      paintHold('Try again', play?.yourTurn ? (HOLDING[play.detect] ?? HOLDING.bowl).again : play?.detect === 'bowl' ? 'wait for the pins, then hold' : 'wait for your turn');
+      paintHold(play?.yourTurn ? 'Try again' : 'Wait', play?.yourTurn ? (HOLDING[play.detect] ?? HOLDING.bowl).again : play?.detect === 'bowl' ? 'wait for the pins, then hold' : 'until this says Hold');
       sound.tone(200, 150, 0.12, 0.2);
     });
   }
@@ -570,6 +572,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     const prompt = sport.loading ? 'Getting ready…' : !sport.playing ? 'You’re in the next game' : sport.over && !play ? 'Game over' : text(play?.prompt);
     setText($('acPrompt'), prompt);
     setText($('acStatus'), sport.over ? text(sport.title) : sport.playing ? text(play?.status) : 'You play in the next game. Watch the big screen.');
+    setText($('acNote'), sport.playing && !sport.over ? text(play?.note) : '');
     panel.dataset.cue = /^(Backhand|Forehand|Overhead)/.exec(prompt)?.[1] ?? ''; // told in colour too, there is little time to read
     panel.dataset.turn = String(Boolean(play?.yourTurn && !sport.over));
     paintButtons();
@@ -584,7 +587,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     setText($('acMenu'), state?.tour ? 'Standings' : 'Back to the park');
     $('acWait').textContent = state?.leading ? '' : `${text(state?.leader) || 'The host'} picks what’s next.`;
     const button = !sport.over && Object.hasOwn(HOLDING, play?.detect ?? '');
-    if (button && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect)) paintHold();
+    if (button && holding === null && ($('acHold').hidden || $('acHold').dataset.kind !== play.detect || (early && play.yourTurn))) paintHold();
     $('acHold').hidden = !button;
     if (performance.now() - lastAt > 4000) setText($('acLast'), last = '');
     const waits = !sport.over && Boolean(play?.buttons?.[0]?.group);

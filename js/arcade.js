@@ -541,9 +541,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   }
 
   const playOf = (seat) => {
-    const { yourTurn, detect, prompt: words, status, buttons, handed, stroke, garage, rink, run, hoops, slope, pitches, pad, leap } = match.sport.phoneState(seat.pid);
+    const { yourTurn, detect, prompt: words, status, note, buttons, handed, stroke, garage, rink, run, hoops, slope, pitches, pad, leap } = match.sport.phoneState(seat.pid);
     const replay = Boolean(match.replays?.active); // it plays to the end, unless somebody skips it
-    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, ...(pitches && !replay && { pitches }), replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(run && !replay && { run }), ...(slope && !replay && { slope }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
+    return { yourTurn: yourTurn && !replay, detect, prompt: replay ? 'Watch the replay!' : words, status, ...(note && !replay && { note }), buttons: replay ? [] : buttons, handed: handed ?? seat.info.handed, stroke, ...(pitches && !replay && { pitches }), replay, ...(pad && !replay && { pad }), ...(leap && !replay && { leap }), ...(hoops && !replay && { hoops }), ...(run && !replay && { run }), ...(slope && !replay && { slope }), ...(rink && !replay && { rink }), ...(garage && { garage: { taken: garage.taken, level: garage.level } }) };
   };
 
   /** True when the message was for the menu or a sport, and golf must not see it. */
