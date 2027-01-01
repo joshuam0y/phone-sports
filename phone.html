@@ -12,6 +12,9 @@
 <title>Pocket Sports controller</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo.png">
+<link rel="manifest" href="phone.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pocket Sports">
 <meta property="og:image" content="https://joshuam0y.github.io/pocket-sports/logo.png">
 <link rel="preload" href="assets/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css?v=4.45.9">
@@ -22,6 +25,7 @@
 <link rel="stylesheet" href="css/menu.css?v=4.45.9">
 <link rel="stylesheet" href="css/pictures.css?v=4.45.9">
 <link rel="stylesheet" href="css/join.css?v=4.45.9">
+<link rel="stylesheet" href="css/upright.css?v=4.45.9">
 </head>
 <body>
 
@@ -59,6 +63,7 @@
     <p id="homeError" class="error" role="alert"></p>
     <button type="button" id="join" class="big">Tap to join</button>
   </form>
+  <p class="safety ios" id="bigTip" hidden>Want the whole screen? In Safari tap Share, then Add to Home Screen. Open Pocket Sports from there next time.</p>
   <p class="safety"><b>Before you swing:</b> hold on tight, use a strap or case, and make sure there’s room all around you.</p>
   <p class="version"></p>
 </main>
@@ -145,6 +150,7 @@
       <button type="button" id="settingsHowTo" class="quiet">Show me how to hold the phone</button>
       <details><summary>Something not working?</summary>
         <p class="safety">Hold on tight, use a strap or case, and make sure you have room. If the screen flips while you swing, turn on portrait lock (turn off auto-rotate).</p>
+        <p class="safety ios">Want the whole screen? In Safari tap Share, then Add to Home Screen. Open Pocket Sports from there and type the room code.</p>
         <p class="safety ios">An “Undo Typing” pop-up when you swing? In the iPhone’s Settings app, open Accessibility, Touch, and turn off Shake to Undo.</p>
         <p class="safety ios">No sound? Take your iPhone off silent and turn the volume up.</p>
         <p class="safety android">No sound? Turn up the media volume.</p>

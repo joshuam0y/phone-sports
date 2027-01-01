@@ -20,6 +20,7 @@ import { createRunPad } from './phone-run.js';
 import { createHoopsPad } from './phone-hoops.js';
 import { createPitchChart } from './phone-pitch.js';
 
+const ANY_WAY = ['run', 'hunt']; // games that are fine with the phone upright and sideways
 const BUSY_RATE = 220;   // deg/s; faster than this the hand is swinging and a touch is the grip slipping
 const BUSY_MS = 350;
 const RESEND_MS = 700;
@@ -627,6 +628,12 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   return {
     lining,
     get on() { return Boolean(sport); },
+    /** Whether the page may turn with the phone: 'any' with a stick, to point with, and around a race, where the phone is sideways already.
+     *  'upright' for the rest. That is also a wheel: its buttons turn by themselves, and a hard turn must not turn the page. */
+    get held() {
+      const on = trying.open ? trying.detect ?? 'run' : sport && play ? play.detect ?? 'run' : 'menu';
+      return ANY_WAY.includes(on) || (on === 'steer' && !trying.open && (sport.over || !pad.open)) ? 'any' : 'upright';
+    },
     get driving() { return play?.detect === 'steer'; },
     get menuOpen() { return !sheet.hidden || !tourSheet.hidden || lesson.open || trying.open || vote.open || lineUp.open; },
     get handed() { return hand; },

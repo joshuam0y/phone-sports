@@ -17,6 +17,7 @@ const swings = { flat: swing(1, 700), over: swing(0, 600), round: swing(2, 650),
 
 /** What is left for the page inside the browser, from the smallest phone to the largest. The last number: how far the notch comes in at both ends. */
 export const SIZES = [[320, 480], [360, 560], [360, 640], [375, 548], [375, 667], [390, 664], [393, 740], [412, 780], [430, 745], [430, 932], // upright
+  [300, 568], [300, 640], [310, 740], [331, 667], [345, 852], // turned back while the phone is sideways (js/upright.js)
   [568, 300], [640, 300], [667, 331], [667, 375], [740, 310], [750, 320, 50], [844, 340, 47], [844, 390, 47], [852, 345, 59], [932, 380, 59]]; // sideways
 const args = process.argv.slice(2), opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (name) => { const i = args.indexOf(name); return i >= 0 && Boolean(args.splice(i, 1)); };
 const keep = opt('--keep'), from = opt('--check'), shots = opt('--shots'), only = flag('--play'), all = flag('--all'), games = args.length ? args : ['menus', ...CATALOG.map((s) => s.id)];

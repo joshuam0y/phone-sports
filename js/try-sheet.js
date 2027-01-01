@@ -1,5 +1,6 @@
 // The phone while somebody tries a move before the game: big words, what to change, the moving player when it does not work,
 // and then a button to go on, so nobody gets stuck. Everybody tries it: there is no Skip. What counts as done is in try-moves.js.
+import { browserTurn, pageBox, pagePoint, pageSize } from './upright.js';
 import { iconOf, sportById } from './catalog.js';
 import { clipOf, createTry } from './try-moves.js';
 
@@ -18,7 +19,7 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
     <div id="tryMovePad"><b></b><small></small></div></div></section>`);
   document.body.append(box);
   const q = (id) => box.querySelector(id), words = q('#tryMoveWords'), hint = q('#tryMoveHint'), stage = q('#tryMoveStage'), pad = q('#tryMovePad');
-  let go = null, game = null, timer = null, coach = null, ticket = 0, painted = '', showing = '', fastAt = -Infinity, finger = null, at = null, lying = 0, side = 'flat', turnsItself = false;
+  let go = null, game = null, timer = null, coach = null, ticket = 0, painted = '', showing = '', fastAt = -Infinity, finger = null, at = null, lying = 0, side = 'flat';
   const clock = () => performance.now(), busy = () => clock() - fastAt < AFTER;
 
   function stopCoach() { ticket++; try { coach?.dispose(); } catch { /* half built */ } coach = null; }
@@ -55,9 +56,9 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
   }
   /** A phone that keeps its page upright while it is held as a wheel: the words turn with it. */
   function lie(detector, now) {
-    const tall = innerHeight > innerWidth; if (!tall) turnsItself = true;
+    const { w, h } = pageSize(), tall = h > w;
     if (!tall || !detector || detector.kind !== 'steer' || !detector.sideways || !detector.seen) lying = now;
-    const want = !tall || turnsItself || now - lying <= 700 ? 'flat' : detector.side > 0 ? 'left' : 'right';
+    const want = !tall ? 'flat' : now - lying > 700 ? (detector.side > 0 ? 'left' : 'right') : { 90: 'left', '-90': 'right' }[browserTurn()] ?? 'flat';
     if (want !== side) { side = want; box.dataset.side = want; coach?.resize(); }
   }
   function finish() { const { n } = game; close(); onDone(n); }
@@ -69,14 +70,14 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
     if (!go || finger !== null || e.target.closest('button')) return;
     const { pad: kind } = go.state.move ?? {};
     if (!kind || (kind === 'hold' && !e.target.closest('#tryMovePad'))) return;
-    e.preventDefault(); finger = e.pointerId; at = [e.clientX, e.clientY];
+    e.preventDefault(); finger = e.pointerId; at = pagePoint(e);
     try { box.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
     step((g, t) => g.press(t));
   });
   box.addEventListener('pointermove', (e) => {
     if (e.pointerId !== finger || !at) return;
-    const by = Math.hypot(e.clientX - at[0], e.clientY - at[1]) / Math.max(1, pad.clientWidth || innerWidth); at = [e.clientX, e.clientY];
-    pad.style.setProperty('--x', `${Math.max(0, Math.min(100, ((e.clientX - pad.getBoundingClientRect().left) / Math.max(1, pad.clientWidth)) * 100))}%`);
+    const p = pagePoint(e), by = Math.hypot(p.x - at.x, p.y - at.y) / Math.max(1, pad.clientWidth || pageSize().w); at = p;
+    pad.style.setProperty('--x', `${Math.max(0, Math.min(100, ((p.x - pageBox(pad).left) / Math.max(1, pad.clientWidth)) * 100))}%`);
     step((g, t) => g.slide(by, t));
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(type, (e) => { if (e.pointerId !== finger) return; finger = null; step((g, t) => g.release(t, type !== 'pointerup')); });
@@ -88,13 +89,15 @@ export function createTrySheet({ make, setText, look, sound, onMove, onPoint, pr
   return {
     get open() { return go !== null; },
     get n() { return game?.n ?? null; },
+    /** The movement they are at: a name from motion.js. null: this one is about turning the page. */
+    get detect() { const m = go?.state.move; return !m || m.page ? null : m.detect ?? null; },
     close,
     /** next: {n, sport, mode, short, handed, strength} */
     start(next) {
       close(); game = next; painted = showing = ''; side = 'flat'; box.dataset.side = side; lying = clock();
       box.style.setProperty('--c', sportById(game.sport).color);
-      go = createTry({ ...next, upright: innerHeight > innerWidth, now: clock() }); box.hidden = false; paint();
-      timer = setInterval(() => step((g, t) => { if (innerWidth > innerHeight) g.turned(t); g.tick(t); }), 100);
+      go = createTry({ ...next, upright: pageSize().h > pageSize().w, now: clock() }); box.hidden = false; paint();
+      timer = setInterval(() => step((g, t) => { if (pageSize().w > pageSize().h) g.turned(t); g.tick(t); }), 100);
     },
     push(sample) {
       if (!go) return;

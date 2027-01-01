@@ -1,4 +1,5 @@
 import { showClock } from './clock.js';
+import { browserTurn, pageSize } from './upright.js';
 import { ART } from './sports/kart-items.js';
 import { BODIES, COLOURS, WHEEL_KINDS, EXTRAS } from './sports/kart-core.js';
 
@@ -29,7 +30,7 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
   const slide = drift.querySelector('b'), how = drift.querySelector('small'), buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhones have none */ } };
   /** A button lights up, with a sound of its own: there is no time to read while driving. */
   const light = (b, on, low, high) => { if ((b.dataset.ready === 'true') === on) return; b.dataset.ready = String(on); if (on) { sound.tone(low, high, 0.14, 0.3); buzz(40); } };
-  let sentAt = 0, sent = 9, sentLean = 9, shown = 0, side = '', lying = 0, turnsItself = false, away = false;
+  let sentAt = 0, sent = 9, sentLean = 9, shown = 0, side = '', lying = 0, away = false;
   for (const b of [drift, item]) {
     b.addEventListener('pointerdown', (e) => { // at once, and for both thumbs together: a click would come late
       e.preventDefault();
@@ -184,10 +185,10 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
       if (pad.hidden || now - shown < 33) return;
       shown = now;
       // Does the page lie the same way as the phone? If it stands upright, turn what is on it.
-      // A phone that turns its pages itself needs a moment for that; turning ours as well would make it spin twice.
-      const tall = innerHeight > innerWidth; if (!tall) turnsItself = true;
+      // Gravity says which way, once it was held like that for a moment. Before that: how the browser turned the page, where it does.
+      const { w, h } = pageSize(), tall = h > w;
       if (!tall || !wheelNow.sideways) lying = now;
-      const want = !tall || turnsItself ? 'flat' : now - lying > 700 ? (wheelNow.side > 0 ? 'left' : 'right') : side || 'flat';
+      const want = !tall ? 'flat' : now - lying > 700 ? (wheelNow.side > 0 ? 'left' : 'right') : { 90: 'left', '-90': 'right' }[browserTurn()] ?? (side || 'flat');
       if (want !== side) { side = want; pad.dataset.side = want; }
       wheel.style.transform = `rotate(${Math.round(x * 75)}deg)`;
       set(tip, wheelNow.sideways ? pad.dataset.tip ?? '' : 'Turn the phone sideways, like a wheel');

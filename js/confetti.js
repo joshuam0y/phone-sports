@@ -1,4 +1,5 @@
 // Paper raining over the results. One flat canvas, removed when the last piece has landed.
+import { pageSize } from './upright.js';
 const COLORS = ['#ff5a36', '#ffd23f', '#2878e0', '#4fb553', '#8a44cf', '#ff7fae', '#fffdf3'];
 let running = null;
 
@@ -10,7 +11,7 @@ export function throwConfetti(before, count = 170) {
   if (!draw) return;
   canvas.style.pointerEvents = 'none';
   canvas.setAttribute('aria-hidden', 'true');
-  const W = canvas.width = Math.min(1280, innerWidth), H = canvas.height = Math.round(W * innerHeight / innerWidth), size = Math.max(5, W / 110);
+  const { w, h } = pageSize(), W = canvas.width = Math.min(1280, w), H = canvas.height = Math.round(W * h / w), size = Math.max(5, W / 110);
   before.before(canvas);
   const bits = Array.from({ length: count }, (_, i) => {
     const side = i % 3; // two cannons from below, and some from above
