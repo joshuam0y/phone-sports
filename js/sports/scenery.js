@@ -1,5 +1,5 @@
 // Small pieces shared by the basketball, darts, boxing and archery screens.
-import { THREE, createCharacter, mergeColored } from './baseball-kit.js';
+import { THREE, createCharacter, mergeColored, FONT } from './baseball-kit.js';
 export { DAY, DUSK } from '../look.js';
 
 /** A painted sky behind everything: colours from top to bottom. */
@@ -21,6 +21,12 @@ export function createCast(st, players) {
 }
 /** Where something held at a local place of a character is in the world. */
 export const fromBody = (c, x, y, z, out) => { c.group.updateMatrixWorld(true); return c.body.localToWorld(out.set(x, y, z)); };
+/** A name on a card in somebody's own colour, so that it can be read in front of anything. x, y: the middle; px: how tall the letters are. */
+export function nameCard(g, name, color, x, y, most, px) {
+  const words = String(name ?? ''); g.font = `800 ${px}px ${FONT}`; const room = most - px, w = Math.min(room, g.measureText(words).width) + px, h = px * 1.38;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.fillStyle = typeof color === 'number' ? `#${color.toString(16).padStart(6, '0')}` : color; g.strokeStyle = '#fffdf3'; g.lineWidth = px * 0.11; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h * 0.42); g.fill(); g.stroke();
+  g.strokeStyle = '#00000060'; g.lineWidth = px * 0.135; g.strokeText(words, x, y + px * 0.04, room); g.fillStyle = '#ffffff'; g.fillText(words, x, y + px * 0.04, room);
+}
 /** A texture painted once on a canvas. */
 export function painted(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);

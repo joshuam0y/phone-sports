@@ -2,12 +2,12 @@
 // Draws plain frames, see docs/SPORTS.md. Angles: face 0 looks to -z and grows to the right (+x).
 // dir is seen by the fighter: 0 = to the right, PI/2 = up. A slash travels towards dir; a blocking sword points towards dir.
 // blade [pitch, roll]: right = sin(roll), up = cos(roll) sin(pitch), ahead = cos(roll) cos(pitch).
-import { THREE, Stage, Crowd, createCharacter, pose, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, rng, randomAvatar, FONT } from './baseball-kit.js';
+import { THREE, Stage, Crowd, createCharacter, pose, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, rng, randomAvatar } from './baseball-kit.js';
 import { TREES } from '../scene-trees.js';
 import { castleRoof, city, volcano } from './sword-arenas-scene.js';
 import { ARENAS } from './sword-arenas.js';
 import { createFightHud, RIVAL_COLORS } from './sword-fight-hud.js';
-import { createCast, merged, painted, DAY, DUSK, paintSky, withMap } from './scenery.js';
+import { createCast, merged, nameCard, painted, DAY, DUSK, paintSky, withMap } from './scenery.js';
 
 const CREAM = '#fff3da', GOLD = '#ffcf3f', CORAL = '#ff6f59', TEAL = '#1fb5a8', INK = '#26233d', WOOD = '#a9673a', SAND = '#f0d9ac', ROYAL = '#4d7fd6';
 const WATER = -2.3, TAU = Math.PI * 2, V = THREE.Vector3, BLADE = 1.02, HOLD = 0.06;
@@ -395,7 +395,7 @@ export function createSwordScene(canvas, { players, mode }) {
       vec3 c=k.x>.5?mix(vec3(1.,.82,.22),vec3(.36,.88,.38),smoothstep(.5,.7,k.x)):mix(vec3(1.,.27,.22),vec3(1.,.82,.22),smoothstep(.2,.5,k.x)); c+=.16*step(.0,q.y);
       gl_FragColor=i<0.?vec4(u<k.x?c:u<k.y?vec3(1.):vec3(.3,.27,.42),1.):vec4(.13,.11,.22,.92); }` })); bars.frustumCulled = false; bars.renderOrder = 60; scene.add(bars);
   const names = players.map((p) => {
-    const tex = painted(384, 80, (g, w, h) => { const say = p.name ?? ''; g.font = `800 50px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 13; g.strokeStyle = INK; g.strokeText(say, w / 2, h / 2, w - 24); g.fillStyle = new THREE.Color(p.color).lerp(new THREE.Color('#ffffff'), 0.35).getStyle(); g.fillText(say, w / 2, h / 2, w - 24); });
+    const tex = painted(384, 80, (g, w, h) => nameCard(g, p.name, p.color, w / 2, h / 2, w - 8, 48));
     const s = new THREE.Sprite(withMap(new THREE.SpriteMaterial({ depthTest: false, transparent: true, fog: false }), tex)); s.renderOrder = 61; s.visible = false; scene.add(s); return s;
   });
   /** Bars and names for one camera; `me` is the slot seen from behind. */

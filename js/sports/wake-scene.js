@@ -101,9 +101,10 @@ export function createWakeScene(canvas, { players, racers, course }) {
     if (one) { rank.style.left = 'auto'; rank.style.right = `${22 / z}px`; rank.style.top = `${Math.max(64, H1 * 0.085) / z}px`; } else { rank.style.right = 'auto'; rank.style.left = `${(W - W / cols / 2) / z - Math.min(270, W / cols * 0.7 / z) / 2}px`; rank.style.top = `${(H1 - H1 / rows + 14) / z}px`; }
     ui.classList.toggle('many', n > 1); shown = view.join() + `/${W}x${H1}`; if (n > 3) resize();
   }
+  /** The camera behind one rider. In half a screen it stays closer to the side the rider is on, or they would leave the picture. */
   function follow(p, dt, f) {
-    const m = cast[p.k]; if (!p.cam || Math.abs(m.z - p.cam.z) > 30) p.cam = { x: m.x, y: 0, z: m.z }; const c = p.cam, mid = course.mid(-m.z); c.x += (mid + (m.x - mid) * 0.62 - c.x) * damp(5, dt); c.z = m.z; c.y += (m.y * 0.55 - c.y) * damp(6, dt);
-    const tall = p.w / p.h < 1 ? 1.25 : 1, s = (p.shake = Math.max(0, (p.shake ?? 0) - dt * 2.4)) ** 2 * 0.25, b = 7.8 * tall; camera.position.set(c.x + Math.sin(f.t * 60) * s, 2.9 + c.y + Math.cos(f.t * 47) * s, c.z + b); camera.lookAt(c.x * 0.6 + mid * 0.4, 1.1 + c.y * 0.9, c.z - 9);
+    const m = cast[p.k]; if (!p.cam || Math.abs(m.z - p.cam.z) > 30) p.cam = { x: m.x, y: 0, z: m.z }; const c = p.cam, mid = course.mid(-m.z), slim = p.w / p.h < 1.4; c.x += (mid + (m.x - mid) * (slim ? 0.84 : 0.62) - c.x) * damp(5, dt); c.z = m.z; c.y += (m.y * 0.55 - c.y) * damp(6, dt);
+    const tall = p.w / p.h < 1 ? 1.25 : 1, s = (p.shake = Math.max(0, (p.shake ?? 0) - dt * 2.4)) ** 2 * 0.25, b = 7.8 * tall; camera.position.set(c.x + Math.sin(f.t * 60) * s, 2.9 + c.y + Math.cos(f.t * 47) * s, c.z + b); camera.lookAt(slim ? c.x * 0.8 + mid * 0.2 : c.x * 0.6 + mid * 0.4, 1.1 + c.y * 0.9, c.z - 9);
     camera.aspect = p.w / p.h; camera.fov = 56 * (tall > 1 ? 1.15 : 1); camera.updateProjectionMatrix(); back.position.set(camera.position.x, 0, camera.position.z); deep.position.x = camera.position.x; deep.position.z = camera.position.z - 300;
     for (const g of gulls) { g.g.position.set(camera.position.x + g.x + Math.sin(st.time * 0.5 + g.d) * 3, g.y + Math.sin(st.time * 0.9 + g.x) * 0.6, camera.position.z - g.d); g.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * Math.sin(st.time * 7 + g.d) * 0.5; }); }
   }

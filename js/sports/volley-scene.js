@@ -9,6 +9,7 @@ import { randomAvatar } from '../avatar.js';
 import { createSportQuality } from '../quality.js';
 import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored, warmUp } from '../scene-util.js';
 import { FONT } from '../fonts.js';
+import { nameCard, painted } from './scenery.js';
 
 const MAX_PIXELS = 1600 * 1000, TAU = Math.PI * 2;
 const VERB = { bump: 'Bump', set: 'Set', spike: 'Spike' };
@@ -115,12 +116,12 @@ export function createVolleyScene(canvas, match, here = () => null, court = 'hom
     verb.material.map = word(k.dive ? 'Dive!' : VERB[k.kind], k.dive ? '#ffd23f' : '#ffffff'); verb.position.set(k.x, k.y + 0.75, k.z); verb.material.opacity = target.material.opacity;
   }
   // Names over the heads of the people, as soon as there is more than one of them.
-  const nameTags = [];
+  const nameTags = [], nameOn = (p) => { const name = String(p.name).slice(0, 12), key = `name ${name} ${p.color}`; if (!words.has(key)) words.set(key, painted(512, 128, (g) => nameCard(g, name, p.color, 256, 64, 500, 64))); return words.get(key); };
   function drawNames() {
     const human = match.players.filter((p) => p.human), many = human.length > 1 && match.winner === null;
     match.players.forEach((p, i) => {
-      const on = many && p.human, tag = (nameTags[i] ??= sprite(word(p.name, p.color))); tag.visible = on; if (!on) return;
-      tag.material.map = word(String(p.name).slice(0, 12), p.color); tag.scale.set(2, 0.5, 1); tag.position.set(p.x, 2.12 + Math.max(0, p.y ?? p.h ?? 0), p.z);
+      const on = many && p.human, tag = (nameTags[i] ??= sprite(nameOn(p))); tag.visible = on; if (!on) return;
+      tag.material.map = nameOn(p); tag.scale.set(2, 0.5, 1); tag.position.set(p.x, 2.12 + Math.max(0, p.y ?? p.h ?? 0), p.z);
     });
   }
   function drawPeople(dt) {

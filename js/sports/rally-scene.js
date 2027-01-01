@@ -8,6 +8,7 @@ import { randomAvatar } from '../avatar.js';
 import { createSportQuality } from '../quality.js';
 import { rng, clamp, damp, lerp, smooth, disposeTree, mergeColored, warmUp } from '../scene-util.js';
 import { FONT } from '../fonts.js';
+import { nameCard, painted } from './scenery.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const MAX_PIXELS = 1600 * 1000;
@@ -144,12 +145,12 @@ export function createRallyScene(canvas, match, { view = null, here = () => null
     }
   }
   // Names over the heads of the people, as soon as there is more than one of them.
-  const nameTags = [];
+  const nameTags = [], nameOn = (p) => { const name = String(p.name).slice(0, 12), key = `name ${name} ${p.color}`; if (!words.has(key)) words.set(key, painted(512, 128, (g) => nameCard(g, name, p.color, 256, 64, 500, 64))); return words.get(key); };
   function drawNames() {
     const human = match.players.filter((p) => p.human), many = human.length > 1 && match.winner === null;
     match.players.forEach((p, i) => {
-      const on = many && p.human, tag = (nameTags[i] ??= (() => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: word(p.name, p.color), transparent: true, depthTest: false, depthWrite: false })); m.renderOrder = 18; scene.add(m); return m; })()); tag.visible = on; if (!on) return;
-      tag.material.map = word(String(p.name).slice(0, 12), p.color); tag.scale.set(c.top ? 1.1 : 2, c.top ? 0.275 : 0.5, 1); tag.position.set(p.x, (c.top ? 2 : 2.1) + Math.max(0, p.y ?? p.h ?? 0), p.z);
+      const on = many && p.human, tag = (nameTags[i] ??= (() => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameOn(p), transparent: true, depthTest: false, depthWrite: false })); m.renderOrder = 18; scene.add(m); return m; })()); tag.visible = on; if (!on) return;
+      tag.material.map = nameOn(p); tag.scale.set(c.top ? 0.9 : 1.8, c.top ? 0.225 : 0.45, 1); tag.position.set(p.x, (c.top ? 2 : 2.1) + Math.max(0, p.y ?? p.h ?? 0), p.z);
     });
   }
   function drawPeople(dt, b) {

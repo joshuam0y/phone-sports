@@ -2,7 +2,7 @@
 // A kart with its driver is one mesh; steering and cheering are small moves stored with every point, so eight karts cost eight draws.
 import { clockText } from '../clock.js';
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, lerp, smooth, damp, roundedBox, mergeColored, pose, rng, randomAvatar, FONT } from './baseball-kit.js';
-import { painted } from './scenery.js';
+import { nameCard, painted } from './scenery.js';
 import { CSS } from './pane-ui.js';
 import { trackOf } from './kart-tracks.js';
 import { PAINTS, TEAMS, hazardOff } from './kart-core.js';
@@ -151,7 +151,7 @@ export function createKartScene(canvas, { players = [], mode = 'park', racers = 
     return { i, kind: i % 4, builtKind: i % 4, pending: true, color, trim, avatar, builtCol: color, look: JSON.stringify(avatar), src: a, g, m, far, u: paint.userData.u, hint: null, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, slide: 0, squash: 0, vy: 0, wheel: 0, steer: 0, cheer: 0, hurt: 0, was: null, old: [null, null], fx: 0, size: 1, on: { s: 0, off: 0 }, tag: null }; });
   cast.forEach((c) => { c.extraMesh = null; c.wheelKind = 0; c.lookKey = ''; });
   // names over the heads of the people playing
-  cast.forEach((c) => { const human = c.src.who >= 0; if (!human) return; const t = painted(384, 96, (g) => { g.font = `800 52px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 13; g.lineJoin = 'round'; g.strokeStyle = '#1c1530'; const w = String(c.src.name || '').slice(0, 14); g.strokeText(w, 192, 44, 360); g.fillStyle = c.color; g.fillText(w, 192, 44, 360); g.fillStyle = '#fff'; g.globalAlpha = 0.35; g.fillText(w, 192, 44, 360); }), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.material.userData.textures = [t]; s.scale.set(3.2, 0.8, 1); s.renderOrder = 9; scene.add(s); c.tag = s; });
+  cast.forEach((c) => { const human = c.src.who >= 0; if (!human) return; const t = painted(384, 96, (g) => nameCard(g, String(c.src.name || '').slice(0, 14), c.color, 192, 46, 376, 50)), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.material.userData.textures = [t]; s.scale.set(3.2, 0.8, 1); s.renderOrder = 9; scene.add(s); c.tag = s; });
   const chase = (() => { const t = painted(96, 96, (g) => { g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#1c1530'; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(14, 22); g.lineTo(82, 22); g.lineTo(48, 78); g.closePath(); g.stroke(); g.fill(); }), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, fog: false })); m.material.userData.textures = [t]; m.renderOrder = 10; scene.add(m); return m; })();
   // all wheels in one draw, tinted by racer
   const tyre = wheelShape();
