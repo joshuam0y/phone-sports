@@ -19,7 +19,7 @@ export function createRunnerStage(canvas, { players, racers, sky, fov = 52, far 
   const cast = racers.map((a) => {
     const c = createCharacter(a.who >= 0 ? players[a.who].avatar : { ...randomAvatar(r, { full: true }), shirt: a.color }, a.color); scene.add(c.group);
     const bubble = new THREE.Mesh(balloon, new THREE.MeshPhongMaterial({ color: '#c9fbff', emissive: '#3a86a0', specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.34, depthWrite: false })); bubble.visible = false; scene.add(bubble);
-    return { a, c, bubble, under: flat(shade, '#2a1a4a', 0.45), ring: flat(hoop, a.color, 0.95), tag: board(a.name.slice(0, 12), a.color), look: JSON.stringify(a.who >= 0 ? players[a.who].avatar : null), turn: a.i % 2 ? 0.3 : -0.3, leg: r() * 6, spin: 0, squash: 0, x: 0, y: 0, z: 0, row: null, hidden: false, floor: false };
+    return { a, c, bubble, under: flat(shade, '#2a1a4a', 0.45), ring: flat(hoop, a.color, 0.95), tag: board(a.name.slice(0, 14), a.color), look: JSON.stringify(a.who >= 0 ? players[a.who].avatar : null), turn: a.i % 2 ? 0.3 : -0.3, leg: r() * 6, spin: 0, squash: 0, x: 0, y: 0, z: 0, row: null, hidden: false, floor: false };
   });
   function runner(m, row, dt) {
     const { c } = m, t = st.time, x = row[R.x], y = row[R.y], z = -row[R.z], speed = Math.hypot(row[R.vx], row[R.vz]), out = row[R.out] > 0.5, air = row[R.air] > 0.5; Object.assign(m, { x, y, z, row });

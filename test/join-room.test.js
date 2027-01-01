@@ -16,10 +16,10 @@ function node() {
 // A sport with a score for each person; globalThis.__letIn says what its join answers.
 const stub = `
 let made = 0;
-export function createSport({ players, started, game, watching }) {
+export function createSport({ players, started, game, watching, here }) {
   const g = game ?? { players: players.map((p) => ({ ...p, score: 0 })) };
   const sport = {
-    game: g, started, number: ++made, connections: [], disposed: false, given: players,
+    game: g, here, started, number: ++made, connections: [], disposed: false, given: players,
     ...(globalThis.__letIn !== undefined && { join(p) { const r = globalThis.__letIn; if (r === true) g.players.push({ ...p, score: 0 }); return r; } }),
     setConnected(id, on) { this.connections.push([id, on]); }, input() {}, update() {}, resize() {}, dispose() { sport.disposed = true; },
     phoneState: () => ({ yourTurn: true, detect: null, prompt: 'Go', status: '', buttons: [] }), hud: () => ({ title: '', info: '', prompt: '', scores: [] }),
@@ -104,6 +104,15 @@ test('a friend\'s computer grows along, keeps the lengths of the start and says 
   globalThis.__letIn = true; r.arcade.frame(0.05); send();
   const now = globalThis.__sport; assert.notEqual(now, before); assert.ok(before.disposed); assert.deepEqual(now.given.map((p) => p.name), ['Josh', 'Mom', 'Dad']); assert.equal(now.started, 2);
   assert.equal(now.game.players.length, 3, 'its own old match has no place for the new one');
+});
+
+test('each screen shows its own players; a screen without a player shows the whole game, never an empty picture', async () => {
+  const r = await room({ letIn: false }), seen = async (ids) => {
+    const far = createArcade({ ...r.base, watching: true, phones: new Map(), players: () => r.players, playersHere: () => ids && new Set(ids) }), before = globalThis.__sport;
+    far.applySnapshot(JSON.parse(JSON.stringify(r.arcade.snapshot()))); for (let i = 0; i < 30 && globalThis.__sport === before; i++) await new Promise((f) => setTimeout(f, 5));
+    assert.notEqual(globalThis.__sport, before); return globalThis.__sport.here();
+  };
+  assert.deepEqual([...await seen(['u1'])], [1]); assert.equal(await seen([]), null); assert.equal(await seen(null), null);
 });
 
 test('somebody who comes while the kart track is being picked is in that race', async () => {

@@ -83,7 +83,7 @@ export function createRaceScene(canvas, { players, racers, course, world }) {
   const cast = racers.map((a) => {
     const c = createCharacter(a.who >= 0 ? players[a.who].avatar : { ...randomAvatar(r, { full: true }), shirt: a.color }, a.color); scene.add(c.group);
     const under = new THREE.Mesh(shade, new THREE.MeshBasicMaterial({ color: '#2a1a4a', transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })), ring = new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color: a.color, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })); scene.add(under, ring);
-    return { a, c, under, ring, tag: tag(a.name.slice(0, 12), a.color), look: JSON.stringify(a.who >= 0 ? players[a.who].avatar : null), turn: Math.PI, leg: r() * 6, spin: 0, x: 0, y: 0, z: 0, up: 0, row: null, near: true, squash: 0 };
+    return { a, c, under, ring, tag: tag(a.name.slice(0, 14), a.color), look: JSON.stringify(a.who >= 0 ? players[a.who].avatar : null), turn: Math.PI, leg: r() * 6, spin: 0, x: 0, y: 0, z: 0, up: 0, row: null, near: true, squash: 0 };
   });
   function runner(m, row, t, dt, over) {
     const { c } = m, x = row[R.x], y = row[R.y], z = -row[R.z], speed = Math.hypot(row[R.vx], row[R.vz]), out = row[R.out] > 0.5, air = row[R.air] > 0.5; m.x = x; m.y = y; m.z = z; m.row = row;

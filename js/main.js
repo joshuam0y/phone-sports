@@ -281,7 +281,8 @@ function seenLate(id) {
   return Math.min(...[...watchers].filter((w) => at.includes(w.screen)).map((w) => w.frames.late), 1) % 1;
 }
 const playersHere = () => peopleHere(homes, SCREEN, game.players.map((p) => p.id));
-const shownPlayers = () => { const mine = playersHere(); return mine ? game.players.filter((p) => mine.has(p.id)) : game.players; };
+/** In the park only the people of this screen. In a round of golf a screen without players of its own shows everybody: it would be empty otherwise. */
+const shownPlayers = () => { const mine = playersHere(); return mine && (mine.size || game.phase === 'lobby') ? game.players.filter((p) => mine.has(p.id)) : game.players; };
 
 function onPhone(link) {
   let id = null;

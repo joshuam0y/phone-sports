@@ -145,7 +145,7 @@ export function createRallyScene(canvas, match, { view = null, here = () => null
     }
   }
   // Names over the heads of the people, as soon as there is more than one of them.
-  const nameTags = [], nameOn = (p) => { const name = String(p.name).slice(0, 12), key = `name ${name} ${p.color}`; if (!words.has(key)) words.set(key, painted(512, 128, (g) => nameCard(g, name, p.color, 256, 64, 500, 64))); return words.get(key); };
+  const nameTags = [], nameOn = (p) => { const name = String(p.name).slice(0, 14), key = `name ${name} ${p.color}`; if (!words.has(key)) words.set(key, painted(512, 128, (g) => nameCard(g, name, p.color, 256, 64, 500, 64))); return words.get(key); };
   function drawNames() {
     const human = match.players.filter((p) => p.human), many = human.length > 1 && match.winner === null;
     match.players.forEach((p, i) => {

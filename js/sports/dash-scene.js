@@ -83,7 +83,7 @@ export function createDashScene(canvas, { players, level, world }) {
   const cast = players.map((p, i) => {
     const c = createCharacter(p.avatar, p.color); scene.add(c.group); const flatMat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
     const under = new THREE.Mesh(shade, flatMat({ color: '#2a1a4a', opacity: 0.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })), bubble = new THREE.Mesh(ball, flatMat({ color: '#d9f7ff', opacity: 0.32 })), rim = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.3, 36), flatMat({ color: p.color, opacity: 0.95 })); scene.add(under, bubble, rim); bubble.renderOrder = 20; rim.renderOrder = 21;
-    return { i, c, under, bubble, rim, tag: tag(p.name.slice(0, 12), p.color), held: st.solid(gift(0.42)), look: JSON.stringify(p.avatar), turn: 1.2, leg: r() * 6, squash: 0, row: null, x: 0, y: 0 };
+    return { i, c, under, bubble, rim, tag: tag(p.name.slice(0, 14), p.color), held: st.solid(gift(0.42)), look: JSON.stringify(p.avatar), turn: 1.2, leg: r() * 6, squash: 0, row: null, x: 0, y: 0 };
   });
   function person(m, row, t, dt) {
     const { c } = m, x = m.x = row[R.z], y = m.y = row[R.y], z = laneOf(m.i), v = row[R.vz], out = row[R.out] > 0.5; m.row = row;
@@ -102,7 +102,7 @@ export function createDashScene(canvas, { players, level, world }) {
   // ---- words, camera
   const ui = document.createElement('div'); ui.className = 'kart-ui dash-ui'; const css = document.createElement('style'); css.textContent = CSS + LINE; ui.append(css); canvas.after(ui);
   const el = (cls, parent = ui, name = 'div') => { const e = document.createElement(name); e.className = cls; parent.append(e); return e; }, count = el('count t'), late = el('late t'), hint = el('hint t'), sum = el('sum'), clock = el('', sum, 'span'), all = el('', sum, 'span'), icon = el('', all, 'i'), many = el('', all, 'b'), each = el('each'), big = el('big t'); icon.ariaHidden = 'true';
-  const rows = players.length > 1 ? players.map((p) => { const e = el('', each, 'span'), b = document.createElement('b'), n = document.createElement('b'); b.textContent = p.name.slice(0, 12); e.style.setProperty('--c', p.color); e.append(b, n); return n; }) : [];
+  const rows = players.length > 1 ? players.map((p) => { const e = el('', each, 'span'), b = document.createElement('b'), n = document.createElement('b'); b.textContent = p.name.slice(0, 14); e.style.setProperty('--c', p.color); e.append(b, n); return n; }) : [];
   const say = (e, v) => { if (e.textContent !== v) e.textContent = v; }, flash = (v) => { big.textContent = v; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go'); };
   const total = level.coins.reduce((n, c) => n + worthOf(c), 0); let cam = null, H = 1, W = 1;
   function resize() { st.resize(); W = canvas.clientWidth || canvas.width || 1280; H = canvas.clientHeight || canvas.height || 720; ui.style.cssText = `left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;right:auto;bottom:auto;width:${W}px;height:${H}px;--u:${clamp(Math.min(H / 760, W / 900), 0.42, 1.25)}px`; const own = getComputedStyle(canvas); if (own.position === 'fixed') ui.style.position = 'fixed'; if (own.zIndex !== 'auto') ui.style.zIndex = own.zIndex; }
