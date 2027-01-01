@@ -1,7 +1,7 @@
 // The obstacle race on the big screen: a pier at sunset, seen from behind, one pane for everybody who sits here. Draws the plain frames
 // of race-core.js. Ahead is -z here and +z in the core.
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, damp, mergeColored, roundedBox, pose, runPose, rng, randomAvatar, FONT } from './baseball-kit.js';
-import { paintSky, painted } from './scenery.js';
+import { paintSky, painted, nameSign } from './scenery.js';
 import { CSS } from './pane-ui.js';
 import { R, nth, TIMES } from './race-core.js';
 import { shift, barAngle, hammerAt, TILE, MOVE } from './runner-core.js';
@@ -79,11 +79,10 @@ export function createRaceScene(canvas, { players, racers, course, world }) {
 
   // ---- the runners
   const shade = new THREE.CircleGeometry(0.46, 24).rotateX(-Math.PI / 2), hoop = new THREE.RingGeometry(0.5, 0.66, 28).rotateX(-Math.PI / 2);
-  const tag = (name, color) => { const map = painted(256, 64, (g) => { g.font = `800 38px ${FONT}`; const w = Math.min(244, g.measureText(name).width + 34); g.fillStyle = '#1c1530d0'; g.beginPath(); g.roundRect(128 - w / 2, 4, w, 56, 28); g.fill(); g.lineWidth = 5; g.strokeStyle = color; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 34, 226); }), mat = new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }); mat.userData.textures = [map]; const s = new THREE.Sprite(mat); s.renderOrder = 40; scene.add(s); return s; };
   const cast = racers.map((a) => {
     const c = createCharacter(a.who >= 0 ? players[a.who].avatar : { ...randomAvatar(r, { full: true }), shirt: a.color }, a.color); scene.add(c.group);
     const under = new THREE.Mesh(shade, new THREE.MeshBasicMaterial({ color: '#2a1a4a', transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })), ring = new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color: a.color, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })); scene.add(under, ring);
-    return { a, c, under, ring, tag: tag(a.name.slice(0, 14), a.color), look: JSON.stringify(a.who >= 0 ? players[a.who].avatar : null), turn: Math.PI, leg: r() * 6, spin: 0, x: 0, y: 0, z: 0, up: 0, row: null, near: true, squash: 0 };
+    return { a, c, under, ring, tag: nameSign(scene, a.name.slice(0, 14), a.color, a.who >= 0), look: JSON.stringify(a.who >= 0 ? players[a.who].avatar : null), turn: Math.PI, leg: r() * 6, spin: 0, x: 0, y: 0, z: 0, up: 0, row: null, near: true, squash: 0 };
   });
   function runner(m, row, t, dt, over) {
     const { c } = m, x = row[R.x], y = row[R.y], z = -row[R.z], speed = Math.hypot(row[R.vx], row[R.vz]), out = row[R.out] > 0.5, air = row[R.air] > 0.5; m.x = x; m.y = y; m.z = z; m.row = row;

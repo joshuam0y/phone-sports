@@ -1,7 +1,7 @@
 // The side-scroller on the big screen: real 3D, seen from the side, one picture for everybody who sits here. Draws the plain frames of
 // dash-core.js. The way ahead (z in the core) is x here, the lanes are z.
 import { THREE, Stage, createCharacter, at, box, cyl, clamp, damp, mergeColored, roundedBox, pose, runPose, rng, FONT } from './baseball-kit.js';
-import { paintSky, painted } from './scenery.js';
+import { paintSky, painted, nameSign } from './scenery.js';
 import { CSS } from './pane-ui.js';
 import { R, VIEW, isTaken, laneOf, walkAt, worthOf } from './dash-core.js';
 import { shift, TILE } from './runner-core.js';
@@ -79,12 +79,17 @@ export function createDashScene(canvas, { players, level, world }) {
 
   // ---- the people
   const shade = new THREE.CircleGeometry(0.46, 20).rotateX(-Math.PI / 2), ball = new THREE.SphereGeometry(1.25, 24, 16);
-  const tag = (name, color) => { const map = painted(256, 64, (g) => { g.font = `800 38px ${FONT}`; const w = Math.min(244, g.measureText(name).width + 34); g.fillStyle = '#1c1530d0'; g.beginPath(); g.roundRect(128 - w / 2, 4, w, 56, 28); g.fill(); g.lineWidth = 5; g.strokeStyle = color; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 34, 226); }), mat = new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }); mat.userData.textures = [map]; const s = new THREE.Sprite(mat); s.renderOrder = 40; s.scale.set(2.5, 0.62, 1); scene.add(s); return s; };
   const cast = players.map((p, i) => {
     const c = createCharacter(p.avatar, p.color); scene.add(c.group); const flatMat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
     const under = new THREE.Mesh(shade, flatMat({ color: '#2a1a4a', opacity: 0.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })), bubble = new THREE.Mesh(ball, flatMat({ color: '#d9f7ff', opacity: 0.32 })), rim = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.3, 36), flatMat({ color: p.color, opacity: 0.95 })); scene.add(under, bubble, rim); bubble.renderOrder = 20; rim.renderOrder = 21;
-    return { i, c, under, bubble, rim, tag: tag(p.name.slice(0, 14), p.color), held: st.solid(gift(0.42)), look: JSON.stringify(p.avatar), turn: 1.2, leg: r() * 6, squash: 0, row: null, x: 0, y: 0 };
+    return { i, c, under, bubble, rim, tag: nameSign(scene, p.name.slice(0, 14), p.color, true), held: st.solid(gift(0.42)), look: JSON.stringify(p.avatar), turn: 1.2, leg: r() * 6, squash: 0, row: null, x: 0, y: 0 };
   });
+  for (const m of cast) m.tag.scale.set(2.5, 0.62, 1);
+  /** Names of people who stand close together go on top of each other, so that each can be read. */
+  function placeName(m, base, z, dt) {
+    let h = base; const near = cast.filter((o) => o.i < m.i && o.row && o.nameAt !== undefined && Math.abs(o.x - m.x) < 2.45).sort((a, b) => a.nameAt - b.nameAt); for (const o of near) if (Math.abs(h - o.nameAt) < 0.6) h = o.nameAt + 0.6;
+    m.nameAt = h; m.raised = (m.raised ?? h - base) + (h - base - (m.raised ?? h - base)) * damp(14, dt); m.tag.position.set(m.x, base + m.raised, z);
+  }
   function person(m, row, t, dt) {
     const { c } = m, x = m.x = row[R.z], y = m.y = row[R.y], z = laneOf(m.i), v = row[R.vz], out = row[R.out] > 0.5; m.row = row;
     const look = JSON.stringify(players[m.i].avatar); if (look !== m.look) { m.look = look; c.setAvatar(players[m.i].avatar); }
@@ -96,7 +101,7 @@ export function createDashScene(canvas, { players, level, world }) {
     else if (Math.abs(v) > 0.5) { m.leg += dt * clamp(Math.abs(v) / 6.4, 0.45, 1.25); runPose(c, m.leg, 1); }
     else pose(c, { lean: 0.05 + Math.sin(t * 2 + m.i) * 0.02, right: [-0.44, 0.66, 0.14], left: [0.44, 0.66, 0.14] });
     m.held.visible = row[R.item] > 0.5 && !out && !row[R.done]; m.held.position.set(x - 0.75, y + 1.75 + Math.sin(t * 4 + m.i) * 0.06, z + 0.3); m.held.rotation.y = t * 2;
-    m.bubble.visible = out; m.rim.visible = out || star || pull; m.rim.scale.setScalar(pull && !star && !out ? 1.15 + Math.sin(t * 8) * 0.12 : 1); if (fast && Math.random() < dt * 60) st.fx.emit(1, { x: x - 0.3, y: y + 0.15, z }, { colors: ['#ffd36b', '#ff7a5c', '#fff3c4'], speed: 1.4, up: 0.4, size: 0.24, life: 0.4, gravity: -1 }); m.rim.material.color.set(star ? ['#ffd93d', '#ff5aa5', '#39f0e2', '#b98bff'][Math.floor(t * 9 + m.i) % 4] : players[m.i].color); if (star && Math.random() < dt * 40) st.fx.emit(1, { x: x - 0.4, y: y + 0.3 + Math.random() * 1.2, z }, { colors: ['#ffd93d', '#ff86b4', '#9fe6dc', '#fff'], speed: 0.6, up: 1, size: 0.2, life: 0.6, gravity: 0 }); m.bubble.position.set(x, y + 0.9, z); m.rim.position.set(x, y + 0.9, z + 0.1); m.tag.position.set(x, y + (out ? 2.7 : 2.4) + (m.i % 3) * 0.12, z);
+    m.bubble.visible = out; m.rim.visible = out || star || pull; m.rim.scale.setScalar(pull && !star && !out ? 1.15 + Math.sin(t * 8) * 0.12 : 1); if (fast && Math.random() < dt * 60) st.fx.emit(1, { x: x - 0.3, y: y + 0.15, z }, { colors: ['#ffd36b', '#ff7a5c', '#fff3c4'], speed: 1.4, up: 0.4, size: 0.24, life: 0.4, gravity: -1 }); m.rim.material.color.set(star ? ['#ffd93d', '#ff5aa5', '#39f0e2', '#b98bff'][Math.floor(t * 9 + m.i) % 4] : players[m.i].color); if (star && Math.random() < dt * 40) st.fx.emit(1, { x: x - 0.4, y: y + 0.3 + Math.random() * 1.2, z }, { colors: ['#ffd93d', '#ff86b4', '#9fe6dc', '#fff'], speed: 0.6, up: 1, size: 0.2, life: 0.6, gravity: 0 }); m.bubble.position.set(x, y + 0.9, z); m.rim.position.set(x, y + 0.9, z + 0.1); placeName(m, y + (out ? 2.7 : 2.4), z, dt);
   }
 
   // ---- words, camera

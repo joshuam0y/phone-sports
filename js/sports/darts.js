@@ -26,7 +26,7 @@ export function createSport({ mode, canvas, players, send = () => {}, toast = ()
       title: `${down ? `${g.from} · ` : ''}Round ${f.round} of ${g.rounds}`, info: [party ? PARTY[f.stage]?.name ?? '' : f.lucky ? `Lucky ${f.lucky}: double` : down && !f.stuck.length ? 'First to zero wins' : '', f.stuck.length ? `${party || f.lucky ? 't' : 'T'}his turn ${f.taken}` : ''].filter(Boolean).join(' · '),
       scores: g.players.map((p, i) => ({ name: p.name, color: p.color, text: String(f.score[i]), active: i === f.turn, off: !f.on[i], done: f.round >= g.rounds && i <= f.turn })),
       to: f.turn, away: f.ph === 'ready' ? `${g.players[f.turn]?.name} is throwing` : '',
-      prompt: f.ph === 'ready' ? (f.aim ? (under(f) ? `On ${under(f)}. Flick and let go!` : party ? 'Point the ring at a target' : 'Point the ring at the board') : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
+      prompt: f.ph === 'ready' ? (f.aim ? (under(f) ? `On ${under(f).replace(/!$/, '')}. Flick and let go!` : party ? 'Point the ring at a target' : 'Point the ring at the board') : down && f.score[f.turn] <= 40 ? `${f.score[f.turn]} to finish` : 'Hold the button to aim') : '',
     }),
     phoneState(p) {
       const mine = p === g.current, status = down ? `${p.score} left` : `${p.score} points`;

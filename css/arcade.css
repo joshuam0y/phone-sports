@@ -25,7 +25,7 @@
 /* Who is up and who is next. Eight rows stay small enough to keep off the game. */
 .ac-scores li b { font-weight:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 :is(.ac-scores,#scores) li.now { margin:0 -8px; padding:0 8px; border-radius:8px; background:#ffc36b38; color:var(--ink); }
-:is(.ac-scores,#scores) li.next::after { content:"next"; padding:0 8px; border-radius:99px; font-size:.78em; line-height:1.5; color:var(--light); background:var(--night); } :is(.ac-scores,#scores) li.next span { padding-left:8px; }
+:is(.ac-scores,#scores) li.next::after { content:"next"; margin-left:auto; padding:0 8px; border-radius:99px; font-size:.78em; line-height:1.5; color:var(--light); background:var(--night); } :is(.ac-scores,#scores) li.next span { order:1; margin-left:0; padding-left:0; }
 :is(.ac-scores,#scores)[data-many] { padding:8px 16px; font-size:16px; line-height:1.4; } #scores[data-many] li { white-space:nowrap; }
 .ac-card table:has(tr:nth-child(6)) td, #card table:has(tr:nth-child(6)) :is(th,td) { padding-top:4px; padding-bottom:4px; }
 
@@ -348,7 +348,7 @@ body:has(.kart-ui) .ac-here { top:auto; bottom:calc(var(--pad,22px) + max(58px,c
 :is(.ac-scores,#scores) li::before { width:.8em; height:.8em; box-shadow:0 0 0 2px #ffffffb8; } .cup-match li:not(.open)::before { box-shadow:0 0 0 2px #ffffffb8; }
 /* a clock in the middle keeps its place */
 #arcadeHud:has(.ac-clock:not([hidden])) :is(.ac-scores,.ac-title) { max-width:calc(50vw - var(--pad) - clamp(56px,10.5vh,128px)); } #arcadeHud .ac-scores { min-width:0; } .ac-scores li b { min-width:3em; }
-@media (max-width:820px) { .ac-scores li.next::after { content:none; } #arcadeHud .ac-clock { font-size:28px; } #arcadeHud:has(.ac-clock:not([hidden])) :is(.ac-scores,.ac-title) { max-width:calc(50vw - 62px); } .ac-scores li span { padding-left:8px; } }
+@media (max-width:820px) { #arcadeHud .ac-scores li.next::after { content:none; } #arcadeHud .ac-scores li.next span { margin-left:auto; } #arcadeHud .ac-clock { font-size:28px; } #arcadeHud:has(.ac-clock:not([hidden])) :is(.ac-scores,.ac-title) { max-width:calc(50vw - 62px); } .ac-scores li span { padding-left:8px; } }
 /* the end of a game: the card says it all, and it fits */
 #arcadeHud:has(.ac-card:not([hidden])) :is(.ac-title,.ac-scores,.ac-prompt,.ac-clock) { visibility:hidden; }
 :is(.ac-card,#card) { padding:clamp(12px,3.6vh,60px) clamp(16px,2.8vw,70px); font-size:clamp(13px,min(2.5vh,2.2vw),42px); } :is(.ac-card,#card) h2 { margin-bottom:.3em; font-size:clamp(24px,min(5.8vh,5vw),96px); }

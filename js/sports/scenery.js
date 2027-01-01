@@ -34,6 +34,15 @@ export function painted(w, h, draw) {
 }
 export const withMap = (material, map) => { material.map = map; material.userData.textures = [map]; return material; };
 
+/** A name that floats over somebody: players on a card in their own colour, the computer's people small and dark so that they stay in the background. */
+export function nameSign(scene, name, color, human) {
+  const map = human ? painted(512, 128, (g) => nameCard(g, name, color, 256, 64, 500, 82)) : painted(256, 64, (g) => {
+    g.font = `800 38px ${FONT}`; const w = Math.min(244, g.measureText(name).width + 34); g.fillStyle = '#1c1530d0'; g.beginPath(); g.roundRect(128 - w / 2, 4, w, 56, 28); g.fill(); g.lineWidth = 5; g.strokeStyle = color; g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 34, 226);
+  }), s = new THREE.Sprite(withMap(new THREE.SpriteMaterial({ depthTest: false, transparent: true }), map));
+  s.renderOrder = human ? 41 : 40; scene.add(s); return s;
+}
+
 /** Flat meters that always face the camera: bars[i].set(0..1). */
 export function meter(st, { w = 1, rows = [['#5fe36a', 0.13]] } = {}) {
   const group = new THREE.Group(), h = rows.reduce((a, r) => a + r[1] + 0.03, 0.03);

@@ -162,7 +162,7 @@ body[data-replay] #fans { visibility:hidden; }
 #shotTag { left:0; top:0; z-index:1; display:grid; justify-items:center; padding:.18em .7em .3em; border:4px solid var(--c); border-radius:26px; background:rgba(43,30,84,.9); font-size:clamp(20px,2vw,38px); line-height:1.1; white-space:nowrap; pointer-events:none; }
 #shotTag b { font-size:2em; line-height:1; font-variant-numeric:tabular-nums; } #shotTag span:empty { display:none; } body[data-replay] #shotTag { visibility:hidden; }
 /* The mark on the power bar is a wide green zone with a line in the middle: anywhere in it is good. */
-#power { height:28px; } #power b { width:14%; margin-left:-7%; border-radius:10px; background:linear-gradient(90deg,transparent calc(50% - 3px),#2b1b4d calc(50% - 3px) calc(50% + 3px),transparent calc(50% + 3px)),#35e08f; box-shadow:0 0 0 3px #fffafc; }
+#power { height:28px; background:#150d33; box-shadow:inset 0 0 0 2px #ffffff47; } #power b { width:14%; margin-left:-7%; border-radius:10px; background:linear-gradient(90deg,transparent calc(50% - 3px),#2b1b4d calc(50% - 3px) calc(50% + 3px),transparent calc(50% + 3px)),#35e08f; box-shadow:0 0 0 3px #fffafc; }
 #powerWords { margin:6px 0 0; font-size:clamp(20px,1.7vw,32px); font-weight:bold; }
 #powerWords:has(~ #swingNote:not([hidden])) { display:none; } #tvMap { height:clamp(140px,30vh,400px); } #turnInfo { white-space:pre-line; }
 

@@ -1,7 +1,7 @@
 // The screen of the games with the stick and JUMP: our people running and jumping, their shadows and names, one pane for everybody who
 // sits here (or one view for all), big words, places and the countdown. A game adds its place and its camera. Ahead is -z here and +z in the core.
-import { THREE, Stage, createCharacter, clamp, damp, pose, runPose, rng, randomAvatar, FONT } from './baseball-kit.js';
-import { paintSky, painted } from './scenery.js';
+import { THREE, Stage, createCharacter, clamp, damp, pose, runPose, rng, randomAvatar } from './baseball-kit.js';
+import { paintSky, nameSign } from './scenery.js';
 import { CSS } from './pane-ui.js';
 import { R, nth } from './race-core.js';
 
@@ -15,11 +15,10 @@ export function createRunnerStage(canvas, { players, racers, sky, fov = 52, far 
   renderer.shadowMap.enabled = false; st.light({ sky: 0xfff0f6, ground: 0x8a6fb8, ambient: 2.1, sun: 0xffd9b0, power: 1.9, from: [-14, 26, 24], map: 16 }); st.sun.castShadow = false;
   const flat = (geo, color, opacity) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })); scene.add(m); return m; };
   const shade = new THREE.CircleGeometry(0.46, 24).rotateX(-Math.PI / 2), hoop = new THREE.RingGeometry(0.5, 0.66, 28).rotateX(-Math.PI / 2), balloon = new THREE.SphereGeometry(1.25, 20, 14);
-  const board = (text, color) => { const map = painted(256, 64, (g) => { g.font = `800 38px ${FONT}`; const w = Math.min(244, g.measureText(text).width + 34); g.fillStyle = '#1c1530d0'; g.beginPath(); g.roundRect(128 - w / 2, 4, w, 56, 28); g.fill(); g.lineWidth = 5; g.strokeStyle = color; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34, 226); }), mat = new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }); mat.userData.textures = [map]; const s = new THREE.Sprite(mat); s.renderOrder = 40; scene.add(s); return s; };
   const cast = racers.map((a) => {
     const c = createCharacter(a.who >= 0 ? players[a.who].avatar : { ...randomAvatar(r, { full: true }), shirt: a.color }, a.color); scene.add(c.group);
     const bubble = new THREE.Mesh(balloon, new THREE.MeshPhongMaterial({ color: '#c9fbff', emissive: '#3a86a0', specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.34, depthWrite: false })); bubble.visible = false; scene.add(bubble);
-    return { a, c, bubble, under: flat(shade, '#2a1a4a', 0.45), ring: flat(hoop, a.color, 0.95), tag: board(a.name.slice(0, 14), a.color), look: JSON.stringify(a.who >= 0 ? players[a.who].avatar : null), turn: a.i % 2 ? 0.3 : -0.3, leg: r() * 6, spin: 0, squash: 0, x: 0, y: 0, z: 0, row: null, hidden: false, floor: false };
+    return { a, c, bubble, under: flat(shade, '#2a1a4a', 0.45), ring: flat(hoop, a.color, 0.95), tag: nameSign(scene, a.name.slice(0, 14), a.color, a.who >= 0), look: JSON.stringify(a.who >= 0 ? players[a.who].avatar : null), turn: a.i % 2 ? 0.3 : -0.3, leg: r() * 6, spin: 0, squash: 0, x: 0, y: 0, z: 0, row: null, hidden: false, floor: false };
   });
   function runner(m, row, dt) {
     const { c } = m, t = st.time, x = row[R.x], y = row[R.y], z = -row[R.z], speed = Math.hypot(row[R.vx], row[R.vz]), out = row[R.out] > 0.5, air = row[R.air] > 0.5; Object.assign(m, { x, y, z, row });
