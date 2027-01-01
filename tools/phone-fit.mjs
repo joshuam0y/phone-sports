@@ -66,7 +66,7 @@ async function room(people) {
 async function play(id, mode, people, seconds) {
   const { s, phones, close } = await room(people), names = Object.keys(swings), title = `${id} ${mode ?? ''} with ${people}`; for (const p of [s, ...phones]) p.game = title;
   try {
-    await wait(500); await s.evaluate((a, b) => window.__screenTest.pick(a, b), id, mode); await wait(400); await tap(phones[0], '#start'); let over = 0;
+    await wait(500); await s.evaluate((a, b) => window.__screenTest.pick(a, b), id, people > 1 ? undefined : mode); await wait(400); await tap(phones[0], '#start'); let over = 0;
     const first = Date.now(); for (let n = 0, t0 = first; Date.now() - t0 < seconds * 1000 && over < 12; n++) {
       if (id !== 'golf' && n % 5 === 4 && Date.now() - first < 60000 && await s.evaluate(() => !window.__screenTest.debug()?.phase || /grid|garage/.test(window.__screenTest.debug().phase))) t0 = Date.now(); // the time counts from when it begins
       await Promise.all(phones.map(async (p, i) => { await p.evaluate(press, n + i); if (n % 7 === 3) await p.evaluate((l) => { window.__q = l.slice(); }, swings[names[Math.floor(n / 7 + i) % names.length]]); }));

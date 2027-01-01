@@ -87,3 +87,13 @@ test('the count of gates and tricks never pops up as a bare number', async () =>
   for (const text of ['7', '12', 'Race over!']) { g.event('gate', text, 0); shell.update(STEP); }
   assert.deepEqual(said, ['Race over!']);
 });
+
+test('a late flick still lands: up to half of the way through the air it is a trick, later it is nothing, and never a fall', () => {
+  for (const { id } of MODES) for (let n = 0; n < slopeOf(id).jumps.length; n++) for (const late of [0, 0.3, 0.5, 0.8]) {
+    const g = started({ mode: id, gear: 'board' }), r = g.runners[0]; const j = toRamp(g, r, n); let air = 0, told = false, fell = false, length = 0;
+    const probe = started({ mode: id, gear: 'board' }), q = probe.runners[0]; toRamp(probe, q, n); for (let i = 0; i < 300; i++) { q.safe = 9; probe.update(STEP); if (q.air) length += STEP; else if (length) break; }
+    for (let i = 0; i < 300; i++) { r.safe = 9; g.update(STEP); if (r.air) { air += STEP; if (!told && air >= length * late) { told = true; tell(g, { f: 1 }); } } else if (air) break; fell ||= r.stun > 0; }
+    assert.ok(length > 0.6, `${id} ramp ${n} at ${j.z}: ${length.toFixed(2)} s in the air`); assert.ok(!fell && !r.stun, `${id} ramp ${n}, ${late}: fell`);
+    if (late <= 0.5) assert.ok(g.players[0].tally?.tricks >= 1, `${id} ramp ${n}, ${late} of ${length.toFixed(2)} s`);
+  }
+});

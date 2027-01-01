@@ -13,7 +13,7 @@ export const GEAR = ['board', 'ski'];
 export const TIMES = { INTRO: 2.2, COUNT: 3, LAST: 25, CAP: 150 }; // seconds; LAST: after the first person is down
 export const FIELD = 8, SOFT = 4; // racers; metres of soft snow on each side of the slope
 export const nth = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
-export const RIDE = { top: 20, turn: 0.72, gravity: 17, hop: 5.6, spin: 0.72, boost: 1.27, rest: 0.4, body: 0.42, flow: 5 }; // rest: seconds after a landing before the next hop; body: half as wide as somebody is; flow: gates in a row that still make skis faster
+export const RIDE = { top: 20, turn: 0.72, gravity: 17, hop: 5.6, spin: 0.72, quick: 0.36, boost: 1.27, rest: 0.4, body: 0.42, flow: 5 }; // spin: seconds for a whole turn, quick: the same for somebody who flicks late; rest: seconds after a landing before the next hop; body: half as wide as somebody is; flow: gates in a row that still make skis faster
 const KIT = { board: { turn: 1, hop: 1, pace: 1, tricks: true, flow: 0 }, ski: { turn: 1.3, hop: 0.95, pace: 1, tricks: false, flow: 0.022 } };
 const NAMES = ['Coral', 'Mango', 'Splash', 'Peaches', 'Neon', 'Sandy', 'Breeze', 'Kiwi'], COLORS = ['#22b8c4', '#ff9378', '#8a63d8', '#ffd08a', '#3f97dc', '#ff7fb2', '#36c9a2', '#c4b3ff'];
 const SKILLS = { easy: { pace: 0.93, sees: 0.8 }, normal: { pace: 0.985, sees: 0.93 }, hard: { pace: 1.03, sees: 1 } };
@@ -63,6 +63,8 @@ export function slopeOf(id, gear = 'board') {
 const STATE = ['x', 'y', 'z', 'v', 'vy', 'dir', 'lean', 'air', 'float', 'stun', 'safe', 'boost', 'spin', 'tricks', 'seen', 'help', 'done', 'last', 'idle', 'flicked', 'rest', 'queued', 'high', 'flow', 'wait'];
 const DID = { hop: 1, land: 2, hit: 4, gate: 8, trick: 16, clean: 32, soft: 64, miss: 128, side: 256, low: 512 };
 
+/** Seconds until somebody in the air comes down. */
+function airLeft(r, course) { let t = 0; while (t < 2) { t += 0.04; if (r.y + r.vy * t - RIDE.gravity * t * t / 2 <= course.ground(r.x + Math.sin(r.dir) * r.v * t, r.z + Math.cos(r.dir) * r.v * t)) break; } return t; }
 /** One racer, one step. input: {x: lean, n: how often they tapped, f: how often they flicked the phone}. */
 function ride(r, input, course, kit) {
   const dt = STEP, ground = r.air < 0.5; r.did = 0; r.seen = Number.isInteger(r.seen) ? r.seen : input.n; r.flicked = Number.isInteger(r.flicked) ? r.flicked : input.f;
@@ -97,8 +99,8 @@ function ride(r, input, course, kit) {
     else { r.y = floor; r.vy = rise; }
   } else {
     r.vy -= RIDE.gravity * dt; r.y += r.vy * dt;
-    if (r.spin > 0) { r.spin = Math.max(0, r.spin - dt / RIDE.spin); if (r.spin === 0) r.tricks = 1; }
-    else if (r.queued > 0 && r.tricks === 0 && r.float > 0.04 && r.stun <= 0 && !home) { r.spin = 1; r.queued = 0; r.did |= DID.trick; } // one for each jump
+    if (r.spin > 0) { r.spin = Math.max(0, r.spin - dt * clamp(r.spin / Math.max(0.02, airLeft(r, course) - 0.06), 1 / RIDE.spin, 1 / RIDE.quick)); if (r.spin === 0) r.tricks = 1; }
+    else if (r.queued > 0 && r.tricks === 0 && r.float > 0.04 && r.stun <= 0 && !home && airLeft(r, course) > RIDE.quick + 0.06) { r.spin = 1; r.queued = 0; r.did |= DID.trick; } // one for each jump
     if (r.y <= floor) {
       r.air = 0; r.y = floor; r.vy = -course.steep(r.z) * r.v; if (r.float > 0.25) r.did |= DID.land;
       r.rest = RIDE.rest; r.queued = 0; if (r.spin > 0 && r.spin < 0.15) { r.tricks = 1; r.spin = 0; } // nearly round is round
