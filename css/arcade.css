@@ -363,3 +363,7 @@ body:has(.kart-ui) .ac-here { top:auto; bottom:calc(var(--pad,22px) + max(58px,c
 @keyframes levelUp { from { width:calc(100% * var(--from)); } }
 /* A short phone has room for the level or the numbers, not both; the numbers are on the big screen too. */
 @media (orientation:portrait) and (max-height:640px) { #acOver:has(#acLevel:not([hidden])) #acStats { display:none; } }
+
+/* Grand prix: the picked tracks carry their number, on the phone and on the big screen. */
+#kartTracks [data-n]::before, .ac-trackpick .tp[data-n]::before { content:attr(data-n); position:absolute; z-index:1; display:grid; place-items:center; border-radius:50%; color:#fff; background:#0b7078; font-weight:800; }
+.ac-trackpick .tp[data-n]::before { top:.35em; left:.35em; width:1.6em; height:1.6em; font-size:clamp(20px,3vh,40px); }

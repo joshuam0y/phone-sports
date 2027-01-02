@@ -109,7 +109,7 @@ export function buildWorld(st, track) {
     const n = noise2(x * 0.021 + 9, z * 0.021 + 4), out = Math.hypot(Math.max(box0[0] - x, 0, x - box0[1]), Math.max(box0[2] - z, 0, z - box0[3]));
     if (id === 'park') { const pond = 1 - smooth(P.r * 0.72, P.r * 1.05, Math.hypot(x - P.x, z - P.z)); return lerp(lerp(road - 0.1, n * 11 - 1.5 + smooth(30, 120, out) * (6 + noise2(x * 0.012, z * 0.012) * 26), smooth(1, 34, d)), -2.4, pond); }
     let y = lerp(road - 0.1, 0.6 + n * 1.6, smooth(3, 34, d)); y = lerp(y, -5, smooth(16, 40, d + n * 10 - 4) * (out > 0 || road < 3 ? 1 : 0.0));
-    if (peak) { const q = Math.hypot(x - peak.x, z - peak.z) * (0.92 + noise2(x * 0.09, z * 0.09) * 0.16), top = q < 7 ? peak.y - 7 + q * 0.4 : peak.y * Math.pow(clamp(1 - (q - 7) / 34, 0, 1), 1.35) + 8; y = q < 44 ? lerp(y, Math.max(y, top), smooth(1.5, 9, d)) : y; }
+    if (peak) { const q = Math.hypot(x - peak.x, z - peak.z) * (0.92 + noise2(x * 0.09, z * 0.09) * 0.16), top = q < 7 ? peak.y - 7 + q * 0.4 : peak.y * Math.pow(clamp(1 - (q - 7) / 34, 0, 1), 1.35) + 8; y = q < 44 ? lerp(y, Math.max(y, top), smooth(5, 13, d)) : y; } // the ground is drawn in big pieces: nearer, its slope would lie in the road
     return y;
   };
   /** The widest empty places, biggest first: for ponds, wheels and other landmarks. */
@@ -203,7 +203,7 @@ export function buildWorld(st, track) {
   { const art = keep(painted(256, 128, (g, w, h) => { const c = { park: ['#ff5a36', '#fff'], city: ['#120f33', '#ffe96b'], volcano: ['#7a4a2a', '#ffd23f'], candy: ['#7af0ff', '#ff4f8b'] }[id] ?? own.board; g.fillStyle = c[1]; g.fillRect(0, 0, w, h); g.fillStyle = c[0]; g.fillRect(6, 6, w - 12, h - 12); g.strokeStyle = c[1]; g.lineWidth = 22; g.lineJoin = 'miter'; for (const x of [46, 118, 190]) { g.beginPath(); g.moveTo(x - 14, 26); g.lineTo(x + 24, 64); g.lineTo(x - 14, 102); g.stroke(); } }));
     const pos = [], uv = [], step = 11; let quiet = 0;
     for (let s = 20; s < track.length - 20; s += step) { if (isGap(s)) continue; const c = track.at(s), b = c.bend ?? 0; if (Math.abs(b) < 0.021) { quiet = 0; continue; } if (quiet++ % 5 === 4) continue;
-      const k = b > 0 ? -1 : 1, o = side(s, k * (rim(s, k) + 0.9), 0), a = c.dir - k * 0.55, cx = Math.cos(a), sx = Math.sin(a), w = 1.75, y0 = o[1] + 0.75, y1 = y0 + 1.7, flipIt = k > 0; // facing the drivers who arrive
+      const k = b > 0 ? -1 : 1, o = side(s, k * (rim(s, k) + 1.6), 0), a = c.dir - k * 0.55, cx = Math.cos(a), sx = Math.sin(a), w = 1.75, y0 = o[1] + 0.75, y1 = y0 + 1.7, flipIt = k > 0; // facing the drivers who arrive
       const L0 = [o[0] - cx * w, o[2] - sx * w], R0 = [o[0] + cx * w, o[2] + sx * w], u0 = flipIt ? 1 : 0, u1 = 1 - u0;
       for (const [q, y, u, v] of [[L0, y0, u0, 0], [R0, y0, u1, 0], [L0, y1, u0, 1], [R0, y0, u1, 0], [R0, y1, u1, 1], [L0, y1, u0, 1]]) { pos.push(q[0], y, q[1]); uv.push(u, v); }
       for (const q of [-1.2, 1.2]) put(o[0], o[2], cyl(0.09, 0.09, 1.8, o[0] + cx * q - sx * -0.12, o[1] + 0.7, o[2] + sx * q + cx * -0.12 * -1, 6), id === 'candy' ? '#ffffff' : '#5a4a48'); }

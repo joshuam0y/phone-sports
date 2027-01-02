@@ -169,9 +169,7 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 /* Grand prix: a cup shows its four tracks, and tracks of your own get a number. */
 @media (orientation:landscape) { #kartCups > div { grid-template-columns:repeat(2,1fr) !important; } }
 .cupPics { display:flex; justify-content:center; gap:6px; } .cupPics i { flex:0 1 76px; aspect-ratio:16/10; border-radius:9px; background:#2c2448 center/cover; }
-#kartTracks [data-n]::before, .ac-trackpick .tp[data-n]::before { content:attr(data-n); position:absolute; z-index:1; display:grid; place-items:center; border-radius:50%; color:#fff; background:#0b7078; font-weight:800; }
 #kartTracks [data-mode] { position:relative; } #kartTracks [data-n]::before { top:10px; left:10px; width:40px; height:40px; font-size:25px; }
-.ac-trackpick .tp[data-n]::before { top:.35em; left:.35em; width:1.6em; height:1.6em; font-size:clamp(20px,3vh,40px); }
 #kartTracksBack { flex:none; min-height:48px; font-size:20px; border-radius:18px; color:#fff; background:linear-gradient(#6b57a8,#54418d); } #kartTracksBack[hidden] { display:none; } #kartTracksNext:disabled { opacity:.45; }
 /* A kart is steered with the phone on its side. Held upright: no buttons, one thing to do. */
 #kartTurn { display:none; } #kartPad[data-upright=true]:not([data-slope=true]) { flex-direction:column; } #kartPad[data-upright=true]:not([data-slope=true]) > button { display:none; }
