@@ -184,4 +184,8 @@ Run this after every change to the phone's screens (needs Chrome and puppeteer-c
     node tools/phone-fit.mjs --keep copies snow wake     # plays these games, keeps every phone screen, looks at each in 20 sizes
     node tools/phone-fit.mjs --check copies              # after changing only css: looks at the same screens again, without playing
 
+    node tools/phone-turn.mjs golf karts tower           # turns a phone in the middle of these games
+
+Menus, swings and the wheel keep the page upright when the phone is turned; games with a stick turn along (`held` in `js/phone-arcade.js`, `js/upright.js`). For touches use `pagePoint`, `pageBox` and `pageSize` from there, never `clientX` or `innerWidth`.
+
 It lists every word and button that is off the glass, cut off, wider than its box, under something else, or only there after scrolling. The list should be empty. A new sport is included by itself, from the catalog. `test/bounds.test.js` does the same for the big screen: nobody may leave the course, whatever they do.
