@@ -27,7 +27,7 @@ export function createKartNear({ g, lead }) {
     while (p.at < until - 0.5) {
       const ms = Math.min(STEP * 1000, until - p.at); p.at += ms;
       let s = null; for (const q of p.steers) if (q.at <= p.at) s = q;
-      if (s) g.input(pid, { t: 'steer', x: s.x, p: s.p });
+      if (s) g.input(pid, { t: 'steer', x: s.x, p: s.p, ...(s.u && { u: 1 }) });
       for (const q of p.presses) if (!q.done && q.at <= p.at) { q.done = true; g.input(pid, { t: 'button', id: q.id }); }
       g.forward(p.k, ms / 1000, clock(p.at));
     }
@@ -36,7 +36,7 @@ export function createKartNear({ g, lead }) {
     /** The phone beside this screen did something; it counts at the host at `at` (ms on its clock). */
     tell(pid, msg, at) {
       const p = of(pid);
-      if (msg.t === 'steer') { p.steers.push({ at, x: msg.x, p: msg.p ?? 0 }); if (p.steers.length > 90) p.steers.shift(); }
+      if (msg.t === 'steer') { p.steers.push({ at, x: msg.x, p: msg.p ?? 0, u: msg.u === 1 }); if (p.steers.length > 90) p.steers.shift(); }
       else if (msg.t === 'button' && PRESSES.includes(msg.id) && p.count !== null) p.presses.push({ at, id: msg.id, n: ++p.count, done: false });
     },
     /** f: the picture to show, of the moment `time`. list: the ones that are here from then on, {at, s}, oldest first. */

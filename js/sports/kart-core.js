@@ -146,7 +146,7 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
   // ---------- what the phones say ----------
   g.input = (id, msg) => {
     const slot = g.slotOf(id), k = g.karts[slot]; if (!k) return;
-    if (msg?.t === 'steer') { g.players[slot].steer = clamp(Number(msg.x) || 0, -1, 1); if (Number.isFinite(msg.p)) g.players[slot].pitch = clamp(msg.p, -1, 1); return; }
+    if (msg?.t === 'steer') { g.players[slot].steer = clamp(Number(msg.x) || 0, -1, 1); if (Number.isFinite(msg.p)) g.players[slot].pitch = clamp(msg.p, -1, 1); g.players[slot].upright = msg.u === 1; return; }
     if (msg?.t === 'hop') { hop(k); return; } // a quick pull up of the phone
     if (msg?.t !== 'button') return;
     if (g.phase === 'race' && ['drift', 'flip', 'item'].includes(msg.id)) g.players[slot].presses = (g.players[slot].presses ?? 0) + 1;
@@ -380,6 +380,7 @@ export function createKarts({ mode, players, random = Math.random, way = 'race',
     if (track.coast) top *= 1 + clamp((track.at(k.s - 2).y - track.at(k.s + 2).y) / 4 * track.coast, 0, 0.22); // rolling down
     top *= tilt.speed; // lean forward: a bit faster; lean back: brake
     if (k.spin > 0) top = 5;
+    if (me && person.upright && !k.air && k.ride <= 0) top = 0; // the phone is no wheel like this: the kart rolls out and waits
     k.v += (top - k.v) * (1 - Math.exp(-dt * (k.v > top ? (k.spin > 0 ? 3 : 1.4) : k.boost > 0 ? 4 : 1.15)));
 
     if (k.drift) {

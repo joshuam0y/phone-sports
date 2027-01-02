@@ -77,8 +77,8 @@
 @media (orientation:landscape) and (max-height:345px) { #tryIt > div { padding-block:8px max(8px,env(safe-area-inset-bottom)); } #tryMoveWords { font-size:clamp(26px,5.4vw,40px); line-height:1.05; } #tryMoveHint { font-size:17px; } #tryIt #tryMoveNext { min-height:44px; font-size:21px; } }
 #spWord { z-index:2; } #spPaddle { z-index:1; } #spGoal { z-index:0; }
 /* The ways to race: as high as their words, the list scrolls. */
-#kartWays > div { grid-auto-rows:minmax(min-content,1fr); } #kartWays [data-way] { padding:7px 10px; }
-@media (max-height:600px) { #kartWays { gap:8px; } #kartWays h2 { font-size:22px; } #kartWays [data-way] b { font-size:22px; } #kartWays [data-way] small { font-size:15px; } #kartWaysNext { min-height:50px; font-size:24px; } }
+:is(#kartWays,#kartCups) > div { grid-auto-rows:minmax(min-content,1fr); } :is(#kartWays,#kartCups) [data-way] { padding:7px 10px; }
+@media (max-height:600px) { :is(#kartWays,#kartCups) { gap:8px; } :is(#kartWays,#kartCups) h2 { font-size:22px; } :is(#kartWays,#kartCups) [data-way] b { font-size:22px; } :is(#kartWays,#kartCups) [data-way] small { font-size:15px; } :is(#kartWaysNext,#kartCupsNext) { min-height:50px; font-size:24px; } }
 #golfView #distance b { line-height:1; } #bar #myName { line-height:1.16; } #bar span { margin-top:1px; }
 @media (max-width:350px), (orientation:landscape) and (max-width:680px) { #lesson header { gap:6px; } #lesson h2 { font-size:17px; } #lesson #lessonHand, #lesson #lessonBack { padding:4px 8px; font-size:14px; } #play[data-lobby] #sportCard b { font-size:17px; } #play[data-lobby] #sportCard small { font-size:13px; } #play[data-lobby] #sportCard em { padding:5px 8px; font-size:13px; } }
 @media (orientation:landscape) and (max-height:330px) { #voteCards .vote-card { font-size:16px !important; gap:4px; padding:4px 6px; } #voteCards .vote-card > i { width:44px; height:44px; } #voteCards .vote-card small { font-size:12px; margin-top:1px; } #hpRacks button { max-width:62px; padding:2px; gap:2px; } #hpRacks i { display:none; } #hpRacks button b { font-size:20px; } }

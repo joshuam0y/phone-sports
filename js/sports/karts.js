@@ -87,7 +87,7 @@ function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, 
         const p = g.players[g.slotOf(p0.id)], left = Math.max(0, Math.ceil(GARAGE - g.time)), waiting = g.players.filter((q) => !q.ready && q.connected !== false).length;
         return { yourTurn: true, detect: 'steer', garage: { look: { ...p.look }, driftAuto: p.driftAuto, ready: p.ready, left, taken: g.taken(p0.id), level: g.level }, prompt: p.ready ? `Waiting for ${waiting} more…` : 'Pick your kart, then tap Done', status: `Starts in ${left}`, buttons: garageButtons() };
       }
-      if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', stroke: 'lineup', prompt: 'Hold it how you like. Ready…', status: battle ? many(k.hearts, 'heart') : k.team ? `Team ${TEAMS[k.team].name}` : `${track.laps} laps`, buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : [])] };
+      if (g.phase === 'grid') return { yourTurn: true, detect: 'steer', stroke: 'lineup', prompt: 'Hold it sideways. Ready…', status: battle ? many(k.hearts, 'heart') : k.team ? `Team ${TEAMS[k.team].name}` : `${track.laps} laps`, buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : [])] };
       return { yourTurn: true, detect: 'steer', status: g.way === 'trial' ? `Lap ${k.lap} of ${track.laps}` : `${nth(k.place)} · lap ${k.lap} of ${track.laps}`, prompt: k.ride > 0 ? 'The flamingo is driving!' : k.gum > 0 ? 'Stuck in gum…' : k.air && !k.hop && !k.flip ? 'Flick it toward you: flip!' : k.air && !k.hop && !k.twist ? 'Tap Trick: double!' : ready ? (hand && !big ? 'Keep turning: bigger boost…' : 'Now steer straight!') : k.drift ? 'Keep turning…' : !k.slid && k.lap === 1 && g.clock > 7 ? 'Next turn: tap Drift' : k.item ? `Tap Use: ${ITEMS[k.item].name}` : k.lap === track.laps ? 'Last lap!' : '', buttons: [drift, { id: 'flip' }, ...(g.way === 'trial' ? [{ id: 'noitem' }] : []), ...(k.item ? [{ id: 'item', label: ITEMS[k.item].name, pic: k.item }] : [])] };
     },
   });
@@ -99,7 +99,7 @@ function createRace({ mode, canvas, players, send = () => {}, toast = () => {}, 
 const SHOW = 9, LEAST = 2.5; // seconds the table of points stays, and before a phone may skip it
 /** Four races one after the other. Every race is a sport of its own on a canvas of its own; this holds them together. */
 function createPrix(args) {
-  const { watching, send = () => {} } = args, tracks = prixTracks(args.mode), name = (n) => MODES.find((m) => m.id === tracks[n]).name, board = createBoard(args.canvas);
+  const { watching, send = () => {} } = args, tracks = prixTracks(args.mode, args.tracks), name = (n) => MODES.find((m) => m.id === tracks[n]).name, board = createBoard(args.canvas);
   let leg = 0, canvas = args.canvas, race = null, points = null, left = -1, final = null, crew = null, table = null;
   const note = (n) => `Race ${n + 1} of ${LEGS}: ${name(n)}`, people = () => race.debug.players;
   function open(n) {

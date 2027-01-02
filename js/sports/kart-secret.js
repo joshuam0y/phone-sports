@@ -29,13 +29,13 @@ export function buildSecret({ track, put, side, scene, glow, solid }) {
   // the hedge: exactly where the rules have their wall
   let i = 0;
   for (let u = q.mouth - 5; u < q.len - q.mouth + 5; u += 1.15, i++) {
-    const s = q.s0 + u, wall = track.hedgeAt(s); if (!wall) continue;
-    const thick = Math.max(0.22, wall.room - 0.75), tall = 0.9 + 1.75 * Math.min(1, wall.room / 1.45), p = side(s, wall.at);
+    const s = q.s0 + u, wall = track.hedgeAt(s); if (!wall || wall.room < 0.98) continue; // nearer to its point a kart would go through the leaves
+    const thick = Math.max(0.1, wall.room - 0.87), tall = 0.9 + 1.75 * Math.min(1, wall.room / 1.45), p = side(s, wall.at);
     put(p[0], p[2], new THREE.SphereGeometry(1, 10, 8).scale(thick + 0.12, tall * 0.62, 0.95).rotateY(-track.at(s).dir).translate(p[0], p[1] + tall * 0.5, p[2]), L.hedge[i % 2]);
     if (i % 2 === 0) for (const e of [-1, 1]) { const o = side(s, wall.at + e * (thick + 0.02), tall * (0.45 + 0.28 * ((i * 7) % 3 - 1))); put(o[0], o[2], at(new THREE.SphereGeometry(0.15, 7, 5), o[0], o[1], o[2]), L.dots[(i / 2 + (e > 0 ? 1 : 0)) % 2], L.lit ? glow : solid, false); }
   }
   // the star that gives it away
-  const s = q.s0 + q.mouth - 2, p = side(s, k * (W + 0.6)), star = new THREE.Shape();
+  const s = q.s0 + q.mouth, p = side(s, k * (W + 0.6)), star = new THREE.Shape();
   for (let j = 0; j < 10; j++) { const a = j * Math.PI / 5, r = j % 2 ? 0.34 : 0.75; star[j ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
   put(p[0], p[2], cyl(0.07, 0.07, 3, p[0], p[1] + 1.5, p[2], 6), '#fff6ec');
   put(p[0], p[2], new THREE.ExtrudeGeometry(star, { depth: 0.16, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }).translate(0, 0, -0.08).rotateY(-track.at(s).dir).translate(p[0], p[1] + 3.6, p[2]), '#ffd23f', glow);

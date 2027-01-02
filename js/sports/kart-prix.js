@@ -3,8 +3,8 @@ import { MODES } from './kart-tracks.js';
 import { POINTS, nth } from './kart-core.js';
 
 export const LEGS = 4;
-/** Four different tracks, the chosen one first. The same on every screen, so nobody has to be told. */
-export function prixTracks(first) { const at = Math.max(0, MODES.findIndex((m) => m.id === first)); return [0, 3, 6, 1].map((n) => MODES[(at + n) % MODES.length].id); }
+/** Four different tracks: the picked ones ('park-moon-city-candy'), or the first one and three that go with it. The same on every screen. */
+export function prixTracks(first, picked = null) { const own = String(picked ?? '').split('-'); if (own.length === LEGS && new Set(own).size === LEGS && own.every((id) => MODES.some((m) => m.id === id))) return own; const at = Math.max(0, MODES.findIndex((m) => m.id === first)); return [0, 3, 6, 1].map((n) => MODES[(at + n) % MODES.length].id); }
 
 /** racers: {name, color, who}, who -1 for a computer. */
 export function createPoints(racers) {

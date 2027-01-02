@@ -123,9 +123,9 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 
 /* ---------- karts: the picture of the item on its button, and what to play ---------- */
 #kartPad .kartPic { display:block; width:min(30vw,30vh,150px); aspect-ratio:1; margin:0 auto 4px; padding:6px; box-sizing:border-box; border-radius:50%; background:var(--paper); box-shadow:0 0 0 5px #ffffff90; } #kartPad .kartPic:empty { display:none; } .kartPic svg { width:100%; height:100%; display:block; }
-#kartWays { position:fixed; inset:0; z-index:4; box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom)); color:var(--ink); background:var(--shell); text-align:center; } #kartWays[hidden] { display:none; } #kartWays h2 { margin:0; font-size:28px; }
-#kartWays > div { flex:1; min-height:0; display:grid; grid-auto-rows:minmax(64px,1fr); gap:12px; overflow-y:auto; padding:5px; margin:-5px; } #kartWays [data-way] { display:flex; flex-direction:column; justify-content:center; gap:3px; color:var(--ink); background:linear-gradient(#6b57a8,#54418d); border-radius:22px; box-shadow:0 4px 0 #e5bccb,0 0 0 2px #0000000d; } #kartWays [data-way] b { font-size:27px; line-height:1.05; } #kartWays [data-way] small { font-size:17px; line-height:1.15; }
-#kartWays [data-way][aria-pressed=true] { color:#fff; background:linear-gradient(#0f7f86,#0b7078); box-shadow:0 4px 0 #19b5b1,0 0 0 5px #19b5b1; } #kartWaysNext { min-height:64px; font-size:30px; border-radius:18px; } @media (orientation:landscape) { #kartWays > div { grid-template-columns:repeat(3,1fr); } }
+:is(#kartWays,#kartCups) { position:fixed; inset:0; z-index:4; box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom)); color:var(--ink); background:var(--shell); text-align:center; } :is(#kartWays,#kartCups)[hidden] { display:none; } :is(#kartWays,#kartCups) h2 { margin:0; font-size:28px; }
+:is(#kartWays,#kartCups) > div { flex:1; min-height:0; display:grid; grid-auto-rows:minmax(64px,1fr); gap:12px; overflow-y:auto; padding:5px; margin:-5px; } :is(#kartWays,#kartCups) [data-way] { display:flex; flex-direction:column; justify-content:center; gap:3px; color:var(--ink); background:linear-gradient(#6b57a8,#54418d); border-radius:22px; box-shadow:0 4px 0 #e5bccb,0 0 0 2px #0000000d; } :is(#kartWays,#kartCups) [data-way] b { font-size:27px; line-height:1.05; } :is(#kartWays,#kartCups) [data-way] small { font-size:17px; line-height:1.15; }
+:is(#kartWays,#kartCups) [data-way][aria-pressed=true] { color:#fff; background:linear-gradient(#0f7f86,#0b7078); box-shadow:0 4px 0 #19b5b1,0 0 0 5px #19b5b1; } :is(#kartWaysNext,#kartCupsNext) { min-height:64px; font-size:30px; border-radius:18px; } @media (orientation:landscape) { :is(#kartWays,#kartCups) > div { grid-template-columns:repeat(3,1fr); } }
 
 /* The park with the phone on its side: buttons on the left, stick and jump use the whole height on the right. */
 @media (orientation:landscape) and (max-height:560px) {
@@ -165,3 +165,15 @@ input { border-color:var(--deep); border-radius:18px; background:var(--paper); b
 
 /* on the snow: one button over the whole phone, the place and the menu above it */
 #kartPad[data-slope=true] > button[data-id=item], #kartPad[data-slope=true] #kartFlipHint { display:none; } #kartPad[data-slope=true] > button[data-id=drift] b { font-size:min(22vw,22vh,110px); } #kartPad[data-slope=true] > button[data-id=drift] small { font-size:24px; }
+
+/* Grand prix: a cup shows its four tracks, and tracks of your own get a number. */
+@media (orientation:landscape) { #kartCups > div { grid-template-columns:repeat(2,1fr) !important; } }
+.cupPics { display:flex; justify-content:center; gap:6px; } .cupPics i { flex:0 1 76px; aspect-ratio:16/10; border-radius:9px; background:#2c2448 center/cover; }
+#kartTracks [data-n]::before, .ac-trackpick .tp[data-n]::before { content:attr(data-n); position:absolute; z-index:1; display:grid; place-items:center; border-radius:50%; color:#fff; background:#0b7078; font-weight:800; }
+#kartTracks [data-mode] { position:relative; } #kartTracks [data-n]::before { top:10px; left:10px; width:40px; height:40px; font-size:25px; }
+.ac-trackpick .tp[data-n]::before { top:.35em; left:.35em; width:1.6em; height:1.6em; font-size:clamp(20px,3vh,40px); }
+#kartTracksBack { flex:none; min-height:48px; font-size:20px; border-radius:18px; color:#fff; background:linear-gradient(#6b57a8,#54418d); } #kartTracksBack[hidden] { display:none; } #kartTracksNext:disabled { opacity:.45; }
+/* A kart is steered with the phone on its side. Held upright: no buttons, one thing to do. */
+#kartTurn { display:none; } #kartPad[data-upright=true]:not([data-slope=true]) { flex-direction:column; } #kartPad[data-upright=true]:not([data-slope=true]) > button { display:none; }
+#kartPad[data-upright=true]:not([data-slope=true]) #kartTurn { flex:1 1 0; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; color:#fffafc; }
+#kartTurn svg { width:min(60vw,34vh,240px); } #kartTurn b { font-size:34px; line-height:1.05; } #kartTurn small { font-size:20px; } #kartPad[data-upright=true] :is(#kartWheel,#kartTip,#kartFlipHint) { display:none; }

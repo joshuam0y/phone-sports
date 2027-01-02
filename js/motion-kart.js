@@ -24,7 +24,7 @@ export class SteerDetector {
     // Which way is up, in the plane of the screen: x to its right, y to its top.
     const ux = gx * IOS_GRAVITY_SIGN / n, uy = gy * IOS_GRAVITY_SIGN / n, dt = this.last === null ? 0 : clamp((t - this.last) / 1000, 0, 0.1);
     this.last = t;
-    const tall = Math.abs(uy) > 0.6 && Math.abs(uy) > Math.abs(ux) * 2; // upright like a phone call, not like a wheel
+    const tall = Math.abs(uy) > 0.3 && Math.abs(uy) > Math.abs(ux) * 2; // upright like a phone call, not like a wheel
     this.upright = tall ? this.upright + dt : 0;
     this.sideways = this.upright < 0.8;
     this.across = Math.abs(ux) > 0.35 && Math.abs(ux) > Math.abs(uy); // lying on its long side, right now
@@ -39,6 +39,8 @@ export class SteerDetector {
     if (this.lining) this.level += ((Math.abs(this.angle) > CROOKED * 1.6 ? 0 : clamp(this.angle, -CROOKED, CROOKED)) - this.level) * (1 - Math.exp(-dt / 0.35));
     return null;
   }
+  /** Upright for so long that it is no hard turn of the wheel any more. */
+  get standing() { return this.upright > 1.5; }
   /** Forward positive, -1..1, 0 in the dead zone. Upright it does nothing. */
   get lean() { return this.sideways ? this.tilt.lean : 0; }
   /** True once after a quick pull up. */

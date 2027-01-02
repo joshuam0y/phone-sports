@@ -18,18 +18,19 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
   // and both are counted, so that a lost message is no lost jump.
   let slope = false, jumps = 0, flicks = 0, leaning = 0;
   const button = (id) => { if (!slope) return tell1(id); if (id === 'drift') jumps++; else if (id === 'flip') flicks++; else return; ride(leaning, jumps, flicks); };
-  const steer = (x, lean) => { leaning = x; if (slope) ride(x, jumps, flicks); else turn1(x, lean); };
+  const steer = (x, lean, up) => { leaning = x; if (slope) ride(x, jumps, flicks); else turn1(x, lean, up); };
   const pad = make(`<section id="kartPad" hidden aria-label="Kart controls">
+    <div id="kartTurn" role="status"><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="8" y="10" width="34" height="62" rx="7" fill="none" stroke="currentColor" stroke-width="5" opacity=".45"/><path d="M50 20q26-10 36 12m0 0l2-13m-2 13l-12-5" fill="none" stroke="#ffc36b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="52" y="46" width="62" height="34" rx="7" fill="#0f7f86" stroke="currentColor" stroke-width="5"/></svg><b>Turn your phone sideways</b><small>Hold it like a steering wheel</small></div>
     <button type="button" data-id="drift"><span><b>Drift</b><small>tap in a turn</small></span></button>
     <div id="kartMid"><div><i id="kartWheel" aria-hidden="true"></i><b id="kartPlace"></b><small id="kartTip"></small><small id="kartFlipHint">Flick phone toward you to flip!</small><button type="button" id="kartLeave">Menu</button><button type="button" id="kartEnd" hidden>Menu</button></div></div>
     <button type="button" data-id="item"><span><i class="kartPic" aria-hidden="true"></i><b>Item</b><small></small></span></button></section>`);
   document.body.append(pad);
-  const [drift, , item] = pad.children, mid = pad.children[1], wheel = pad.querySelector('#kartWheel'), place = pad.querySelector('#kartPlace'), tip = pad.querySelector('#kartTip');
+  const [, drift, mid, item] = pad.children, wheel = pad.querySelector('#kartWheel'), place = pad.querySelector('#kartPlace'), tip = pad.querySelector('#kartTip');
   const word = item.querySelector('b'), more = item.querySelector('small'), pic = item.querySelector('.kartPic'), set = (n, v) => { if (n.textContent !== v) n.textContent = v; };
   const slide = drift.querySelector('b'), how = drift.querySelector('small'), buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhones have none */ } };
   /** A button lights up, with a sound of its own: there is no time to read while driving. */
   const light = (b, on, low, high) => { if ((b.dataset.ready === 'true') === on) return; b.dataset.ready = String(on); if (on) { sound.tone(low, high, 0.14, 0.3); buzz(40); } };
-  let sentAt = 0, sent = 9, sentLean = 9, shown = 0, side = '', lying = 0, turnsItself = false, away = false;
+  let sentAt = 0, sent = 9, sentLean = 9, sentUp = false, shown = 0, side = '', lying = 0, turnsItself = false, away = false;
   for (const b of [drift, item]) {
     b.addEventListener('pointerdown', (e) => { // at once, and for both thumbs together: a click would come late
       e.preventDefault();
@@ -147,6 +148,7 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
     /** play: what the big screen says. on: the race wants this phone, and nothing lies on top. */
     paint(play, on) { this.show(play, on); follow(); },
     show(play, on) {
+      slope = Boolean(on && play?.slope); // before anything else: with the meaning of the last game, the garage would say nothing at all
       if (!on) { away = away && Boolean(play); pad.hidden = true; if (inGarage) { inGarage = false; garage.hidden = true; } return; }
       if (away) { garage.hidden = true; return; } // the player looks at the menu
       if (inGarage) garage.hidden = false;
@@ -162,7 +164,7 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
         paintGarage();
         return;
       }
-      slope = Boolean(play?.slope); pad.dataset.slope = String(slope);
+      pad.dataset.slope = String(slope);
       if (pad.hidden) lying = performance.now();
       pad.hidden = false;
       const held = play.buttons?.find((b) => b.id === 'item');
@@ -178,7 +180,8 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
     /** After every reading of the motion sensors. */
     moved(wheelNow, now) {
       const x = Math.round(wheelNow.steer * 100) / 100, lean = Math.round((wheelNow.lean ?? 0) * 100) / 100;
-      if ((now - sentAt >= SEND_MS && (Math.abs(x - sent) >= 0.02 || Math.abs(lean - sentLean) >= 0.03)) || now - sentAt >= STILL_MS) { sentAt = now; sent = x; sentLean = lean; steer(x, lean); }
+      const up = Boolean(wheelNow.standing) && !slope; // a kart needs a wheel; upright it waits
+      if (up !== sentUp || (now - sentAt >= SEND_MS && (Math.abs(x - sent) >= 0.02 || Math.abs(lean - sentLean) >= 0.03)) || now - sentAt >= STILL_MS) { sentAt = now; sent = x; sentLean = lean; sentUp = up; steer(x, lean, up); }
       if (wheelNow.pulled?.() && !inGarage && !slope) button('drift');
       if ((slope ? wheelNow.flickedAnyhow ?? wheelNow.flicked : wheelNow.flicked)?.call(wheelNow) && !inGarage) button('flip');
       if (pad.hidden || now - shown < 33) return;
@@ -187,7 +190,8 @@ export function createKartPad({ make, button: tell1, steer: turn1, ride, sound, 
       // A phone that turns its pages itself needs a moment for that; turning ours as well would make it spin twice.
       const tall = innerHeight > innerWidth; if (!tall) turnsItself = true;
       if (!tall || !wheelNow.sideways) lying = now;
-      const want = !tall || turnsItself ? 'flat' : now - lying > 700 ? (wheelNow.side > 0 ? 'left' : 'right') : side || 'flat';
+      if (pad.dataset.upright !== String(up)) pad.dataset.upright = String(up);
+      const want = up || !tall || turnsItself ? 'flat' : now - lying > 700 ? (wheelNow.side > 0 ? 'left' : 'right') : side || 'flat';
       if (want !== side) { side = want; pad.dataset.side = want; }
       wheel.style.transform = `rotate(${Math.round(x * 75)}deg)`;
       set(tip, wheelNow.sideways ? pad.dataset.tip ?? '' : 'Turn the phone sideways, like a wheel');

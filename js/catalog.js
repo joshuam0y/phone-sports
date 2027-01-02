@@ -17,6 +17,16 @@ export const KART_TRACKS = [['park', 'Sunny Park', '#7cc242', '#8fd3ff'], ['city
   ['moon', 'Moon Station', '#c2c6d4', '#101a3a'], ['crater', 'Fire Mountain', '#ff5a14', '#3a1c2a'], ['castle', 'Spooky Castle', '#3d7350', '#3a2a66'], ['coaster', 'Coaster City', '#d8433a', '#9fe3e6']];
 /** What to play with karts: id, name, and one short line about it. The first one is the usual one. */
 export const KART_WAYS = [['race', 'Race', 'Three laps. First to finish wins.'], ['battle', 'Battle', 'Hit the others. Don’t lose your hearts.'], ['trial', 'Time trial', 'Race the ghost of the best lap.'], ['teams', 'Teams', 'Two teams. Every place scores points.'], ['prix', 'Grand prix', 'Four tracks in a row. Most points wins.']];
+/** Grand prix: two cups of four tracks, so that both together are all eight. id, name, tracks. */
+export const KART_CUPS = [['sun', 'Sunshine Cup', ['park', 'volcano', 'candy', 'coaster']], ['night', 'Night Cup', ['city', 'moon', 'castle', 'crater']]];
+/** The tracks of a grand prix, 'park-city-moon-candy' in this order, or 'random': four the big screen draws. Anything else is null. */
+export function cleanTracks(raw) {
+  if (raw === 'random') return raw;
+  const ids = typeof raw === 'string' ? raw.split('-') : [];
+  return ids.length === 4 && new Set(ids).size === 4 && ids.every((id) => KART_TRACKS.some((t) => t[0] === id)) ? raw : null;
+}
+/** Four tracks nobody knows before. */
+export function drawTracks(random = Math.random) { const ids = KART_TRACKS.map(([id]) => id), out = []; while (out.length < 4) out.push(ids.splice(Math.floor(random() * ids.length), 1)[0]); return out.join('-'); }
 export const CATALOG = [
   { id: 'golf', name: 'Golf', blurb: 'Seven courses, mini golf, closest to the pin and long drive.', color: '#12795f', file: null, inputs: [], crowd: 'one',
     modes: [{ id: 'any', name: 'Surprise course' }, { id: 'pin', name: 'Closest to the pin' }, { id: 'drive', name: 'Long drive' }, { id: 'mini', name: 'Mini golf' }, { id: 'lake', name: 'Lake course' }, { id: 'adventure', name: 'Adventure course' }, { id: 'canyon', name: 'Red Canyon' }, { id: 'snow', name: 'Snowy Peaks' }, { id: 'night', name: 'Neon Night' }, { id: 'keys', name: 'Flamingo Keys' }, { id: 'ocean', name: 'Ocean Drive' }, { id: 'one', name: 'One hole' }],
@@ -198,8 +208,8 @@ export const soloModes = (sport) => modesFor(sport, 1).filter((m) => !['versus',
 export const optionsFor = (sport, mode) => (sport?.options ?? []).filter((o) => o.choices?.length && (!o.modes || o.modes.includes(mode)));
 /** One known choice for every list, or null for a sport without any. */
 export function cleanOptions(sport, mode, raw) {
-  const lists = optionsFor(sport, mode);
-  return lists.length ? Object.fromEntries(lists.map((o) => [o.id, (o.choices.find((c) => c.id === raw?.[o.id]) ?? (o.any ? null : o.choices[0]))?.id]).filter(([, id]) => id)) : null;
+  const lists = optionsFor(sport, mode), tracks = sport?.id === 'karts' && raw?.way === 'prix' ? cleanTracks(raw.tracks) : null;
+  return lists.length ? Object.fromEntries(lists.map((o) => [o.id, (o.choices.find((c) => c.id === raw?.[o.id]) ?? (o.any ? null : o.choices[0]))?.id]).filter(([, id]) => id).concat(tracks ? [['tracks', tracks]] : [])) : null;
 }
 
 /** A menu choice that is certain to exist, or null for an unknown sport. */

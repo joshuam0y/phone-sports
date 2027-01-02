@@ -6,7 +6,7 @@ import { wordsHere } from './whose.js';
 import { warm } from './scene-util.js';
 import { showClock } from './clock.js';
 import { familyOf, pickName } from './groups.js';
-import { CATALOG, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, fitting, groupVotes, groupMode, friendsPick, iconOf, modeOf, sidesOf, sportById, usualMode } from './catalog.js';
+import { CATALOG, KART_CUPS, KART_TRACKS, KART_WAYS, cleanChoice, cleanOptions, drawTracks, fitting, groupVotes, groupMode, friendsPick, iconOf, modeOf, sidesOf, sportById, usualMode } from './catalog.js';
 import { placesFrom } from './tournament.js';
 import { attachReplays } from './replay.js';
 import { MAX_PLAYERS } from './rules.js';
@@ -31,7 +31,7 @@ export function cleanInput(msg, inputs, buttons = []) {
   }
   // Where the phone points and whether it guards, told many times a second.
   if (msg?.t === 'aim') return inputs.some((k) => ['dart', 'bow', 'point', 'hunt', 'throw', 'disc'].includes(k)) ? { t: 'aim', on: msg.on === true, ...pointing(msg) } : null;
-  if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }), ...(Number.isInteger(msg.k) && msg.k >= 0 && { k: msg.k }), ...(Number.isInteger(msg.f) && msg.f >= 0 && { f: msg.f }) } : null;
+  if (msg?.t === 'steer') return inputs.includes('steer') ? { t: 'steer', x: between(msg.x, -1, 1), ...(Number.isFinite(msg.p) && { p: between(msg.p, -1, 1) }), ...(msg.u === 1 && { u: 1 }), ...(Number.isInteger(msg.k) && msg.k >= 0 && { k: msg.k }), ...(Number.isInteger(msg.f) && msg.f >= 0 && { f: msg.f }) } : null;
   if (msg?.t === 'slide') return inputs.includes('slide') ? { t: 'slide', on: msg.on === true, x: between(msg.x, -1, 1), y: between(msg.y, -1, 1) } : null; // the thumb on an air hockey paddle
   if (msg?.t === 'run') return inputs.includes('run') ? { t: 'run', x: between(msg.x, -1, 1), y: between(msg.y, -1, 1), j: msg.j === true, ...(Number.isInteger(msg.k) && msg.k >= 0 && msg.k < 1e6 && { k: msg.k }), ...(Number.isInteger(msg.u) && msg.u >= 0 && msg.u < 1e6 && { u: msg.u }) } : null; // the stick, JUMP and USE
   if (msg?.t === 'reel') return inputs.includes('rod') ? { t: 'reel', v: between(msg.v, 0, 1), ...(Number.isFinite(msg.tilt) && { tilt: between(msg.tilt, -1, 1) }) } : null;
@@ -154,10 +154,13 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
   function paintTrackPick() {
     const shown = Boolean(match?.choosing), [way, name, how] = KART_WAYS.find(([id]) => id === match?.options?.way) ?? KART_WAYS[0];
     if (shown) { trackPick.querySelector('h2').textContent = way === 'race' ? 'Pick a track' : name; trackPick.querySelector('.way').textContent = way === 'race' ? '' : how; trackPick.querySelector('div').style.display = way === 'battle' ? 'none' : ''; }
+    // A grand prix: its four tracks light up, with their number. A surprise stays one.
+    const prix = shown && way === 'prix', chosen = prix ? String(match.options.tracks ?? '') : '', tracks = chosen.split('-'), cup = prix && KART_CUPS.find(([, , ids]) => ids.join('-') === chosen);
+    if (prix) trackPick.querySelector('.way').textContent = cup ? cup[1] : chosen === 'random' ? 'Four surprise tracks' : how;
     for (const d of trackPick.querySelectorAll('.tp')) {
-      const on = shown && d.dataset.mode === match.mode, v = d.querySelector('video');
-      d.classList.toggle('on', on);
-      if (on && !document.hidden) { if (v.paused) v.play()?.catch(() => {}); } // no film: the picture stays
+      const at = tracks.indexOf(d.dataset.mode), on = shown && (prix ? at >= 0 : d.dataset.mode === match.mode), v = d.querySelector('video');
+      d.classList.toggle('on', on); if (at >= 0) d.dataset.n = at + 1; else delete d.dataset.n;
+      if (on && !prix && !document.hidden) { if (v.paused) v.play()?.catch(() => {}); } // no film: the picture stays
       else if (!v.paused || v.currentTime) { v.pause(); v.classList.remove('runs'); v.currentTime = 0; }
     }
   }
@@ -499,6 +502,9 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     return true;
   }
 
+  /** A grand prix on four tracks nobody knows: drawn here, when it begins, so that every screen gets the same. */
+  function surprise(m) { if (m.options?.tracks === 'random') m.options = { ...m.options, tracks: drawTracks() }; }
+
   function end(words) {
     if (!match) return;
     const decidedAlready = match.over;
@@ -564,7 +570,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     // The driving range belongs to golf.
     if (!match && menu.sport !== 'golf' && canPick() && ['practice', 'range'].includes(msg.t)) return true;
     if (!match) return false;
-    if (msg.t === 'start' && leading && match?.choosing) { if (!prepareKarts()) return true; match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; open(match); changed(); return true; }
+    if (msg.t === 'start' && leading && match?.choosing) { if (!prepareKarts()) return true; match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; surprise(match); open(match); changed(); return true; }
     if (['start', 'end', 'kick', 'promote', 'chat', 'react', 'avatar'].includes(msg.t)) return false;
     if (msg.t === 'restart') { if (leading) restart(); return true; }
     if (msg.t === 'next') { if (leading && match.over && !party().running) begin(); else if (leading && match.over) end(); return true; }
@@ -740,7 +746,7 @@ export function createArcade({ watching, phones, players, room, sound, toast, ch
     /** What the group has voted for, or null: the usual rules again. */
     choose(id, mode, options = null) { const next = id ? cleanChoice(id, mode) : null; voted = next && { ...next, options }; if (next) { menu = next; if (menu.sport !== 'golf') onLeaveGolf(); } },
     pick,
-    start() { if (menu.sport === 'golf') return false; if (match?.choosing) { if (!prepareKarts()) return true; match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; open(match); changed(); return true; } if (!match) begin(); return true; },
+    start() { if (menu.sport === 'golf') return false; if (match?.choosing) { if (!prepareKarts()) return true; match.choosing = false; match.mode = menu.mode; lastMode.karts = menu.mode; surprise(match); open(match); changed(); return true; } if (!match) begin(); return true; },
     end: () => end(match?.over ? '' : 'Game ended'),
     /** The people in this game, or null. */
     playing: () => (match ? match.seats.filter((s) => !s.out && s.id).map((s) => s.id) : null),

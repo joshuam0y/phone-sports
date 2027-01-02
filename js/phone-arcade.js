@@ -2,7 +2,7 @@
 // swings, throws and rolls. phone.js owns the connection, the character and golf; it calls in here.
 import { createLevels, showLevel } from './levels.js';
 import { createShout, SHOUTS } from './phone-shout.js';
-import { HOLD, KART_TRACKS, KART_WAYS, cleanChoice, groupVotes, nameOf, optionsFor, holdFor, iconOf, sportById } from './catalog.js';
+import { HOLD, KART_CUPS, KART_TRACKS, KART_WAYS, cleanChoice, groupVotes, nameOf, optionsFor, holdFor, iconOf, sportById } from './catalog.js';
 import { TUNING, createDetector } from './motion-more.js';
 import { cleanView } from './tournament.js';
 import { createLessonSheet } from './lesson-sheet.js';
@@ -377,7 +377,7 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   }
 
   // ---------- the wheel of a kart ----------
-  const pad = createKartPad({ make, sound, who: look, leads: () => Boolean(state?.leading), steer: (x, p) => stream({ t: 'steer', x, p }), ride: (x, k, f) => stream({ t: 'steer', x, k, f }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
+  const pad = createKartPad({ make, sound, who: look, leads: () => Boolean(state?.leading), steer: (x, p, up) => stream({ t: 'steer', x, p, ...(up && { u: 1 }) }), ride: (x, k, f) => stream({ t: 'steer', x, k, f }), button: (id) => send({ t: 'button', id, seq: nextSeq() }), leave: () => paint() });
   const driving = () => Boolean(sport && !sport.over && play?.detect === 'steer' && play.yourTurn && open());
   $('acButtons').after(make('<button type="button" id="acDrive" class="big" hidden>Back to the wheel</button>'));
   $('acDrive').onclick = () => { pad.back(); paint(); };
@@ -398,6 +398,19 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     else if (wayNow() === 'battle') send({ t: 'start' }); // it has a place of its own
     else { wayFor = sport?.n; paint(); }
   });
+  // A grand prix: a cup, four surprises, or four tracks of your own, tapped in the order they are raced.
+  const pics = (ids) => `<span class="cupPics" aria-hidden="true">${ids.map((id) => `<i style="background-image:url('assets/tracks/${id}.jpg?v=${release}')"></i>`).join('')}</span>`, trackName = (id) => KART_TRACKS.find((t) => t[0] === id)[1];
+  const cupPick = make(`<section id="kartCups" hidden aria-label="Which four tracks?"><h2>Which four tracks?</h2><div>${KART_CUPS.map(([id, name, ids]) => `<button type="button" data-way="${id}"><b>${name}</b>${pics(ids)}<small>${ids.map(trackName).join(', ')}</small></button>`).join('')}<button type="button" data-way="random"><b>Surprise me</b><small>Four random tracks</small></button><button type="button" data-way="own"><b>Pick my own</b><small>Tap four tracks</small></button></div><button type="button" id="kartCupsNext" class="big">Next</button></section>`);
+  document.body.append(cupPick);
+  const backToCups = Object.assign(document.createElement('button'), { type: 'button', id: 'kartTracksBack', textContent: 'Back' }); luck.after(backToCups);
+  let cup = KART_CUPS[0][0], picking = false, own = [], cupTold = 0; // picking: on the page with all tracks. cupTold: the game whose cup the big screen knows
+  const cupTracks = () => (cup === 'random' ? cup : cup === 'own' ? own.join('-') : KART_CUPS.find(([id]) => id === cup)[2].join('-')), tellTracks = () => send({ t: 'pick', sport: 'karts', options: { way: 'prix', tracks: cupTracks() } });
+  cupPick.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !state?.leading) return;
+    if (b.dataset.way) { cup = b.dataset.way; tellTracks(); paint(); }
+    else if (cup === 'own') { picking = true; paint(); }
+    else { tellTracks(); send({ t: 'start' }); }
+  });
   // The chosen track plays a short silent film of itself, over its picture. Without a film the picture stays.
   const films = [...trackPick.querySelectorAll('video')];
   for (const v of films) {
@@ -414,6 +427,12 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
   document.addEventListener('visibilitychange', () => showFilm(trackPick.hidden ? null : menu.mode));
   trackPick.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !state?.leading) return;
+    if (b === backToCups) { picking = false; paint(); return; }
+    if (picking) { // a second tap takes a track out again
+      if (b.dataset.mode) { const id = b.dataset.mode; if (own.includes(id)) own = own.filter((q) => q !== id); else if (own.length < 4) own = [...own, id]; tellTracks(); paint(); }
+      else if (b.id === 'kartTracksNext' && own.length === 4) { tellTracks(); send({ t: 'start' }); }
+      return;
+    }
     if (b === luck) { lucky = true; paint(); }
     else if (b.id === 'kartTracksNext') {
       if (lucky) { const others = KART_TRACKS.map(([id]) => id).filter((id) => id !== menu.mode); send({ t: 'pick', sport: 'karts', mode: others[Math.floor(Math.random() * others.length)] }); lucky = false; }
@@ -537,15 +556,20 @@ export function createPhoneArcade({ send, stream = send, store, sound, open, ful
     if (choosing && wayAsked) { wayAsked = false; if (state?.leading) { wayFor = sport.n; if (wayNow() === 'battle') send({ t: 'start' }); } }
     const asking = choosing && Boolean(state?.leading) && wayFor !== sport.n;
     wayPick.hidden = !asking; for (const b of wayPick.querySelectorAll('[data-way]')) b.setAttribute('aria-pressed', String(b.dataset.way === wayNow()));
-    trackPick.hidden = !choosing || asking;
+    const many = wayNow() === 'prix', cups = choosing && !asking && Boolean(state?.leading) && many && !picking;
+    if (!choosing || asking) { picking = false; own = []; }
+    if (cups && cupTold !== sport.n) { cupTold = sport.n; tellTracks(); }
+    cupPick.hidden = !cups; for (const b of cupPick.querySelectorAll('[data-way]')) b.setAttribute('aria-pressed', String(b.dataset.way === cup));
+    trackPick.hidden = !choosing || asking || cups;
     if (!choosing) lucky = false;
-    showFilm(choosing && !asking && !lucky ? menu.mode : null);
+    showFilm(choosing && !asking && !lucky && !many ? menu.mode : null);
     if (choosing) {
       const mode = menu.mode;
-      for (const b of trackPick.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(!lucky && b.dataset.mode === mode)); b.disabled = !state?.leading; }
-      luck.hidden = !state?.leading; luck.setAttribute('aria-pressed', String(lucky));
+      for (const b of trackPick.querySelectorAll('[data-mode]')) { const at = !many ? -1 : (picking ? own : String(state?.options?.tracks ?? '').split('-')).indexOf(b.dataset.mode); b.setAttribute('aria-pressed', String(many ? at >= 0 : !lucky && b.dataset.mode === mode)); b.disabled = !state?.leading; if (at >= 0) b.dataset.n = at + 1; else delete b.dataset.n; }
+      setText(trackPick.querySelector('h2'), !many ? 'Pick a track' : picking ? 'Tap four tracks' : 'Grand prix'); trackPick.querySelector('#kartTracksNext').disabled = picking && own.length < 4;
+      backToCups.hidden = !picking; luck.hidden = !state?.leading || many; luck.setAttribute('aria-pressed', String(lucky));
       trackPick.querySelector('#kartTracksNext').hidden = !state?.leading;
-      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? (wayNow() === 'prix' ? 'Tap the first track, then Next' : 'Tap a track, then Next') : (state?.leader || 'The host') + (wayNow() === 'battle' ? ' is starting a battle' : ' is picking the track');
+      trackPick.querySelector('#kartTracksWait').textContent = state?.leading ? (!many ? 'Tap a track, then Next' : own.length < 4 ? `Pick ${4 - own.length} more` : 'Ready! Tap Next') : (state?.leader || 'The host') + (wayNow() === 'battle' ? ' is starting a battle' : many ? ' is picking the tracks' : ' is picking the track');
     }
     $('acDrive').hidden = !driving() || pad.open || pad.shopping;
     const partying = Boolean(sport && !sport.over && play?.pad && open());

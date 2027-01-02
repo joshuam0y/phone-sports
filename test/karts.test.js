@@ -119,6 +119,7 @@ test('eight people, and phones that go away: the race still ends, frames hold pl
 
 // ---------- the wheel ----------
 import { SteerDetector } from '../js/motion-kart.js';
+import { cleanInput } from '../js/arcade.js';
 /** An iPhone held sideways: turned `deg` clockwise, its screen leaning back by `back`; top 1 = its top points left. */
 const wheel = (deg, top = 1, back = 35, rz = 0, t = 0) => { const a = (deg * Math.PI) / 180, f = Math.cos((back * Math.PI) / 180) * -9.8; return { t, rx: 0, ry: 0, rz, gx: f * Math.cos(a) * top, gy: f * Math.sin(a) * top, gz: Math.sin((back * Math.PI) / 180) * -9.8 }; };
 test('the phone as a wheel: right is right whichever way round it is held', () => {
@@ -132,6 +133,17 @@ test('the phone as a wheel: right is right whichever way round it is held', () =
   assert.ok(quick.angle > 28 && quick.angle < 36, `it follows at once: ${quick.angle}`);
   const tall = new SteerDetector(); for (let i = 0; i < 90; i++) tall.push(wheel(90, 1, 35, 0, i * 17));
   assert.ok(!tall.sideways && tall.steer === 0, 'held upright it goes straight and says so');
+});
+test('a phone held upright is no wheel: soon the kart waits, and sideways again it drives at once', () => {
+  for (const back of [20, 35, 55]) { // leaning back as far as people do when they read
+    const d = new SteerDetector(); let t = 0; const hold = (deg, ms) => { for (const end = t + ms; t < end; t += 17) d.push(wheel(deg, 1, back, 0, t)); };
+    hold(0, 1000); assert.ok(!d.standing); hold(90, 2000); assert.ok(d.standing, `leaning back ${back}`); hold(0, 60); assert.ok(!d.standing);
+    hold(50, 4000); assert.ok(!d.standing, 'a hard turn is not upright');
+  }
+  const g = createKarts({ mode: 'park', players: people(1), random: seeded(4) }), k = g.karts[0], go = (s, msg) => { for (let i = 0; i < s * 30; i++) { g.input('p0', { t: 'steer', x: 0, ...msg }); g.update(1 / 30); } };
+  while (g.phase !== 'race') go(0.1, {});
+  go(3, {}); assert.ok(k.v > 12); go(6, { u: 1 }); assert.ok(k.v < 1, `still rolls at ${k.v}`); go(4, {}); assert.ok(k.v > 12);
+  assert.deepEqual(cleanInput({ t: 'steer', x: 0, p: 0, u: 1 }, ['steer']), { t: 'steer', x: 0, p: 0, u: 1 }); assert.deepEqual(cleanInput({ t: 'steer', x: 0, u: 5 }, ['steer']), { t: 'steer', x: 0 });
 });
 test('the headline says the place when a computer wins, and the winner when a person does', () => {
   for (const [n, best, want] of [[1, 2, /^You came 2nd!$/], [2, 3, /^.+ wins! Best of you: Player 1, 3rd$/], [2, 1, /^Player 1 wins!$/]]) {

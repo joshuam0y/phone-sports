@@ -150,9 +150,10 @@ function build(id) {
   // The wall between road and shortcut: it starts as a point, so whoever comes straight at it is led past on one side.
   const split = cut && t.split ? { s0: cut.s0 + t.split, len: cut.len - t.split * 2, side: cut.side } : null;
   /** The wall at this place: at = its middle (metres right of the centreline), room = how near the middle of a kart may come. Null: no wall. */
-  const splitAt = (s) => { if (!split) return null; const u = mod(s - split.s0 + 6); if (u >= split.len + 12) return null; return { at: split.side * (at(s).w + 0.6), room: 1.45 * Math.min(1, u / 12, (split.len + 12 - u) / 12) }; };
+  // room: how near the middle of a kart may come. It is full where the drawn wall begins, so nobody drives through its first stones.
+  const splitAt = (s) => { if (!split) return null; const u = mod(s - split.s0 + 8); if (u >= split.len + 16) return null; return { at: split.side * (at(s).w + 0.6), room: 1.45 * Math.min(1, u / 8, (split.len + 16 - u) / 8) }; };
   /** The hedge of the hidden lane, in the same words; side = where the lane is. */
-  const hedgeAt = (s) => { if (!secret) return null; const m = secret.mouth, long = secret.len - m * 2, u = mod(s - secret.s0 - m + 6); return u >= long + 12 ? null : { at: secret.side * (at(s).w + 0.6), room: 1.45 * Math.min(1, u / 12, (long + 12 - u) / 12), side: secret.side }; };
+  const hedgeAt = (s) => { if (!secret) return null; const m = secret.mouth, long = secret.len - m * 2, u = mod(s - secret.s0 - m + 6); return u >= long + 12 ? null : { at: secret.side * (at(s).w + 0.6), room: 1.45 * Math.min(1, u / 8, (long + 12 - u) / 8), side: secret.side }; };
   /** Either of the two walls beside a shortcut. */
   const wallAt = (s) => { const q = splitAt(s); return q ? { ...q, side: split.side } : hedgeAt(s); };
   /** Is this the way into a shortcut? Its side, or 0. */
