@@ -1,4 +1,5 @@
 // Phone controller. phone.html loads this on iPhones and Android phones.
+import { keepUpright, pageBox, pagePoint, pageSize } from './upright.js';
 import { createAwake } from './awake.js';
 import { VERSION, watchForUpdates } from './update.js';
 import { QUICK, REACTIONS, cleanText } from './chat.js';
@@ -398,10 +399,10 @@ function lost(reason) {
 // The part of the page you can really see. Browser bars (Safari, Chrome, in-app browsers) may lie over the rest.
 function fit() {
   if (document.activeElement?.matches('input')) return; // the keyboard is up
-  const seen = Math.round(window.visualViewport?.height ?? innerHeight);
-  if (seen > 200) document.documentElement.style.setProperty('--seen', `${Math.min(seen, innerHeight)}px`);
+  const page = pageSize(), flipped = page.h !== innerHeight, seen = flipped ? page.h : Math.round(window.visualViewport?.height ?? innerHeight);
+  if (seen > 200) document.documentElement.style.setProperty('--seen', `${Math.min(seen, page.h)}px`);
   // With voice chat on, the whole page gets a little smaller, so everything keeps its place and Hold to talk has the bottom for itself.
-  const strip = $('talk')?.offsetHeight ?? 0, high = Math.min(seen, innerHeight);
+  const strip = $('talk')?.offsetHeight ?? 0, high = Math.min(seen, page.h);
   if (seen > 200) document.documentElement.style.setProperty('--fit', strip ? ((high - strip) / high).toFixed(4) : '1');
   if (scrollY) scrollTo(0, 0);
 }
@@ -409,6 +410,18 @@ fit();
 for (const type of ['resize', 'orientationchange', 'pageshow', 'focusout']) addEventListener(type, () => { fit(); setTimeout(fit, 350); });
 window.visualViewport?.addEventListener('resize', fit);
 addEventListener('pocket-fit', fit);
+
+// Menus, swinging and steering stay upright when the phone is turned. Only games with a stick and what is around a race turn along with it.
+keepUpright({ hold: () => arcade.held === 'upright', changed() { fit(); dispatchEvent(new Event('resize')); } });
+let locked = null;
+/** Android can really lock it, in full screen only. */
+function lockPage() {
+  if (!ANDROID || !document.fullscreenElement) { locked = null; return; }
+  const want = arcade.held === 'any' ? 'any' : 'portrait'; if (want === locked) return;
+  locked = want;
+  try { if (want === 'any') screenOrientation?.unlock(); else screenOrientation?.lock(want).catch(() => {}); } catch { /* this browser cannot */ }
+}
+setInterval(lockPage, 300);
 
 // Locking the iPhone or switching apps freezes this page, and the link dies without a word.
 let hiddenAt = 0;
@@ -1021,6 +1034,7 @@ for (const button of ['homeAvatar', 'editCharacter', 'settingsAvatar']) $(button
 // ---------- home ----------
 function paintHome() {
   $('codeRow').hidden = Boolean(room) && roomFromLink;
+  $('bigTip').hidden = ANDROID || $('codeRow').hidden || navigator.standalone === true; // a code from the camera opens Safari anyway
   $('homeAvatar').hidden = !hasAvatar;
   $('join').textContent = removed && removed === room ? 'Ask to come back' : hasAvatar ? 'Tap to join' : 'Make your character';
 }
@@ -1076,7 +1090,7 @@ async function holdUpright(again = true) {
   if (!ANDROID || document.fullscreenElement) return;
   try {
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await screenOrientation?.lock('portrait');
+    lockPage();
   } catch {
     // The answer took too long to still count as a tap: use the next one. The game works without it too.
     if (again && !document.fullscreenElement) addEventListener('click', () => holdUpright(false), { once: true });
@@ -1198,8 +1212,8 @@ const canWalk = () => !practice && state?.phase === 'lobby' || !practice && ((st
 let stick = null; // {id, x, y}
 let stickTimer;
 function moveStick(e) {
-  const box = $('stick').getBoundingClientRect(), reach = box.width / 2 - 24;
-  let x = (e.clientX - box.left - box.width / 2) / reach, y = (e.clientY - box.top - box.height / 2) / reach;
+  const box = pageBox($('stick')), at = pagePoint(e), reach = box.width / 2 - 24;
+  let x = (at.x - box.left - box.width / 2) / reach, y = (at.y - box.top - box.height / 2) / reach;
   const k = 1 / Math.max(1, Math.hypot(x, y));
   x *= k; y *= k;
   stick = { id: e.pointerId, x, y: -y };

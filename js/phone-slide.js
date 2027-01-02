@@ -1,4 +1,5 @@
 // The phone during air hockey: your half of the table, seen as on the big screen, and your paddle under your thumb.
+import { pageBox, pagePoint } from './upright.js';
 const SEND_MS = 14, STILL_MS = 250; // told while it moves, and now and then anyway, so that a lost message does no harm
 
 /** slide(on, x, y): tell the big screen, -1..1, right and away from you. menu(): opens the leader's End game when there is one. leave(): back to the usual page. */
@@ -14,8 +15,8 @@ export function createSlidePad({ make, sound, slide, menu, leave }) {
     told = key; sentAt = now; slide(true, x, y);
   }
   function move(e) {
-    const r = rink.getBoundingClientRect(), half = paddle.offsetWidth / 2, at = (v, low, size) => Math.max(-1, Math.min(1, ((v - low - half) / Math.max(1, size - 2 * half)) * 2 - 1));
-    x = at(e.clientX, r.left, r.width); y = -at(e.clientY, r.top, r.height); place(); tell();
+    const r = pageBox(rink), p = pagePoint(e), half = paddle.offsetWidth / 2, at = (v, low, size) => Math.max(-1, Math.min(1, ((v - low - half) / Math.max(1, size - 2 * half)) * 2 - 1));
+    x = at(p.x, r.left, r.width); y = -at(p.y, r.top, r.height); place(); tell();
   }
   function drop() { if (finger === null) return; finger = null; clearInterval(timer); pad.dataset.down = 'false'; slide(false, x, y); }
   // Anywhere on the page will do: a thumb that slips off the drawing still steers.

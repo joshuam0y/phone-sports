@@ -1,0 +1,16 @@
+{
+  "id": "phone.html",
+  "name": "Pocket Sports",
+  "short_name": "Pocket Sports",
+  "description": "Your phone is the controller for Pocket Sports.",
+  "start_url": "phone.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#33245f",
+  "theme_color": "#fff0f5",
+  "icons": [
+    { "src": "logo-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "logo.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

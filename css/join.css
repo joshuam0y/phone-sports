@@ -134,3 +134,6 @@
 /* The menu on a phone that lies: the two big choices beside each other. */
 @media (orientation:landscape) and (max-height:520px) { #endConfirm h2 { order:-1; } #endConfirm .sitout-switch { order:1; grid-column:1/-1; } #endConfirm #endPair { order:2; } #endConfirm #endMore { order:3; grid-column:1/-1; } #endConfirm #endNo { order:4; } }
 @media (orientation:portrait) and (max-height:500px) { #acOver { gap:10px; } #acOver #acMenu { min-height:50px; } #acOver #acAgain { min-height:44px; } }
+/* The narrowest pages: a phone held sideways whose page was turned back (js/upright.js). */
+@media (orientation:portrait) and (max-width:335px) and (max-height:760px) { #acOver #acStats div:nth-child(n+5) { display:none; } }
+@media (orientation:portrait) and (max-width:315px) { #choices span { font-size:11px; letter-spacing:-.03em; } #choices button { padding-inline:2px; } }

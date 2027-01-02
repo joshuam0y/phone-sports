@@ -1,0 +1,4 @@
+/* The page turned back, so that it stays the same way up as the phone. See js/upright.js. The edges: where the notch is once the page is turned. */
+html[data-turned] body { inset:auto; left:0; top:0; width:calc(var(--page-w) / var(--fit,1)); height:var(--page-h); transform-origin:0 0; transform:var(--page-turn) scale(var(--fit,1)); }
+html[data-turned="90"] { --edge-top:env(safe-area-inset-left); --edge-bottom:env(safe-area-inset-right); --edge-left:env(safe-area-inset-bottom); --edge-right:env(safe-area-inset-top); }
+html[data-turned="-90"] { --edge-top:env(safe-area-inset-right); --edge-bottom:env(safe-area-inset-left); --edge-left:env(safe-area-inset-top); --edge-right:env(safe-area-inset-bottom); }

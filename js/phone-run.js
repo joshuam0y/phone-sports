@@ -1,5 +1,6 @@
 // The phone in games that are played with a stick and JUMP: the stick under the left thumb, JUMP under the right one. Held sideways or
 // upright, the page turns with the phone and the two find their place (css/pad.css #runPad). Pressing slides over is fine, no aiming needed.
+import { pageBox, pagePoint } from './upright.js';
 const SEND_MS = 14, STILL_MS = 200, FULL = 52; // told while it moves, and now and then anyway; pixels to full speed
 
 /** run(x, y, down, presses, used): tell the big screen; right and ahead, -1..1. menu(): opens the leader's End game when there is one. leave(): back to the usual page. */
@@ -14,11 +15,11 @@ export function createRunPad({ make, sound, run, menu, leave }) {
     if (again) again--; told = key; sentAt = now; run(x, y, hop !== null, n, used);
   }
   const place = () => { knob.style.transform = `translate(${x * 38}px,${-y * 38}px)`; };
-  function move(e) { let dx = (e.clientX - cx) / FULL, dy = (cy - e.clientY) / FULL; const size = Math.hypot(dx, dy); if (size > 1) { dx /= size; dy /= size; } x = dx; y = dy; place(); tell(); }
+  function move(e) { const at = pagePoint(e); let dx = (at.x - cx) / FULL, dy = (cy - at.y) / FULL; const size = Math.hypot(dx, dy); if (size > 1) { dx /= size; dy /= size; } x = dx; y = dy; place(); tell(); }
   // The stick starts under the thumb, wherever on its half that is.
   stick.addEventListener('pointerdown', (e) => {
     e.preventDefault(); if (thumb !== null) return; thumb = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
-    const r = ring.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2; [cx, cy] = Math.hypot(e.clientX - mx, e.clientY - my) < r.width * 0.75 ? [mx, my] : [e.clientX, e.clientY];
+    const at = pagePoint(e), r = pageBox(ring), mx = r.left + r.width / 2, my = r.top + r.height / 2; [cx, cy] = Math.hypot(at.x - mx, at.y - my) < r.width * 0.75 ? [mx, my] : [at.x, at.y];
     pad.dataset.stick = ''; move(e);
   });
   stick.addEventListener('pointermove', (e) => { if (e.pointerId === thumb) move(e); });
